@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowLeft, CalendarClock, List, Table2 } from "lucide-re
 import { useSearchParams } from "react-router-dom";
 import { DepartmentTimetableGrid } from "./department-timetable-grid";
 import { DepartmentOverview } from "./department-overview";
+import { ScopedAcademicReports } from "./scoped-academic-reports";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { formatClockTime } from "../../../shared/lib/time-format";
@@ -74,14 +75,8 @@ const teachingDays = [
 
 const facultyPageIds = new Set(["dept_faculty", "coord_allocation", "leadership_faculty"]);
 const academicOverviewPageIds = new Set(["academic_overview"]);
-const completionPageIds = new Set([
-  "coord_attendance",
-  "coord_marks",
-  "attendance_timetable_mon",
-  "dept_reports",
-  "coord_reports",
-  "leadership_reports",
-]);
+const completionPageIds = new Set(["coord_attendance", "coord_marks", "attendance_timetable_mon"]);
+const reportPageIds = new Set(["dept_reports", "coord_reports", "leadership_reports"]);
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -140,6 +135,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   const isOverviewPage = ["dept_overview", "coord_overview", "leadership_dashboard"].includes(
     page.id,
   );
+  const isReportPage = reportPageIds.has(page.id);
   const academicYearId = operatingContext.academicYearId ?? workspace?.academicYear.id;
 
   const load = useCallback(async () => {
@@ -549,6 +545,8 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
         ) : data ? (
           isOverviewPage ? (
             <DepartmentOverview data={data} pageId={page.id} />
+          ) : isReportPage ? (
+            <ScopedAcademicReports data={data} page={page} />
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-slate-200 py-3 lg:grid-cols-4">

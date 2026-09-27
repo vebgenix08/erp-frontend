@@ -992,6 +992,56 @@ describe("teacher workspace pages", () => {
     });
   });
 
+  it("renders report-specific formats for HOD scope", async () => {
+    const hodWorkspace: TeacherWorkloadWorkspace = {
+      ...emptyTeacherWorkspace,
+      responsibilities: [
+        {
+          id: "hod-1",
+          responsibilityType: "HOD",
+          campusId: "campus-1",
+          campusName: "Vidyapeetha Campus",
+          programId: "program-1",
+          programName: "High School",
+          effectiveFrom: "2026-06-01T00:00:00.000Z",
+        },
+      ],
+    };
+    renderPage("/teacher/department-reports", hodWorkspace);
+
+    expect(await screen.findByRole("heading", { name: "Department Reports" })).toBeInTheDocument();
+    const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
+    expect(
+      screen.getByRole("option", { name: "Academic Readiness by Section" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Teaching Coverage Report" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Faculty Workload Report" })).toBeInTheDocument();
+
+    fireEvent.change(reportFormat, { target: { value: "FACULTY_WORKLOAD" } });
+    expect(
+      await screen.findByRole("heading", { name: "Faculty Workload Report" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Required periods" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scheduled periods" })).toBeInTheDocument();
+  });
+
+  it("renders campus-wide report formats for principals", async () => {
+    renderPage("/teacher/leadership-reports", emptyTeacherWorkspace, ["PRINCIPAL"]);
+
+    expect(await screen.findByRole("heading", { name: "Leadership Reports" })).toBeInTheDocument();
+    const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
+    expect(screen.getByRole("option", { name: "Timetable Readiness Report" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Daily Attendance Completion" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Marks Submission Completion" })).toBeInTheDocument();
+
+    fireEvent.change(reportFormat, { target: { value: "MARKS_COMPLETION" } });
+    expect(
+      await screen.findByRole("heading", { name: "Marks Submission Completion" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submitted registers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pending registers" })).toBeInTheDocument();
+  });
+
   it("shows leadership coverage gaps without repeating faculty records", async () => {
     const base = await getTeacherDepartmentWorkspace({ academicYearId: "year-1" });
     vi.mocked(getTeacherLeadershipWorkspace).mockResolvedValueOnce({
