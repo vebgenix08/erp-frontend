@@ -520,7 +520,9 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                 >
                   <td className="px-3 py-3">
                     <input
-                      aria-label={`Select ${row.id}`}
+                      aria-label={`Select ${String(
+                        row[displayedColumns[0]?.key as keyof Row] ?? "record",
+                      )}`}
                       type="checkbox"
                       checked={selected.includes(row.id)}
                       onChange={() =>
