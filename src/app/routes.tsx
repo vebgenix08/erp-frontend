@@ -1,250 +1,249 @@
-import { lazy, Suspense, type ComponentType } from "react";
+import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { ProtectedRoutes } from "../features/session/ui/protected-routes";
-import { AuthLayout } from "./layouts/auth-layout";
-import { PlatformLayout } from "./layouts/platform-layout";
-import { RoleLayout } from "./layouts/role-layout";
-import { TenantLayout } from "./layouts/tenant-layout";
-import { LoginPage } from "../pages/auth/login-page";
-import { TeacherWorkspaceLayout } from "../features/teacher-workspace/ui/teacher-workspace-layout";
-import { recoverFromAssetLoadFailure } from "../shared/lib/frontend-asset-recovery";
-import { WorkspaceUnavailablePage } from "../pages/workspace-unavailable-page";
+import { lazyComponent } from "../shared/lib/lazy-component";
 
-const lazyPage = <TModule extends Record<string, unknown>, TKey extends keyof TModule>(
-  loader: () => Promise<TModule>,
-  exportName: TKey,
-) =>
-  lazy(async () => {
-    try {
-      const page = (await loader())[exportName];
-      if (!page) throw new Error(`Page module is missing export ${String(exportName)}`);
-      return { default: page as ComponentType };
-    } catch (error) {
-      if (recoverFromAssetLoadFailure(error)) {
-        return await new Promise<{ default: ComponentType }>(() => undefined);
-      }
-      throw error;
-    }
-  });
+const ProtectedRoutes = lazyComponent(
+  () => import("../features/session/ui/protected-routes"),
+  "ProtectedRoutes",
+);
+const AuthLayout = lazyComponent(() => import("./layouts/auth-layout"), "AuthLayout");
+const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), "PlatformLayout");
+const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
+const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
+const LoginPage = lazyComponent(() => import("../pages/auth/login-page"), "LoginPage");
+const TeacherWorkspaceLayout = lazyComponent(
+  () => import("../features/teacher-workspace/ui/teacher-workspace-layout"),
+  "TeacherWorkspaceLayout",
+);
+const WorkspaceUnavailablePage = lazyComponent(
+  () => import("../pages/workspace-unavailable-page"),
+  "WorkspaceUnavailablePage",
+);
 
-const SelectTenantPage = lazyPage(
+const SelectTenantPage = lazyComponent(
   () => import("../pages/auth/select-tenant-page"),
   "SelectTenantPage",
 );
-const TenantNotFoundPage = lazyPage(
+const TenantNotFoundPage = lazyComponent(
   () => import("../pages/auth/tenant-not-found-page"),
   "TenantNotFoundPage",
 );
-const ForgotPasswordPage = lazyPage(
+const ForgotPasswordPage = lazyComponent(
   () => import("../pages/auth/forgot-password-page"),
   "ForgotPasswordPage",
 );
-const ResetPasswordPage = lazyPage(
+const ResetPasswordPage = lazyComponent(
   () => import("../pages/auth/reset-password-page"),
   "ResetPasswordPage",
 );
-const LogoutPage = lazyPage(() => import("../pages/auth/logout-page"), "LogoutPage");
-const PlatformDashboardPage = lazyPage(
+const LogoutPage = lazyComponent(() => import("../pages/auth/logout-page"), "LogoutPage");
+const PlatformDashboardPage = lazyComponent(
   () => import("../pages/platform/dashboard-page"),
   "PlatformDashboardPage",
 );
-const PlatformTenantsPage = lazyPage(
+const PlatformTenantsPage = lazyComponent(
   () => import("../pages/platform/tenants-page"),
   "PlatformTenantsPage",
 );
-const PlatformTenantNewPage = lazyPage(
+const PlatformTenantNewPage = lazyComponent(
   () => import("../pages/platform/tenant-new-page"),
   "PlatformTenantNewPage",
 );
-const PlatformTenantDetailPage = lazyPage(
+const PlatformTenantDetailPage = lazyComponent(
   () => import("../pages/platform/tenant-detail-page"),
   "PlatformTenantDetailPage",
 );
-const PlatformTenantOnboardingPage = lazyPage(
+const PlatformTenantOnboardingPage = lazyComponent(
   () => import("../pages/platform/tenant-onboarding-page"),
   "PlatformTenantOnboardingPage",
 );
-const PlatformAuditLogsPage = lazyPage(
+const PlatformAuditLogsPage = lazyComponent(
   () => import("../pages/platform/audit-logs-page"),
   "PlatformAuditLogsPage",
 );
-const PlatformFeaturesPage = lazyPage(
+const PlatformFeaturesPage = lazyComponent(
   () => import("../pages/platform/features-page"),
   "PlatformFeaturesPage",
 );
-const PlatformEntitlementsPage = lazyPage(
+const PlatformEntitlementsPage = lazyComponent(
   () => import("../pages/platform/entitlements-page"),
   "PlatformEntitlementsPage",
 );
-const PlatformIntegrationsPage = lazyPage(
+const PlatformIntegrationsPage = lazyComponent(
   () => import("../pages/platform/integrations-page"),
   "PlatformIntegrationsPage",
 );
-const PlatformOperationsPage = lazyPage(
+const PlatformOperationsPage = lazyComponent(
   () => import("../pages/platform/operations-page"),
   "PlatformOperationsPage",
 );
-const AdminDashboardPage = lazyPage(
+const AdminDashboardPage = lazyComponent(
   () => import("../pages/admin/dashboard-page"),
   "AdminDashboardPage",
 );
-const AdminProfilePage = lazyPage(() => import("../pages/admin/profile-page"), "AdminProfilePage");
-const AdminCampusesPage = lazyPage(
+const AdminProfilePage = lazyComponent(
+  () => import("../pages/admin/profile-page"),
+  "AdminProfilePage",
+);
+const AdminCampusesPage = lazyComponent(
   () => import("../pages/admin/campuses-page"),
   "AdminCampusesPage",
 );
-const AdminAcademicStructurePage = lazyPage(
+const AdminAcademicStructurePage = lazyComponent(
   () => import("../pages/admin/academic-structure-page"),
   "AdminAcademicStructurePage",
 );
-const AdminClassSetupPage = lazyPage(
+const AdminClassSetupPage = lazyComponent(
   () => import("../pages/admin/class-setup-page"),
   "AdminClassSetupPage",
 );
-const AdminAssessmentSetupPage = lazyPage(
+const AdminAssessmentSetupPage = lazyComponent(
   () => import("../pages/admin/assessment-setup-page"),
   "AdminAssessmentSetupPage",
 );
-const AdminTemplatesPage = lazyPage(
+const AdminTemplatesPage = lazyComponent(
   () => import("../pages/admin/templates-page"),
   "AdminTemplatesPage",
 );
-const AdminNumberingPage = lazyPage(
+const AdminNumberingPage = lazyComponent(
   () => import("../pages/admin/numbering-page"),
   "AdminNumberingPage",
 );
-const AdminNotificationsPage = lazyPage(
+const AdminNotificationsPage = lazyComponent(
   () => import("../pages/admin/notifications-page"),
   "AdminNotificationsPage",
 );
-const AdminUsersPage = lazyPage(() => import("../pages/admin/users-page"), "AdminUsersPage");
-const AdminRolesPage = lazyPage(() => import("../pages/admin/roles-page"), "AdminRolesPage");
-const AdminPermissionsPage = lazyPage(
+const AdminUsersPage = lazyComponent(() => import("../pages/admin/users-page"), "AdminUsersPage");
+const AdminRolesPage = lazyComponent(() => import("../pages/admin/roles-page"), "AdminRolesPage");
+const AdminPermissionsPage = lazyComponent(
   () => import("../pages/admin/permissions-page"),
   "AdminPermissionsPage",
 );
-const AdminStaffPage = lazyPage(() => import("../pages/admin/staff-page"), "AdminStaffPage");
-const AdminStaffNewPage = lazyPage(
+const AdminStaffPage = lazyComponent(() => import("../pages/admin/staff-page"), "AdminStaffPage");
+const AdminStaffNewPage = lazyComponent(
   () => import("../pages/admin/staff-new-page"),
   "AdminStaffNewPage",
 );
-const AdminStaffDetailPage = lazyPage(
+const AdminStaffDetailPage = lazyComponent(
   () => import("../pages/admin/staff-detail-page"),
   "AdminStaffDetailPage",
 );
-const AdminFinanceSetupPage = lazyPage(
+const AdminFinanceSetupPage = lazyComponent(
   () => import("../pages/admin/finance-setup-page"),
   "AdminFinanceSetupPage",
 );
-const AdminFinanceDashboardPage = lazyPage(
+const AdminFinanceDashboardPage = lazyComponent(
   () => import("../pages/admin/finance-dashboard-page"),
   "AdminFinanceDashboardPage",
 );
-const AdminFeeHeadsPage = lazyPage(
+const AdminFeeHeadsPage = lazyComponent(
   () => import("../pages/admin/fee-heads-page"),
   "AdminFeeHeadsPage",
 );
-const AdminFeeSchedulesPage = lazyPage(
+const AdminFeeSchedulesPage = lazyComponent(
   () => import("../pages/admin/fee-schedules-page"),
   "AdminFeeSchedulesPage",
 );
-const AdminFeeStructuresPage = lazyPage(
+const AdminFeeStructuresPage = lazyComponent(
   () => import("../pages/admin/fee-structures-page"),
   "AdminFeeStructuresPage",
 );
-const AdminFeeMappingsPage = lazyPage(
+const AdminFeeMappingsPage = lazyComponent(
   () => import("../pages/admin/fee-mappings-page"),
   "AdminFeeMappingsPage",
 );
-const AdminFinanceCollectionsPage = lazyPage(
+const AdminFinanceCollectionsPage = lazyComponent(
   () => import("../pages/admin/finance-collections-page"),
   "AdminFinanceCollectionsPage",
 );
-const AdminFinanceOutstandingPage = lazyPage(
+const AdminFinanceOutstandingPage = lazyComponent(
   () => import("../pages/admin/finance-outstanding-page"),
   "AdminFinanceOutstandingPage",
 );
-const AdminFinanceReceiptsPage = lazyPage(
+const AdminFinanceReceiptsPage = lazyComponent(
   () => import("../pages/admin/finance-receipts-page"),
   "AdminFinanceReceiptsPage",
 );
-const AdminFinanceReconciliationPage = lazyPage(
+const AdminFinanceReconciliationPage = lazyComponent(
   () => import("../pages/admin/finance-reconciliation-page"),
   "AdminFinanceReconciliationPage",
 );
-const AdminReceiptTemplatePage = lazyPage(
+const AdminReceiptTemplatePage = lazyComponent(
   () => import("../pages/admin/receipt-template-page"),
   "AdminReceiptTemplatePage",
 );
-const AdminGeneralChargesPage = lazyPage(
+const AdminGeneralChargesPage = lazyComponent(
   () => import("../pages/admin/general-charges-page"),
   "AdminGeneralChargesPage",
 );
-const AdminStudentsPage = lazyPage(
+const AdminStudentsPage = lazyComponent(
   () => import("../pages/admin/students-page"),
   "AdminStudentsPage",
 );
-const AdminStudentDetailPage = lazyPage(
+const AdminStudentDetailPage = lazyComponent(
   () => import("../pages/admin/student-detail-page"),
   "AdminStudentDetailPage",
 );
-const AdminStudentDocumentsPage = lazyPage(
+const AdminStudentDocumentsPage = lazyComponent(
   () => import("../pages/admin/student-documents-page"),
   "AdminStudentDocumentsPage",
 );
-const AdminCampusTransfersPage = lazyPage(
+const AdminCampusTransfersPage = lazyComponent(
   () => import("../pages/admin/campus-transfers-page"),
   "AdminCampusTransfersPage",
 );
-const AdminAdmissionsEnquiriesPage = lazyPage(
+const AdminAdmissionsEnquiriesPage = lazyComponent(
   () => import("../pages/admin/admissions-enquiries-page"),
   "AdminAdmissionsEnquiriesPage",
 );
-const AdminAdmissionsApplicationsPage = lazyPage(
+const AdminAdmissionsApplicationsPage = lazyComponent(
   () => import("../pages/admin/admissions-applications-page"),
   "AdminAdmissionsApplicationsPage",
 );
-const AdminAdmissionApplicationDetailPage = lazyPage(
+const AdminAdmissionApplicationDetailPage = lazyComponent(
   () => import("../pages/admin/admission-application-detail-page"),
   "AdminAdmissionApplicationDetailPage",
 );
-const AdminAdmittedStudentsPage = lazyPage(
+const AdminAdmittedStudentsPage = lazyComponent(
   () => import("../pages/admin/admitted-students-page"),
   "AdminAdmittedStudentsPage",
 );
-const AccountantDashboardPage = lazyPage(
+const AccountantDashboardPage = lazyComponent(
   () => import("../pages/accountant/dashboard-page"),
   "AccountantDashboardPage",
 );
-const AccountantCollectionsPage = lazyPage(
+const AccountantCollectionsPage = lazyComponent(
   () => import("../pages/accountant/collections-page"),
   "AccountantCollectionsPage",
 );
-const AccountantOutstandingPage = lazyPage(
+const AccountantOutstandingPage = lazyComponent(
   () => import("../pages/accountant/outstanding-page"),
   "AccountantOutstandingPage",
 );
-const AccountantReceiptsPage = lazyPage(
+const AccountantReceiptsPage = lazyComponent(
   () => import("../pages/accountant/receipts-page"),
   "AccountantReceiptsPage",
 );
-const AccountantReconciliationPage = lazyPage(
+const AccountantReconciliationPage = lazyComponent(
   () => import("../pages/accountant/reconciliation-page"),
   "AccountantReconciliationPage",
 );
-const AdmissionsEnquiriesPage = lazyPage(
+const AdmissionsEnquiriesPage = lazyComponent(
   () => import("../pages/admissions/enquiries-page"),
   "AdmissionsEnquiriesPage",
 );
-const AdmissionsApplicationsPage = lazyPage(
+const AdmissionsApplicationsPage = lazyComponent(
   () => import("../pages/admissions/applications-page"),
   "AdmissionsApplicationsPage",
 );
-const TeacherWorkspaceRoutePage = lazyPage(
+const TeacherWorkspaceRoutePage = lazyComponent(
   () => import("../pages/teacher/workspace-page"),
   "TeacherWorkspaceRoutePage",
 );
-const NotFoundPage = lazyPage(() => import("../pages/not-found/ui/not-found-page"), "NotFoundPage");
+const NotFoundPage = lazyComponent(
+  () => import("../pages/not-found/ui/not-found-page"),
+  "NotFoundPage",
+);
 
 export function AppRoutes() {
   return (

@@ -1,34 +1,107 @@
+import { Suspense, type ReactNode } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { lazyComponent } from "../../../shared/lib/lazy-component";
 import {
   canAccessTeacherPage,
   findTeacherPage,
   teacherPagePath,
 } from "../model/teacher-workspace.config";
-import { TeacherAttendancePage } from "./teacher-attendance-page";
-import { TeacherDashboardPage } from "./teacher-dashboard-page";
-import { TeacherDailyUpdatesPage } from "./teacher-daily-updates-page";
-import { TeacherMarksPage } from "./teacher-marks-page";
-import { TeacherOperationalPage } from "./teacher-operational-page";
-import { TeacherProfilePage } from "./teacher-profile-page";
-import { TeacherReportsPage } from "./teacher-reports-page";
-import { TeacherSchedulePage } from "./teacher-schedule-page";
-import { TeacherDiaryPage } from "../../teacher-content/ui/teacher-diary-page";
-import { TeacherLessonPlansPage } from "../../teacher-content/ui/teacher-lesson-plans-page";
-import { TeacherResourcesPage } from "../../teacher-content/ui/teacher-resources-page";
-import { TeacherCourseworkPage } from "../../teacher-engagement/ui/teacher-coursework-page";
-import { TeacherDoubtsPage } from "../../teacher-engagement/ui/teacher-doubts-page";
-import { TeacherSubmissionsPage } from "../../teacher-engagement/ui/teacher-submissions-page";
-import { TeacherClassesPage } from "../../teacher-classes/ui/teacher-classes-page";
-import { TeacherClassWorkspacePage } from "../../teacher-classes/ui/teacher-class-workspace-page";
-import { TeacherSubstitutionsPage } from "../../teacher-classes/ui/teacher-substitutions-page";
-import { TeacherSelfWorkloadPage } from "../../teacher-classes/ui/teacher-self-workload-page";
-import { TeacherHistoryPage } from "../../teacher-history/ui/teacher-history-page";
-import { TeacherMentoringPage } from "../../teacher-mentoring/ui/teacher-mentoring-page";
-import { TeacherSectionWorkspacePage } from "../../teacher-section/ui/teacher-section-workspace-page";
-import { TeacherDepartmentPage } from "../../teacher-department/ui/teacher-department-page";
-import { GradebookModerationPage } from "../../teacher-marks/ui/gradebook-moderation-page";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
+
+const TeacherAttendancePage = lazyComponent(
+  () => import("./teacher-attendance-page"),
+  "TeacherAttendancePage",
+);
+const TeacherDashboardPage = lazyComponent(
+  () => import("./teacher-dashboard-page"),
+  "TeacherDashboardPage",
+);
+const TeacherDailyUpdatesPage = lazyComponent(
+  () => import("./teacher-daily-updates-page"),
+  "TeacherDailyUpdatesPage",
+);
+const TeacherMarksPage = lazyComponent(() => import("./teacher-marks-page"), "TeacherMarksPage");
+const TeacherOperationalPage = lazyComponent(
+  () => import("./teacher-operational-page"),
+  "TeacherOperationalPage",
+);
+const TeacherProfilePage = lazyComponent(
+  () => import("./teacher-profile-page"),
+  "TeacherProfilePage",
+);
+const TeacherReportsPage = lazyComponent(
+  () => import("./teacher-reports-page"),
+  "TeacherReportsPage",
+);
+const TeacherSchedulePage = lazyComponent(
+  () => import("./teacher-schedule-page"),
+  "TeacherSchedulePage",
+);
+const TeacherDiaryPage = lazyComponent(
+  () => import("../../teacher-content/ui/teacher-diary-page"),
+  "TeacherDiaryPage",
+);
+const TeacherLessonPlansPage = lazyComponent(
+  () => import("../../teacher-content/ui/teacher-lesson-plans-page"),
+  "TeacherLessonPlansPage",
+);
+const TeacherResourcesPage = lazyComponent(
+  () => import("../../teacher-content/ui/teacher-resources-page"),
+  "TeacherResourcesPage",
+);
+const TeacherCourseworkPage = lazyComponent(
+  () => import("../../teacher-engagement/ui/teacher-coursework-page"),
+  "TeacherCourseworkPage",
+);
+const TeacherDoubtsPage = lazyComponent(
+  () => import("../../teacher-engagement/ui/teacher-doubts-page"),
+  "TeacherDoubtsPage",
+);
+const TeacherSubmissionsPage = lazyComponent(
+  () => import("../../teacher-engagement/ui/teacher-submissions-page"),
+  "TeacherSubmissionsPage",
+);
+const TeacherClassesPage = lazyComponent(
+  () => import("../../teacher-classes/ui/teacher-classes-page"),
+  "TeacherClassesPage",
+);
+const TeacherClassWorkspacePage = lazyComponent(
+  () => import("../../teacher-classes/ui/teacher-class-workspace-page"),
+  "TeacherClassWorkspacePage",
+);
+const TeacherSubstitutionsPage = lazyComponent(
+  () => import("../../teacher-classes/ui/teacher-substitutions-page"),
+  "TeacherSubstitutionsPage",
+);
+const TeacherSelfWorkloadPage = lazyComponent(
+  () => import("../../teacher-classes/ui/teacher-self-workload-page"),
+  "TeacherSelfWorkloadPage",
+);
+const TeacherHistoryPage = lazyComponent(
+  () => import("../../teacher-history/ui/teacher-history-page"),
+  "TeacherHistoryPage",
+);
+const TeacherMentoringPage = lazyComponent(
+  () => import("../../teacher-mentoring/ui/teacher-mentoring-page"),
+  "TeacherMentoringPage",
+);
+const TeacherSectionWorkspacePage = lazyComponent(
+  () => import("../../teacher-section/ui/teacher-section-workspace-page"),
+  "TeacherSectionWorkspacePage",
+);
+const TeacherDepartmentPage = lazyComponent(
+  () => import("../../teacher-department/ui/teacher-department-page"),
+  "TeacherDepartmentPage",
+);
+const GradebookModerationPage = lazyComponent(
+  () => import("../../teacher-marks/ui/gradebook-moderation-page"),
+  "GradebookModerationPage",
+);
+
+function TeacherPageBoundary({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<LoadingState label="Loading page" />}>{children}</Suspense>;
+}
 
 export function TeacherWorkspacePage() {
   const { capabilities, workspace, workspaceLoading, workspaceError, retryWorkspace } =
@@ -70,10 +143,11 @@ export function TeacherWorkspacePage() {
       return <Navigate to="/teacher/operations-overview" replace />;
     }
   }
-  if (page.id === "dept_gradebook") return <GradebookModerationPage />;
-  if (page.id.startsWith("dept_")) return <TeacherDepartmentPage page={page} />;
-  if (page.id.startsWith("coord_")) return <TeacherDepartmentPage page={page} />;
-  if (
+  let content: ReactNode;
+  if (page.id === "dept_gradebook") content = <GradebookModerationPage />;
+  else if (page.id.startsWith("dept_")) content = <TeacherDepartmentPage page={page} />;
+  else if (page.id.startsWith("coord_")) content = <TeacherDepartmentPage page={page} />;
+  else if (
     [
       "leadership_dashboard",
       "academic_overview",
@@ -82,27 +156,29 @@ export function TeacherWorkspacePage() {
       "leadership_reports",
     ].includes(page.id)
   )
-    return <TeacherDepartmentPage page={page} />;
-  if (page.kind === "dashboard") return <TeacherDashboardPage />;
-  if (page.kind === "schedule") return <TeacherSchedulePage />;
-  if (page.kind === "marks") return <TeacherMarksPage />;
-  if (page.kind === "reports") return <TeacherReportsPage />;
-  if (page.kind === "profile") return <TeacherProfilePage />;
-  if (page.id === "attendance") return <TeacherAttendancePage />;
-  if (page.id === "daily_updates") return <TeacherDailyUpdatesPage />;
-  if (page.id === "lesson_plans") return <TeacherLessonPlansPage />;
-  if (page.id === "teaching_diary") return <TeacherDiaryPage />;
-  if (page.id === "teaching_resources") return <TeacherResourcesPage />;
-  if (page.id === "coursework") return <TeacherCourseworkPage />;
-  if (page.id === "submission_review") return <TeacherSubmissionsPage />;
-  if (page.id === "academic_doubts") return <TeacherDoubtsPage />;
-  if (page.id === "classes") return <TeacherClassesPage />;
-  if (page.id === "class_workspace") return <TeacherClassWorkspacePage />;
-  if (page.id === "substitutions") return <TeacherSubstitutionsPage />;
-  if (page.id === "workload") return <TeacherSelfWorkloadPage />;
-  if (page.id === "attendance_history") return <TeacherHistoryPage mode="ATTENDANCE" />;
-  if (page.id === "marks_history") return <TeacherHistoryPage mode="MARKS" />;
-  if (page.id === "mentoring") return <TeacherMentoringPage />;
-  if (page.id === "section_workspace") return <TeacherSectionWorkspacePage />;
-  return <TeacherOperationalPage page={page} />;
+    content = <TeacherDepartmentPage page={page} />;
+  else if (page.kind === "dashboard") content = <TeacherDashboardPage />;
+  else if (page.kind === "schedule") content = <TeacherSchedulePage />;
+  else if (page.kind === "marks") content = <TeacherMarksPage />;
+  else if (page.kind === "reports") content = <TeacherReportsPage />;
+  else if (page.kind === "profile") content = <TeacherProfilePage />;
+  else if (page.id === "attendance") content = <TeacherAttendancePage />;
+  else if (page.id === "daily_updates") content = <TeacherDailyUpdatesPage />;
+  else if (page.id === "lesson_plans") content = <TeacherLessonPlansPage />;
+  else if (page.id === "teaching_diary") content = <TeacherDiaryPage />;
+  else if (page.id === "teaching_resources") content = <TeacherResourcesPage />;
+  else if (page.id === "coursework") content = <TeacherCourseworkPage />;
+  else if (page.id === "submission_review") content = <TeacherSubmissionsPage />;
+  else if (page.id === "academic_doubts") content = <TeacherDoubtsPage />;
+  else if (page.id === "classes") content = <TeacherClassesPage />;
+  else if (page.id === "class_workspace") content = <TeacherClassWorkspacePage />;
+  else if (page.id === "substitutions") content = <TeacherSubstitutionsPage />;
+  else if (page.id === "workload") content = <TeacherSelfWorkloadPage />;
+  else if (page.id === "attendance_history") content = <TeacherHistoryPage mode="ATTENDANCE" />;
+  else if (page.id === "marks_history") content = <TeacherHistoryPage mode="MARKS" />;
+  else if (page.id === "mentoring") content = <TeacherMentoringPage />;
+  else if (page.id === "section_workspace") content = <TeacherSectionWorkspacePage />;
+  else content = <TeacherOperationalPage page={page} />;
+
+  return <TeacherPageBoundary>{content}</TeacherPageBoundary>;
 }

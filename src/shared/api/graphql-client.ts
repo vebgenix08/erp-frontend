@@ -18,6 +18,7 @@ interface GraphqlResponse<T> {
 }
 
 const REQUEST_TIMEOUT_MS = 35000;
+const DEFAULT_QUERY_CACHE_MS = 30_000;
 
 export interface GraphqlClientOptions {
   cacheTimeMs?: number;
@@ -133,7 +134,7 @@ export async function graphqlClient<
     },
     {
       key: `graphql:${endpoint}:${token}:${options.cacheKey ?? `${query}:${JSON.stringify(variables ?? {})}`}`,
-      cacheTimeMs: readOnly ? (options.cacheTimeMs ?? 1_500) : 0,
+      cacheTimeMs: readOnly ? (options.cacheTimeMs ?? DEFAULT_QUERY_CACHE_MS) : 0,
       readOnly,
       ...(signal ? { signal } : {}),
     },

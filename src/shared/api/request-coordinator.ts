@@ -54,6 +54,9 @@ export async function coordinatedRequest<T>(
   }
   const cached = readOnly ? cache.get(options.key) : undefined;
   if (cached && cached.expiresAt > Date.now()) {
+    // Promote hot entries so the bounded cache evicts least-recently-used data first.
+    cache.delete(options.key);
+    cache.set(options.key, cached);
     cleanup();
     return cached.value as T;
   }

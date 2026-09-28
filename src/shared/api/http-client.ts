@@ -11,9 +11,11 @@ export type HttpRequestOptions = {
   body?: unknown;
   signal?: AbortSignal;
   timeoutMs?: number;
+  cacheTimeMs?: number;
 };
 
 const REQUEST_TIMEOUT_MS = 35000;
+const DEFAULT_GET_CACHE_MS = 30_000;
 
 function resolveUrl(url: string): string {
   if (/^https?:\/\//i.test(url)) {
@@ -121,7 +123,7 @@ export async function httpClient<T = unknown>(
     {
       key: `http:${method}:${resolvedUrl}:${identity}:${JSON.stringify(options.body ?? null)}`,
       readOnly,
-      cacheTimeMs: method === "GET" ? 1_500 : 0,
+      cacheTimeMs: method === "GET" ? (options.cacheTimeMs ?? DEFAULT_GET_CACHE_MS) : 0,
       ...(options.signal ? { signal: options.signal } : {}),
     },
   );

@@ -647,18 +647,22 @@ describe("teacher workspace pages", () => {
     });
   });
 
-  it("renders the authoritative employee error instead of redirecting the dashboard to itself", () => {
+  it("renders the authoritative employee error instead of redirecting the dashboard to itself", async () => {
     renderPage("/teacher/dashboard", null, ["TEACHER"], {
       hasEmployee: false,
       workspaceError: "active teacher was not found",
     });
 
-    expect(screen.getByText("active teacher was not found")).toBeInTheDocument();
+    expect(
+      await screen.findByText("active teacher was not found", {}, { timeout: 5_000 }),
+    ).toBeInTheDocument();
   });
 
   it("uploads and attaches a self-service profile photo", async () => {
     renderPage("/teacher/profile", emptyTeacherWorkspace);
-    expect(await screen.findByRole("heading", { name: "My Profile" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "My Profile" }, { timeout: 5_000 }),
+    ).toBeInTheDocument();
 
     const photo = new File(["portrait"], "portrait.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("Choose profile photo"), {
@@ -688,7 +692,7 @@ describe("teacher workspace pages", () => {
   it("preserves a saved photo when loading its preview fails", async () => {
     renderPage("/teacher/profile", emptyTeacherWorkspace);
     vi.mocked(getFileDownloadUrl).mockRejectedValueOnce(new Error("network unavailable"));
-    fireEvent.change(screen.getByLabelText("Choose profile photo"), {
+    fireEvent.change(await screen.findByLabelText("Choose profile photo", {}, { timeout: 5_000 }), {
       target: { files: [new File(["photo"], "photo.png", { type: "image/png" })] },
     });
     fireEvent.click(screen.getByRole("button", { name: "Use this image" }));
@@ -706,10 +710,10 @@ describe("teacher workspace pages", () => {
     expect(screen.getByText("Academic service is temporarily unavailable")).toBeInTheDocument();
   });
 
-  it("renders real teaching context instead of repeating workload-only dashboard cards", () => {
+  it("renders real teaching context instead of repeating workload-only dashboard cards", async () => {
     renderPage("/teacher/dashboard", assignedTeacherWorkspace);
 
-    expect(screen.getByText("Teaching groups")).toBeInTheDocument();
+    expect(await screen.findByText("Teaching groups", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByText("Subjects handled")).toBeInTheDocument();
     expect(screen.getByText("Weekly periods")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My teaching assignments" })).toBeInTheDocument();
@@ -719,10 +723,12 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByText("Academic year workload")).not.toBeInTheDocument();
   });
 
-  it("switches timetable views and supports a full-screen focus mode", () => {
+  it("switches timetable views and supports a full-screen focus mode", async () => {
     renderPage("/teacher/schedule", assignedTeacherWorkspace);
 
-    expect(screen.getByRole("heading", { name: "My Teaching Timetable" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "My Teaching Timetable" }, { timeout: 5_000 }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("columnheader", { name: "Monday" })).toBeInTheDocument();
 
@@ -739,7 +745,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByTestId("teacher-timetable-shell")).not.toHaveClass("fixed");
   });
 
-  it("opens workload details for an issue without a backend action path", () => {
+  it("opens workload details for an issue without a backend action path", async () => {
     renderPage("/teacher/dashboard", {
       ...assignedTeacherWorkspace,
       issues: [
@@ -752,8 +758,12 @@ describe("teacher workspace pages", () => {
       ],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /32 periods exceeds/i }));
-    expect(screen.getByTestId("location")).toHaveTextContent("/teacher/workload");
+    fireEvent.click(
+      await screen.findByRole("button", { name: /32 periods exceeds/i }, { timeout: 5_000 }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent("/teacher/workload"),
+    );
   });
 
   it("prefers the class-teacher section in the active campus", async () => {

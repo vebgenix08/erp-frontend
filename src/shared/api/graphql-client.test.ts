@@ -124,11 +124,12 @@ describe("graphql client reliability", () => {
 
   it("keeps expensive read models warm for their configured cache window", async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ data: { ready: true } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      }),
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ data: { ready: true } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
     );
     vi.stubGlobal("fetch", fetchMock);
 
@@ -148,6 +149,28 @@ describe("graphql client reliability", () => {
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses ordinary query results for 30 seconds and refetches after expiry", async () => {
+    let now = 1_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ data: { ready: true } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await graphqlClient<{ ready: boolean }>("query CachedPage { ready }");
+    now += 20_000;
+    await graphqlClient<{ ready: boolean }>("query CachedPage { ready }");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    now += 11_000;
+    await graphqlClient<{ ready: boolean }>("query CachedPage { ready }");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("never reuses a cached response after the signed-in account changes", async () => {
