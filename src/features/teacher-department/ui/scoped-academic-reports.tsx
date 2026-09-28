@@ -106,7 +106,8 @@ const departmentReports: typeof reports = [
   {
     id: "EXCEPTION_REGISTER",
     label: "Department Exception Register",
-    description: "Backend-validated academic issues that require HOD review or escalation.",
+    description:
+      "Unique attendance, marks, timetable, allocation and workload issues for HOD action.",
   },
   {
     id: "TEACHING_COVERAGE",
@@ -131,6 +132,18 @@ const classSection = (className: string, sectionName?: string) =>
 
 const percentage = (part: number, total: number) =>
   total ? `${Math.round((part * 1000) / total) / 10}%` : "Not available";
+
+const issueCategory = (code: string) => {
+  const normalized = code.toUpperCase();
+  if (normalized.includes("ATTENDANCE")) return "Attendance";
+  if (normalized.includes("MARK")) return "Marks";
+  if (normalized.includes("TIMETABLE")) return "Timetable";
+  if (normalized.includes("ALLOCAT") || normalized.includes("COVERAGE")) {
+    return "Subject allocation";
+  }
+  if (normalized.includes("WORKLOAD")) return "Faculty workload";
+  return titleCase(code);
+};
 
 function statusTone(status?: string): "success" | "warning" | "danger" | "neutral" {
   if (["Ready", "Published", "Submitted", "Complete", "Balanced"].includes(status ?? "")) {
@@ -164,98 +177,100 @@ export function ScopedAcademicReports({
     data.scope.campusName;
   const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
   const pendingMarks = data.completion.reduce((total, item) => total + item.marksPending, 0);
-  const operationalExceptionCount =
-    data.issues.length +
-    data.completion.filter((item) => item.attendanceStatus !== "SUBMITTED").length +
-    data.completion.filter((item) => item.marksPending > 0).length +
-    data.coverage.filter((item) => item.status !== "READY").length +
-    data.timetables.filter((item) => item.status !== "PUBLISHED" || item.conflictCount > 0).length +
-    data.faculty.filter((item) => item.scheduledPeriods !== item.requiredPeriods).length;
+  const exceptionRows = useMemo<ReportRow[]>(() => {
+    const backendIssues: ReportRow[] = data.issues.map((item, index) => ({
+      id: `${item.code}-${index}`,
+      category: issueCategory(item.code),
+      scope: item.scope,
+      severity: titleCase(item.severity),
+      status: item.severity === "ERROR" ? "Action required" : "Review",
+      action: item.action,
+      subject: item.title,
+    }));
+    const attendanceIssues: ReportRow[] = data.completion
+      .filter((item) => item.attendanceStatus !== "SUBMITTED")
+      .map((item) => ({
+        id: `attendance-${item.sectionId}`,
+        category: "Attendance",
+        scope: classSection(item.className, item.sectionName),
+        severity: "Warning",
+        status: "Action required",
+        action: "Follow up with assigned faculty",
+        subject: "Attendance has not been submitted for the operational date",
+      }));
+    const marksIssues: ReportRow[] = data.completion
+      .filter((item) => item.marksPending > 0)
+      .map((item) => ({
+        id: `marks-${item.sectionId}`,
+        category: "Marks",
+        scope: classSection(item.className, item.sectionName),
+        severity: "Warning",
+        status: "Action required",
+        action: `Review ${item.marksPending} pending marks registers`,
+        subject: "Marks submission is incomplete",
+      }));
+    const allocationIssues: ReportRow[] = data.coverage
+      .filter((item) => item.status !== "READY")
+      .map((item) => ({
+        id: `allocation-${item.subjectOfferingId}`,
+        category: "Subject allocation",
+        scope: `${classSection(item.className, item.sectionName)} · ${item.subjectName}`,
+        severity: item.status === "UNASSIGNED" ? "Error" : "Warning",
+        status: "Action required",
+        action: item.status === "UNASSIGNED" ? "Assign faculty" : "Complete scheduled periods",
+        subject:
+          item.status === "UNASSIGNED"
+            ? "Subject has no assigned faculty"
+            : "Required periods are incomplete",
+      }));
+    const timetableIssues: ReportRow[] = data.timetables
+      .filter((item) => item.status !== "PUBLISHED" || item.conflictCount > 0)
+      .map((item) => ({
+        id: `timetable-${item.sectionId}`,
+        category: "Timetable",
+        scope: classSection(item.className, item.sectionName),
+        severity: item.conflictCount > 0 ? "Error" : "Warning",
+        status: "Action required",
+        action: item.conflictCount > 0 ? "Resolve timetable conflicts" : "Publish timetable",
+        subject:
+          item.conflictCount > 0
+            ? `${item.conflictCount} timetable conflicts detected`
+            : "Timetable is not published",
+      }));
+    const workloadIssues: ReportRow[] = data.faculty
+      .filter((item) => item.scheduledPeriods !== item.requiredPeriods)
+      .map((item) => ({
+        id: `workload-${item.employeeId}`,
+        category: "Faculty workload",
+        scope: item.fullName,
+        severity: item.scheduledPeriods > item.requiredPeriods ? "Error" : "Warning",
+        status: "Action required",
+        action: "Review weekly teaching allocation",
+        subject:
+          item.scheduledPeriods > item.requiredPeriods
+            ? `${item.scheduledPeriods - item.requiredPeriods} periods over required load`
+            : `${item.requiredPeriods - item.scheduledPeriods} periods below required load`,
+      }));
+    const candidates = [
+      ...backendIssues,
+      ...attendanceIssues,
+      ...marksIssues,
+      ...allocationIssues,
+      ...timetableIssues,
+      ...workloadIssues,
+    ];
+    const unique = new Map<string, ReportRow>();
+    candidates.forEach((row) => {
+      const key = `${row.category}|${row.scope}`.toLowerCase();
+      const current = unique.get(key);
+      if (!current || row.severity === "Error") unique.set(key, row);
+    });
+    return [...unique.values()];
+  }, [data]);
+  const operationalExceptionCount = exceptionRows.length;
 
   const rows = useMemo<ReportRow[]>(() => {
-    if (reportType === "EXCEPTION_REGISTER") {
-      const backendIssues: ReportRow[] = data.issues.map((item, index) => ({
-        id: `${item.code}-${index}`,
-        category: titleCase(item.code),
-        scope: item.scope,
-        severity: titleCase(item.severity),
-        status: item.severity === "ERROR" ? "Action required" : "Review",
-        action: item.action,
-        subject: item.title,
-      }));
-      const attendanceIssues: ReportRow[] = data.completion
-        .filter((item) => item.attendanceStatus !== "SUBMITTED")
-        .map((item) => ({
-          id: `attendance-${item.sectionId}`,
-          category: "Attendance",
-          scope: classSection(item.className, item.sectionName),
-          severity: "Warning",
-          status: "Action required",
-          action: "Follow up with assigned faculty",
-          subject: "Attendance has not been submitted for the operational date",
-        }));
-      const marksIssues: ReportRow[] = data.completion
-        .filter((item) => item.marksPending > 0)
-        .map((item) => ({
-          id: `marks-${item.sectionId}`,
-          category: "Marks",
-          scope: classSection(item.className, item.sectionName),
-          severity: "Warning",
-          status: "Action required",
-          action: `Review ${item.marksPending} pending marks registers`,
-          subject: "Marks submission is incomplete",
-        }));
-      const allocationIssues: ReportRow[] = data.coverage
-        .filter((item) => item.status !== "READY")
-        .map((item) => ({
-          id: `allocation-${item.subjectOfferingId}`,
-          category: "Subject allocation",
-          scope: `${classSection(item.className, item.sectionName)} · ${item.subjectName}`,
-          severity: item.status === "UNASSIGNED" ? "Error" : "Warning",
-          status: "Action required",
-          action: item.status === "UNASSIGNED" ? "Assign faculty" : "Complete scheduled periods",
-          subject:
-            item.status === "UNASSIGNED"
-              ? "Subject has no assigned faculty"
-              : "Required periods are incomplete",
-        }));
-      const timetableIssues: ReportRow[] = data.timetables
-        .filter((item) => item.status !== "PUBLISHED" || item.conflictCount > 0)
-        .map((item) => ({
-          id: `timetable-${item.sectionId}`,
-          category: "Timetable",
-          scope: classSection(item.className, item.sectionName),
-          severity: item.conflictCount > 0 ? "Error" : "Warning",
-          status: "Action required",
-          action: item.conflictCount > 0 ? "Resolve timetable conflicts" : "Publish timetable",
-          subject:
-            item.conflictCount > 0
-              ? `${item.conflictCount} timetable conflicts detected`
-              : "Timetable is not published",
-        }));
-      const workloadIssues: ReportRow[] = data.faculty
-        .filter((item) => item.scheduledPeriods !== item.requiredPeriods)
-        .map((item) => ({
-          id: `workload-${item.employeeId}`,
-          category: "Faculty workload",
-          scope: item.fullName,
-          severity: item.scheduledPeriods > item.requiredPeriods ? "Error" : "Warning",
-          status: "Action required",
-          action: "Review weekly teaching allocation",
-          subject:
-            item.scheduledPeriods > item.requiredPeriods
-              ? `${item.scheduledPeriods - item.requiredPeriods} periods over required load`
-              : `${item.requiredPeriods - item.scheduledPeriods} periods below required load`,
-        }));
-      return [
-        ...backendIssues,
-        ...attendanceIssues,
-        ...marksIssues,
-        ...allocationIssues,
-        ...timetableIssues,
-        ...workloadIssues,
-      ];
-    }
+    if (reportType === "EXCEPTION_REGISTER") return exceptionRows;
     if (reportType === "TEACHING_COVERAGE") {
       return data.coverage.map((item) => {
         const deficit = Math.max(0, item.requiredPeriods - item.scheduledPeriods);
@@ -377,7 +392,7 @@ export function ScopedAcademicReports({
         action: attention ? "Review incomplete academic operations" : "No action",
       };
     });
-  }, [data, reportType]);
+  }, [data, exceptionRows, reportType]);
 
   const columns = useMemo<WorkspaceTableColumn<ReportRow>[]>(() => {
     const statusColumn: WorkspaceTableColumn<ReportRow> = {

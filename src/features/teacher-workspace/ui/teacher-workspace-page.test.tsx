@@ -1017,6 +1017,27 @@ describe("teacher workspace pages", () => {
         },
       ],
     };
+    const base = await getTeacherDepartmentWorkspace({ academicYearId: "year-1" });
+    vi.mocked(getTeacherDepartmentWorkspace).mockResolvedValueOnce({
+      ...base,
+      completion: [
+        {
+          ...base.completion[0]!,
+          attendanceStatus: "PENDING",
+          marksSubmitted: 0,
+          marksPending: 1,
+        },
+      ],
+      issues: [
+        {
+          code: "ATTENDANCE_PENDING",
+          severity: "WARNING",
+          title: "Attendance is pending",
+          scope: "Grade 8 · Section A",
+          action: "Ask the assigned teacher to submit attendance.",
+        },
+      ],
+    });
     renderPage("/teacher/department-reports", hodWorkspace);
 
     expect(
@@ -1033,6 +1054,7 @@ describe("teacher workspace pages", () => {
       screen.getByRole("option", { name: "Subject Allocation & Coverage" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Faculty Workload Report" })).toBeInTheDocument();
+    expect(await screen.findByText("2")).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "FACULTY_WORKLOAD" } });
     expect(
