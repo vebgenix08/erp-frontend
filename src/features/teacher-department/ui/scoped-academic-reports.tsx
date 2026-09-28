@@ -4,9 +4,11 @@ import {
   CalendarCheck,
   CalendarDays,
   ClipboardCheck,
+  FileWarning,
   Users,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { TeacherPageDefinition } from "../../teacher-workspace/model/teacher-workspace.types";
 import {
   WorkspaceDataTable,
@@ -23,7 +25,8 @@ type ScopedReportType =
   | "FACULTY_WORKLOAD"
   | "TIMETABLE_READINESS"
   | "DAILY_ATTENDANCE"
-  | "MARKS_COMPLETION";
+  | "MARKS_COMPLETION"
+  | "EXCEPTION_REGISTER";
 
 interface ReportRow {
   id: string;
@@ -50,6 +53,9 @@ interface ReportRow {
   workingDays?: number;
   status?: string;
   action?: string;
+  category?: string;
+  scope?: string;
+  severity?: string;
 }
 
 const reports: Array<{
@@ -91,6 +97,29 @@ const reports: Array<{
   },
 ];
 
+const departmentReports: typeof reports = [
+  {
+    id: "SECTION_READINESS",
+    label: "Department Readiness by Section",
+    description: "One operational view of attendance, marks, timetable and allocation by section.",
+  },
+  {
+    id: "EXCEPTION_REGISTER",
+    label: "Department Exception Register",
+    description: "Backend-validated academic issues that require HOD review or escalation.",
+  },
+  {
+    id: "TEACHING_COVERAGE",
+    label: "Subject Allocation & Coverage",
+    description: "Teacher allocation and scheduled-period completion for each subject offering.",
+  },
+  ...reports.filter((report) =>
+    ["FACULTY_WORKLOAD", "TIMETABLE_READINESS", "DAILY_ATTENDANCE", "MARKS_COMPLETION"].includes(
+      report.id,
+    ),
+  ),
+];
+
 const titleCase = (value: string) =>
   value
     .replaceAll("_", " ")
@@ -107,7 +136,8 @@ function statusTone(status?: string): "success" | "warning" | "danger" | "neutra
   if (["Ready", "Published", "Submitted", "Complete", "Balanced"].includes(status ?? "")) {
     return "success";
   }
-  if (["Unassigned", "Overload", "Conflict"].includes(status ?? "")) return "danger";
+  if (["Unassigned", "Overload", "Conflict", "Action required"].includes(status ?? ""))
+    return "danger";
   if (status) return "warning";
   return "neutral";
 }
@@ -119,15 +149,113 @@ export function ScopedAcademicReports({
   data: TeacherDepartmentWorkspace;
   page: TeacherPageDefinition;
 }) {
-  const [reportType, setReportType] = useState<ScopedReportType>("SECTION_READINESS");
-  const selectedReport = reports.find((report) => report.id === reportType)!;
+  const [searchParams] = useSearchParams();
+  const [reportType, setReportType] = useState<ScopedReportType>(() => {
+    const filter = searchParams.get("filter");
+    if (filter === "attendance-pending") return "DAILY_ATTENDANCE";
+    if (filter === "marks-pending") return "MARKS_COMPLETION";
+    return "SECTION_READINESS";
+  });
+  const availableReports = page.id === "dept_reports" ? departmentReports : reports;
+  const selectedReport =
+    availableReports.find((report) => report.id === reportType) ?? availableReports[0]!;
   const scopeLabel =
     [data.scope.programName, data.scope.campusName].filter(Boolean).join(" · ") ||
     data.scope.campusName;
   const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
   const pendingMarks = data.completion.reduce((total, item) => total + item.marksPending, 0);
+  const operationalExceptionCount =
+    data.issues.length +
+    data.completion.filter((item) => item.attendanceStatus !== "SUBMITTED").length +
+    data.completion.filter((item) => item.marksPending > 0).length +
+    data.coverage.filter((item) => item.status !== "READY").length +
+    data.timetables.filter((item) => item.status !== "PUBLISHED" || item.conflictCount > 0).length +
+    data.faculty.filter((item) => item.scheduledPeriods !== item.requiredPeriods).length;
 
   const rows = useMemo<ReportRow[]>(() => {
+    if (reportType === "EXCEPTION_REGISTER") {
+      const backendIssues: ReportRow[] = data.issues.map((item, index) => ({
+        id: `${item.code}-${index}`,
+        category: titleCase(item.code),
+        scope: item.scope,
+        severity: titleCase(item.severity),
+        status: item.severity === "ERROR" ? "Action required" : "Review",
+        action: item.action,
+        subject: item.title,
+      }));
+      const attendanceIssues: ReportRow[] = data.completion
+        .filter((item) => item.attendanceStatus !== "SUBMITTED")
+        .map((item) => ({
+          id: `attendance-${item.sectionId}`,
+          category: "Attendance",
+          scope: classSection(item.className, item.sectionName),
+          severity: "Warning",
+          status: "Action required",
+          action: "Follow up with assigned faculty",
+          subject: "Attendance has not been submitted for the operational date",
+        }));
+      const marksIssues: ReportRow[] = data.completion
+        .filter((item) => item.marksPending > 0)
+        .map((item) => ({
+          id: `marks-${item.sectionId}`,
+          category: "Marks",
+          scope: classSection(item.className, item.sectionName),
+          severity: "Warning",
+          status: "Action required",
+          action: `Review ${item.marksPending} pending marks registers`,
+          subject: "Marks submission is incomplete",
+        }));
+      const allocationIssues: ReportRow[] = data.coverage
+        .filter((item) => item.status !== "READY")
+        .map((item) => ({
+          id: `allocation-${item.subjectOfferingId}`,
+          category: "Subject allocation",
+          scope: `${classSection(item.className, item.sectionName)} · ${item.subjectName}`,
+          severity: item.status === "UNASSIGNED" ? "Error" : "Warning",
+          status: "Action required",
+          action: item.status === "UNASSIGNED" ? "Assign faculty" : "Complete scheduled periods",
+          subject:
+            item.status === "UNASSIGNED"
+              ? "Subject has no assigned faculty"
+              : "Required periods are incomplete",
+        }));
+      const timetableIssues: ReportRow[] = data.timetables
+        .filter((item) => item.status !== "PUBLISHED" || item.conflictCount > 0)
+        .map((item) => ({
+          id: `timetable-${item.sectionId}`,
+          category: "Timetable",
+          scope: classSection(item.className, item.sectionName),
+          severity: item.conflictCount > 0 ? "Error" : "Warning",
+          status: "Action required",
+          action: item.conflictCount > 0 ? "Resolve timetable conflicts" : "Publish timetable",
+          subject:
+            item.conflictCount > 0
+              ? `${item.conflictCount} timetable conflicts detected`
+              : "Timetable is not published",
+        }));
+      const workloadIssues: ReportRow[] = data.faculty
+        .filter((item) => item.scheduledPeriods !== item.requiredPeriods)
+        .map((item) => ({
+          id: `workload-${item.employeeId}`,
+          category: "Faculty workload",
+          scope: item.fullName,
+          severity: item.scheduledPeriods > item.requiredPeriods ? "Error" : "Warning",
+          status: "Action required",
+          action: "Review weekly teaching allocation",
+          subject:
+            item.scheduledPeriods > item.requiredPeriods
+              ? `${item.scheduledPeriods - item.requiredPeriods} periods over required load`
+              : `${item.requiredPeriods - item.scheduledPeriods} periods below required load`,
+        }));
+      return [
+        ...backendIssues,
+        ...attendanceIssues,
+        ...marksIssues,
+        ...allocationIssues,
+        ...timetableIssues,
+        ...workloadIssues,
+      ];
+    }
     if (reportType === "TEACHING_COVERAGE") {
       return data.coverage.map((item) => {
         const deficit = Math.max(0, item.requiredPeriods - item.scheduledPeriods);
@@ -259,6 +387,16 @@ export function ScopedAcademicReports({
         <WorkspaceStatus tone={statusTone(row.status)}>{row.status ?? "Unknown"}</WorkspaceStatus>
       ),
     };
+    if (reportType === "EXCEPTION_REGISTER") {
+      return [
+        { key: "subject", label: "Issue" },
+        { key: "category", label: "Category" },
+        { key: "scope", label: "Affected scope" },
+        { key: "severity", label: "Severity" },
+        statusColumn,
+        { key: "action", label: "Required action" },
+      ];
+    }
     if (reportType === "TEACHING_COVERAGE") {
       return [
         { key: "subject", label: "Subject" },
@@ -339,14 +477,14 @@ export function ScopedAcademicReports({
               onChange={(event) => setReportType(event.target.value as ScopedReportType)}
               className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
             >
-              {reports.map((report) => (
+              {availableReports.map((report) => (
                 <option key={report.id} value={report.id}>
                   {report.label}
                 </option>
               ))}
             </select>
           </label>
-          <dl className="grid gap-3 text-xs sm:grid-cols-3">
+          <dl className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <dt className="font-bold uppercase tracking-wide text-slate-400">Scope</dt>
               <dd className="mt-1 font-semibold text-slate-800">{scopeLabel}</dd>
@@ -358,6 +496,16 @@ export function ScopedAcademicReports({
             <div>
               <dt className="font-bold uppercase tracking-wide text-slate-400">Access</dt>
               <dd className="mt-1 font-semibold text-slate-800">{page.title}</dd>
+            </div>
+            <div>
+              <dt className="font-bold uppercase tracking-wide text-slate-400">As of</dt>
+              <dd className="mt-1 font-semibold text-slate-800">
+                {new Intl.DateTimeFormat("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                }).format(new Date(data.date))}
+              </dd>
             </div>
           </dl>
         </div>
@@ -371,7 +519,7 @@ export function ScopedAcademicReports({
           icon={Users}
         />
         <WorkspaceKpi
-          label="Class sections"
+          label={page.id === "dept_reports" ? "Sections" : "Class sections"}
           value={data.summary.sections}
           detail={`${data.summary.classes} classes or programs`}
           icon={CalendarDays}
@@ -385,11 +533,15 @@ export function ScopedAcademicReports({
           tone={data.summary.unassignedOfferings ? "amber" : "green"}
         />
         <WorkspaceKpi
-          label="Pending marks"
-          value={pendingMarks}
+          label={page.id === "dept_reports" ? "Open exceptions" : "Pending marks"}
+          value={page.id === "dept_reports" ? operationalExceptionCount : pendingMarks}
           detail={`${data.summary.pendingAttendanceSections} sections pending attendance`}
-          icon={ClipboardCheck}
-          tone={pendingMarks ? "rose" : "green"}
+          icon={page.id === "dept_reports" ? FileWarning : ClipboardCheck}
+          tone={
+            (page.id === "dept_reports" ? operationalExceptionCount : pendingMarks)
+              ? "rose"
+              : "green"
+          }
         />
       </div>
 
@@ -415,6 +567,23 @@ export function ScopedAcademicReports({
           filters={[
             ...(rows.some((row) => row.classSection)
               ? ([{ key: "classSection", label: "Class / section" }] as const)
+              : []),
+            ...(rows.some((row) => row.subject)
+              ? ([
+                  {
+                    key: "subject",
+                    label: reportType === "EXCEPTION_REGISTER" ? "Issue" : "Subject",
+                  },
+                ] as const)
+              : []),
+            ...(rows.some((row) => row.faculty)
+              ? ([{ key: "faculty", label: "Faculty" }] as const)
+              : []),
+            ...(rows.some((row) => row.category)
+              ? ([{ key: "category", label: "Category" }] as const)
+              : []),
+            ...(rows.some((row) => row.severity)
+              ? ([{ key: "severity", label: "Severity" }] as const)
               : []),
             ...(rows.some((row) => row.status)
               ? ([{ key: "status", label: "Status" }] as const)

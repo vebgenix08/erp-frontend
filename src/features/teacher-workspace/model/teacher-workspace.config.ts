@@ -391,9 +391,9 @@ const departmentNavigation: TeacherNavigationGroup[] = [
       ),
       page(
         "dept_reports",
-        "Reports",
-        "Department Reports",
-        "Academic coverage, attendance, assessment and workload reports.",
+        "Academic Reports",
+        "Department Academic Reports",
+        "Section readiness, attendance, assessment, timetable and workload reports.",
         FileChartColumn,
         "reports",
         "department",

@@ -1019,12 +1019,19 @@ describe("teacher workspace pages", () => {
     };
     renderPage("/teacher/department-reports", hodWorkspace);
 
-    expect(await screen.findByRole("heading", { name: "Department Reports" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Department Academic Reports" }),
+    ).toBeInTheDocument();
     const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
     expect(
-      screen.getByRole("option", { name: "Academic Readiness by Section" }),
+      screen.getByRole("option", { name: "Department Readiness by Section" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Teaching Coverage Report" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Department Exception Register" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Subject Allocation & Coverage" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Faculty Workload Report" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "FACULTY_WORKLOAD" } });
@@ -1033,6 +1040,13 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Required periods" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scheduled periods" })).toBeInTheDocument();
+
+    fireEvent.change(reportFormat, { target: { value: "EXCEPTION_REGISTER" } });
+    expect(
+      await screen.findByRole("heading", { name: "Department Exception Register" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Issue" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Severity" })).toBeInTheDocument();
   });
 
   it("renders campus-wide report formats for principals", async () => {
@@ -1078,18 +1092,17 @@ describe("teacher workspace pages", () => {
     });
     renderPage("/teacher/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
     expect(
-      await screen.findByRole("heading", { name: "Sections requiring attention" }),
+      await screen.findByRole("heading", { name: "Sections needing intervention" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("5 weekly periods short")).toBeInTheDocument();
+    expect(await screen.findByText("Unassigned or under-scheduled offerings")).toBeInTheDocument();
     expect(screen.queryByText("anitha.rao@vebgenix.com")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Teaching coverage/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Complete subject allocation/ })).toHaveAttribute(
       "href",
       "/teacher/academic-overview?filter=attention&scope=hod-1",
     );
-    expect(screen.getByRole("link", { name: /Coverage gaps/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grade 8 · Section A" })).toHaveAttribute(
       "href",
-      "/teacher/institution-reports?filter=pending&scope=hod-1&section=section-1",
+      "/teacher/institution-reports?filter=attention&scope=hod-1&section=section-1",
     );
   });
 

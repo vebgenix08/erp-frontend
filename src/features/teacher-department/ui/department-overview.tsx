@@ -2,18 +2,9 @@ import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { TeacherDepartmentWorkspace } from "../model/teacher-department.types";
 import {
-  WorkspaceSurface,
   WorkspaceStatus,
+  WorkspaceSurface,
 } from "../../teacher-workspace/ui/teacher-workspace-primitives";
-
-interface ReadinessMetric {
-  label: string;
-  complete: number;
-  total: number;
-  detail: string;
-  path: string;
-  filter: string;
-}
 
 const percent = (complete: number, total: number) =>
   total > 0 ? Math.round((complete / total) * 100) : 0;
@@ -47,6 +38,16 @@ export function DepartmentOverview({
     : coordination
       ? "teaching-allocation"
       : "department-workload";
+  const scopeName = leadership
+    ? "Institution"
+    : coordination
+      ? "Academic operations"
+      : "Department";
+  const reportsLabel = leadership
+    ? "Open institution reports"
+    : coordination
+      ? "Open academic reports"
+      : "Open department reports";
   const target = (path: string, filter: string, sectionId?: string) => {
     const query = new URLSearchParams({ filter });
     if (data.scope.responsibilityId) query.set("scope", data.scope.responsibilityId);
@@ -56,10 +57,6 @@ export function DepartmentOverview({
 
   const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
   const coverageGaps = data.coverage.filter((item) => item.status !== "READY");
-  const missingPeriods = data.coverage.reduce(
-    (sum, item) => sum + Math.max(0, item.requiredPeriods - item.scheduledPeriods),
-    0,
-  );
   const attendanceSubmitted = data.completion.filter(
     (item) => item.attendanceStatus === "SUBMITTED",
   ).length;
@@ -74,62 +71,46 @@ export function DepartmentOverview({
   );
   const totalRequiredPeriods = data.faculty.reduce((sum, item) => sum + item.requiredPeriods, 0);
   const totalScheduledPeriods = data.faculty.reduce((sum, item) => sum + item.scheduledPeriods, 0);
-  const overloadedFaculty = data.faculty.filter(
-    (item) => item.scheduledPeriods > item.requiredPeriods,
-  ).length;
-  const availableFaculty = data.faculty.filter(
-    (item) => item.scheduledPeriods < item.requiredPeriods,
-  ).length;
-
-  const metrics: ReadinessMetric[] = [
-    {
-      label: "Attendance today",
-      complete: attendanceSubmitted,
-      total: data.completion.length,
-      detail: `${data.summary.pendingAttendanceSections} sections pending`,
-      path: completionPath,
-      filter: "pending",
-    },
-    {
-      label: "Marks completion",
-      complete: marksSubmitted,
-      total: marksTotal,
-      detail: `${marksPending} mark sheets pending`,
-      path: completionPath,
-      filter: "pending",
-    },
-    {
-      label: "Timetable readiness",
-      complete: publishedTimetables,
-      total: data.timetables.length,
-      detail: `${timetableExceptions.length} sections need review`,
-      path: timetablePath,
-      filter: "unpublished",
-    },
-    {
-      label: "Teaching coverage",
-      complete: readyCoverage,
-      total: data.coverage.length,
-      detail: `${coverageGaps.length} offerings need attention`,
-      path: coveragePath,
-      filter: "attention",
-    },
+  const workloadExceptions = data.faculty.filter(
+    (item) => item.scheduledPeriods !== item.requiredPeriods,
+  );
+  const readinessCandidates: Array<[number, number]> = [
+    [attendanceSubmitted, data.completion.length],
+    [marksSubmitted, marksTotal],
+    [publishedTimetables, data.timetables.length],
+    [readyCoverage, data.coverage.length],
   ];
+  const readinessInputs = readinessCandidates.filter(([, total]) => total > 0);
+  const readinessScore = readinessInputs.length
+    ? Math.round(
+        readinessInputs.reduce((sum, [complete, total]) => sum + percent(complete, total), 0) /
+          readinessInputs.length,
+      )
+    : null;
 
   const sectionRisks = data.completion
     .map((section) => {
       const timetable = data.timetables.find((item) => item.sectionId === section.sectionId);
-      const coverage = data.coverage.filter(
-        (item) => item.className === section.className && item.sectionName === section.sectionName,
-      );
-      const gaps = coverage.filter((item) => item.status !== "READY").length;
+      const gaps = data.coverage.filter(
+        (item) =>
+          item.className === section.className &&
+          item.sectionName === section.sectionName &&
+          item.status !== "READY",
+      ).length;
+      const blockers = [
+        section.attendanceStatus !== "SUBMITTED" ? "Attendance" : null,
+        section.marksPending > 0 ? `${section.marksPending} marks` : null,
+        !timetable || timetable.status !== "PUBLISHED" ? "Timetable" : null,
+        (timetable?.conflictCount ?? 0) > 0 ? `${timetable?.conflictCount} conflicts` : null,
+        gaps > 0 ? `${gaps} allocation gaps` : null,
+      ].filter(Boolean) as string[];
       const score =
         Number(section.attendanceStatus !== "SUBMITTED") * 4 +
         Number(section.marksPending > 0) * 3 +
         Number(!timetable || timetable.status !== "PUBLISHED") * 2 +
         Number((timetable?.conflictCount ?? 0) > 0) * 2 +
         Number(gaps > 0);
-      return { section, timetable, gaps, score };
+      return { section, blockers, score };
     })
     .filter((item) => item.score > 0)
     .sort(
@@ -137,51 +118,39 @@ export function DepartmentOverview({
         right.score - left.score ||
         left.section.className.localeCompare(right.section.className, undefined, { numeric: true }),
     );
-  const sectionExceptions = sectionRisks.slice(0, 8);
 
-  const totalActions =
-    data.summary.pendingAttendanceSections +
-    marksPending +
-    timetableExceptions.length +
-    coverageGaps.length;
-  const measurableMetrics = metrics.filter((metric) => metric.total > 0);
-  const readinessScore = measurableMetrics.length
-    ? Math.round(
-        measurableMetrics.reduce((sum, metric) => sum + percent(metric.complete, metric.total), 0) /
-          measurableMetrics.length,
-      )
-    : null;
-  const workloadPercent = Math.min(percent(totalScheduledPeriods, totalRequiredPeriods), 100);
   const actions = [
     {
-      label: "Attendance not submitted",
+      label: "Submit today's attendance",
+      detail: `${data.summary.pendingAttendanceSections} sections pending`,
       value: data.summary.pendingAttendanceSections,
-      detail: `for ${data.date}`,
       path: completionPath,
-      filter: "pending",
+      filter: "attendance-pending",
     },
     {
-      label: "Marks awaiting submission",
+      label: "Complete marks registers",
+      detail: `${marksPending} registers pending`,
       value: marksPending,
-      detail: `in ${data.academicYear.name}`,
       path: completionPath,
-      filter: "pending",
+      filter: "marks-pending",
     },
     {
-      label: "Timetable exceptions",
+      label: "Resolve timetable exceptions",
+      detail: "Draft, missing, or conflicting timetables",
       value: timetableExceptions.length,
-      detail: "draft, missing or conflicting",
       path: timetablePath,
       filter: "unpublished",
     },
     {
-      label: "Coverage gaps",
+      label: "Complete subject allocation",
+      detail: "Unassigned or under-scheduled offerings",
       value: coverageGaps.length,
-      detail: `${missingPeriods} weekly periods short`,
       path: coveragePath,
       filter: "attention",
     },
-  ];
+  ]
+    .filter((action) => action.value > 0)
+    .sort((left, right) => right.value - left.value);
 
   return (
     <div className="space-y-5" data-testid="department-operational-overview">
@@ -189,21 +158,17 @@ export function DepartmentOverview({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-              {totalActions ? (
+              {sectionRisks.length ? (
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
               ) : (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               )}
-              Academic control · {data.date}
+              {scopeName} status · {data.date}
             </div>
             <h2 id="academic-control-title" className="text-2xl font-semibold text-slate-950">
-              {readinessScore === null
-                ? "Academic setup is incomplete"
-                : sectionRisks.length
-                  ? `${sectionRisks.length} ${sectionRisks.length === 1 ? "section requires" : "sections require"} follow-up`
-                  : totalActions
-                    ? "Academic records require follow-up"
-                    : "Academic operations are on track"}
+              {sectionRisks.length
+                ? `${sectionRisks.length} ${sectionRisks.length === 1 ? "section needs" : "sections need"} action`
+                : "Department operations are on track"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
               {[data.scope.programName, data.scope.campusName, data.academicYear.name]
@@ -215,104 +180,108 @@ export function DepartmentOverview({
             <strong className="text-4xl font-semibold tabular-nums text-slate-950">
               {readinessScore === null ? "—" : `${readinessScore}%`}
             </strong>
-            <span className="text-sm text-slate-500">overall readiness</span>
+            <span className="text-sm text-slate-500">ready</span>
           </div>
         </div>
       </section>
 
-      <section className="grid border-y border-slate-200 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric, index) => {
-          const value = percent(metric.complete, metric.total);
-          return (
-            <Link
-              key={metric.label}
-              to={target(metric.path, metric.filter)}
-              className={`group px-4 py-5 transition-colors hover:bg-slate-50 ${index ? "border-t border-slate-200 sm:border-l sm:border-t-0" : ""} ${index === 2 ? "sm:border-l-0 xl:border-l" : ""}`}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-medium text-slate-700">{metric.label}</span>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5" />
-              </div>
-              <div className="mt-3 flex items-end justify-between gap-3">
-                <strong className="text-2xl font-semibold tabular-nums text-slate-950">
-                  {metric.total ? `${metric.complete}/${metric.total}` : "Not configured"}
-                </strong>
-                <span className="text-sm font-semibold tabular-nums text-slate-600">
-                  {metric.total ? `${value}%` : "—"}
-                </span>
-              </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className={`h-full rounded-full ${value === 100 ? "bg-emerald-500" : "bg-amber-500"}`}
-                  style={{ width: `${value}%` }}
-                />
-              </div>
-              <p className="mt-2 text-xs text-slate-500">{metric.detail}</p>
-            </Link>
-          );
-        })}
-      </section>
+      <dl className="grid border-y border-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          ["Faculty", data.summary.faculty, "active in this scope"],
+          ["Class sections", data.summary.sections, `${data.summary.classes} classes`],
+          ["Subject offerings", data.summary.subjectOfferings, `${readyCoverage} fully allocated`],
+          ["Weekly periods", totalScheduledPeriods, `${totalRequiredPeriods} required`],
+        ].map(([label, value, detail], index) => (
+          <div
+            key={label}
+            className={`px-4 py-4 ${index ? "border-t border-slate-200 sm:border-l sm:border-t-0" : ""} ${index === 2 ? "sm:border-l-0 xl:border-l" : ""}`}
+          >
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              {label}
+            </dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">{value}</dd>
+            <p className="mt-1 text-xs text-slate-500">{detail}</p>
+          </div>
+        ))}
+      </dl>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,0.75fr)]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)]">
+        <WorkspaceSurface>
+          <div className="border-b border-slate-200 p-4">
+            <h2 className="font-semibold text-slate-950">Priority actions</h2>
+            <p className="mt-1 text-sm text-slate-500">Highest-volume work appears first.</p>
+          </div>
+          {actions.length ? (
+            <div className="divide-y divide-slate-100">
+              {actions.map((action) => (
+                <Link
+                  key={action.label}
+                  to={target(action.path, action.filter)}
+                  className="group flex min-h-20 items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{action.label}</p>
+                    <p className="mt-1 text-xs text-slate-500">{action.detail}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <strong className="text-xl tabular-nums text-amber-700">{action.value}</strong>
+                    <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 p-5 text-sm text-slate-600">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <p>No unresolved attendance, marks, timetable, or allocation actions.</p>
+            </div>
+          )}
+        </WorkspaceSurface>
+
         <WorkspaceSurface>
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 p-4">
             <div>
-              <h2 className="font-semibold text-slate-950">Sections requiring attention</h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Ranked by attendance, marks, timetable and teaching coverage risk.
-              </p>
+              <h2 className="font-semibold text-slate-950">Sections needing intervention</h2>
+              <p className="mt-1 text-sm text-slate-500">Top sections ranked by unresolved work.</p>
             </div>
             <Link
-              to={target(completionPath, "pending")}
+              to={target(completionPath, "attention")}
               className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700"
             >
-              View all sections <ArrowRight className="h-4 w-4" />
+              {reportsLabel} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          {sectionExceptions.length ? (
+          {sectionRisks.length ? (
             <div
               className="overflow-x-auto"
               role="region"
               aria-label="Section exceptions"
               tabIndex={0}
             >
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[620px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Class / section</th>
-                    <th className="px-4 py-3">Attendance</th>
-                    <th className="px-4 py-3">Marks</th>
-                    <th className="px-4 py-3">Timetable</th>
-                    <th className="px-4 py-3">Coverage</th>
+                    <th className="px-4 py-3">Unresolved work</th>
+                    <th className="px-4 py-3">Priority</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {sectionExceptions.map(({ section, timetable, gaps }) => (
+                  {sectionRisks.slice(0, 6).map(({ section, blockers, score }) => (
                     <tr key={section.sectionId} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <Link
-                          to={target(completionPath, "pending", section.sectionId)}
+                          to={target(completionPath, "attention", section.sectionId)}
                           className="font-semibold text-blue-800 hover:underline"
                         >
                           {section.className} · {section.sectionName}
                         </Link>
                       </td>
+                      <td className="px-4 py-3 text-slate-700">{blockers.join(" · ")}</td>
                       <td className="px-4 py-3">
-                        <WorkspaceStatus
-                          tone={section.attendanceStatus === "SUBMITTED" ? "success" : "warning"}
-                        >
-                          {section.attendanceStatus}
+                        <WorkspaceStatus tone={score >= 7 ? "danger" : "warning"}>
+                          {score >= 7 ? "High" : "Review"}
                         </WorkspaceStatus>
-                      </td>
-                      <td className="px-4 py-3 tabular-nums text-slate-700">
-                        {section.marksPending ? `${section.marksPending} pending` : "Complete"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {timetable ? timetable.status.replaceAll("_", " ") : "Not created"}
-                        {timetable?.conflictCount ? ` · ${timetable.conflictCount} conflicts` : ""}
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">
-                        {gaps ? `${gaps} gaps` : "Ready"}
                       </td>
                     </tr>
                   ))}
@@ -322,91 +291,25 @@ export function DepartmentOverview({
           ) : (
             <div className="flex items-start gap-3 p-5 text-sm text-slate-600">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <div>
-                <p className="font-semibold text-slate-900">No section exceptions</p>
-                <p className="mt-1">Attendance, marks, timetables and coverage are complete.</p>
-              </div>
+              <p>Every section is complete for attendance, marks, timetable, and allocation.</p>
             </div>
           )}
-        </WorkspaceSurface>
-
-        <WorkspaceSurface>
-          <div className="border-b border-slate-200 p-4">
-            <h2 className="font-semibold text-slate-950">Action queue</h2>
-            <p className="mt-1 text-sm text-slate-500">Open the records that need intervention.</p>
-          </div>
-          <div className="divide-y divide-slate-100">
-            {actions.map((action) => (
-              <Link
-                key={action.label}
-                to={target(action.path, action.filter)}
-                className="group flex min-h-20 items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">{action.label}</p>
-                  <p className="mt-1 text-xs text-slate-500">{action.detail}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <strong
-                    className={`text-xl tabular-nums ${action.value ? "text-amber-700" : "text-emerald-700"}`}
-                  >
-                    {action.value}
-                  </strong>
-                  <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </Link>
-            ))}
-          </div>
         </WorkspaceSurface>
       </div>
 
       <WorkspaceSurface>
-        <div className="grid gap-5 p-5 lg:grid-cols-[minmax(0,1fr)_repeat(3,minmax(120px,0.35fr))] lg:items-center">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold text-slate-950">Capacity and allocation</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  Scheduled teaching periods against required department capacity.
-                </p>
-              </div>
-              <Link
-                to={target(allocationPath, "workload")}
-                className="hidden min-h-10 items-center gap-1 text-sm font-semibold text-blue-700 sm:inline-flex"
-              >
-                Review workload <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div
-                className="h-full rounded-full bg-blue-600"
-                style={{ width: `${workloadPercent}%` }}
-              />
-            </div>
-          </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Periods</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">
-              {totalScheduledPeriods} / {totalRequiredPeriods}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Overloaded</p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">
-              {overloadedFaculty}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Capacity available
-            </p>
-            <p className="mt-1 text-xl font-semibold tabular-nums text-slate-950">
-              {availableFaculty}
+            <h2 className="font-semibold text-slate-950">Faculty workload exceptions</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {workloadExceptions.length
+                ? `${workloadExceptions.length} faculty records differ from their required weekly periods.`
+                : "All faculty workloads match their required weekly periods."}
             </p>
           </div>
           <Link
-            to={target(allocationPath, "workload")}
-            className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700 sm:hidden"
+            to={target(allocationPath, "workload-exceptions")}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold text-blue-700"
           >
             Review workload <ArrowRight className="h-4 w-4" />
           </Link>
