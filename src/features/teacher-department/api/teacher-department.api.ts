@@ -6,6 +6,8 @@ type WorkspaceInput = {
   responsibilityId?: string;
   campusId?: string;
   date?: string;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 const fields = `
@@ -18,6 +20,8 @@ const fields = `
   timetables{sectionId className sectionName versionId versionName status entryCount conflictCount workingDays slots{id sequence label startTime endTime slotType applicableDays} entries{id dayOfWeek periodSlotIds subjectName teacherNames teacherEmployeeIds}}
   completion{sectionId className sectionName attendanceStatus submittedAttendanceSessions marksSubmitted marksPending}
   issues{code severity title scope action}
+  attendanceHistory{date submittedSections submittedSessions presentStudents absentStudents}
+  assessments{id assessmentId assessmentName assessmentDate maximumMarks subjectOfferingId subjectName className sectionName facultyNames status studentCount recorded absent pending passed failed averagePercentage}
 `;
 
 async function getWorkspace(

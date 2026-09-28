@@ -122,4 +122,31 @@ export interface TeacherDepartmentWorkspace {
     scope: string;
     action: string;
   }>;
+  attendanceHistory: Array<{
+    date: string;
+    submittedSections: number;
+    submittedSessions: number;
+    presentStudents: number;
+    absentStudents: number;
+  }>;
+  assessments: Array<{
+    id: string;
+    assessmentId: string;
+    assessmentName: string;
+    assessmentDate: string;
+    maximumMarks: number;
+    subjectOfferingId: string;
+    subjectName: string;
+    className: string;
+    sectionName?: string;
+    facultyNames: string[];
+    status: string;
+    studentCount: number;
+    recorded: number;
+    absent: number;
+    pending: number;
+    passed: number;
+    failed: number;
+    averagePercentage?: number;
+  }>;
 }

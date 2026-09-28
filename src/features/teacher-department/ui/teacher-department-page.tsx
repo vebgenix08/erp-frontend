@@ -85,6 +85,9 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   const [data, setData] = useState<TeacherDepartmentWorkspace | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const responsibilityId = searchParams.get("scope") ?? "";
+  const reportDate = searchParams.get("date") ?? today();
+  const dateFrom = searchParams.get("from") ?? "";
+  const dateTo = searchParams.get("to") ?? "";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -162,7 +165,9 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
             ? { campusId: responsibilityId.replace(/^leadership:/, "") }
             : { responsibilityId }
           : {}),
-        date: today(),
+        date: reportDate,
+        ...(isReportPage && dateFrom ? { dateFrom } : {}),
+        ...(isReportPage && dateTo ? { dateTo } : {}),
       });
       setData(result);
       setSelectedSectionId((current) =>
@@ -175,7 +180,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
     } finally {
       setLoading(false);
     }
-  }, [academicYearId, page.id, responsibilityId]);
+  }, [academicYearId, dateFrom, dateTo, isReportPage, page.id, reportDate, responsibilityId]);
 
   useEffect(() => {
     void load();

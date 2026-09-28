@@ -3,11 +3,13 @@ import {
   BookOpenCheck,
   CalendarCheck,
   CalendarDays,
+  CalendarRange,
   ClipboardCheck,
   FileWarning,
+  TrendingUp,
   Users,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { TeacherPageDefinition } from "../../teacher-workspace/model/teacher-workspace.types";
 import {
@@ -18,6 +20,11 @@ import {
   type WorkspaceTableColumn,
 } from "../../teacher-workspace/ui/teacher-workspace-primitives";
 import type { TeacherDepartmentWorkspace } from "../model/teacher-department.types";
+import {
+  getTeacherCoordinationWorkspace,
+  getTeacherDepartmentWorkspace,
+  getTeacherLeadershipWorkspace,
+} from "../api/teacher-department.api";
 
 type ScopedReportType =
   | "SECTION_READINESS"
@@ -26,7 +33,10 @@ type ScopedReportType =
   | "TIMETABLE_READINESS"
   | "DAILY_ATTENDANCE"
   | "MARKS_COMPLETION"
-  | "EXCEPTION_REGISTER";
+  | "EXCEPTION_REGISTER"
+  | "ATTENDANCE_HISTORY"
+  | "ASSESSMENT_RESULTS"
+  | "PERIOD_COMPARISON";
 
 interface ReportRow {
   id: string;
@@ -56,6 +66,17 @@ interface ReportRow {
   category?: string;
   scope?: string;
   severity?: string;
+  assessment?: string;
+  assessmentDate?: string;
+  maximumMarks?: number;
+  recorded?: number;
+  absent?: number;
+  present?: number;
+  passed?: number;
+  failed?: number;
+  average?: string;
+  submittedSections?: number;
+  period?: string;
 }
 
 const reports: Array<{
@@ -95,6 +116,21 @@ const reports: Array<{
     label: "Marks Submission Completion",
     description: "Submitted and pending marks registers for each class section.",
   },
+  {
+    id: "ATTENDANCE_HISTORY",
+    label: "Attendance History by Date",
+    description: "Submitted sessions and student attendance totals across the selected period.",
+  },
+  {
+    id: "ASSESSMENT_RESULTS",
+    label: "Assessment Results by Test",
+    description: "Test-wise submission, recording, pass/fail and average results by subject.",
+  },
+  {
+    id: "PERIOD_COMPARISON",
+    label: "Attendance Period Comparison",
+    description: "Compare the selected attendance period with the immediately preceding period.",
+  },
 ];
 
 const departmentReports: typeof reports = [
@@ -108,6 +144,21 @@ const departmentReports: typeof reports = [
     label: "Department Exception Register",
     description:
       "Unique attendance, marks, timetable, allocation and workload issues for HOD action.",
+  },
+  {
+    id: "ATTENDANCE_HISTORY",
+    label: "Attendance History by Date",
+    description: "Submitted sessions and student attendance totals across the selected period.",
+  },
+  {
+    id: "ASSESSMENT_RESULTS",
+    label: "Assessment Results by Test",
+    description: "Test-wise submission, recording, pass/fail and average results by subject.",
+  },
+  {
+    id: "PERIOD_COMPARISON",
+    label: "Attendance Period Comparison",
+    description: "Compare the selected attendance period with the immediately preceding period.",
   },
   {
     id: "TEACHING_COVERAGE",
@@ -145,6 +196,33 @@ const issueCategory = (code: string) => {
   return titleCase(code);
 };
 
+const isoDate = (value: Date) => value.toISOString().slice(0, 10);
+const shiftDate = (value: string, days: number) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return isoDate(date);
+};
+const daysBetween = (from: string, to: string) =>
+  Math.max(
+    1,
+    Math.round(
+      (new Date(`${to}T00:00:00.000Z`).getTime() - new Date(`${from}T00:00:00.000Z`).getTime()) /
+        86_400_000,
+    ) + 1,
+  );
+
+const historyTotals = (items: TeacherDepartmentWorkspace["attendanceHistory"]) => {
+  const present = items.reduce((sum, item) => sum + item.presentStudents, 0);
+  const absent = items.reduce((sum, item) => sum + item.absentStudents, 0);
+  return {
+    sessions: items.reduce((sum, item) => sum + item.submittedSessions, 0),
+    sections: items.reduce((sum, item) => sum + item.submittedSections, 0),
+    present,
+    absent,
+    rate: percentage(present, present + absent),
+  };
+};
+
 function statusTone(status?: string): "success" | "warning" | "danger" | "neutral" {
   if (["Ready", "Published", "Submitted", "Complete", "Balanced"].includes(status ?? "")) {
     return "success";
@@ -162,8 +240,10 @@ export function ScopedAcademicReports({
   data: TeacherDepartmentWorkspace;
   page: TeacherPageDefinition;
 }) {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [reportType, setReportType] = useState<ScopedReportType>(() => {
+    const requested = searchParams.get("report") as ScopedReportType | null;
+    if (requested) return requested;
     const filter = searchParams.get("filter");
     if (filter === "attendance-pending") return "DAILY_ATTENDANCE";
     if (filter === "marks-pending") return "MARKS_COMPLETION";
@@ -177,6 +257,63 @@ export function ScopedAcademicReports({
     data.scope.campusName;
   const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
   const pendingMarks = data.completion.reduce((total, item) => total + item.marksPending, 0);
+  const periodFrom = searchParams.get("from") ?? data.date;
+  const periodTo = searchParams.get("to") ?? data.date;
+  const [comparisonData, setComparisonData] = useState<TeacherDepartmentWorkspace | null>(null);
+
+  useEffect(() => {
+    const requested = searchParams.get("report") as ScopedReportType | null;
+    if (requested && availableReports.some((report) => report.id === requested)) {
+      setReportType(requested);
+      return;
+    }
+    const filter = searchParams.get("filter");
+    if (filter === "attendance-pending") setReportType("DAILY_ATTENDANCE");
+    else if (filter === "marks-pending") setReportType("MARKS_COMPLETION");
+  }, [availableReports, searchParams]);
+
+  useEffect(() => {
+    if (reportType !== "PERIOD_COMPARISON") {
+      setComparisonData(null);
+      return;
+    }
+    let active = true;
+    const span = daysBetween(periodFrom, periodTo);
+    const previousTo = shiftDate(periodFrom, -1);
+    const previousFrom = shiftDate(previousTo, -(span - 1));
+    const loader =
+      page.id === "dept_reports"
+        ? getTeacherDepartmentWorkspace
+        : page.id === "coord_reports"
+          ? getTeacherCoordinationWorkspace
+          : getTeacherLeadershipWorkspace;
+    void loader({
+      academicYearId: data.academicYear.id,
+      ...(page.id === "leadership_reports"
+        ? { campusId: data.scope.campusId }
+        : { responsibilityId: data.scope.responsibilityId }),
+      date: previousTo,
+      dateFrom: previousFrom,
+      dateTo: previousTo,
+    })
+      .then((result) => {
+        if (active) setComparisonData(result);
+      })
+      .catch(() => {
+        if (active) setComparisonData(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    data.academicYear.id,
+    data.scope.campusId,
+    data.scope.responsibilityId,
+    page.id,
+    periodFrom,
+    periodTo,
+    reportType,
+  ]);
   const exceptionRows = useMemo<ReportRow[]>(() => {
     const backendIssues: ReportRow[] = data.issues.map((item, index) => ({
       id: `${item.code}-${index}`,
@@ -270,6 +407,83 @@ export function ScopedAcademicReports({
   const operationalExceptionCount = exceptionRows.length;
 
   const rows = useMemo<ReportRow[]>(() => {
+    if (reportType === "ATTENDANCE_HISTORY") {
+      return data.attendanceHistory.map((item) => {
+        const total = item.presentStudents + item.absentStudents;
+        return {
+          id: item.date,
+          reportDate: new Intl.DateTimeFormat("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          }).format(new Date(item.date)),
+          submittedSections: item.submittedSections,
+          submittedSessions: item.submittedSessions,
+          present: item.presentStudents,
+          absent: item.absentStudents,
+          completionRate: percentage(item.presentStudents, total),
+          status: item.submittedSessions > 0 ? "Submitted" : "No submissions",
+        };
+      });
+    }
+    if (reportType === "ASSESSMENT_RESULTS") {
+      return data.assessments.map((item) => ({
+        id: item.id,
+        assessment: item.assessmentName,
+        assessmentDate: new Intl.DateTimeFormat("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }).format(new Date(item.assessmentDate)),
+        classSection: classSection(item.className, item.sectionName),
+        subject: item.subjectName,
+        faculty: item.facultyNames.join(", ") || "Unassigned",
+        maximumMarks: item.maximumMarks,
+        recorded: item.recorded,
+        absent: item.absent,
+        marksPending: item.pending,
+        passed: item.passed,
+        failed: item.failed,
+        average:
+          item.averagePercentage === undefined ? "Not available" : `${item.averagePercentage}%`,
+        status: titleCase(item.status),
+        action:
+          item.status === "LOCKED" || item.status === "APPROVED"
+            ? "No action"
+            : item.status === "NOT_STARTED"
+              ? "Start marks entry"
+              : "Complete assessment workflow",
+      }));
+    }
+    if (reportType === "PERIOD_COMPARISON") {
+      const current = historyTotals(data.attendanceHistory);
+      const previous = historyTotals(comparisonData?.attendanceHistory ?? []);
+      const span = daysBetween(periodFrom, periodTo);
+      const previousTo = shiftDate(periodFrom, -1);
+      const previousFrom = shiftDate(previousTo, -(span - 1));
+      return [
+        {
+          id: "current-period",
+          period: `${periodFrom} to ${periodTo}`,
+          submittedSessions: current.sessions,
+          submittedSections: current.sections,
+          present: current.present,
+          absent: current.absent,
+          completionRate: current.rate,
+          status: "Current period",
+        },
+        {
+          id: "previous-period",
+          period: `${previousFrom} to ${previousTo}`,
+          submittedSessions: previous.sessions,
+          submittedSections: previous.sections,
+          present: previous.present,
+          absent: previous.absent,
+          completionRate: previous.rate,
+          status: comparisonData ? "Previous period" : "Loading comparison",
+        },
+      ];
+    }
     if (reportType === "EXCEPTION_REGISTER") return exceptionRows;
     if (reportType === "TEACHING_COVERAGE") {
       return data.coverage.map((item) => {
@@ -392,7 +606,7 @@ export function ScopedAcademicReports({
         action: attention ? "Review incomplete academic operations" : "No action",
       };
     });
-  }, [data, exceptionRows, reportType]);
+  }, [comparisonData, data, exceptionRows, periodFrom, periodTo, reportType]);
 
   const columns = useMemo<WorkspaceTableColumn<ReportRow>[]>(() => {
     const statusColumn: WorkspaceTableColumn<ReportRow> = {
@@ -402,6 +616,46 @@ export function ScopedAcademicReports({
         <WorkspaceStatus tone={statusTone(row.status)}>{row.status ?? "Unknown"}</WorkspaceStatus>
       ),
     };
+    if (reportType === "ATTENDANCE_HISTORY") {
+      return [
+        { key: "reportDate", label: "Date" },
+        { key: "submittedSections", label: "Sections submitted" },
+        { key: "submittedSessions", label: "Sessions submitted" },
+        { key: "present", label: "Present" },
+        { key: "absent", label: "Absent" },
+        { key: "completionRate", label: "Attendance rate" },
+        statusColumn,
+      ];
+    }
+    if (reportType === "ASSESSMENT_RESULTS") {
+      return [
+        { key: "assessment", label: "Assessment / test" },
+        { key: "assessmentDate", label: "Test date" },
+        { key: "classSection", label: "Class / section" },
+        { key: "subject", label: "Subject" },
+        { key: "faculty", label: "Faculty" },
+        { key: "maximumMarks", label: "Maximum marks" },
+        { key: "recorded", label: "Recorded" },
+        { key: "absent", label: "Absent" },
+        { key: "marksPending", label: "Pending" },
+        { key: "passed", label: "Passed" },
+        { key: "failed", label: "Failed" },
+        { key: "average", label: "Average" },
+        statusColumn,
+        { key: "action", label: "Required action" },
+      ];
+    }
+    if (reportType === "PERIOD_COMPARISON") {
+      return [
+        { key: "period", label: "Period" },
+        { key: "submittedSections", label: "Sections submitted" },
+        { key: "submittedSessions", label: "Sessions submitted" },
+        { key: "present", label: "Present" },
+        { key: "absent", label: "Absent" },
+        { key: "completionRate", label: "Attendance rate" },
+        statusColumn,
+      ];
+    }
     if (reportType === "EXCEPTION_REGISTER") {
       return [
         { key: "subject", label: "Issue" },
@@ -478,6 +732,90 @@ export function ScopedAcademicReports({
     ];
   }, [reportType]);
 
+  const usesDateRange = ["ATTENDANCE_HISTORY", "PERIOD_COMPARISON"].includes(reportType);
+  const updateReportType = (nextType: ScopedReportType) => {
+    setReportType(nextType);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("report", nextType);
+      next.delete("filter");
+      next.delete("section");
+      for (const key of [...next.keys()]) {
+        if (key.startsWith("table_")) next.delete(key);
+      }
+      if (["ATTENDANCE_HISTORY", "PERIOD_COMPARISON"].includes(nextType) && !next.get("from")) {
+        next.set("period", "MONTH");
+        next.set("from", `${data.date.slice(0, 7)}-01`);
+        next.set("to", data.date);
+      }
+      return next;
+    });
+  };
+  const updatePeriod = (preset: string) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("period", preset);
+      if (preset === "TODAY") {
+        next.set("from", data.date);
+        next.set("to", data.date);
+      } else if (preset === "WEEK") {
+        next.set("from", shiftDate(data.date, -6));
+        next.set("to", data.date);
+      } else if (preset === "MONTH") {
+        next.set("from", `${data.date.slice(0, 7)}-01`);
+        next.set("to", data.date);
+      } else {
+        if (!next.get("from")) next.set("from", data.date);
+        if (!next.get("to")) next.set("to", data.date);
+      }
+      return next;
+    });
+  };
+  const initialTableFilters = useMemo(() => {
+    const initial: Record<string, string> = {};
+    const requestedSection = searchParams.get("section");
+    const section = data.completion.find((item) => item.sectionId === requestedSection);
+    if (section) initial.classSection = classSection(section.className, section.sectionName);
+    const filter = searchParams.get("filter");
+    if (filter === "attendance-pending" || filter === "marks-pending") initial.status = "Pending";
+    if (filter === "attention") initial.status = "Attention required";
+    for (const key of [
+      "classSection",
+      "subject",
+      "faculty",
+      "assessment",
+      "category",
+      "severity",
+      "status",
+    ]) {
+      const value = searchParams.get(`table_${key}`);
+      if (value) initial[key] = value;
+    }
+    return initial;
+  }, [data.completion, searchParams]);
+  const persistTableFilters = (filters: Record<string, string>) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const key of [
+          "classSection",
+          "subject",
+          "faculty",
+          "assessment",
+          "category",
+          "severity",
+          "status",
+        ]) {
+          const value = filters[key];
+          if (value) next.set(`table_${key}`, value);
+          else next.delete(`table_${key}`);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
   return (
     <div className="space-y-5">
       <WorkspaceSurface>
@@ -489,7 +827,7 @@ export function ScopedAcademicReports({
             <select
               aria-label="Report format"
               value={reportType}
-              onChange={(event) => setReportType(event.target.value as ScopedReportType)}
+              onChange={(event) => updateReportType(event.target.value as ScopedReportType)}
               className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
             >
               {availableReports.map((report) => (
@@ -525,6 +863,75 @@ export function ScopedAcademicReports({
           </dl>
         </div>
       </WorkspaceSurface>
+
+      {usesDateRange ? (
+        <WorkspaceSurface>
+          <div className="flex flex-wrap items-end gap-3 p-4">
+            <label>
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
+                Period
+              </span>
+              <select
+                aria-label="Report period"
+                value={searchParams.get("period") ?? "CUSTOM"}
+                onChange={(event) => updatePeriod(event.target.value)}
+                className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
+              >
+                <option value="TODAY">Today</option>
+                <option value="WEEK">Last 7 days</option>
+                <option value="MONTH">This month</option>
+                <option value="CUSTOM">Custom range</option>
+              </select>
+            </label>
+            <label>
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
+                From
+              </span>
+              <input
+                aria-label="Report date from"
+                type="date"
+                value={periodFrom}
+                max={periodTo}
+                onChange={(event) =>
+                  setSearchParams((current) => {
+                    const next = new URLSearchParams(current);
+                    next.set("period", "CUSTOM");
+                    next.set("from", event.target.value);
+                    return next;
+                  })
+                }
+                className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
+              />
+            </label>
+            <label>
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
+                To
+              </span>
+              <input
+                aria-label="Report date to"
+                type="date"
+                value={periodTo}
+                min={periodFrom}
+                max={data.date}
+                onChange={(event) =>
+                  setSearchParams((current) => {
+                    const next = new URLSearchParams(current);
+                    next.set("period", "CUSTOM");
+                    next.set("to", event.target.value);
+                    return next;
+                  })
+                }
+                className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
+              />
+            </label>
+            <span className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-500">
+              <CalendarRange size={16} aria-hidden="true" />
+              {daysBetween(periodFrom, periodTo)} calendar day
+              {daysBetween(periodFrom, periodTo) === 1 ? "" : "s"}
+            </span>
+          </div>
+        </WorkspaceSurface>
+      ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <WorkspaceKpi
@@ -567,8 +974,10 @@ export function ScopedAcademicReports({
             <p className="mt-1 text-xs font-medium text-slate-500">{selectedReport.description}</p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            {reportType === "DAILY_ATTENDANCE" ? (
+            {reportType === "DAILY_ATTENDANCE" || reportType === "ATTENDANCE_HISTORY" ? (
               <CalendarCheck size={14} aria-hidden="true" />
+            ) : reportType === "PERIOD_COMPARISON" ? (
+              <TrendingUp size={14} aria-hidden="true" />
             ) : (
               <BarChart3 size={14} aria-hidden="true" />
             )}
@@ -579,6 +988,8 @@ export function ScopedAcademicReports({
           rows={rows}
           columns={columns}
           downloadName={`${page.slug}-${reportType.toLowerCase().replaceAll("_", "-")}`}
+          initialFilters={initialTableFilters}
+          onFiltersChange={persistTableFilters}
           filters={[
             ...(rows.some((row) => row.classSection)
               ? ([{ key: "classSection", label: "Class / section" }] as const)
@@ -593,6 +1004,9 @@ export function ScopedAcademicReports({
               : []),
             ...(rows.some((row) => row.faculty)
               ? ([{ key: "faculty", label: "Faculty" }] as const)
+              : []),
+            ...(rows.some((row) => row.assessment)
+              ? ([{ key: "assessment", label: "Assessment / test" }] as const)
               : []),
             ...(rows.some((row) => row.category)
               ? ([{ key: "category", label: "Category" }] as const)

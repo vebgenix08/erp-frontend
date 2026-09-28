@@ -228,12 +228,16 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   downloadName,
   onOpen,
   filters = [],
+  initialFilters = {},
+  onFiltersChange,
 }: {
   rows: Row[];
   columns: WorkspaceTableColumn<Row>[];
   downloadName: string;
   onOpen?: (row: Row) => void;
   filters?: WorkspaceTableFilter<Row>[];
+  initialFilters?: Record<string, string>;
+  onFiltersChange?: (filters: Record<string, string>) => void;
 }) {
   const signature = columns.map((column) => column.key).join("|");
   const columnKeys = useMemo(() => signature.split("|"), [signature]);
@@ -242,7 +246,8 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   const [visible, setVisible] = useState<string[]>(() =>
     readVisibleColumns(storageKey, columnKeys),
   );
-  const [activeFilters, setActiveFilters] = useState<Record<string, string>>({});
+  const initialFilterSignature = JSON.stringify(initialFilters);
+  const [activeFilters, setActiveFilters] = useState<Record<string, string>>(initialFilters);
   const [sort, setSort] = useState<{ key: string; descending: boolean } | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [page, setPage] = useState(1);
@@ -253,8 +258,8 @@ export function WorkspaceDataTable<Row extends { id: string }>({
     setSelected([]);
     setPage(1);
     setSort(null);
-    setActiveFilters({});
-  }, [columnKeys, signature, storageKey]);
+    setActiveFilters(JSON.parse(initialFilterSignature) as Record<string, string>);
+  }, [columnKeys, initialFilterSignature, signature, storageKey]);
 
   useEffect(() => {
     window.localStorage.setItem(storageKey, JSON.stringify(visible));
@@ -353,10 +358,12 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                   aria-label={`Filter by ${filter.label}`}
                   value={activeFilters[filter.key] ?? ""}
                   onChange={(event) => {
-                    setActiveFilters((current) => ({
-                      ...current,
+                    const next = {
+                      ...activeFilters,
                       [filter.key]: event.target.value,
-                    }));
+                    };
+                    setActiveFilters(next);
+                    onFiltersChange?.(next);
                     setPage(1);
                   }}
                   className="min-h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
@@ -429,6 +436,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
             onClick={() => {
               setQuery("");
               setActiveFilters({});
+              onFiltersChange?.({});
               setPage(1);
             }}
           >

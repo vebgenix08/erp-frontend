@@ -240,7 +240,10 @@ function renderPage(
   roleCodes: string[] = ["TEACHER"],
   state: { hasEmployee?: boolean; workspaceError?: string | null; workspaceLoading?: boolean } = {},
 ) {
-  const pageSlug = path.split("/").filter(Boolean).at(-1);
+  const pageSlug = new URL(path, "http://school-erp.test").pathname
+    .split("/")
+    .filter(Boolean)
+    .at(-1);
   const page = findTeacherPage(pageSlug);
   const capabilities = {
     hasEmployee: state.hasEmployee ?? true,
@@ -430,6 +433,37 @@ describe("teacher workspace pages", () => {
           submittedAttendanceSessions: 1,
           marksSubmitted: 1,
           marksPending: 0,
+        },
+      ],
+      attendanceHistory: [
+        {
+          date: "2026-08-15",
+          submittedSections: 1,
+          submittedSessions: 1,
+          presentStudents: 28,
+          absentStudents: 2,
+        },
+      ],
+      assessments: [
+        {
+          id: "assessment-1:offering-1",
+          assessmentId: "assessment-1",
+          assessmentName: "Unit Test 1",
+          assessmentDate: "2026-08-12",
+          maximumMarks: 25,
+          subjectOfferingId: "offering-1",
+          subjectName: "Mathematics",
+          className: "Grade 8",
+          sectionName: "Section A",
+          facultyNames: ["Anitha Rao"],
+          status: "SUBMITTED",
+          studentCount: 30,
+          recorded: 28,
+          absent: 2,
+          pending: 0,
+          passed: 25,
+          failed: 3,
+          averagePercentage: 76.4,
         },
       ],
       issues: [],
@@ -1054,6 +1088,11 @@ describe("teacher workspace pages", () => {
       screen.getByRole("option", { name: "Subject Allocation & Coverage" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Faculty Workload Report" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Attendance History by Date" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Assessment Results by Test" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Attendance Period Comparison" }),
+    ).toBeInTheDocument();
     expect(await screen.findByText("2")).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "FACULTY_WORKLOAD" } });
@@ -1069,6 +1108,67 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Issue" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Severity" })).toBeInTheDocument();
+
+    fireEvent.change(reportFormat, { target: { value: "ASSESSMENT_RESULTS" } });
+    expect(
+      await screen.findByRole("heading", { name: "Assessment Results by Test" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Assessment / test" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Unit Test 1" })).toBeInTheDocument();
+
+    fireEvent.change(reportFormat, { target: { value: "ATTENDANCE_HISTORY" } });
+    expect(
+      await screen.findByRole("heading", { name: "Attendance History by Date" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Report period" })).toHaveValue("MONTH");
+    expect(screen.getByRole("button", { name: "Attendance rate" })).toBeInTheDocument();
+
+    fireEvent.change(reportFormat, { target: { value: "PERIOD_COMPARISON" } });
+    expect(
+      await screen.findByRole("heading", { name: "Attendance Period Comparison" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(getTeacherDepartmentWorkspace).toHaveBeenCalledWith(
+        expect.objectContaining({
+          academicYearId: "year-1",
+          dateFrom: "2026-07-17",
+          dateTo: "2026-07-31",
+        }),
+      ),
+    );
+  });
+
+  it("restores report and table filters from the URL", async () => {
+    const hodWorkspace: TeacherWorkloadWorkspace = {
+      ...emptyTeacherWorkspace,
+      responsibilities: [
+        {
+          id: "hod-1",
+          responsibilityType: "HOD",
+          campusId: "campus-1",
+          campusName: "Vidyapeetha Campus",
+          programId: "program-1",
+          programName: "High School",
+          effectiveFrom: "2026-06-01T00:00:00.000Z",
+        },
+      ],
+    };
+
+    renderPage(
+      "/teacher/department-reports?report=ASSESSMENT_RESULTS&table_status=Submitted",
+      hodWorkspace,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Assessment Results by Test" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /Filter by status/i })).toHaveValue("Submitted");
+    fireEvent.change(screen.getByRole("combobox", { name: /Filter by subject/i }), {
+      target: { value: "Mathematics" },
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent("table_subject=Mathematics"),
+    );
   });
 
   it("renders campus-wide report formats for principals", async () => {
