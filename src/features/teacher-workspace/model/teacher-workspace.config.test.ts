@@ -121,7 +121,7 @@ describe("teacher workspace navigation", () => {
     ).flatMap((group) => group.pages.map((page) => page.label));
     expect(labels).toContain("Department Overview");
     expect(labels).toContain("Academic Operations Overview");
-    expect(labels).toContain("Leadership Overview");
+    expect(labels).toContain("Institution Overview");
     expect(labels.filter((label) => label === "Dashboard")).toHaveLength(0);
   });
 
@@ -130,6 +130,8 @@ describe("teacher workspace navigation", () => {
     expect(findTeacherPage("department-overview").id).toBe("dept_overview");
     expect(findTeacherPage("attendance-timetable-mon").slug).toBe("attendance-timetable");
     expect(findTeacherPage("marks-entry").slug).toBe("marks-register");
+    expect(findTeacherPage("leadership-overview").slug).toBe("institution-overview");
+    expect(findTeacherPage("leadership-reports").slug).toBe("institution-reports");
   });
 
   it("keeps legacy teaching coverage routes available without duplicating HOD navigation", () => {

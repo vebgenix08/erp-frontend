@@ -134,7 +134,7 @@ export function TeacherWorkspacePage() {
       capabilities.roleCodes.has("VICE_PRINCIPAL") ||
       capabilities.roleCodes.has("DEAN")
     ) {
-      return <Navigate to="/teacher/leadership-overview" replace />;
+      return <Navigate to="/teacher/institution-overview" replace />;
     }
     if (capabilities.responsibilityTypes.has("HOD")) {
       return <Navigate to="/teacher/department-overview" replace />;

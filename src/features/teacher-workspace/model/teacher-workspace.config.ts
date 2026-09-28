@@ -72,10 +72,10 @@ const canonicalRouteSlugs: Record<string, string> = {
   coord_marks: "marks-completion",
   coord_actions: "pending-actions",
   coord_reports: "academic-operations-reports",
-  leadership_dashboard: "leadership-overview",
-  leadership_faculty: "leadership-faculty",
+  leadership_dashboard: "institution-overview",
+  leadership_faculty: "institution-faculty",
   attendance_timetable_mon: "attendance-timetable",
-  leadership_reports: "leadership-reports",
+  leadership_reports: "institution-reports",
 };
 
 const teacherRouteAliases: Record<string, string> = {
@@ -96,7 +96,10 @@ const teacherRouteAliases: Record<string, string> = {
   "coord-marks": "marks-completion",
   "coord-actions": "pending-actions",
   "coord-reports": "academic-operations-reports",
-  "leadership-dashboard": "leadership-overview",
+  "leadership-dashboard": "institution-overview",
+  "leadership-overview": "institution-overview",
+  "leadership-faculty": "institution-faculty",
+  "leadership-reports": "institution-reports",
   "attendance-timetable-mon": "attendance-timetable",
 };
 
@@ -502,13 +505,13 @@ const coordinatorNavigation: TeacherNavigationGroup[] = [
 const leadershipNavigation: TeacherNavigationGroup[] = [
   {
     id: "leadership",
-    label: "Academic Leadership",
+    label: "Institution Management",
     pages: [
       page(
         "leadership_dashboard",
-        "Leadership Overview",
-        "Leadership Overview",
-        "Campus academic health and exceptions requiring leadership attention.",
+        "Institution Overview",
+        "Institution Overview",
+        "Campus academic health and exceptions requiring institution-level review.",
         LayoutDashboard,
         "dashboard",
         "leadership",
@@ -546,8 +549,8 @@ const leadershipNavigation: TeacherNavigationGroup[] = [
       ),
       page(
         "leadership_reports",
-        "Leadership Reports",
-        "Leadership Reports",
+        "Institution Reports",
+        "Institution Reports",
         "Read-only campus academic and operational reports.",
         FileChartColumn,
         "reports",

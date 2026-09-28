@@ -1036,9 +1036,9 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders campus-wide report formats for principals", async () => {
-    renderPage("/teacher/leadership-reports", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/teacher/institution-reports", emptyTeacherWorkspace, ["PRINCIPAL"]);
 
-    expect(await screen.findByRole("heading", { name: "Leadership Reports" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Institution Reports" })).toBeInTheDocument();
     const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
     expect(screen.getByRole("option", { name: "Timetable Readiness Report" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Daily Attendance Completion" })).toBeInTheDocument();
@@ -1089,7 +1089,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("link", { name: /Coverage gaps/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Grade 8 · Section A" })).toHaveAttribute(
       "href",
-      "/teacher/leadership-reports?filter=pending&scope=hod-1&section=section-1",
+      "/teacher/institution-reports?filter=pending&scope=hod-1&section=section-1",
     );
   });
 
@@ -1267,18 +1267,22 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
   });
 
-  it("dispatches academic leadership through a campus-scoped operation", async () => {
+  it("dispatches institution management through a campus-scoped operation", async () => {
     renderPage("/teacher/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
-    expect(await screen.findByRole("heading", { name: "Leadership Overview" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Institution Overview" }),
+    ).toBeInTheDocument();
     expect(getTeacherLeadershipWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
       date: expect.any(String),
     });
   });
 
-  it("redirects a principal dashboard to academic leadership", async () => {
+  it("redirects a principal dashboard to the institution overview", async () => {
     renderPage("/teacher/dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
-    expect(await screen.findByRole("heading", { name: "Leadership Overview" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Institution Overview" }),
+    ).toBeInTheDocument();
   });
 
   it("renders academic overview from section completion instead of repeating exceptions", async () => {

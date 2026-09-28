@@ -38,12 +38,12 @@ export function DepartmentOverview({
       ? "timetable-readiness"
       : "department-timetable";
   const completionPath = leadership
-    ? "leadership-reports"
+    ? "institution-reports"
     : coordination
       ? "academic-operations-reports"
       : "department-reports";
   const allocationPath = leadership
-    ? "leadership-faculty"
+    ? "institution-faculty"
     : coordination
       ? "teaching-allocation"
       : "department-workload";
