@@ -207,22 +207,6 @@ function TeacherWorkspaceShell() {
     userEmail,
   };
 
-  const responsibilityLabels = [...responsibilityTypes].map(readableResponsibility);
-  const accessLabel =
-    workspaceLoading && !workspace
-      ? "Loading access"
-      : [
-          workspace?.assignments.length ? "Teaching" : null,
-          ...responsibilityLabels,
-          roleCodes.has("PRINCIPAL") ? "Principal" : null,
-          roleCodes.has("VICE_PRINCIPAL") ? "Vice Principal" : null,
-          roleCodes.has("DEAN") ? "Dean" : null,
-        ]
-          .filter(
-            (value, index, values): value is string =>
-              Boolean(value) && values.indexOf(value) === index,
-          )
-          .join(" · ") || readableResponsibility(workspace?.teacher.staffType ?? "ACADEMIC_STAFF");
   const primaryAccessLabel =
     workspaceLoading && !workspace
       ? "Loading access"
@@ -232,13 +216,19 @@ function TeacherWorkspaceShell() {
           ? "Vice Principal"
           : roleCodes.has("DEAN")
             ? "Dean"
-            : responsibilityTypes.has("HOD")
+            : responsibilityTypes.has("HOD") || roleCodes.has("HOD")
               ? "HOD"
-              : responsibilityTypes.has("PROGRAM_COORDINATOR")
-                ? "Program Coordinator"
+              : responsibilityTypes.has("PROGRAM_COORDINATOR") ||
+                  roleCodes.has("ACADEMIC_COORDINATOR")
+                ? "Academic Coordinator"
                 : responsibilityTypes.has("CLASS_TEACHER")
                   ? "Class Teacher"
-                  : "Teaching";
+                  : responsibilityTypes.has("MENTOR")
+                    ? "Mentor"
+                    : workspace?.assignments.length || roleCodes.has("TEACHER")
+                      ? "Teacher"
+                      : readableResponsibility(workspace?.teacher.staffType ?? "ACADEMIC_STAFF");
+  const accessLabel = primaryAccessLabel;
 
   const searchPages = visibleNavigation.flatMap((group) =>
     group.pages.map((item) => ({ group, page: item })),

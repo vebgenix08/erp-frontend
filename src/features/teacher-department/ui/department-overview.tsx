@@ -1,9 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
-  BookOpenCheck,
   CalendarCheck,
-  CalendarDays,
   CheckCircle2,
   ClipboardCheck,
 } from "lucide-react";
@@ -36,16 +34,6 @@ export function DepartmentOverview({
 }) {
   const coordination = pageId === "coord_overview";
   const leadership = pageId === "leadership_dashboard";
-  const coveragePath = leadership
-    ? "academic-overview"
-    : coordination
-      ? "academic-coverage"
-      : "teaching-coverage";
-  const timetablePath = leadership
-    ? "attendance-timetable"
-    : coordination
-      ? "timetable-readiness"
-      : "department-timetable";
   const completionPath = leadership
     ? "institution-reports"
     : coordination
@@ -66,11 +54,11 @@ export function DepartmentOverview({
     : coordination
       ? "Academic operations control"
       : "Department academic control";
-  const healthyMessage = leadership
-    ? "Institution academics are on track"
+  const dailyOperationsTitle = leadership
+    ? "Institution academic operations"
     : coordination
-      ? "Academic operations are on track"
-      : "Department operations are on track";
+      ? "Daily academic operations"
+      : "Daily department operations";
   const reportsLabel = leadership
     ? "Open institution reports"
     : coordination
@@ -88,30 +76,18 @@ export function DepartmentOverview({
     return `/teacher/${completionPath}?${query.toString()}`;
   };
 
-  const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
-  const coverageGaps = data.coverage.filter((item) => item.status !== "READY");
   const attendanceSubmitted = data.completion.filter(
     (item) => item.attendanceStatus === "SUBMITTED",
   ).length;
   const marksSubmitted = data.completion.reduce((sum, item) => sum + item.marksSubmitted, 0);
   const marksPending = data.completion.reduce((sum, item) => sum + item.marksPending, 0);
   const marksTotal = marksSubmitted + marksPending;
-  const publishedTimetables = data.timetables.filter(
-    (item) => item.status === "PUBLISHED" && item.conflictCount === 0,
-  ).length;
-  const timetableExceptions = data.timetables.filter(
-    (item) => item.status !== "PUBLISHED" || item.conflictCount > 0,
-  );
-  const totalRequiredPeriods = data.faculty.reduce((sum, item) => sum + item.requiredPeriods, 0);
-  const totalScheduledPeriods = data.faculty.reduce((sum, item) => sum + item.scheduledPeriods, 0);
   const workloadExceptions = data.faculty.filter(
     (item) => item.scheduledPeriods !== item.requiredPeriods,
   );
   const readinessCandidates: Array<[number, number]> = [
     [attendanceSubmitted, data.completion.length],
     [marksSubmitted, marksTotal],
-    [publishedTimetables, data.timetables.length],
-    [readyCoverage, data.coverage.length],
   ];
   const readinessInputs = readinessCandidates.filter(([, total]) => total > 0);
   const readinessScore = readinessInputs.length
@@ -143,24 +119,6 @@ export function DepartmentOverview({
       filter: "marks-pending",
       icon: ClipboardCheck,
     },
-    {
-      label: "Timetable publication",
-      complete: publishedTimetables,
-      total: data.timetables.length,
-      detail: `${timetableExceptions.length} sections need review`,
-      path: timetablePath,
-      filter: "unpublished",
-      icon: CalendarDays,
-    },
-    {
-      label: "Subject allocation",
-      complete: readyCoverage,
-      total: data.coverage.length,
-      detail: `${coverageGaps.length} offerings need attention`,
-      path: coveragePath,
-      filter: "attention",
-      icon: BookOpenCheck,
-    },
   ];
   const recentAttendance = [...data.attendanceHistory]
     .sort((left, right) => left.date.localeCompare(right.date))
@@ -168,26 +126,12 @@ export function DepartmentOverview({
 
   const sectionRisks = data.completion
     .map((section) => {
-      const timetable = data.timetables.find((item) => item.sectionId === section.sectionId);
-      const gaps = data.coverage.filter(
-        (item) =>
-          item.className === section.className &&
-          item.sectionName === section.sectionName &&
-          item.status !== "READY",
-      ).length;
       const blockers = [
         section.attendanceStatus !== "SUBMITTED" ? "Attendance" : null,
         section.marksPending > 0 ? `${section.marksPending} marks` : null,
-        !timetable || timetable.status !== "PUBLISHED" ? "Timetable" : null,
-        (timetable?.conflictCount ?? 0) > 0 ? `${timetable?.conflictCount} conflicts` : null,
-        gaps > 0 ? `${gaps} allocation gaps` : null,
       ].filter(Boolean) as string[];
       const score =
-        Number(section.attendanceStatus !== "SUBMITTED") * 4 +
-        Number(section.marksPending > 0) * 3 +
-        Number(!timetable || timetable.status !== "PUBLISHED") * 2 +
-        Number((timetable?.conflictCount ?? 0) > 0) * 2 +
-        Number(gaps > 0);
+        Number(section.attendanceStatus !== "SUBMITTED") * 4 + Number(section.marksPending > 0) * 3;
       return { section, blockers, score };
     })
     .filter((item) => item.score > 0)
@@ -212,20 +156,6 @@ export function DepartmentOverview({
       path: completionPath,
       filter: "marks-pending",
     },
-    {
-      label: "Resolve timetable exceptions",
-      detail: "Draft, missing, or conflicting timetables",
-      value: timetableExceptions.length,
-      path: timetablePath,
-      filter: "unpublished",
-    },
-    {
-      label: "Complete subject allocation",
-      detail: "Unassigned or under-scheduled offerings",
-      value: coverageGaps.length,
-      path: coveragePath,
-      filter: "attention",
-    },
   ]
     .filter((action) => action.value > 0)
     .sort((left, right) => right.value - left.value);
@@ -245,9 +175,7 @@ export function DepartmentOverview({
             </div>
             <p className="text-sm font-semibold text-blue-800">{dashboardTitle}</p>
             <h2 id="academic-control-title" className="mt-1 text-2xl font-semibold text-slate-950">
-              {sectionRisks.length
-                ? `${sectionRisks.length} ${sectionRisks.length === 1 ? "section needs" : "sections need"} action`
-                : healthyMessage}
+              {dailyOperationsTitle}
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
               {[data.scope.programName, data.scope.campusName, data.academicYear.name]
@@ -259,7 +187,7 @@ export function DepartmentOverview({
             <strong className="text-4xl font-semibold tabular-nums text-slate-950">
               {readinessScore === null ? "—" : `${readinessScore}%`}
             </strong>
-            <span className="text-sm text-slate-500">ready</span>
+            <span className="text-sm text-slate-500">daily completion</span>
           </div>
         </div>
       </section>
@@ -268,8 +196,12 @@ export function DepartmentOverview({
         {[
           ["Faculty", data.summary.faculty, "active in this scope"],
           ["Class sections", data.summary.sections, `${data.summary.classes} classes`],
-          ["Subject offerings", data.summary.subjectOfferings, `${readyCoverage} fully allocated`],
-          ["Weekly periods", totalScheduledPeriods, `${totalRequiredPeriods} required`],
+          [
+            "Attendance submitted",
+            attendanceSubmitted,
+            `${data.summary.pendingAttendanceSections} sections pending`,
+          ],
+          ["Marks submitted", marksSubmitted, `${marksPending} registers pending`],
         ].map(([label, value, detail], index) => (
           <div
             key={label}
@@ -286,12 +218,12 @@ export function DepartmentOverview({
 
       <WorkspaceSurface>
         <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="font-semibold text-slate-950">Academic readiness</h2>
+          <h2 className="font-semibold text-slate-950">Daily completion</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Completion across the four controls that determine daily academic readiness.
+            Attendance and marks work that changes throughout the academic year.
           </p>
         </div>
-        <div className="grid divide-y divide-slate-100 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <div className="grid divide-y divide-slate-100 md:grid-cols-2 md:divide-x md:divide-y-0">
           {readinessLanes.map((lane) => {
             const Icon = lane.icon;
             const score = percent(lane.complete, lane.total);
@@ -354,7 +286,7 @@ export function DepartmentOverview({
           ) : (
             <div className="flex items-start gap-3 p-5 text-sm text-slate-600">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <p>No unresolved attendance, marks, timetable, or allocation actions.</p>
+              <p>No unresolved attendance or marks actions.</p>
             </div>
           )}
         </WorkspaceSurface>
@@ -412,7 +344,7 @@ export function DepartmentOverview({
           ) : (
             <div className="flex items-start gap-3 p-5 text-sm text-slate-600">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <p>Every section is complete for attendance, marks, timetable, and allocation.</p>
+              <p>Every section is complete for attendance and marks.</p>
             </div>
           )}
         </WorkspaceSurface>

@@ -1039,7 +1039,13 @@ describe("teacher workspace pages", () => {
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
     });
-    expect(screen.getByRole("heading", { name: "Academic readiness" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Daily department operations" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Daily completion" })).toBeInTheDocument();
+    expect(screen.queryByText("Timetable publication")).not.toBeInTheDocument();
+    expect(screen.queryByText("Subject allocation")).not.toBeInTheDocument();
+    expect(screen.queryByText(/sections need action/i)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Attendance pulse" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Assessment control" })).toBeInTheDocument();
   });
@@ -1197,7 +1203,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("button", { name: "Pending registers" })).toBeInTheDocument();
   });
 
-  it("shows leadership coverage gaps without repeating faculty records", async () => {
+  it("keeps one-time allocation gaps off the recurring leadership dashboard", async () => {
     const base = await getTeacherDepartmentWorkspace({ academicYearId: "year-1" });
     vi.mocked(getTeacherLeadershipWorkspace).mockResolvedValueOnce({
       ...base,
@@ -1225,16 +1231,14 @@ describe("teacher workspace pages", () => {
     expect(
       await screen.findByRole("heading", { name: "Sections needing intervention" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Unassigned or under-scheduled offerings")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Institution academic operations" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("anitha.rao@vebgenix.com")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Complete subject allocation/ })).toHaveAttribute(
-      "href",
-      "/teacher/academic-overview?filter=attention&scope=hod-1",
-    );
-    expect(screen.getByRole("link", { name: "Grade 8 · Section A" })).toHaveAttribute(
-      "href",
-      "/teacher/institution-reports?filter=attention&scope=hod-1&section=section-1",
-    );
+    expect(screen.queryByText("Unassigned or under-scheduled offerings")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Complete subject allocation/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("does not describe an unconfigured leadership scope as fully covered", async () => {
