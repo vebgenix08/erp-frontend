@@ -283,7 +283,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
       ),
       page(
         "academic_reports",
-        "Academic Reports",
+        "My Academic Reports",
         "Academic Reports",
         "Attendance, assessment, exam analysis and academic activity reports.",
         FileChartColumn,
