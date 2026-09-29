@@ -2,7 +2,7 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type { Student } from "../model/student.types";
 
 const fields =
-  "id admissionApplicationId admissionNumber registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber status enrolledAt }";
+  "id admissionApplicationId admissionNumber registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt }";
 export async function listStudents(filter: {
   campusId?: string;
   academicYearId?: string;
@@ -87,6 +87,20 @@ export async function updateStudent(id: string, input: UpdateStudentInput) {
       { id, input: normalizedInput },
     )
   ).updateStudent;
+}
+export async function setClassRepresentative(input: {
+  campusId: string;
+  academicYearId: string;
+  classId: string;
+  sectionId: string;
+  studentId: string;
+}) {
+  return (
+    await graphqlClient<{ setClassRepresentative: Student }, { input: typeof input }>(
+      `mutation SetClassRepresentative($input: SetClassRepresentativeInput!) { setClassRepresentative(input:$input) { ${fields} } }`,
+      { input },
+    )
+  ).setClassRepresentative;
 }
 export async function getStudentByAdmissionApplicationId(id: string) {
   return (

@@ -6,6 +6,7 @@ export interface StudentEnrollment {
   classId: string;
   sectionId?: string;
   rollNumber?: string;
+  isClassRepresentative?: boolean;
   status: "ACTIVE" | "COMPLETED" | "CANCELLED";
   enrolledAt: string;
 }

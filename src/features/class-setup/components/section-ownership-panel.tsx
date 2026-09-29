@@ -1,6 +1,7 @@
 import { UserCheck } from "lucide-react";
 import type { AcademicResponsibility } from "../../academic-planning/model/academic-planning.types";
 import type { Employee } from "../../staff/model/staff.types";
+import type { Student } from "../../students/model/student.types";
 
 const selectClass =
   "mt-2 h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
@@ -8,33 +9,37 @@ const selectClass =
 interface Props {
   sections: Array<{ id: string; name: string }>;
   employees: Employee[];
+  students: Student[];
   responsibilities: AcademicResponsibility[];
   studentCounts: Map<string, number>;
   busy: boolean;
   onAssign: (
     sectionId: string,
     employeeId: string,
-    responsibilityType: "CLASS_TEACHER" | "SECTION_INCHARGE",
+    responsibilityType: "CLASS_TEACHER",
   ) => Promise<void>;
+  onAssignRepresentative: (sectionId: string, studentId: string) => Promise<void>;
 }
 
 export function SectionOwnershipPanel({
   sections,
   employees,
+  students,
   responsibilities,
   studentCounts,
   busy,
   onAssign,
+  onAssignRepresentative,
 }: Props) {
   return (
     <section className="border-t border-slate-200 pt-6" id="section-ownership">
       <div className="mb-4">
         <h2 className="text-base font-bold text-slate-950">
-          Section ownership{sections[0] ? ` - ${sections[0].name}` : ""}
+          Class leadership{sections[0] ? ` - ${sections[0].name}` : ""}
         </h2>
         <p className="text-sm text-slate-500">
-          Assign the class teacher and section incharge for the selected section. Subject teaching
-          remains separate.
+          Assign a teacher to manage the class and select one enrolled student as class
+          representative.
         </p>
       </div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -45,11 +50,11 @@ export function SectionOwnershipPanel({
               item.responsibilityType === "CLASS_TEACHER" &&
               item.status === "ACTIVE",
           );
-          const sectionIncharge = responsibilities.find(
-            (item) =>
-              item.sectionId === section.id &&
-              item.responsibilityType === "SECTION_INCHARGE" &&
-              item.status === "ACTIVE",
+          const sectionStudents = students.filter(
+            (student) => student.enrollment.sectionId === section.id,
+          );
+          const classRepresentative = sectionStudents.find(
+            (student) => student.enrollment.isClassRepresentative,
           );
           return (
             <article key={section.id} className="border border-slate-200 bg-white p-4">
@@ -86,22 +91,24 @@ export function SectionOwnershipPanel({
                 </select>
               </label>
               <label className="mt-3 block text-xs font-semibold text-slate-700">
-                Section incharge
+                Class representative
                 <select
                   className={selectClass}
-                  value={sectionIncharge?.employeeId ?? ""}
+                  value={classRepresentative?.id ?? ""}
                   disabled={busy}
                   onChange={(event) => {
                     if (event.target.value)
-                      void onAssign(section.id, event.target.value, "SECTION_INCHARGE").catch(
+                      void onAssignRepresentative(section.id, event.target.value).catch(
                         () => undefined,
                       );
                   }}
                 >
                   <option value="">Not assigned</option>
-                  {employees.map((employee) => (
-                    <option key={employee.id} value={employee.id}>
-                      {employee.fullName}
+                  {sectionStudents.map((student) => (
+                    <option key={student.id} value={student.id}>
+                      {student.enrollment.rollNumber
+                        ? `${student.enrollment.rollNumber} · ${student.name}`
+                        : student.name}
                     </option>
                   ))}
                 </select>
@@ -112,7 +119,7 @@ export function SectionOwnershipPanel({
       </div>
       {!sections.length && (
         <p className="border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-          Create an active section before assigning class ownership.
+          Create an active section before assigning class leadership.
         </p>
       )}
     </section>

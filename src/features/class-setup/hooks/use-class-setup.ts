@@ -47,6 +47,7 @@ import {
   generateClassRegistrationNumbers,
   generateSectionRollNumbers,
   listStudents,
+  setClassRepresentative,
 } from "../../students/api/students.api";
 import type { Student } from "../../students/model/student.types";
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
@@ -289,34 +290,42 @@ export function useClassSetup() {
   );
 
   const assignSectionResponsibility = useCallback(
-    async (
-      targetSectionId: string,
-      employeeId: string,
-      responsibilityType: "CLASS_TEACHER" | "SECTION_INCHARGE",
-    ) => {
+    async (targetSectionId: string, employeeId: string, responsibilityType: "CLASS_TEACHER") => {
       if (!selectedCampus || !selectedAcademicYear || !selectedClass || !employeeId) return;
-      await execute(
-        async () => {
-          await addAcademicResponsibility({
-            employeeId,
-            campusId: selectedCampus.id,
-            academicYearId: selectedAcademicYear.id,
-            responsibilityType,
-            ...(selectedUnit ? { academicUnitId: selectedUnit.id } : {}),
-            programId: selectedClass.programId,
-            academicLevelId: selectedClass.id,
-            sectionId: targetSectionId,
-            effectiveFrom: academicYearStart(selectedAcademicYear.startDate),
-            replaceExisting: true,
-          });
-          await refresh();
-        },
-        responsibilityType === "CLASS_TEACHER"
-          ? "Class teacher assignment saved."
-          : "Section incharge assignment saved.",
-      );
+      await execute(async () => {
+        await addAcademicResponsibility({
+          employeeId,
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
+          responsibilityType,
+          ...(selectedUnit ? { academicUnitId: selectedUnit.id } : {}),
+          programId: selectedClass.programId,
+          academicLevelId: selectedClass.id,
+          sectionId: targetSectionId,
+          effectiveFrom: academicYearStart(selectedAcademicYear.startDate),
+          replaceExisting: true,
+        });
+        await refresh();
+      }, "Class teacher assignment saved.");
     },
     [execute, refresh, selectedAcademicYear, selectedCampus, selectedClass, selectedUnit],
+  );
+
+  const assignClassRepresentative = useCallback(
+    async (targetSectionId: string, studentId: string) => {
+      if (!selectedCampus || !selectedAcademicYear || !classId || !studentId) return;
+      await execute(async () => {
+        await setClassRepresentative({
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
+          classId,
+          sectionId: targetSectionId,
+          studentId,
+        });
+        await refresh();
+      }, "Class representative saved.");
+    },
+    [classId, execute, refresh, selectedAcademicYear, selectedCampus],
   );
 
   const curriculumMap = useMemo(
@@ -675,6 +684,7 @@ export function useClassSetup() {
     selectClass,
     selectSection,
     assignSectionResponsibility,
+    assignClassRepresentative,
     assignSectionSubjectTeacher,
     teacherNeedsQualification,
     addClassSubject,

@@ -93,7 +93,7 @@ export function ClassSetupPage() {
     if (requestedTab === "overview") return "Overview";
     if (requestedTab === "daily-classes") return "Daily Classes";
     if (requestedTab === "timetable") return "Timetable";
-    if (requestedTab === "incharge") return "Incharge";
+    if (requestedTab === "incharge" || requestedTab === "leadership") return "Class Leadership";
     return "Overview";
   });
   const [timetableView, setTimetableView] = useState<"TABLE" | "LIST">("TABLE");
@@ -160,20 +160,10 @@ export function ClassSetupPage() {
       item.responsibilityType === "CLASS_TEACHER" &&
       item.status === "ACTIVE",
   );
-  const sectionIncharge = setup.responsibilities.find(
-    (item) =>
-      item.sectionId === setup.sectionId &&
-      item.responsibilityType === "SECTION_INCHARGE" &&
-      item.status === "ACTIVE",
-  );
-
   const classTeacherEmployee = setup.employees.find((item) => item.id === classTeacher?.employeeId);
   const classTeacherName = classTeacherEmployee?.fullName ?? "Not assigned";
-
-  const sectionInchargeEmployee = setup.employees.find(
-    (item) => item.id === sectionIncharge?.employeeId,
-  );
-  const sectionInchargeName = sectionInchargeEmployee?.fullName ?? "Not assigned";
+  const classRepresentativeName =
+    sectionStudents.find((item) => item.enrollment.isClassRepresentative)?.name ?? "Not assigned";
 
   const totalSubjectCount = workspace.subjects.length;
   const optionalSubjectCount = workspace.subjects.filter((item) =>
@@ -305,7 +295,7 @@ export function ClassSetupPage() {
     { name: "Students", icon: Users },
     { name: "Daily Classes", icon: Clock3 },
     { name: "Timetable", icon: CalendarDays },
-    { name: "Incharge", icon: UserCheck },
+    { name: "Class Leadership", icon: UserCheck },
   ];
 
   const renderTimetableGridTable = () => (
@@ -608,7 +598,7 @@ export function ClassSetupPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col justify-between h-[104px]">
           <div className="h-5 flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider leading-none">
-              Section Ownership
+              Class Leadership
             </span>
             <div className="h-7 w-7 rounded-full bg-blue-50 flex items-center justify-center text-blue-700 shrink-0">
               <UserCheck2 className="h-3.5 w-3.5" />
@@ -620,8 +610,8 @@ export function ClassSetupPage() {
               <span className="font-bold text-slate-900">{classTeacherName}</span>
             </div>
             <div className="truncate text-slate-700">
-              <span className="font-semibold text-slate-500">Incharge:</span>{" "}
-              <span className="font-bold text-slate-900">{sectionInchargeName}</span>
+              <span className="font-semibold text-slate-500">Representative:</span>{" "}
+              <span className="font-bold text-slate-900">{classRepresentativeName}</span>
             </div>
           </div>
         </div>
@@ -682,9 +672,8 @@ export function ClassSetupPage() {
       </nav>
 
       {activeTab === "Overview" && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column: Subjects & Teachers + Students + Activity Log (5 cols out of 12) */}
-          <div className="space-y-6 lg:col-span-5">
+        <div className="flex flex-col gap-6">
+          <div className="order-2 space-y-6">
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <h2 className="text-xs font-bold text-slate-900 leading-tight">
@@ -883,10 +872,11 @@ export function ClassSetupPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900 text-[11px] leading-tight">
-                      Class teacher: {classTeacherName}; section incharge: {sectionInchargeName}
+                      Class teacher: {classTeacherName}; class representative:{" "}
+                      {classRepresentativeName}
                     </div>
                     <div className="text-[10px] text-slate-400 font-medium mt-0.5 leading-tight">
-                      Ownership is maintained independently for each section
+                      Assignments are maintained independently for each section
                     </div>
                   </div>
                 </div>
@@ -894,8 +884,7 @@ export function ClassSetupPage() {
             </div>
           </div>
 
-          {/* Right Column: Timetable Grid Card (7 cols out of 12) */}
-          <div className="space-y-6 lg:col-span-7">
+          <div className="order-1 space-y-6">
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                 <h2 className="text-sm font-bold text-slate-900 leading-tight">
@@ -1245,17 +1234,19 @@ export function ClassSetupPage() {
         </div>
       )}
 
-      {activeTab === "Incharge" && (
+      {activeTab === "Class Leadership" && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
           <SectionOwnershipPanel
             sections={selectedSection ? [selectedSection] : []}
             employees={setup.teachingEmployees}
+            students={sectionStudents}
             responsibilities={setup.responsibilities}
             studentCounts={
               new Map(selectedSection ? [[selectedSection.id, totalStudentCount]] : [])
             }
             busy={setup.busy}
             onAssign={setup.assignSectionResponsibility}
+            onAssignRepresentative={setup.assignClassRepresentative}
           />
         </div>
       )}
