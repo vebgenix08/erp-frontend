@@ -79,6 +79,11 @@ const completionPageIds = new Set(["coord_attendance", "coord_marks", "attendanc
 const reportPageIds = new Set(["dept_reports", "coord_reports", "leadership_reports"]);
 
 const today = () => new Date().toISOString().slice(0, 10);
+const daysBefore = (date: string, days: number) => {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() - days);
+  return value.toISOString().slice(0, 10);
+};
 
 export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition }) {
   const { workspace, workspaceLoading, workspaceError, operatingContext } = useTeacherWorkspace();
@@ -166,6 +171,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
             : { responsibilityId }
           : {}),
         date: reportDate,
+        ...(isOverviewPage ? { dateFrom: daysBefore(reportDate, 6), dateTo: reportDate } : {}),
         ...(isReportPage && dateFrom ? { dateFrom } : {}),
         ...(isReportPage && dateTo ? { dateTo } : {}),
       });
@@ -180,7 +186,16 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
     } finally {
       setLoading(false);
     }
-  }, [academicYearId, dateFrom, dateTo, isReportPage, page.id, reportDate, responsibilityId]);
+  }, [
+    academicYearId,
+    dateFrom,
+    dateTo,
+    isOverviewPage,
+    isReportPage,
+    page.id,
+    reportDate,
+    responsibilityId,
+  ]);
 
   useEffect(() => {
     void load();

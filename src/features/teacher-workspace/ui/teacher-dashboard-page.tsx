@@ -127,6 +127,36 @@ export function TeacherDashboardPage() {
   const responsibilities = workspace.responsibilities.filter(
     (item) => !campusId || item.campusId === campusId,
   );
+  const todayEntries = timetableEntries
+    .filter((item) => item.dayOfWeek === today)
+    .sort((left, right) => left.startTime.localeCompare(right.startTime));
+  const substitutionsToday = todayEntries.filter((item) => item.state === "SUBSTITUTION").length;
+  const openAttention = visibleIssues.length + incompleteAssignments.length;
+  const responsibilityPath = (type: string) => {
+    if (["CLASS_TEACHER", "SECTION_INCHARGE"].includes(type)) return pagePath("section_workspace");
+    if (type === "MENTOR") return pagePath("mentoring");
+    return undefined;
+  };
+  const dailyMetrics = [
+    {
+      label: "Periods today",
+      value: todayEntries.length,
+      icon: CalendarClock,
+      detail: "Published timetable",
+    },
+    {
+      label: "Substitutions",
+      value: substitutionsToday,
+      icon: CalendarCheck,
+      detail: "Temporary coverage today",
+    },
+    {
+      label: "Needs attention",
+      value: openAttention,
+      icon: AlertTriangle,
+      detail: "Allocation or setup issues",
+    },
+  ];
   const quickActions = [
     {
       id: "attendance",
@@ -201,6 +231,43 @@ export function TeacherDashboardPage() {
           icon={ShieldCheck}
         />
       </div>
+
+      <WorkspaceSurface>
+        <div className="grid divide-y divide-slate-100 lg:grid-cols-[minmax(260px,1.25fr)_repeat(3,minmax(130px,0.75fr))] lg:divide-x lg:divide-y-0">
+          <div className="p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+              Daily teaching control
+            </p>
+            <p className="mt-2 text-lg font-semibold text-slate-950">
+              {todayEntries.length
+                ? `${todayEntries.length} ${todayEntries.length === 1 ? "period" : "periods"} scheduled today`
+                : "No teaching periods scheduled today"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {todayEntries[0]
+                ? `First session: ${todayEntries[0].startTime} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
+                : "Use the next teaching-day schedule below to prepare upcoming work."}
+            </p>
+          </div>
+          {dailyMetrics.map((metric) => {
+            const MetricIcon = metric.icon;
+            return (
+              <div key={metric.label} className="flex items-center gap-3 p-4">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700">
+                  <MetricIcon className="h-4 w-4" />
+                </span>
+                <span>
+                  <strong className="block text-xl tabular-nums text-slate-950">
+                    {metric.value}
+                  </strong>
+                  <span className="block text-xs font-semibold text-slate-700">{metric.label}</span>
+                  <small className="text-[10px] text-slate-500">{metric.detail}</small>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </WorkspaceSurface>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
         <WorkspaceSurface>
@@ -411,21 +478,31 @@ export function TeacherDashboardPage() {
             />
             {responsibilities.length ? (
               <div className="divide-y divide-slate-100">
-                {responsibilities.map((item) => (
-                  <div key={item.id} className="flex items-start gap-3 px-4 py-3.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-950">
-                      <Layers3 size={15} />
-                    </span>
-                    <span className="min-w-0">
-                      <strong className="block text-xs text-slate-900">
-                        {responsibilityLabel(item.responsibilityType)}
-                      </strong>
-                      <small className="mt-1 block text-[11px] font-medium leading-4 text-slate-500">
-                        {scopeLabel(item)}
-                      </small>
-                    </span>
-                  </div>
-                ))}
+                {responsibilities.map((item) => {
+                  const path = responsibilityPath(item.responsibilityType);
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      disabled={!path}
+                      onClick={() => path && navigate(path)}
+                      className="flex w-full items-start gap-3 px-4 py-3.5 text-left enabled:hover:bg-blue-50/50 disabled:cursor-default"
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-950">
+                        <Layers3 size={15} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <strong className="block text-xs text-slate-900">
+                          {responsibilityLabel(item.responsibilityType)}
+                        </strong>
+                        <small className="mt-1 block text-[11px] font-medium leading-4 text-slate-500">
+                          {scopeLabel(item)}
+                        </small>
+                      </span>
+                      {path ? <ChevronRight className="mt-2 h-4 w-4 text-slate-400" /> : null}
+                    </button>
+                  );
+                })}
               </div>
             ) : (
               <div className="flex items-start gap-3 px-4 py-5">

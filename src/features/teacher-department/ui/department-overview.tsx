@@ -1,4 +1,12 @@
-import { AlertTriangle, ArrowRight, CheckCircle2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BookOpenCheck,
+  CalendarCheck,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardCheck,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import type { TeacherDepartmentWorkspace } from "../model/teacher-department.types";
 import {
@@ -8,6 +16,16 @@ import {
 
 const percent = (complete: number, total: number) =>
   total > 0 ? Math.round((complete / total) * 100) : 0;
+
+const attendanceRate = (present: number, absent: number) => {
+  const total = present + absent;
+  return total > 0 ? Math.round((present / total) * 1000) / 10 : null;
+};
+
+const shortDate = (value: string) =>
+  new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(
+    new Date(`${value}T00:00:00`),
+  );
 
 export function DepartmentOverview({
   data,
@@ -43,6 +61,16 @@ export function DepartmentOverview({
     : coordination
       ? "Academic operations"
       : "Department";
+  const dashboardTitle = leadership
+    ? "Institution academic control"
+    : coordination
+      ? "Academic operations control"
+      : "Department academic control";
+  const healthyMessage = leadership
+    ? "Institution academics are on track"
+    : coordination
+      ? "Academic operations are on track"
+      : "Department operations are on track";
   const reportsLabel = leadership
     ? "Open institution reports"
     : coordination
@@ -53,6 +81,11 @@ export function DepartmentOverview({
     if (data.scope.responsibilityId) query.set("scope", data.scope.responsibilityId);
     if (sectionId) query.set("section", sectionId);
     return `/teacher/${path}?${query.toString()}`;
+  };
+  const reportTarget = (report: "ATTENDANCE_HISTORY" | "ASSESSMENT_RESULTS") => {
+    const query = new URLSearchParams({ report });
+    if (data.scope.responsibilityId) query.set("scope", data.scope.responsibilityId);
+    return `/teacher/${completionPath}?${query.toString()}`;
   };
 
   const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
@@ -87,6 +120,51 @@ export function DepartmentOverview({
           readinessInputs.length,
       )
     : null;
+  const completedAssessmentSheets = data.assessments.filter((item) =>
+    ["SUBMITTED", "APPROVED", "LOCKED", "PUBLISHED"].includes(item.status),
+  ).length;
+  const assessmentTests = new Set(data.assessments.map((item) => item.assessmentId)).size;
+  const readinessLanes = [
+    {
+      label: "Attendance today",
+      complete: attendanceSubmitted,
+      total: data.completion.length,
+      detail: `${data.summary.pendingAttendanceSections} sections pending`,
+      path: completionPath,
+      filter: "attendance-pending",
+      icon: CalendarCheck,
+    },
+    {
+      label: "Marks submission",
+      complete: marksSubmitted,
+      total: marksTotal,
+      detail: `${marksPending} registers pending`,
+      path: completionPath,
+      filter: "marks-pending",
+      icon: ClipboardCheck,
+    },
+    {
+      label: "Timetable publication",
+      complete: publishedTimetables,
+      total: data.timetables.length,
+      detail: `${timetableExceptions.length} sections need review`,
+      path: timetablePath,
+      filter: "unpublished",
+      icon: CalendarDays,
+    },
+    {
+      label: "Subject allocation",
+      complete: readyCoverage,
+      total: data.coverage.length,
+      detail: `${coverageGaps.length} offerings need attention`,
+      path: coveragePath,
+      filter: "attention",
+      icon: BookOpenCheck,
+    },
+  ];
+  const recentAttendance = [...data.attendanceHistory]
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .slice(-7);
 
   const sectionRisks = data.completion
     .map((section) => {
@@ -165,10 +243,11 @@ export function DepartmentOverview({
               )}
               {scopeName} status · {data.date}
             </div>
-            <h2 id="academic-control-title" className="text-2xl font-semibold text-slate-950">
+            <p className="text-sm font-semibold text-blue-800">{dashboardTitle}</p>
+            <h2 id="academic-control-title" className="mt-1 text-2xl font-semibold text-slate-950">
               {sectionRisks.length
                 ? `${sectionRisks.length} ${sectionRisks.length === 1 ? "section needs" : "sections need"} action`
-                : "Department operations are on track"}
+                : healthyMessage}
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
               {[data.scope.programName, data.scope.campusName, data.academicYear.name]
@@ -204,6 +283,48 @@ export function DepartmentOverview({
           </div>
         ))}
       </dl>
+
+      <WorkspaceSurface>
+        <div className="border-b border-slate-200 px-4 py-3">
+          <h2 className="font-semibold text-slate-950">Academic readiness</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Completion across the four controls that determine daily academic readiness.
+          </p>
+        </div>
+        <div className="grid divide-y divide-slate-100 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          {readinessLanes.map((lane) => {
+            const Icon = lane.icon;
+            const score = percent(lane.complete, lane.total);
+            const needsAttention = lane.total > 0 && lane.complete < lane.total;
+            return (
+              <Link
+                key={lane.label}
+                to={target(lane.path, lane.filter)}
+                className="group p-4 transition-colors hover:bg-slate-50"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-700 transition-colors group-hover:bg-blue-50 group-hover:text-blue-800">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <strong
+                    className={`text-2xl tabular-nums ${needsAttention ? "text-amber-700" : "text-emerald-700"}`}
+                  >
+                    {lane.total ? `${score}%` : "—"}
+                  </strong>
+                </div>
+                <p className="mt-3 text-sm font-semibold text-slate-900">{lane.label}</p>
+                <p className="mt-1 text-xs text-slate-500">{lane.detail}</p>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-500 ${needsAttention ? "bg-amber-500" : "bg-emerald-500"}`}
+                    style={{ width: `${lane.total ? score : 0}%` }}
+                  />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </WorkspaceSurface>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)]">
         <WorkspaceSurface>
@@ -294,6 +415,94 @@ export function DepartmentOverview({
               <p>Every section is complete for attendance, marks, timetable, and allocation.</p>
             </div>
           )}
+        </WorkspaceSurface>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-2">
+        <WorkspaceSurface>
+          <div className="flex items-end justify-between gap-3 border-b border-slate-200 p-4">
+            <div>
+              <h2 className="font-semibold text-slate-950">Attendance pulse</h2>
+              <p className="mt-1 text-sm text-slate-500">Most recent submitted attendance dates.</p>
+            </div>
+            <Link
+              to={reportTarget("ATTENDANCE_HISTORY")}
+              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700"
+            >
+              View history <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          {recentAttendance.length ? (
+            <div className="divide-y divide-slate-100">
+              {recentAttendance.map((item) => {
+                const rate = attendanceRate(item.presentStudents, item.absentStudents);
+                return (
+                  <div
+                    key={item.date}
+                    className="grid grid-cols-[76px_minmax(0,1fr)_58px] items-center gap-3 px-4 py-3"
+                  >
+                    <span className="text-xs font-semibold text-slate-600">
+                      {shortDate(item.date)}
+                    </span>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className={`h-full rounded-full ${rate !== null && rate < 90 ? "bg-amber-500" : "bg-blue-700"}`}
+                        style={{ width: `${rate ?? 0}%` }}
+                      />
+                    </div>
+                    <strong className="text-right text-sm tabular-nums text-slate-900">
+                      {rate === null ? "—" : `${rate}%`}
+                    </strong>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="p-5 text-sm text-slate-500">
+              No attendance has been submitted in the selected period.
+            </p>
+          )}
+        </WorkspaceSurface>
+
+        <WorkspaceSurface>
+          <div className="flex items-end justify-between gap-3 border-b border-slate-200 p-4">
+            <div>
+              <h2 className="font-semibold text-slate-950">Assessment control</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Test setup and subject-register completion.
+              </p>
+            </div>
+            <Link
+              to={reportTarget("ASSESSMENT_RESULTS")}
+              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700"
+            >
+              Open results <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <dl className="grid grid-cols-3 divide-x divide-slate-100 p-4 text-center">
+            <div className="px-2">
+              <dt className="text-xs text-slate-500">Tests configured</dt>
+              <dd className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">
+                {assessmentTests}
+              </dd>
+            </div>
+            <div className="px-2">
+              <dt className="text-xs text-slate-500">Subject registers</dt>
+              <dd className="mt-2 text-2xl font-semibold tabular-nums text-slate-950">
+                {data.assessments.length}
+              </dd>
+            </div>
+            <div className="px-2">
+              <dt className="text-xs text-slate-500">Completed</dt>
+              <dd className="mt-2 text-2xl font-semibold tabular-nums text-emerald-700">
+                {completedAssessmentSheets}
+              </dd>
+            </div>
+          </dl>
+          <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
+            {data.assessments.length - completedAssessmentSheets} subject registers remain open or
+            have not started.
+          </div>
         </WorkspaceSurface>
       </div>
 

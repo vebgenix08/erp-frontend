@@ -750,6 +750,9 @@ describe("teacher workspace pages", () => {
     expect(await screen.findByText("Teaching groups", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByText("Subjects handled")).toBeInTheDocument();
     expect(screen.getByText("Weekly periods")).toBeInTheDocument();
+    expect(screen.getByText("Daily teaching control")).toBeInTheDocument();
+    expect(screen.getByText("Periods today")).toBeInTheDocument();
+    expect(screen.getByText("Needs attention")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My teaching assignments" })).toBeInTheDocument();
     expect(screen.getAllByText("Grade 8 - Section A").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Mathematics").length).toBeGreaterThan(0);
@@ -1033,7 +1036,12 @@ describe("teacher workspace pages", () => {
     expect(getTeacherDepartmentWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
       date: expect.any(String),
+      dateFrom: expect.any(String),
+      dateTo: expect.any(String),
     });
+    expect(screen.getByRole("heading", { name: "Academic readiness" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Attendance pulse" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Assessment control" })).toBeInTheDocument();
   });
 
   it("renders report-specific formats for HOD scope", async () => {
@@ -1380,7 +1388,10 @@ describe("teacher workspace pages", () => {
     expect(getTeacherCoordinationWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
       date: expect.any(String),
+      dateFrom: expect.any(String),
+      dateTo: expect.any(String),
     });
+    expect(screen.getByText("Academic operations control")).toBeInTheDocument();
   });
 
   it("redirects a coordinator dashboard to academic operations", async () => {
@@ -1411,7 +1422,10 @@ describe("teacher workspace pages", () => {
     expect(getTeacherLeadershipWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
       date: expect.any(String),
+      dateFrom: expect.any(String),
+      dateTo: expect.any(String),
     });
+    expect(screen.getByText("Institution academic control")).toBeInTheDocument();
   });
 
   it("redirects a principal dashboard to the institution overview", async () => {
