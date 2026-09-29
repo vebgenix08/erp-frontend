@@ -53,6 +53,7 @@ import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api"
 import type { CampusAcademicUnit } from "../../tenant-settings/model/settings.types";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
+import { academicRouteKey, findByAcademicRouteKey } from "../model/class-setup-route";
 
 const academicYearStart = (value: string) =>
   new Date(`${value.slice(0, 10)}T00:00:00.000Z`).toISOString();
@@ -90,8 +91,8 @@ export function useClassSetup() {
   const setParamsRef = useRef(setParams);
   setParamsRef.current = setParams;
   const initialContext = useRef({
-    classId: params.get("classId") ?? "",
-    sectionId: params.get("sectionId") ?? "",
+    classKey: params.get("class") ?? params.get("classId") ?? "",
+    sectionKey: params.get("section") ?? params.get("sectionId") ?? "",
   });
   const [units, setUnits] = useState<CampusAcademicUnit[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -106,13 +107,15 @@ export function useClassSetup() {
   const [plans, setPlans] = useState<SubjectPlan[]>([]);
   const [eligibility, setEligibility] = useState<TeacherEligibility[]>([]);
   const [campusAssignments, setCampusAssignments] = useState<EmployeeCampusAssignment[]>([]);
-  const [classId, setClassIdState] = useState(initialContext.current.classId);
-  const [sectionId, setSectionIdState] = useState(initialContext.current.sectionId);
+  const [classId, setClassIdState] = useState("");
+  const [sectionId, setSectionIdState] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [generationIssues, setGenerationIssues] = useState<string[]>([]);
+  const classesRef = useRef<AcademicClass[]>([]);
+  const workspaceRef = useRef<ClassSetupWorkspace | null>(null);
 
   const selectedClass = classes.find((item) => item.id === classId);
   const selectedProgram = programs.find((item) => item.id === selectedClass?.programId);
@@ -130,9 +133,13 @@ export function useClassSetup() {
     setParamsRef.current(
       (current) => {
         const next = new URLSearchParams(current);
-        next.set("classId", nextClassId);
-        if (nextSectionId) next.set("sectionId", nextSectionId);
-        else next.delete("sectionId");
+        const academicClass = classesRef.current.find((item) => item.id === nextClassId);
+        const section = workspaceRef.current?.sections.find((item) => item.id === nextSectionId);
+        next.set("class", academicClass ? academicRouteKey(academicClass) : nextClassId);
+        if (section) next.set("section", academicRouteKey(section));
+        else next.delete("section");
+        next.delete("classId");
+        next.delete("sectionId");
         return next;
       },
       { replace: true },
@@ -187,6 +194,7 @@ export function useClassSetup() {
           listTeacherEligibility({ status: "ACTIVE" }),
           listEmployeeCampusAssignments({ campusId: selectedCampus.id, status: "ACTIVE" }),
         ]);
+        workspaceRef.current = nextWorkspace;
         setWorkspace(nextWorkspace);
         setEmployees(nextEmployees);
         setStudents(nextStudents);
@@ -198,10 +206,9 @@ export function useClassSetup() {
         setEligibility(nextEligibility);
         setCampusAssignments(nextCampusAssignments);
         const validSection =
-          requestedSectionId &&
-          nextWorkspace.sections.some((item) => item.id === requestedSectionId)
-            ? requestedSectionId
-            : (nextWorkspace.sections[0]?.id ?? "");
+          findByAcademicRouteKey(nextWorkspace.sections, requestedSectionId)?.id ??
+          nextWorkspace.sections[0]?.id ??
+          "";
         setSectionIdState(validSection);
         updateUrl(nextClassId, validSection);
       } catch (value) {
@@ -226,13 +233,13 @@ export function useClassSetup() {
         if (!active) return;
         setUnits(nextUnits.filter((item) => item.status === "ACTIVE"));
         setPrograms(nextPrograms.filter((item) => item.status === "ACTIVE"));
-        setClasses(nextClasses.filter((item) => item.status === "ACTIVE"));
-        const requested = initialContext.current.classId;
-        const initialClass =
-          nextClasses.find((item) => item.id === requested && item.status === "ACTIVE") ??
-          nextClasses.find((item) => item.status === "ACTIVE");
+        const activeClasses = nextClasses.filter((item) => item.status === "ACTIVE");
+        classesRef.current = activeClasses;
+        setClasses(activeClasses);
+        const requested = initialContext.current.classKey;
+        const initialClass = findByAcademicRouteKey(activeClasses, requested) ?? activeClasses[0];
         if (initialClass)
-          await loadWorkspace(initialClass.id, initialContext.current.sectionId || undefined);
+          await loadWorkspace(initialClass.id, initialContext.current.sectionKey || undefined);
         else setLoading(false);
       })
       .catch((value) => {

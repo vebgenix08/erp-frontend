@@ -19,6 +19,7 @@ import {
   listSections,
 } from "../api/academic-structure.api";
 import type { AcademicClass, Program, Section } from "../model/academic-structure.types";
+import { academicRouteKey } from "../../class-setup/model/class-setup-route";
 import { AcademicStructurePlanner } from "./academic-structure-planner";
 
 type CreateTarget = "program" | "class" | "section";
@@ -305,7 +306,7 @@ export function AcademicStructureManagement() {
                               </Button>
                               <Button asChild size="sm" variant="ghost">
                                 <Link
-                                  to={`/admin/academics/class-setup?classId=${academicClass.id}`}
+                                  to={`/admin/academics/class-setup?class=${encodeURIComponent(academicRouteKey(academicClass))}`}
                                 >
                                   Open Class Setup <ArrowRight size={13} />
                                 </Link>
@@ -317,7 +318,7 @@ export function AcademicStructureManagement() {
                               classSections.map((section) => (
                                 <Link
                                   key={section.id}
-                                  to={`/admin/academics/class-setup?classId=${academicClass.id}&sectionId=${section.id}`}
+                                  to={`/admin/academics/class-setup?class=${encodeURIComponent(academicRouteKey(academicClass))}&section=${encodeURIComponent(academicRouteKey(section))}`}
                                   className="inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"
                                 >
                                   <Layers3 size={13} /> {section.name}

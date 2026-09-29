@@ -162,8 +162,8 @@ export interface ClassSetupSubjectRow {
   status: "READY" | "NEEDS_SETUP";
 }
 export interface ClassSetupWorkspace {
-  academicClass: { id: string; name: string; programId: string; status: Status };
-  sections: Array<{ id: string; name: string; classId: string; status: Status }>;
+  academicClass: { id: string; code?: string; name: string; programId: string; status: Status };
+  sections: Array<{ id: string; code?: string; name: string; classId: string; status: Status }>;
   subjects: ClassSetupSubjectRow[];
   periodSets: PeriodSet[];
   versions: TimetableVersion[];
