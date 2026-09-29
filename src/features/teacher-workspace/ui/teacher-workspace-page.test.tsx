@@ -463,7 +463,7 @@ describe("teacher workspace pages", () => {
           pending: 0,
           passed: 25,
           failed: 3,
-          averagePercentage: 76.4,
+          averagePercentage: null,
         },
       ],
       issues: [],
@@ -1115,6 +1115,7 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Assessment / test" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Unit Test 1" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Not available" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "ATTENDANCE_HISTORY" } });
     expect(

@@ -444,8 +444,7 @@ export function ScopedAcademicReports({
         marksPending: item.pending,
         passed: item.passed,
         failed: item.failed,
-        average:
-          item.averagePercentage === undefined ? "Not available" : `${item.averagePercentage}%`,
+        average: item.averagePercentage == null ? "Not available" : `${item.averagePercentage}%`,
         status: titleCase(item.status),
         action:
           item.status === "LOCKED" || item.status === "APPROVED"

@@ -147,6 +147,6 @@ export interface TeacherDepartmentWorkspace {
     pending: number;
     passed: number;
     failed: number;
-    averagePercentage?: number;
+    averagePercentage?: number | null;
   }>;
 }
