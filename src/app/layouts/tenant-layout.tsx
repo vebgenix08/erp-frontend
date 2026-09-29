@@ -111,8 +111,9 @@ function TenantWorkspace() {
     ["/admin/setup/campuses", "Campuses", Building2],
     ["/admin/setup/academic-structure", "Academic Setup", BookOpen],
     ["/admin/academics/class-setup", "Class Setup", CalendarRange],
-    ["/admin/academics/assessments", "Assessment Setup", ClipboardCheck],
   ] as const;
+
+  const examLinks = [["/admin/exams/setup", "Test & Exam Setup", ClipboardCheck]] as const;
 
   const administrationLinks = [
     ["/admin/setup/numbering", "Numbering", Hash],
@@ -155,6 +156,7 @@ function TenantWorkspace() {
 
   const allSearchItems = [
     ...setupLinks.map(([to, label]) => ({ category: "Academic Setup", label, to })),
+    ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
     ...financeLinks.map(([to, label]) => ({ category: "Finance", label, to })),
     ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
     ...academicOperationsLinks.map(([to, label]) => ({
@@ -329,6 +331,12 @@ function TenantWorkspace() {
                   location.pathname.startsWith("/admin/setup/academic") ||
                   location.pathname.startsWith("/admin/academics")
                 }
+              />
+
+              <SidebarGroup
+                categoryLabel="Tests & exams"
+                links={examLinks}
+                defaultOpen={location.pathname.startsWith("/admin/exams")}
               />
 
               <SidebarGroup

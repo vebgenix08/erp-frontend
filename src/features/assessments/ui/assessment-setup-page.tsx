@@ -164,7 +164,7 @@ export function AssessmentSetupPage() {
       );
       setClasses(classRows.filter((item) => item.status === "ACTIVE"));
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to load assessment setup");
+      setError(value instanceof Error ? value.message : "Unable to load tests and exams");
     } finally {
       setLoading(false);
     }
@@ -265,7 +265,7 @@ export function AssessmentSetupPage() {
       setForm(emptyForm());
       await load();
     } catch (value) {
-      setFormError(value instanceof Error ? value.message : "Unable to save assessment");
+      setFormError(value instanceof Error ? value.message : "Unable to save this test or exam");
     } finally {
       setBusy(false);
     }
@@ -287,19 +287,19 @@ export function AssessmentSetupPage() {
       );
       await load();
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to update assessment status");
+      setError(value instanceof Error ? value.message : "Unable to update this test or exam");
     } finally {
       setBusy(false);
     }
   }
 
   if (campusLoading || yearLoading || loading)
-    return <LoadingState label="Loading assessment setup" />;
+    return <LoadingState label="Loading tests and exams" />;
   if (!selectedCampus || !selectedAcademicYear)
     return (
       <EmptyState
         title="Select the operating context"
-        description="A campus and academic year are required before assessments can be configured."
+        description="Choose a campus and academic year before adding a test or exam."
       />
     );
   if (error && !items.length) return <ErrorState message={error} retry={() => void load()} />;
@@ -308,9 +308,9 @@ export function AssessmentSetupPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-950">Assessment Setup</h1>
+          <h1 className="text-xl font-bold text-slate-950">Test & Exam Setup</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Define test and internal-assessment windows before teachers record marks.
+            Add tests, internal assignments and exams, then open them for teachers to enter marks.
           </p>
           <p className="mt-1 text-xs font-semibold text-slate-600">
             {selectedCampus.name} · {selectedAcademicYear.name}
@@ -318,13 +318,13 @@ export function AssessmentSetupPage() {
         </div>
         <Button
           onClick={() => {
-            setForm(emptyForm());
+            setForm({ ...emptyForm(), sequence: String(items.length + 1) });
             setFormError(null);
             setOpen(true);
           }}
         >
           <Plus />
-          Add assessment
+          Add test or exam
         </Button>
       </header>
 
@@ -345,7 +345,7 @@ export function AssessmentSetupPage() {
           <span>{success}</span>
           {search ? (
             <Button size="sm" variant="outline" onClick={() => setSearch("")}>
-              Show all assessments
+              Show all tests and exams
             </Button>
           ) : null}
         </div>
@@ -355,7 +355,7 @@ export function AssessmentSetupPage() {
         <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-3">
           <label>
             <span className="mb-1.5 block text-xs font-bold text-slate-600">
-              Search assessments
+              Search tests and exams
             </span>
             <Input
               value={search}
@@ -364,7 +364,7 @@ export function AssessmentSetupPage() {
             />
           </label>
           <label>
-            <span className="mb-1.5 block text-xs font-bold text-slate-600">Class scope</span>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600">Class</span>
             <select
               value={classFilter}
               onChange={(event) => setClassFilter(event.target.value)}
@@ -397,13 +397,10 @@ export function AssessmentSetupPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Order</TableHead>
-                  <TableHead>Assessment</TableHead>
-                  <TableHead>Class scope</TableHead>
-                  <TableHead>Assessment date</TableHead>
-                  <TableHead>Attendance window</TableHead>
-                  <TableHead>Maximum marks</TableHead>
-                  <TableHead>Scoring and pass rule</TableHead>
+                  <TableHead>Test or exam</TableHead>
+                  <TableHead>Class</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Total / pass marks</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead aria-label="Actions" />
                 </TableRow>
@@ -411,7 +408,6 @@ export function AssessmentSetupPage() {
               <TableBody>
                 {visibleItems.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="font-semibold">{item.sequence}</TableCell>
                     <TableCell>
                       <strong className="text-slate-950">{item.name}</strong>
                     </TableCell>
@@ -422,17 +418,7 @@ export function AssessmentSetupPage() {
                     </TableCell>
                     <TableCell>{formatDate(item.assessmentDate)}</TableCell>
                     <TableCell>
-                      {formatDate(item.attendanceWindowStart)} -{" "}
-                      {formatDate(item.attendanceWindowEnd)}
-                    </TableCell>
-                    <TableCell>{item.maximumMarks}</TableCell>
-                    <TableCell>
-                      <strong className="block text-slate-900">
-                        {item.scoringMode === "RUBRIC" ? "Rubric" : "Direct marks"}
-                      </strong>
-                      <span className="text-xs text-slate-500">
-                        Pass {item.passMarks} · {item.gradeScale.length} grade bands
-                      </span>
+                      {item.maximumMarks} / {item.passMarks}
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -494,8 +480,8 @@ export function AssessmentSetupPage() {
           </div>
         ) : (
           <EmptyState
-            title="No assessments in this view"
-            description="Add an assessment or change the filters."
+            title="No tests or exams in this view"
+            description="Add a test or exam, or change the filters."
           />
         )}
       </section>
@@ -503,8 +489,8 @@ export function AssessmentSetupPage() {
       <Modal
         open={open}
         className="max-w-5xl"
-        title={form.id ? "Edit draft assessment" : "Add assessment"}
-        description="Configure class-specific scoring, grading, moderation and result rules before marks entry opens."
+        title={form.id ? "Edit draft test or exam" : "Add test or exam"}
+        description="Enter the basic details first. Optional grading and approval settings are available below."
         onClose={() => {
           if (!busy) setOpen(false);
         }}
@@ -520,7 +506,7 @@ export function AssessmentSetupPage() {
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="assessment-name">Assessment name</Label>
+              <Label htmlFor="assessment-name">Test or exam name</Label>
               <Input
                 id="assessment-name"
                 required
@@ -532,7 +518,7 @@ export function AssessmentSetupPage() {
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="assessment-class">Class scope</Label>
+              <Label htmlFor="assessment-class">Class</Label>
               <select
                 id="assessment-class"
                 value={form.classId}
@@ -541,7 +527,7 @@ export function AssessmentSetupPage() {
                 }
                 className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
               >
-                <option value="">All classes in this campus</option>
+                <option value="">All classes</option>
                 {classes.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
@@ -549,81 +535,25 @@ export function AssessmentSetupPage() {
                 ))}
               </select>
             </div>
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
-              <p className="text-xs font-bold text-slate-700">Optional grading starter</p>
-              <p className="text-xs text-slate-500">
-                These are editable starting points. Board and university regulations must be
-                confirmed before the assessment is opened.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {(["SCHOOL", "PU", "DEGREE"] as const).map((key) => (
-                  <Button
-                    key={key}
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => applyPreset(key)}
-                  >
-                    {key === "SCHOOL" ? "School" : key === "PU" ? "PU college" : "Degree CBCS"}
-                  </Button>
-                ))}
-              </div>
-            </div>
             <div className="space-y-1.5">
-              <Label htmlFor="assessment-date">Assessment date</Label>
+              <Label htmlFor="assessment-date">Test date</Label>
               <Input
                 id="assessment-date"
                 required
                 type="date"
                 value={form.assessmentDate}
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, assessmentDate: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="assessment-order">Display order</Label>
-              <Input
-                id="assessment-order"
-                required
-                type="text"
-                inputMode="numeric"
-                value={form.sequence}
-                onChange={(event) =>
                   setForm((current) => ({
                     ...current,
-                    sequence: event.target.value.replace(/[^0-9]/g, ""),
+                    assessmentDate: event.target.value,
+                    attendanceWindowStart: current.attendanceWindowStart || event.target.value,
+                    attendanceWindowEnd: current.attendanceWindowEnd || event.target.value,
                   }))
                 }
-                placeholder="1"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="attendance-start">Attendance window starts</Label>
-              <Input
-                id="attendance-start"
-                required
-                type="date"
-                value={form.attendanceWindowStart}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, attendanceWindowStart: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="attendance-end">Attendance window ends</Label>
-              <Input
-                id="attendance-end"
-                required
-                type="date"
-                value={form.attendanceWindowEnd}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, attendanceWindowEnd: event.target.value }))
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="maximum-marks">Maximum marks</Label>
+              <Label htmlFor="maximum-marks">Total marks</Label>
               <Input
                 id="maximum-marks"
                 required
@@ -640,7 +570,7 @@ export function AssessmentSetupPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="pass-marks">Pass marks</Label>
+              <Label htmlFor="pass-marks">Marks needed to pass</Label>
               <Input
                 id="pass-marks"
                 required
@@ -656,84 +586,261 @@ export function AssessmentSetupPage() {
                 placeholder="35"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="assessment-weightage">Assessment weightage (%)</Label>
-              <Input
-                id="assessment-weightage"
-                required
-                type="text"
-                inputMode="decimal"
-                value={form.weightage}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    weightage: event.target.value.replace(/[^0-9.]/g, ""),
-                  }))
-                }
-                placeholder="100"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="scoring-mode">Scoring method</Label>
-              <select
-                id="scoring-mode"
-                value={form.scoringMode}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    scoringMode: event.target.value as AssessmentScoringMode,
-                  }))
-                }
-                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="MARKS">Direct marks</option>
-                <option value="RUBRIC">Rubric criteria</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="decimal-places">Allowed decimals</Label>
-              <select
-                id="decimal-places"
-                value={form.decimalPlaces}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, decimalPlaces: event.target.value }))
-                }
-                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="0">Whole numbers</option>
-                <option value="1">One decimal</option>
-                <option value="2">Two decimals</option>
-              </select>
-            </div>
-            <label className="flex items-center gap-2 rounded-md border border-slate-200 p-3 text-sm font-semibold">
-              <input
-                type="checkbox"
-                checked={form.commentsEnabled}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, commentsEnabled: event.target.checked }))
-                }
-              />
-              Allow teacher comments
-            </label>
-            <label className="flex items-center gap-2 rounded-md border border-slate-200 p-3 text-sm font-semibold">
-              <input
-                type="checkbox"
-                checked={form.moderationRequired}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, moderationRequired: event.target.checked }))
-                }
-              />
-              Require HOD moderation
-            </label>
           </div>
 
-          {form.scoringMode === "RUBRIC" ? (
-            <section className="space-y-3 rounded-lg border border-slate-200 p-4">
+          <details className="rounded-lg border border-slate-200 bg-slate-50">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-bold text-slate-800">
+              Optional grading and approval settings
+              <span className="ml-2 text-xs font-normal text-slate-500">
+                Change these only when your institution requires them
+              </span>
+            </summary>
+            <div className="grid gap-4 border-t border-slate-200 p-4 sm:grid-cols-2">
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
+                <p className="text-xs font-bold text-slate-700">Use a grading pattern</p>
+                <p className="text-xs text-slate-500">
+                  This fills the pass mark and grade ranges. You can change them before saving.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {(["SCHOOL", "PU", "DEGREE"] as const).map((key) => (
+                    <Button
+                      key={key}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => applyPreset(key)}
+                    >
+                      {key === "SCHOOL" ? "School" : key === "PU" ? "PU college" : "Degree college"}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="attendance-start">Count attendance from</Label>
+                <Input
+                  id="attendance-start"
+                  required
+                  type="date"
+                  value={form.attendanceWindowStart}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      attendanceWindowStart: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="attendance-end">Count attendance until</Label>
+                <Input
+                  id="attendance-end"
+                  required
+                  type="date"
+                  value={form.attendanceWindowEnd}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, attendanceWindowEnd: event.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="assessment-order">List position</Label>
+                <Input
+                  id="assessment-order"
+                  required
+                  type="text"
+                  inputMode="numeric"
+                  value={form.sequence}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      sequence: event.target.value.replace(/[^0-9]/g, ""),
+                    }))
+                  }
+                  placeholder="1"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="assessment-weightage">Contribution to final result (%)</Label>
+                <Input
+                  id="assessment-weightage"
+                  required
+                  type="text"
+                  inputMode="decimal"
+                  value={form.weightage}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      weightage: event.target.value.replace(/[^0-9.]/g, ""),
+                    }))
+                  }
+                  placeholder="100"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="scoring-mode">How teachers enter marks</Label>
+                <select
+                  id="scoring-mode"
+                  value={form.scoringMode}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      scoringMode: event.target.value as AssessmentScoringMode,
+                    }))
+                  }
+                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                >
+                  <option value="MARKS">Enter one total mark</option>
+                  <option value="RUBRIC">Enter marks by criteria</option>
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="decimal-places">Mark precision</Label>
+                <select
+                  id="decimal-places"
+                  value={form.decimalPlaces}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, decimalPlaces: event.target.value }))
+                  }
+                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                >
+                  <option value="0">Whole numbers</option>
+                  <option value="1">One decimal</option>
+                  <option value="2">Two decimals</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2 rounded-md border border-slate-200 p-3 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={form.commentsEnabled}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, commentsEnabled: event.target.checked }))
+                  }
+                />
+                Teachers can add comments
+              </label>
+              <label className="flex items-center gap-2 rounded-md border border-slate-200 p-3 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={form.moderationRequired}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, moderationRequired: event.target.checked }))
+                  }
+                />
+                HOD must approve results
+              </label>
+            </div>
+
+            {form.scoringMode === "RUBRIC" ? (
+              <section className="space-y-3 rounded-lg border border-slate-200 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Rubric criteria</h3>
+                    <p className="text-xs text-slate-500">
+                      Criterion maximums must total {form.maximumMarks || "the maximum marks"}.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        rubricCriteria: [
+                          ...current.rubricCriteria,
+                          {
+                            id: `criterion_${crypto.randomUUID()}`,
+                            name: "",
+                            description: "",
+                            maximumMarks: 0,
+                          },
+                        ],
+                      }))
+                    }
+                  >
+                    Add criterion
+                  </Button>
+                </div>
+                {form.rubricCriteria.map((criterion, index) => (
+                  <div
+                    key={criterion.id}
+                    className="grid gap-2 md:grid-cols-[1fr_1.5fr_140px_auto]"
+                  >
+                    <Input
+                      aria-label={`Criterion ${index + 1} name`}
+                      required
+                      value={criterion.name}
+                      placeholder="Knowledge"
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          rubricCriteria: current.rubricCriteria.map((item) =>
+                            item.id === criterion.id ? { ...item, name: event.target.value } : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <Input
+                      aria-label={`Criterion ${index + 1} description`}
+                      value={criterion.description ?? ""}
+                      placeholder="What is evaluated"
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          rubricCriteria: current.rubricCriteria.map((item) =>
+                            item.id === criterion.id
+                              ? { ...item, description: event.target.value }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <Input
+                      aria-label={`Criterion ${index + 1} maximum marks`}
+                      required
+                      inputMode="decimal"
+                      value={criterion.maximumMarks || ""}
+                      placeholder="Marks"
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          rubricCriteria: current.rubricCriteria.map((item) =>
+                            item.id === criterion.id
+                              ? {
+                                  ...item,
+                                  maximumMarks: Number(event.target.value.replace(/[^0-9.]/g, "")),
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setForm((current) => ({
+                          ...current,
+                          rubricCriteria: current.rubricCriteria.filter(
+                            (item) => item.id !== criterion.id,
+                          ),
+                        }))
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+              </section>
+            ) : null}
+
+            <section className="space-y-3 border-t border-slate-200 bg-white p-4">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Rubric criteria</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Grade ranges</h3>
                   <p className="text-xs text-slate-500">
-                    Criterion maximums must total {form.maximumMarks || "the maximum marks"}.
+                    Add these only if this test should automatically show grades such as A, B or C.
                   </p>
                 </div>
                 <Button
@@ -743,72 +850,57 @@ export function AssessmentSetupPage() {
                   onClick={() =>
                     setForm((current) => ({
                       ...current,
-                      rubricCriteria: [
-                        ...current.rubricCriteria,
+                      gradeScale: [
+                        ...current.gradeScale,
                         {
-                          id: `criterion_${crypto.randomUUID()}`,
-                          name: "",
-                          description: "",
-                          maximumMarks: 0,
+                          code: "",
+                          label: "",
+                          minimumPercentage: 0,
+                          maximumPercentage: 0,
                         },
                       ],
                     }))
                   }
                 >
-                  Add criterion
+                  Add grade band
                 </Button>
               </div>
-              {form.rubricCriteria.map((criterion, index) => (
-                <div key={criterion.id} className="grid gap-2 md:grid-cols-[1fr_1.5fr_140px_auto]">
-                  <Input
-                    aria-label={`Criterion ${index + 1} name`}
-                    required
-                    value={criterion.name}
-                    placeholder="Knowledge"
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        rubricCriteria: current.rubricCriteria.map((item) =>
-                          item.id === criterion.id ? { ...item, name: event.target.value } : item,
-                        ),
-                      }))
-                    }
-                  />
-                  <Input
-                    aria-label={`Criterion ${index + 1} description`}
-                    value={criterion.description ?? ""}
-                    placeholder="What is evaluated"
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        rubricCriteria: current.rubricCriteria.map((item) =>
-                          item.id === criterion.id
-                            ? { ...item, description: event.target.value }
-                            : item,
-                        ),
-                      }))
-                    }
-                  />
-                  <Input
-                    aria-label={`Criterion ${index + 1} maximum marks`}
-                    required
-                    inputMode="decimal"
-                    value={criterion.maximumMarks || ""}
-                    placeholder="Marks"
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        rubricCriteria: current.rubricCriteria.map((item) =>
-                          item.id === criterion.id
-                            ? {
-                                ...item,
-                                maximumMarks: Number(event.target.value.replace(/[^0-9.]/g, "")),
-                              }
-                            : item,
-                        ),
-                      }))
-                    }
-                  />
+              {form.gradeScale.map((band, index) => (
+                <div key={index} className="grid gap-2 md:grid-cols-6">
+                  {(
+                    [
+                      ["code", "Code"],
+                      ["label", "Label"],
+                      ["minimumPercentage", "Minimum %"],
+                      ["maximumPercentage", "Maximum %"],
+                      ["gradePoint", "Grade point"],
+                    ] as const
+                  ).map(([key, placeholder]) => (
+                    <Input
+                      key={key}
+                      aria-label={`Grade band ${index + 1} ${placeholder}`}
+                      value={band[key] ?? ""}
+                      placeholder={placeholder}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          gradeScale: current.gradeScale.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? {
+                                  ...item,
+                                  [key]:
+                                    key === "code" || key === "label"
+                                      ? event.target.value
+                                      : event.target.value === ""
+                                        ? undefined
+                                        : Number(event.target.value.replace(/[^0-9.]/g, "")),
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                  ))}
                   <Button
                     type="button"
                     size="sm"
@@ -816,8 +908,8 @@ export function AssessmentSetupPage() {
                     onClick={() =>
                       setForm((current) => ({
                         ...current,
-                        rubricCriteria: current.rubricCriteria.filter(
-                          (item) => item.id !== criterion.id,
+                        gradeScale: current.gradeScale.filter(
+                          (_, itemIndex) => itemIndex !== index,
                         ),
                       }))
                     }
@@ -827,93 +919,10 @@ export function AssessmentSetupPage() {
                 </div>
               ))}
             </section>
-          ) : null}
-
-          <section className="space-y-3 rounded-lg border border-slate-200 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Grade scale</h3>
-                <p className="text-xs text-slate-500">
-                  Percentage ranges may differ by class, board, program or university.
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setForm((current) => ({
-                    ...current,
-                    gradeScale: [
-                      ...current.gradeScale,
-                      {
-                        code: "",
-                        label: "",
-                        minimumPercentage: 0,
-                        maximumPercentage: 0,
-                      },
-                    ],
-                  }))
-                }
-              >
-                Add grade band
-              </Button>
-            </div>
-            {form.gradeScale.map((band, index) => (
-              <div key={index} className="grid gap-2 md:grid-cols-6">
-                {(
-                  [
-                    ["code", "Code"],
-                    ["label", "Label"],
-                    ["minimumPercentage", "Minimum %"],
-                    ["maximumPercentage", "Maximum %"],
-                    ["gradePoint", "Grade point"],
-                  ] as const
-                ).map(([key, placeholder]) => (
-                  <Input
-                    key={key}
-                    aria-label={`Grade band ${index + 1} ${placeholder}`}
-                    value={band[key] ?? ""}
-                    placeholder={placeholder}
-                    onChange={(event) =>
-                      setForm((current) => ({
-                        ...current,
-                        gradeScale: current.gradeScale.map((item, itemIndex) =>
-                          itemIndex === index
-                            ? {
-                                ...item,
-                                [key]:
-                                  key === "code" || key === "label"
-                                    ? event.target.value
-                                    : event.target.value === ""
-                                      ? undefined
-                                      : Number(event.target.value.replace(/[^0-9.]/g, "")),
-                              }
-                            : item,
-                        ),
-                      }))
-                    }
-                  />
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setForm((current) => ({
-                      ...current,
-                      gradeScale: current.gradeScale.filter((_, itemIndex) => itemIndex !== index),
-                    }))
-                  }
-                >
-                  Remove
-                </Button>
-              </div>
-            ))}
-          </section>
+          </details>
           <div className="rounded-md border border-blue-100 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
             <CalendarClock className="mr-2 inline h-4 w-4" />
-            Attendance is counted only from submitted subject sessions inside this window.
+            Saving creates a draft. Teachers can enter marks only after you open it.
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>

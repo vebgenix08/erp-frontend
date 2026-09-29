@@ -297,7 +297,11 @@ export function AppRoutes() {
                 element={<AdminAcademicStructurePage />}
               />
               <Route path="/admin/academics/class-setup" element={<AdminClassSetupPage />} />
-              <Route path="/admin/academics/assessments" element={<AdminAssessmentSetupPage />} />
+              <Route path="/admin/exams/setup" element={<AdminAssessmentSetupPage />} />
+              <Route
+                path="/admin/academics/assessments"
+                element={<Navigate to="/admin/exams/setup" replace />}
+              />
               <Route path="/admin/setup/templates" element={<AdminTemplatesPage />} />
               <Route path="/admin/setup/numbering" element={<AdminNumberingPage />} />
               <Route path="/admin/setup/notifications" element={<AdminNotificationsPage />} />

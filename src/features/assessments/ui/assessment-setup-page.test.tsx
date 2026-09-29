@@ -57,24 +57,18 @@ const savedAssessment: AssessmentDefinition = {
 
 async function completeRequiredFields() {
   const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText("Assessment name"), {
+  fireEvent.change(dialog.getByLabelText("Test or exam name"), {
     target: { value: savedAssessment.name },
   });
-  fireEvent.change(dialog.getByLabelText("Class scope"), {
+  fireEvent.change(dialog.getByLabelText("Class"), {
     target: { value: "class-1" },
   });
-  fireEvent.change(dialog.getByLabelText("Assessment date"), {
+  fireEvent.change(dialog.getByLabelText("Test date"), {
     target: { value: savedAssessment.assessmentDate },
   });
-  fireEvent.change(dialog.getByLabelText("Display order"), { target: { value: "3" } });
-  fireEvent.change(dialog.getByLabelText("Attendance window starts"), {
-    target: { value: savedAssessment.attendanceWindowStart },
-  });
-  fireEvent.change(dialog.getByLabelText("Attendance window ends"), {
-    target: { value: savedAssessment.attendanceWindowEnd },
-  });
-  fireEvent.change(dialog.getByLabelText("Maximum marks"), { target: { value: "25" } });
-  fireEvent.change(dialog.getByLabelText("Pass marks"), { target: { value: "9" } });
+  fireEvent.change(dialog.getByLabelText("List position"), { target: { value: "3" } });
+  fireEvent.change(dialog.getByLabelText("Total marks"), { target: { value: "25" } });
+  fireEvent.change(dialog.getByLabelText("Marks needed to pass"), { target: { value: "9" } });
 }
 
 describe("AssessmentSetupPage", () => {
@@ -96,12 +90,12 @@ describe("AssessmentSetupPage", () => {
       .mockResolvedValue([savedAssessment]);
 
     render(<AssessmentSetupPage />);
-    await user.click(await screen.findByRole("button", { name: "Add assessment" }));
+    await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
     await completeRequiredFields();
     await user.click(screen.getByRole("button", { name: "Save draft" }));
 
     expect(await screen.findByText(/Unit Test 3.*saved as a draft/i)).toBeInTheDocument();
-    expect(screen.getByLabelText("Search assessments")).toHaveValue("Unit Test 3");
+    expect(screen.getByLabelText("Search tests and exams")).toHaveValue("Unit Test 3");
     const table = screen.getByRole("table");
     expect(within(table).getByText("Unit Test 3")).toBeInTheDocument();
     expect(within(table).getByText("DRAFT")).toBeInTheDocument();
@@ -114,7 +108,7 @@ describe("AssessmentSetupPage", () => {
     );
 
     render(<AssessmentSetupPage />);
-    await user.click(await screen.findByRole("button", { name: "Add assessment" }));
+    await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
     await completeRequiredFields();
     await user.click(screen.getByRole("button", { name: "Save draft" }));
 
@@ -123,6 +117,6 @@ describe("AssessmentSetupPage", () => {
         "Assessment dates overlap an existing test",
       ),
     );
-    expect(screen.getByRole("heading", { name: "Add assessment" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Add test or exam" })).toBeInTheDocument();
   });
 });
