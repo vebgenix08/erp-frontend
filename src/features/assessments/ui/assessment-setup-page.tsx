@@ -129,11 +129,14 @@ export function AssessmentSetupPage() {
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [status, setStatus] = useState<"ALL" | AssessmentDefinition["status"]>("ALL");
   const [classFilter, setClassFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [form, setForm] = useState<AssessmentForm>(emptyForm);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!selectedCampus || !selectedAcademicYear) {
@@ -172,13 +175,18 @@ export function AssessmentSetupPage() {
   }, [load]);
 
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
-  const visibleItems = items.filter(
-    (item) =>
+  const visibleItems = items.filter((item) => {
+    const query = search.trim().toLowerCase();
+    const className = item.classId ? (classNames.get(item.classId) ?? "") : "All classes";
+    return (
       (status === "ALL" || item.status === status) &&
-      (!classFilter || !item.classId || item.classId === classFilter),
-  );
+      (!classFilter || !item.classId || item.classId === classFilter) &&
+      (!query || `${item.name} ${className} ${item.status}`.toLowerCase().includes(query))
+    );
+  });
 
   function edit(item: AssessmentDefinition) {
+    setFormError(null);
     setForm({
       id: item.id,
       expectedVersion: item.version,
@@ -218,7 +226,7 @@ export function AssessmentSetupPage() {
     event.preventDefault();
     if (!selectedCampus || !selectedAcademicYear) return;
     setBusy(true);
-    setError(null);
+    setFormError(null);
     try {
       const input: SaveAssessmentDefinitionInput = {
         ...(form.id ? { id: form.id } : {}),
@@ -241,12 +249,23 @@ export function AssessmentSetupPage() {
         rubricCriteria: form.scoringMode === "RUBRIC" ? form.rubricCriteria : [],
         sequence: Number(form.sequence),
       };
-      await saveAssessmentDefinition(input);
+      const saved = await saveAssessmentDefinition(input);
+      setItems((current) =>
+        [...current.filter((item) => item.id !== saved.id), saved].sort(
+          (left, right) =>
+            left.sequence - right.sequence ||
+            left.assessmentDate.localeCompare(right.assessmentDate),
+        ),
+      );
+      setClassFilter("");
+      setStatus("ALL");
+      setSearch(saved.name);
+      setSuccess(`“${saved.name}” was saved as a draft and is shown below.`);
       setOpen(false);
       setForm(emptyForm());
       await load();
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to save assessment");
+      setFormError(value instanceof Error ? value.message : "Unable to save assessment");
     } finally {
       setBusy(false);
     }
@@ -261,6 +280,11 @@ export function AssessmentSetupPage() {
         status: nextStatus,
         expectedVersion: item.version,
       });
+      setSuccess(
+        nextStatus === "OPEN"
+          ? `“${item.name}” is open for marks entry.`
+          : `“${item.name}” is closed for marks entry.`,
+      );
       await load();
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to update assessment status");
@@ -295,6 +319,7 @@ export function AssessmentSetupPage() {
         <Button
           onClick={() => {
             setForm(emptyForm());
+            setFormError(null);
             setOpen(true);
           }}
         >
@@ -312,8 +337,32 @@ export function AssessmentSetupPage() {
         </div>
       ) : null}
 
+      {success ? (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <span>{success}</span>
+          {search ? (
+            <Button size="sm" variant="outline" onClick={() => setSearch("")}>
+              Show all assessments
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       <section className="rounded-lg border border-slate-200 bg-white">
-        <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-2">
+        <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-3">
+          <label>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600">
+              Search assessments
+            </span>
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Name, class or status"
+            />
+          </label>
           <label>
             <span className="mb-1.5 block text-xs font-bold text-slate-600">Class scope</span>
             <select
@@ -461,6 +510,14 @@ export function AssessmentSetupPage() {
         }}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700"
+            >
+              {formError}
+            </div>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="assessment-name">Assessment name</Label>
