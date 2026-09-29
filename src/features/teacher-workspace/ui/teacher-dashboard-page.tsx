@@ -15,6 +15,7 @@ import {
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
 import {
   WorkspaceButton,
@@ -245,7 +246,7 @@ export function TeacherDashboardPage() {
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {todayEntries[0]
-                ? `First session: ${todayEntries[0].startTime} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
+                ? `First session: ${formatClockTime(todayEntries[0].startTime)} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
                 : "Use the next teaching-day schedule below to prepare upcoming work."}
             </p>
           </div>

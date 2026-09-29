@@ -500,8 +500,9 @@ export function DepartmentOverview({
             </div>
           </dl>
           <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
-            {data.assessments.length - completedAssessmentSheets} subject registers remain open or
-            have not started.
+            {data.assessments.length
+              ? `${data.assessments.length - completedAssessmentSheets} subject registers remain open or have not started.`
+              : "No assessments are configured for this scope."}
           </div>
         </WorkspaceSurface>
       </div>
