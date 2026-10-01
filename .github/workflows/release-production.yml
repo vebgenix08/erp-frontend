@@ -36,12 +36,21 @@ jobs:
       - name: Resolve production deployment configuration
         shell: bash
         run: |
-          echo "FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name frontend-hosting-prod --query 'Stacks[0].Outputs[?OutputKey==`FrontendBucketName`].OutputValue' --output text)" >> "$GITHUB_ENV"
-          echo "CLOUDFRONT_DISTRIBUTION_ID=$(aws cloudformation describe-stacks --stack-name frontend-hosting-prod --query 'Stacks[0].Outputs[?OutputKey==`CloudFrontDistributionId`].OutputValue' --output text)" >> "$GITHUB_ENV"
-          echo "PROD_FRONTEND_BASE_URL=$(aws cloudformation describe-stacks --stack-name frontend-hosting-prod --query 'Stacks[0].Outputs[?OutputKey==`FrontendUrl`].OutputValue' --output text)" >> "$GITHUB_ENV"
-          echo "VITE_COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name cognito-prod --query 'Stacks[0].Outputs[?OutputKey==`UserPoolClientId`].OutputValue' --output text)" >> "$GITHUB_ENV"
-          echo "VITE_GRAPHQL_URL=$(aws cloudformation describe-stacks --stack-name appsync-prod --query 'Stacks[0].Outputs[?OutputKey==`GraphqlUrl`].OutputValue' --output text)" >> "$GITHUB_ENV"
-          echo "VITE_API_BASE_URL=$(aws cloudformation describe-stacks --stack-name http-api-prod --query 'Stacks[0].Outputs[?OutputKey==`HttpApiUrl`].OutputValue' --output text)" >> "$GITHUB_ENV"
+          write_stack_output() {
+            local name="$1" stack="$2" key="$3" value
+            value=$(aws cloudformation describe-stacks --stack-name "$stack" --query "Stacks[0].Outputs[?OutputKey=='$key'].OutputValue | [0]" --output text)
+            if [[ -z "$value" || "$value" == "None" ]]; then
+              echo "Missing CloudFormation output $key in stack $stack" >&2
+              return 1
+            fi
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          }
+          write_stack_output FRONTEND_BUCKET frontend-hosting-prod FrontendBucketName
+          write_stack_output CLOUDFRONT_DISTRIBUTION_ID frontend-hosting-prod CloudFrontDistributionId
+          write_stack_output PROD_FRONTEND_BASE_URL frontend-hosting-prod FrontendUrl
+          write_stack_output VITE_COGNITO_CLIENT_ID cognito-prod UserPoolClientId
+          write_stack_output VITE_GRAPHQL_URL appsync-prod GraphqlUrl
+          write_stack_output VITE_API_BASE_URL http-api-prod HttpApiUrl
       - name: Build and deploy
         env:
           VITE_REQUIRE_DEPLOY_CONFIG: "true"
