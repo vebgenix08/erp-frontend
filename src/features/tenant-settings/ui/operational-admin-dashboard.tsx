@@ -630,7 +630,9 @@ export function OperationalAdminDashboard() {
                 </span>
                 <div className="flex items-center gap-1.5">
                   <strong className="text-slate-900 font-extrabold">{data.activeStudents}</strong>
-                  <Badge variant="secondary" className="text-[9px] px-1 py-0 font-bold">Current</Badge>
+                  <Badge variant="secondary" className="text-[9px] px-1 py-0 font-bold">
+                    Current
+                  </Badge>
                 </div>
               </div>
               <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50/80 border border-slate-100">
@@ -639,7 +641,9 @@ export function OperationalAdminDashboard() {
                 </span>
                 <div className="flex items-center gap-1.5">
                   <strong className="text-slate-900 font-extrabold">{data.activeStaff}</strong>
-                  <Badge variant="secondary" className="text-[9px] px-1 py-0 font-bold">Current</Badge>
+                  <Badge variant="secondary" className="text-[9px] px-1 py-0 font-bold">
+                    Current
+                  </Badge>
                 </div>
               </div>
               <div className="flex items-center justify-between p-2 rounded-lg bg-slate-50/80 border border-slate-100">

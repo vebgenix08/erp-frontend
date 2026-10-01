@@ -11,13 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  NavLink,
-  Navigate,
-  Outlet,
-  useLocation,
-  type NavLinkRenderProps,
-} from "react-router-dom";
+import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import { getSessionDashboardPath } from "../../features/session/api/session.api";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
@@ -183,11 +177,7 @@ function RoleWorkspace() {
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="icon-sm"
-                  >
+                  <Button asChild variant="ghost" size="icon-sm">
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={15} />
                     </a>

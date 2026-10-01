@@ -1,0 +1,52 @@
+name: frontend-development
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: frontend-development
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: validate
+    environment: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_GITHUB_OIDC_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Resolve development deployment configuration
+        shell: bash
+        run: |
+          echo "FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name frontend-hosting-dev --query 'Stacks[0].Outputs[?OutputKey==`FrontendBucketName`].OutputValue' --output text)" >> "$GITHUB_ENV"
+          echo "CLOUDFRONT_DISTRIBUTION_ID=$(aws cloudformation describe-stacks --stack-name frontend-hosting-dev --query 'Stacks[0].Outputs[?OutputKey==`CloudFrontDistributionId`].OutputValue' --output text)" >> "$GITHUB_ENV"
+          echo "DEV_FRONTEND_BASE_URL=$(aws cloudformation describe-stacks --stack-name frontend-hosting-dev --query 'Stacks[0].Outputs[?OutputKey==`FrontendUrl`].OutputValue' --output text)" >> "$GITHUB_ENV"
+          echo "VITE_COGNITO_CLIENT_ID=$(aws cloudformation describe-stacks --stack-name cognito-dev --query 'Stacks[0].Outputs[?OutputKey==`UserPoolClientId`].OutputValue' --output text)" >> "$GITHUB_ENV"
+          echo "VITE_GRAPHQL_URL=$(aws cloudformation describe-stacks --stack-name appsync-dev --query 'Stacks[0].Outputs[?OutputKey==`GraphqlUrl`].OutputValue' --output text)" >> "$GITHUB_ENV"
+          echo "VITE_API_BASE_URL=$(aws cloudformation describe-stacks --stack-name http-api-dev --query 'Stacks[0].Outputs[?OutputKey==`HttpApiUrl`].OutputValue' --output text)" >> "$GITHUB_ENV"
+      - name: Build and deploy
+        env:
+          VITE_REQUIRE_DEPLOY_CONFIG: "true"
+          VITE_AWS_REGION: ${{ vars.AWS_REGION }}
+          VITE_DEPLOY_ENV: development
+        run: pnpm deploy:dev
+      - run: pnpm smoke:dev

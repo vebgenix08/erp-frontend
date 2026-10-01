@@ -14,18 +14,14 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  type NavLinkRenderProps,
-} from "react-router-dom";
+import { NavLink, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback } from "../../shared/ui/avatar";
 import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
+import { env } from "../../shared/config/env";
 
 export function PlatformLayout() {
   const { session } = useSession();
@@ -170,8 +166,17 @@ export function PlatformLayout() {
               </nav>
             </div>
 
-            <span className="hidden shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 uppercase tracking-wider sm:inline-flex">
-              Development Environment
+            <span
+              className={cn(
+                "hidden shrink-0 rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:inline-flex",
+                env.deployEnvironment === "production"
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  : "border-amber-300 bg-amber-50 text-amber-800",
+              )}
+            >
+              {env.deployEnvironment === "production"
+                ? "Production Environment"
+                : "Development Environment"}
             </span>
           </header>
 

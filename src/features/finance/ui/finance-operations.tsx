@@ -649,9 +649,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter fee type"
               value={sourceType}
-              onChange={(event) =>
-                setSourceType(event.target.value as FeeOrder["sourceType"] | "")
-              }
+              onChange={(event) => setSourceType(event.target.value as FeeOrder["sourceType"] | "")}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">All fee types</option>

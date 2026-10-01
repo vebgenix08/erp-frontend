@@ -1,0 +1,5292 @@
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+scalar AWSDateTime
+
+type Subscription {
+  onTenantUpdated(id: ID!): Tenant
+    @aws_subscribe(
+      mutations: [
+        "updateTenant"
+        "deactivateTenant"
+        "activateTenant"
+        "suspendTenant"
+        "requestTenantDeletion"
+        "confirmTenantDeletion"
+      ]
+    )
+}
+
+type ApiHealth {
+  ok: Boolean!
+  environment: String!
+}
+
+
+enum IdentityUserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  INVITED
+}
+type IdentityUser {
+  id: ID!
+  email: AWSEmail!
+  name: String!
+  status: IdentityUserStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+input IdentityUserPageFilter {
+  search: String
+  status: IdentityUserStatus
+  page: Int
+  pageSize: Int
+}
+type IdentityUserPage {
+  items: [IdentityUser!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type IdentityRole {
+  id: ID!
+  code: String!
+  name: String!
+  description: String
+  isSystemRole: Boolean!
+  isActive: Boolean!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input IdentityRolePageFilter {
+  search: String
+  isActive: Boolean
+  page: Int
+  pageSize: Int
+}
+type IdentityRolePage {
+  items: [IdentityRole!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type PermissionCatalogItem {
+  code: String!
+  domain: String!
+  resource: String!
+  action: String!
+  label: String!
+}
+enum AccessScopeType {
+  TENANT
+  CAMPUS
+  PROGRAM
+  CLASS
+  SECTION
+  ASSIGNED_ONLY
+}
+type AccessScope {
+  scopeType: AccessScopeType!
+  campusIds: [ID!]
+  programIds: [ID!]
+  classIds: [ID!]
+  sectionIds: [ID!]
+}
+type UserRoleAssignment {
+  id: ID!
+  userId: ID!
+  roleId: ID!
+  scope: AccessScope!
+  isActive: Boolean!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input IdentityAssignmentPageFilter {
+  userId: ID
+  userIds: [ID!]
+  roleId: ID
+  isActive: Boolean
+  page: Int
+  pageSize: Int
+}
+type IdentityAssignmentPage {
+  items: [UserRoleAssignment!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type RolePermissionBinding {
+  id: ID!
+  roleId: ID!
+  permission: String!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+type IdentityAccessSnapshot {
+  permissions: [PermissionCatalogItem!]!
+  assignments: [UserRoleAssignment!]!
+  rolePermissions: [RolePermissionBinding!]!
+}
+input CreateIdentityRoleInput {
+  code: String!
+  name: String!
+  description: String
+}
+input UpdateIdentityRoleInput {
+  name: String
+  description: String
+  isActive: Boolean
+}
+input AccessScopeInput {
+  scopeType: AccessScopeType!
+  campusIds: [ID!]
+  programIds: [ID!]
+  classIds: [ID!]
+  sectionIds: [ID!]
+}
+input AssignIdentityUserRoleInput {
+  userId: ID!
+  roleId: ID!
+  scope: AccessScopeInput!
+}
+input SaveIdentityRolePermissionsInput {
+  roleId: ID!
+  permissions: [String!]!
+}
+enum StaffCategory {
+  TEACHING
+  NON_TEACHING
+}
+enum StaffType {
+  PRINCIPAL
+  VICE_PRINCIPAL
+  DEAN
+  HOD
+  ACADEMIC_COORDINATOR
+  TEACHER
+  LECTURER
+  LAB_FACULTY
+  ADMIN_STAFF
+  SUPPORT_STAFF
+  OTHER
+}
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  VISITING
+}
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  ENDED
+}
+enum EmployeeLoginStatus {
+  NONE
+  INVITED
+  ACTIVE
+  DISABLED
+  FAILED
+}
+type Employee {
+  id: ID!
+  employeeCode: String!
+  fullName: String!
+  email: AWSEmail
+  phone: String
+  staffCategory: StaffCategory!
+  staffType: StaffType!
+  employmentType: EmploymentType!
+  designation: String
+  department: String
+  primaryCampusId: ID!
+  campusIds: [ID!]!
+  joiningDate: AWSDateTime!
+  status: EmployeeStatus!
+  loginStatus: EmployeeLoginStatus!
+  inviteAttempts: Int!
+  inviteError: String
+  lastInviteAttemptAt: AWSDateTime
+  invitedAt: AWSDateTime
+  externalHrCode: String
+  profilePhotoFileId: ID
+  templateId: ID
+  templateVersion: Int
+  customFields: AWSJSON
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  endedAt: AWSDateTime
+  endReason: String
+}
+enum EmployeeInviteAttemptStatus {
+  SENT
+  FAILED
+}
+type EmployeeInviteAttempt {
+  id: ID!
+  employeeId: ID!
+  email: AWSEmail!
+  attemptNumber: Int!
+  status: EmployeeInviteAttemptStatus!
+  provider: String!
+  error: String
+  createdBy: ID!
+  createdAt: AWSDateTime!
+}
+enum EmployeeSortField {
+  fullName
+  employeeCode
+  joiningDate
+  createdAt
+}
+enum EmployeeSortDirection {
+  ASC
+  DESC
+}
+input EmployeeFilter {
+  search: String
+  status: EmployeeStatus
+  staffCategory: StaffCategory
+  campusId: ID
+  loginStatus: EmployeeLoginStatus
+  page: Int
+  pageSize: Int
+  sortBy: EmployeeSortField
+  sortDirection: EmployeeSortDirection
+}
+type EmployeePageSummary {
+  total: Int!
+  active: Int!
+  teaching: Int!
+  nonTeaching: Int!
+  loginReady: Int!
+  inviteIssues: Int!
+}
+type EmployeePage {
+  items: [Employee!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+  sortBy: EmployeeSortField!
+  sortDirection: EmployeeSortDirection!
+  summary: EmployeePageSummary!
+}
+input CreateEmployeeInput {
+  fullName: String!
+  email: AWSEmail
+  phone: String
+  staffCategory: StaffCategory!
+  staffType: StaffType!
+  employmentType: EmploymentType!
+  designation: String
+  department: String
+  primaryCampusId: ID!
+  campusIds: [ID!]!
+  joiningDate: AWSDateTime!
+  loginEnabled: Boolean!
+  roleIds: [ID!]!
+  scopeType: AccessScopeType!
+  externalHrCode: String
+  profilePhotoFileId: ID
+  templateId: ID
+  templateVersion: Int
+  customFields: AWSJSON
+}
+input UpdateEmployeeInput {
+  fullName: String
+  phone: String
+  staffCategory: StaffCategory
+  staffType: StaffType
+  employmentType: EmploymentType
+  designation: String
+  department: String
+  primaryCampusId: ID
+  campusIds: [ID!]
+  joiningDate: AWSDateTime
+  externalHrCode: String
+  profilePhotoFileId: ID
+  customFields: AWSJSON
+}
+
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  FOLLOW_UP
+  CONVERTED
+  CLOSED
+}
+enum EnquiryGender {
+  MALE
+  FEMALE
+  OTHER
+}
+type Enquiry {
+  id: ID!
+  enquiryNumber: String!
+  campusId: ID
+  academicYearId: ID
+  academicTargetId: ID
+  studentName: String!
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  parentName: String!
+  phone: String!
+  email: AWSEmail
+  interestedClass: String
+  source: String
+  status: EnquiryStatus!
+  notes: String
+  templateId: ID
+  templateVersion: Int
+  customFields: AWSJSON
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  closedAt: AWSDateTime
+}
+input EnquiryFilter {
+  campusId: ID
+  academicYearId: ID
+  academicTargetId: ID
+  status: EnquiryStatus
+  source: String
+  createdFrom: AWSDateTime
+  createdTo: AWSDateTime
+  search: String
+  limit: Int
+  offset: Int
+}
+type EnquiryPage {
+  items: [Enquiry!]!
+  total: Int!
+  limit: Int!
+  offset: Int!
+}
+input CreateEnquiryInput {
+  campusId: ID
+  academicYearId: ID
+  academicTargetId: ID
+  studentName: String!
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  parentName: String!
+  phone: String!
+  email: AWSEmail
+  interestedClass: String
+  source: String
+  notes: String
+  templateId: ID
+  templateVersion: Int
+  customFields: AWSJSON
+}
+input UpdateEnquiryInput {
+  studentName: String
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  parentName: String
+  phone: String
+  email: AWSEmail
+  interestedClass: String
+  source: String
+  notes: String
+  status: EnquiryStatus
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CONFIRMED
+  CANCELLED
+}
+type ApplicationDocumentReference {
+  fileId: ID!
+  documentType: String!
+  fileName: String!
+}
+type ApplicationReview {
+  decision: ApplicationStatus!
+  reviewedBy: ID!
+  reviewedAt: AWSDateTime!
+  remarks: String
+}
+type ApplicationStageEntry {
+  status: ApplicationStatus!
+  at: AWSDateTime!
+  actorId: ID!
+  remarks: String
+}
+type AdmissionApplication {
+  id: ID!
+  applicationNumber: String
+  admissionNumber: String
+  enquiryId: ID
+  campusId: ID!
+  academicYearId: ID!
+  academicTargetId: ID!
+  sectionId: ID
+  status: ApplicationStatus!
+  studentName: String!
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  phone: String!
+  email: AWSEmail
+  address: String
+  parentName: String!
+  parentPhone: String
+  parentRelation: String
+  templateId: ID!
+  templateVersion: Int!
+  customFields: AWSJSON
+  documents: [ApplicationDocumentReference!]!
+  reviews: [ApplicationReview!]!
+  stageHistory: [ApplicationStageEntry!]!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  submittedAt: AWSDateTime
+  approvedAt: AWSDateTime
+  approvedBy: ID
+  rejectedAt: AWSDateTime
+  rejectedBy: ID
+  rejectionReason: String
+  confirmedAt: AWSDateTime
+  confirmedBy: ID
+  cancelledAt: AWSDateTime
+  cancelledBy: ID
+  cancellationReason: String
+}
+input ApplicationDocumentInput {
+  fileId: ID!
+  documentType: String!
+  fileName: String!
+}
+input ApplicationFilter {
+  status: ApplicationStatus
+  campusId: ID
+  academicYearId: ID
+  academicTargetId: ID
+  sectionId: ID
+  createdFrom: AWSDateTime
+  createdTo: AWSDateTime
+  confirmedFrom: AWSDateTime
+  confirmedTo: AWSDateTime
+  search: String
+  page: Int
+  pageSize: Int
+}
+type AdmissionApplicationPage {
+  items: [AdmissionApplication!]!
+  total: Int!
+  page: Int!
+  pageSize: Int!
+  totalPages: Int!
+}
+input CreateApplicationInput {
+  enquiryId: ID
+  campusId: ID!
+  academicYearId: ID!
+  academicTargetId: ID!
+  sectionId: ID
+  studentName: String!
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  phone: String!
+  email: AWSEmail
+  address: String
+  parentName: String!
+  parentPhone: String
+  parentRelation: String
+  templateId: ID!
+  templateVersion: Int!
+  customFields: AWSJSON
+  documents: [ApplicationDocumentInput!]
+}
+input UpdateApplicationInput {
+  academicTargetId: ID
+  sectionId: ID
+  studentName: String
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  phone: String
+  email: AWSEmail
+  address: String
+  parentName: String
+  parentPhone: String
+  parentRelation: String
+  customFields: AWSJSON
+  documents: [ApplicationDocumentInput!]
+}
+input ApplicationReviewInput {
+  remarks: String
+}
+input ApplicationRejectInput {
+  reason: String!
+}
+input ApplicationCancelInput {
+  reason: String!
+}
+enum ApplicationDuplicateReason {
+  PHONE
+  EMAIL
+  NAME_AND_DATE_OF_BIRTH
+}
+type ApplicationDuplicateMatch {
+  applicationId: ID!
+  applicationNumber: String
+  admissionNumber: String
+  studentName: String!
+  status: ApplicationStatus!
+  reasons: [ApplicationDuplicateReason!]!
+}
+type ApplicationDuplicateCheck {
+  applicationId: ID!
+  hasPotentialDuplicates: Boolean!
+  matches: [ApplicationDuplicateMatch!]!
+  checkedAt: AWSDateTime!
+}
+input AdmissionConfirmationInput {
+  duplicateReviewAcknowledged: Boolean!
+}
+
+
+enum CampusStatus {
+  ACTIVE
+  INACTIVE
+}
+enum AcademicUnitType {
+  SCHOOL
+  PU
+  DEGREE
+}
+enum AcademicYearStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+enum TemplateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+enum TemplateType {
+  FORM
+  EMAIL
+  PRINT
+}
+
+type InstitutionProfile {
+  id: ID!
+  tenantId: ID!
+  name: String!
+  shortName: String
+  contactEmail: AWSEmail
+  contactPhone: String
+  address: String
+  logoUrl: AWSURL
+  logoFileId: ID
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+type InstitutionBranding {
+  name: String!
+  shortName: String
+  logoUrl: AWSURL
+  logoFileId: ID
+}
+
+type Campus {
+  id: ID!
+  tenantId: ID!
+  code: String!
+  name: String!
+  status: CampusStatus!
+  address: String
+  contactEmail: AWSEmail
+  contactPhone: String
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+type CampusAcademicUnit {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  code: String!
+  name: String!
+  type: AcademicUnitType!
+  curriculumOrAffiliationId: ID!
+  status: CampusStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+
+type AcademicYear {
+  id: ID!
+  tenantId: ID!
+  code: String!
+  name: String!
+  startDate: AWSDate!
+  endDate: AWSDate!
+  status: AcademicYearStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  activatedAt: AWSDateTime
+  deactivatedAt: AWSDateTime
+  closedAt: AWSDateTime
+  reopenedAt: AWSDateTime
+  lifecycleReason: String
+}
+
+input TenantAdminDashboardInput {
+  campusId: ID!
+  academicYearId: ID!
+  from: AWSDateTime
+  to: AWSDateTime
+}
+
+type TenantAdminDashboardActivity {
+  id: ID!
+  occurredAt: AWSDateTime!
+  activity: String!
+  module: String!
+  subject: String!
+  performedBy: String!
+  status: String!
+}
+
+type TenantAdminDashboardDistribution {
+  key: String!
+  label: String!
+  count: Int!
+}
+
+type TenantAdminDashboardTrendPoint {
+  period: String!
+  label: String!
+  value: Int!
+}
+
+type TenantAdminDashboardApplication {
+  id: ID!
+  applicationNumber: String
+  studentName: String!
+  phone: String
+  status: String!
+  updatedAt: AWSDateTime!
+}
+
+type TenantAdminDashboardPaymentMethod {
+  method: String!
+  paymentCount: Int!
+  amountMinor: Int!
+}
+
+type TenantAdminDashboardOutstandingClass {
+  classId: ID!
+  className: String!
+  studentCount: Int!
+  outstandingMinor: Int!
+}
+
+type TenantAdminDashboardSecurityChange {
+  id: ID!
+  change: String!
+  subject: String!
+  occurredAt: AWSDateTime!
+  status: String!
+}
+
+type TenantAdminDashboard {
+  activeStudents: Int!
+  activeStaff: Int!
+  applicationsAwaitingAction: Int!
+  admissionsConfirmed: Int!
+  collectedTodayMinor: Int!
+  outstandingMinor: Int!
+  openWorkItems: Int!
+  studentsMissingSections: Int!
+  studentsMissingFeeOrders: Int!
+  enquiriesToday: Int!
+  pendingEnquiryFollowUps: Int!
+  applicationsSubmittedToday: Int!
+  paymentsToday: Int!
+  unpaidStudents: Int!
+  failedStaffInvites: Int!
+  failedFinanceEvents: Int!
+  failedAdmissionEvents: Int!
+  applicationCount: Int!
+  applicationStatusDistribution: [TenantAdminDashboardDistribution!]!
+  studentClassDistribution: [TenantAdminDashboardDistribution!]!
+  admissionsTrend: [TenantAdminDashboardTrendPoint!]!
+  collectionTrend: [TenantAdminDashboardTrendPoint!]!
+  collectionByPaymentMethod: [TenantAdminDashboardPaymentMethod!]!
+  topOutstandingClasses: [TenantAdminDashboardOutstandingClass!]!
+  recentSecurityChanges: [TenantAdminDashboardSecurityChange!]!
+  recentApplications: [TenantAdminDashboardApplication!]!
+  recentActivity: [TenantAdminDashboardActivity!]!
+  generatedAt: AWSDateTime!
+}
+
+type TenantTemplate {
+  id: ID!
+  tenantId: ID!
+  code: String!
+  name: String!
+  templateType: TemplateType!
+  status: TemplateStatus!
+  version: Int!
+  publishedVersion: Int
+  description: String
+  subject: String
+  body: String
+  layout: String
+  sections: AWSJSON!
+  fields: AWSJSON!
+  requiredSystemKeys: [String!]!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  publishedAt: AWSDateTime
+  archivedAt: AWSDateTime
+}
+
+input UpdateInstitutionProfileInput {
+  name: String
+  shortName: String
+  contactEmail: AWSEmail
+  contactPhone: String
+  address: String
+  logoUrl: AWSURL
+  logoFileId: ID
+}
+input CreateCampusInput {
+  name: String!
+  address: String
+  contactEmail: AWSEmail
+  contactPhone: String
+}
+input UpdateCampusInput {
+  name: String
+  address: String
+  contactEmail: AWSEmail
+  contactPhone: String
+}
+input CampusAcademicUnitFilter {
+  campusId: ID
+  type: AcademicUnitType
+  status: CampusStatus
+}
+input CreateCampusAcademicUnitInput {
+  name: String!
+  type: AcademicUnitType!
+  curriculumOrAffiliationId: ID!
+}
+input UpdateCampusAcademicUnitInput {
+  name: String
+  curriculumOrAffiliationId: ID
+  status: CampusStatus
+}
+input CreateCampusSetupInput {
+  name: String!
+  address: String
+  contactEmail: AWSEmail
+  contactPhone: String
+  academicUnits: [CreateCampusAcademicUnitInput!]!
+}
+type CampusSetupPayload {
+  campus: Campus!
+  academicUnits: [CampusAcademicUnit!]!
+}
+input CreateAcademicYearInput {
+  name: String!
+  startDate: AWSDateTime!
+  endDate: AWSDateTime!
+}
+input UpdateAcademicYearInput {
+  name: String
+  startDate: AWSDateTime
+  endDate: AWSDateTime
+}
+input CreateTenantTemplateInput {
+  name: String!
+  templateType: TemplateType!
+  description: String
+  subject: String
+  body: String
+  layout: String
+  sections: AWSJSON
+  fields: AWSJSON
+  requiredSystemKeys: [String!]
+}
+input UpdateTenantTemplateInput {
+  name: String
+  templateType: TemplateType
+  description: String
+  subject: String
+  body: String
+  layout: String
+  sections: AWSJSON
+  fields: AWSJSON
+  requiredSystemKeys: [String!]
+}
+
+enum NumberingStream {
+  ENQUIRY
+  APPLICATION
+  ADMISSION
+  STUDENT_REGISTRATION
+  CLASS_REGISTER
+  ROLL_NUMBER
+  EMPLOYEE
+  FEE_ORDER
+  INVOICE
+  PAYMENT
+  RECEIPT
+  BONAFIDE_CERTIFICATE
+  STUDY_CERTIFICATE
+  TRANSFER_CERTIFICATE
+  STUDENT_ID_CARD
+}
+enum NumberingScope {
+  TENANT
+  CAMPUS
+  ACADEMIC_YEAR
+  PROGRAM
+  CLASS
+  SECTION
+}
+enum NumberingReset {
+  NEVER
+  ACADEMIC_YEAR
+  CALENDAR_YEAR
+  MONTHLY
+}
+type NumberingPolicy {
+  id: ID!
+  tenantId: ID!
+  stream: NumberingStream!
+  name: String!
+  format: String!
+  prefix: String!
+  separator: String!
+  padding: Int!
+  scope: NumberingScope!
+  reset: NumberingReset!
+  nextNumber: Int!
+  active: Boolean!
+  issuedCount: Int!
+  sample: String!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input SaveNumberingPolicyInput {
+  stream: NumberingStream!
+  name: String!
+  format: String!
+  prefix: String!
+  separator: String!
+  padding: Int!
+  scope: NumberingScope!
+  reset: NumberingReset!
+  active: Boolean!
+}
+
+enum NotificationEvent {
+  NEW_ENQUIRY
+  APPLICATION_SUBMITTED
+  APPLICATION_APPROVED
+  APPLICATION_REJECTED
+  FEE_PAID
+  STAFF_INVITED
+}
+enum NotificationAudience {
+  TENANT_ADMINS
+  APPLICANT
+  PARENT_STUDENT
+  STAFF_MEMBER
+}
+type NotificationEventPolicy {
+  event: NotificationEvent!
+  label: String!
+  audience: NotificationAudience!
+  email: Boolean!
+  sms: Boolean!
+}
+type NotificationPolicy {
+  id: ID!
+  tenantId: ID!
+  adminEmail: AWSEmail
+  replyToEmail: AWSEmail
+  emailEnabled: Boolean!
+  smsEnabled: Boolean!
+  timezone: String!
+  events: [NotificationEventPolicy!]!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input NotificationEventPolicyInput {
+  event: NotificationEvent!
+  audience: NotificationAudience!
+  email: Boolean!
+  sms: Boolean!
+}
+input UpdateNotificationPolicyInput {
+  adminEmail: AWSEmail
+  replyToEmail: AWSEmail
+  emailEnabled: Boolean!
+  smsEnabled: Boolean!
+  timezone: String!
+  events: [NotificationEventPolicyInput!]!
+}
+
+
+enum AcademicEntityStatus {
+  ACTIVE
+  INACTIVE
+}
+enum SubjectType {
+  THEORY
+  PRACTICAL
+  MIXED
+}
+enum CurriculumType {
+  STATE_BOARD
+  CBSE
+  ICSE
+  PU_BOARD
+  UNIVERSITY
+  AUTONOMOUS
+  OTHER
+}
+enum SubjectCatalogueStatus {
+  ACTIVE
+  INACTIVE
+}
+
+type SubjectCatalogueItem {
+  id: ID!
+  tenantId: ID!
+  code: String!
+  name: String!
+  shortName: String
+  description: String
+  departmentId: ID
+  subjectDomain: String
+  status: SubjectCatalogueStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+  deactivatedAt: AWSDateTime
+  deactivatedBy: ID
+  deactivationReason: String
+}
+input SubjectCatalogueFilter {
+  search: String
+  status: SubjectCatalogueStatus
+  departmentId: ID
+  subjectDomain: String
+}
+input CreateSubjectCatalogueItemInput {
+  name: String!
+  shortName: String
+  description: String
+  departmentId: ID
+  subjectDomain: String
+}
+input UpdateSubjectCatalogueItemInput {
+  name: String
+  shortName: String
+  description: String
+  departmentId: ID
+  subjectDomain: String
+  expectedVersion: Int!
+}
+
+enum CurriculumSubjectCategory {
+  CORE
+  LANGUAGE
+  ELECTIVE
+  OPTIONAL
+  ACTIVITY
+}
+type CurriculumSubject {
+  id: ID!
+  tenantId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  subjectCatalogueId: ID!
+  localSubjectCode: String
+  subjectCategory: CurriculumSubjectCategory!
+  gradingSchemeId: ID
+  examinationSchemeId: ID
+  credits: Float
+  isMandatory: Boolean!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+  deactivatedAt: AWSDateTime
+  deactivatedBy: ID
+  deactivationReason: String
+}
+input CurriculumSubjectFilter {
+  academicUnitId: ID
+  curriculumId: ID
+  programId: ID
+  academicLevelId: ID
+  subjectCatalogueId: ID
+  subjectCategory: CurriculumSubjectCategory
+  status: AcademicEntityStatus
+}
+input CreateCurriculumSubjectInput {
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  subjectCatalogueId: ID!
+  localSubjectCode: String
+  subjectCategory: CurriculumSubjectCategory!
+  gradingSchemeId: ID
+  examinationSchemeId: ID
+  credits: Float
+  isMandatory: Boolean
+}
+input UpdateCurriculumSubjectInput {
+  localSubjectCode: String
+  subjectCategory: CurriculumSubjectCategory
+  gradingSchemeId: ID
+  examinationSchemeId: ID
+  credits: Float
+  isMandatory: Boolean
+  expectedVersion: Int!
+}
+
+enum SubjectComponentType {
+  THEORY
+  LECTURE
+  PRACTICAL
+  LAB
+  TUTORIAL
+  PROJECT
+  SEMINAR
+  ACTIVITY
+}
+type SubjectComponent {
+  id: ID!
+  tenantId: ID!
+  curriculumSubjectId: ID!
+  componentType: SubjectComponentType!
+  baselinePeriodsPerWeek: Float
+  baselineContactHours: Float
+  creditContribution: Float
+  workloadMultiplier: Float!
+  preferredSessionLength: Int!
+  requiresConsecutivePeriods: Boolean!
+  maximumPeriodsPerDay: Int
+  preferredRoomTypeId: ID
+  maximumGroupSize: Int
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+  deactivatedAt: AWSDateTime
+  deactivatedBy: ID
+  deactivationReason: String
+}
+input CreateSubjectComponentInput {
+  curriculumSubjectId: ID!
+  componentType: SubjectComponentType!
+  baselinePeriodsPerWeek: Float
+  baselineContactHours: Float
+  creditContribution: Float
+  workloadMultiplier: Float
+  preferredSessionLength: Int
+  requiresConsecutivePeriods: Boolean
+  maximumPeriodsPerDay: Int
+  preferredRoomTypeId: ID
+  maximumGroupSize: Int
+}
+
+enum SubjectPlanStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+}
+type SubjectPlanComponent {
+  subjectComponentId: ID!
+  plannedPeriodsPerWeek: Float!
+  plannedContactHours: Float
+  preferredSessionLength: Int!
+  maximumPeriodsPerDay: Int
+  preferredRoomTypeId: ID
+  isOverride: Boolean!
+  overrideReason: String
+}
+input SubjectPlanComponentInput {
+  subjectComponentId: ID!
+  plannedPeriodsPerWeek: Float!
+  plannedContactHours: Float
+  preferredSessionLength: Int!
+  maximumPeriodsPerDay: Int
+  preferredRoomTypeId: ID
+  isOverride: Boolean = false
+  overrideReason: String
+}
+type AcademicYearSubjectPlan {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  curriculumSubjectId: ID!
+  appliesToAllSections: Boolean!
+  componentPlans: [SubjectPlanComponent!]!
+  status: SubjectPlanStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+  activatedAt: AWSDateTime
+  activatedBy: ID
+  closedAt: AWSDateTime
+  closedBy: ID
+}
+input SubjectPlanFilter {
+  campusId: ID
+  academicYearId: ID
+  academicUnitId: ID
+  curriculumId: ID
+  programId: ID
+  academicLevelId: ID
+  curriculumSubjectId: ID
+  status: SubjectPlanStatus
+}
+input CreateAcademicYearSubjectPlanInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  curriculumSubjectId: ID!
+  appliesToAllSections: Boolean = true
+  componentPlans: [SubjectPlanComponentInput!]!
+}
+
+enum SectionSubjectExceptionAction {
+  ADD
+  EXCLUDE
+  OVERRIDE_PERIODS
+  REPLACE_WITH_TEACHING_GROUP
+}
+type SectionSubjectException {
+  id: ID!
+  tenantId: ID!
+  academicYearId: ID!
+  subjectPlanId: ID!
+  sectionId: ID!
+  action: SectionSubjectExceptionAction!
+  reason: String!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateSectionSubjectExceptionInput {
+  academicYearId: ID!
+  subjectPlanId: ID!
+  sectionId: ID!
+  action: SectionSubjectExceptionAction!
+  reason: String!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+type SubjectChoiceGroup {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  name: String!
+  code: String!
+  minimumSelections: Int!
+  maximumSelections: Int!
+  optionCurriculumSubjectIds: [ID!]!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateSubjectChoiceGroupInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  name: String!
+  code: String!
+  minimumSelections: Int!
+  maximumSelections: Int!
+  optionCurriculumSubjectIds: [ID!]!
+}
+enum StudentSubjectChoiceStatus {
+  ACTIVE
+  CHANGED
+  CANCELLED
+}
+type StudentSubjectChoice {
+  id: ID!
+  tenantId: ID!
+  academicYearId: ID!
+  studentId: ID!
+  enrollmentId: ID!
+  choiceGroupId: ID!
+  curriculumSubjectId: ID!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: StudentSubjectChoiceStatus!
+  selectedBy: ID!
+  approvedBy: ID
+  changeReason: String
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input SelectStudentSubjectInput {
+  academicYearId: ID!
+  studentId: ID!
+  enrollmentId: ID!
+  choiceGroupId: ID!
+  curriculumSubjectId: ID!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+enum TeachingGroupType {
+  SECTION
+  COMBINED_SECTIONS
+  LANGUAGE_GROUP
+  ELECTIVE_GROUP
+  PRACTICAL_BATCH
+  TUTORIAL_BATCH
+  PROJECT_GROUP
+}
+type TeachingGroup {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  type: TeachingGroupType!
+  name: String!
+  code: String!
+  homeSectionId: ID
+  sourceSectionIds: [ID!]
+  capacity: Int
+  maximumGroupSize: Int
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateTeachingGroupInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  type: TeachingGroupType!
+  name: String!
+  code: String!
+  homeSectionId: ID
+  sourceSectionIds: [ID!]
+  capacity: Int
+  maximumGroupSize: Int
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+enum MembershipSource {
+  SECTION
+  SUBJECT_CHOICE
+  AUTO_BALANCE
+  MANUAL
+  IMPORT
+}
+type TeachingGroupMembership {
+  id: ID!
+  tenantId: ID!
+  teachingGroupId: ID!
+  studentId: ID!
+  enrollmentId: ID!
+  membershipSource: MembershipSource!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: String!
+  reason: String
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AddTeachingGroupMembershipInput {
+  teachingGroupId: ID!
+  studentId: ID!
+  enrollmentId: ID!
+  membershipSource: MembershipSource!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  reason: String
+}
+enum OfferingReadinessStatus {
+  INCOMPLETE
+  READY
+  BLOCKED
+}
+enum SubjectOfferingTargetType {
+  SECTION
+  SUBJECT_BATCH
+}
+enum SubjectBatchType {
+  LANGUAGE
+  ELECTIVE
+  PRACTICAL
+  TUTORIAL
+  COMBINED_SECTION
+  PROJECT
+}
+type SubjectBatch {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  curriculumSubjectId: ID!
+  subjectComponentId: ID
+  name: String!
+  code: String!
+  batchType: SubjectBatchType!
+  sourceSectionIds: [ID!]!
+  capacity: Int
+  maximumStrength: Int
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateSubjectBatchInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  curriculumId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  curriculumSubjectId: ID!
+  subjectComponentId: ID
+  name: String!
+  code: String!
+  batchType: SubjectBatchType!
+  sourceSectionIds: [ID!]!
+  capacity: Int
+  maximumStrength: Int
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+type SubjectBatchMembership {
+  id: ID!
+  tenantId: ID!
+  subjectBatchId: ID!
+  studentId: ID!
+  enrollmentId: ID!
+  membershipSource: MembershipSource!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: String!
+  reason: String
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AddSubjectBatchMembershipInput {
+  subjectBatchId: ID!
+  studentId: ID!
+  enrollmentId: ID!
+  membershipSource: MembershipSource!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  reason: String
+}
+type SubjectOffering {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  subjectPlanId: ID!
+  curriculumSubjectId: ID!
+  subjectComponentId: ID!
+  subjectName: String!
+  targetType: SubjectOfferingTargetType
+  sectionId: ID
+  subjectBatchId: ID
+  teachingGroupId: ID
+  requiredPeriodsPerWeek: Int!
+  requiredConsecutiveSlots: Int
+  preferredSessionLength: Int!
+  requiresConsecutivePeriods: Boolean!
+  maximumPeriodsPerDay: Int
+  preferredRoomTypeId: ID
+  preferredRoomIds: [ID!]
+  parallelBlockId: ID
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  readinessStatus: OfferingReadinessStatus!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateSubjectOfferingInput {
+  campusId: ID!
+  academicYearId: ID!
+  subjectPlanId: ID!
+  curriculumSubjectId: ID!
+  subjectComponentId: ID!
+  targetType: SubjectOfferingTargetType!
+  sectionId: ID
+  subjectBatchId: ID
+  requiredPeriodsPerWeek: Int!
+  requiredConsecutiveSlots: Int
+  preferredSessionLength: Int
+  requiresConsecutivePeriods: Boolean
+  maximumPeriodsPerDay: Int
+  preferredRoomTypeId: ID
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+enum ParallelBlockType {
+  SUBJECT_CHOICE
+  LANGUAGE
+  ELECTIVE
+  ROTATION
+}
+type ParallelTimetableBlock {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  name: String!
+  code: String!
+  type: ParallelBlockType!
+  sourceSectionIds: [ID!]!
+  requiredOfferingIds: [ID!]!
+  mustRunSimultaneously: Boolean!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateParallelTimetableBlockInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  programId: ID!
+  academicLevelId: ID!
+  name: String!
+  code: String!
+  type: ParallelBlockType!
+  sourceSectionIds: [ID!]!
+  requiredOfferingIds: [ID!]!
+  mustRunSimultaneously: Boolean = true
+}
+input LearningDeliveryFilter {
+  campusId: ID
+  academicYearId: ID
+  academicUnitId: ID
+  programId: ID
+  academicLevelId: ID
+  sectionId: ID
+  studentId: ID
+  teachingGroupId: ID
+  status: String
+}
+
+enum EmployeeCampusAssignmentType {
+  PRIMARY
+  TEACHING
+  SHARED_FACULTY
+  VISITING
+  TEMPORARY
+}
+type EmployeeCampusAssignment {
+  id: ID!
+  tenantId: ID!
+  employeeId: ID!
+  campusId: ID!
+  assignmentType: EmployeeCampusAssignmentType!
+  availableForTeaching: Boolean!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  approvedBy: ID!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AssignEmployeeCampusInput {
+  employeeId: ID!
+  campusId: ID!
+  assignmentType: EmployeeCampusAssignmentType!
+  availableForTeaching: Boolean!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+type TeacherSubjectEligibility {
+  id: ID!
+  tenantId: ID!
+  employeeId: ID!
+  subjectCatalogueId: ID!
+  curriculumId: ID
+  programId: ID
+  academicLevelIds: [ID!]
+  componentTypes: [SubjectComponentType!]
+  qualificationReference: String
+  proficiencyLevel: String
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AddTeacherEligibilityInput {
+  employeeId: ID!
+  subjectCatalogueId: ID!
+  curriculumId: ID
+  programId: ID
+  academicLevelIds: [ID!]
+  componentTypes: [SubjectComponentType!]
+  qualificationReference: String
+  proficiencyLevel: String
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+enum OfferingAssignmentRole {
+  PRIMARY
+  CO_TEACHER
+  ASSISTANT
+  PRACTICAL_INSTRUCTOR
+  TUTOR
+  PROJECT_GUIDE
+  TEMPORARY_COVER
+}
+enum EligibilityStatus {
+  VERIFIED
+  OVERRIDDEN
+  NOT_REQUIRED
+}
+enum OfferingAssignmentStatus {
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+type OfferingTeacherAssignment {
+  id: ID!
+  tenantId: ID!
+  subjectOfferingId: ID!
+  employeeId: ID!
+  assignmentRole: OfferingAssignmentRole!
+  workloadSharePercentage: Float
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  eligibilityStatus: EligibilityStatus!
+  eligibilityOverrideReason: String
+  eligibilityOverriddenBy: ID
+  status: OfferingAssignmentStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AssignOfferingTeacherInput {
+  subjectOfferingId: ID!
+  employeeId: ID!
+  assignmentRole: OfferingAssignmentRole!
+  workloadSharePercentage: Float
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  eligibilityOverrideReason: String
+  replaceExistingPrimary: Boolean
+}
+enum AcademicResponsibilityType {
+  CLASS_TEACHER
+  SECTION_INCHARGE
+  MENTOR
+  HOD
+  PROGRAM_COORDINATOR
+  TIMETABLE_COORDINATOR
+}
+type AcademicResponsibility {
+  id: ID!
+  tenantId: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  responsibilityType: AcademicResponsibilityType!
+  academicUnitId: ID
+  programId: ID
+  academicLevelId: ID
+  sectionId: ID
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: String!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AddAcademicResponsibilityInput {
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  responsibilityType: AcademicResponsibilityType!
+  academicUnitId: ID
+  programId: ID
+  academicLevelId: ID
+  sectionId: ID
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  replaceExisting: Boolean
+}
+enum AvailabilityType {
+  BLOCKED
+  PREFERRED
+}
+type TeacherAvailability {
+  id: ID!
+  tenantId: ID!
+  employeeId: ID!
+  campusId: ID
+  academicYearId: ID!
+  dayOfWeek: String!
+  startTime: String!
+  endTime: String!
+  availabilityType: AvailabilityType!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  reason: String
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input SetTeacherAvailabilityInput {
+  id: ID
+  employeeId: ID!
+  campusId: ID
+  academicYearId: ID!
+  dayOfWeek: String!
+  startTime: String!
+  endTime: String!
+  availabilityType: AvailabilityType!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  reason: String
+}
+input ComponentMultiplierInput {
+  componentType: SubjectComponentType!
+  multiplier: Float!
+}
+type ComponentMultiplier {
+  componentType: SubjectComponentType!
+  multiplier: Float!
+}
+enum TeacherWorkloadPolicyScope {
+  DEFAULT
+  STAFF_TYPE
+  DESIGNATION
+  EMPLOYEE
+}
+type TeacherWorkloadPolicy {
+  id: ID!
+  tenantId: ID!
+  scopeType: TeacherWorkloadPolicyScope
+  employeeId: ID
+  academicUnitId: ID
+  staffType: String
+  designationId: ID
+  maximumContactPeriodsPerWeek: Float
+  maximumWeightedUnitsPerWeek: Float
+  maximumPeriodsPerDay: Int
+  maximumConsecutivePeriods: Int
+  effectiveFrom: AWSDateTime
+  effectiveUntil: AWSDateTime
+  reason: String
+  componentMultipliers: [ComponentMultiplier!]!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input SaveTeacherWorkloadPolicyInput {
+  scopeType: TeacherWorkloadPolicyScope
+  employeeId: ID
+  academicUnitId: ID
+  staffType: String
+  designationId: ID
+  maximumContactPeriodsPerWeek: Float
+  maximumWeightedUnitsPerWeek: Float
+  maximumPeriodsPerDay: Int
+  maximumConsecutivePeriods: Int
+  effectiveFrom: AWSDateTime
+  effectiveUntil: AWSDateTime
+  reason: String
+  componentMultipliers: [ComponentMultiplierInput!]!
+}
+type CampusWorkload {
+  campusId: ID!
+  contactPeriods: Float!
+  weightedUnits: Float!
+}
+type FacultyWorkload {
+  employeeId: ID!
+  contactPeriods: Float!
+  weightedUnits: Float!
+  campusBreakdown: [CampusWorkload!]!
+  exceedsContactLimit: Boolean!
+  exceedsWeightedLimit: Boolean!
+}
+input FacultyPlanningFilter {
+  employeeId: ID
+  campusId: ID
+  academicYearId: ID
+  academicLevelId: ID
+  sectionId: ID
+  subjectOfferingId: ID
+  responsibilityType: AcademicResponsibilityType
+  status: String
+}
+
+enum TeacherWorkloadViewMode {
+  PUBLISHED
+  LATEST_DRAFT
+}
+input TeacherWorkloadWorkspaceInput {
+  teacherId: ID
+  academicYearId: ID
+  viewMode: TeacherWorkloadViewMode
+  timetableVersionId: ID
+  weekStartDate: AWSDateTime
+}
+type TeacherWorkloadTeacher {
+  id: ID!
+  employeeCode: String!
+  fullName: String!
+  email: AWSEmail
+  phone: String
+  department: String
+  designation: String
+  staffType: String!
+  employmentType: String
+  joiningDate: AWSDateTime
+  status: String
+  profilePhotoFileId: ID
+  primaryCampusId: ID!
+  campusIds: [ID!]!
+}
+type TeacherWorkloadAcademicYear {
+  id: ID!
+  name: String!
+  startDate: AWSDateTime
+  endDate: AWSDateTime
+}
+type TeacherWorkloadSelectedVersion {
+  id: ID!
+  name: String!
+  status: TimetableVersionStatus!
+  campusId: ID!
+}
+type TeacherWorkloadEffectivePolicy {
+  id: ID
+  scopeType: TeacherWorkloadPolicyScope!
+  inheritedFrom: String!
+  isOverride: Boolean!
+  maximumWeeklyPeriods: Float!
+  maximumDailyPeriods: Int!
+  maximumConsecutivePeriods: Int!
+  effectiveFrom: AWSDateTime
+  effectiveUntil: AWSDateTime
+  reason: String
+}
+type TeacherWorkloadSummary {
+  requiredPeriods: Float!
+  scheduledPeriods: Float!
+  unscheduledPeriods: Float!
+  permanentPeriods: Float!
+  actualWeeklyPeriods: Float!
+  teachingSessions: Int!
+  substitutionPeriods: Float!
+  cancelledPeriods: Float!
+  maximumWeeklyPeriods: Float!
+  remainingCapacity: Float!
+  overloadPeriods: Float!
+  maximumConsecutivePeriods: Int!
+  weightedUnits: Float!
+}
+type TeacherWorkloadCampusBreakdown {
+  campusId: ID!
+  campusName: String!
+  requiredPeriods: Float!
+  scheduledPeriods: Float!
+  actualPeriods: Float!
+}
+type TeacherWorkloadComponentBreakdown {
+  componentType: String!
+  requiredPeriods: Float!
+  scheduledPeriods: Float!
+  weightedUnits: Float!
+}
+type TeacherWorkloadDailyBreakdown {
+  dayOfWeek: String!
+  scheduledPeriods: Float!
+  actualPeriods: Float!
+  maximumConsecutivePeriods: Int!
+}
+type TeacherWorkloadAssignment {
+  id: ID!
+  campusId: ID!
+  campusName: String!
+  programId: ID
+  programName: String
+  classId: ID
+  className: String
+  sectionId: ID
+  sectionName: String
+  subjectBatchId: ID
+  subjectBatchName: String
+  subjectOfferingId: ID!
+  subjectComponentId: ID!
+  subjectName: String!
+  componentType: String!
+  assignmentRole: String!
+  requiredPeriods: Float!
+  scheduledPeriods: Float!
+  unscheduledPeriods: Float!
+  status: String!
+  classSetupPath: String
+}
+enum TeacherWorkloadLessonState {
+  PERMANENT
+  SUBSTITUTION
+  CANCELLED
+}
+type TeacherWorkloadLesson {
+  id: ID!
+  sourceTimetableEntryId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  teachingGroupId: ID
+  dayOfWeek: String!
+  startTime: String!
+  endTime: String!
+  periodCount: Int!
+  teachingSessionCount: Int!
+  campusId: ID!
+  campusName: String!
+  programName: String
+  className: String
+  sectionName: String
+  subjectBatchName: String
+  subjectName: String!
+  componentType: String!
+  state: TeacherWorkloadLessonState!
+  timetableVersionId: ID!
+  timetableVersionStatus: TimetableVersionStatus!
+  classSetupPath: String
+}
+type TeacherAvailabilityException {
+  id: ID!
+  campusId: ID
+  dayOfWeek: String!
+  startTime: String!
+  endTime: String!
+  type: AvailabilityType!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  reason: String
+}
+type TeacherAcademicResponsibilityView {
+  id: ID!
+  responsibilityType: String!
+  campusId: ID!
+  campusName: String!
+  academicUnitId: ID
+  programId: ID
+  programName: String
+  classId: ID
+  className: String
+  sectionId: ID
+  sectionName: String
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+enum TeacherWorkloadIssueSeverity {
+  ERROR
+  WARNING
+}
+type TeacherWorkloadIssue {
+  code: String!
+  severity: TeacherWorkloadIssueSeverity!
+  campusId: ID
+  dayOfWeek: String
+  startTime: String
+  endTime: String
+  classSection: String
+  subjectName: String
+  conflictingAssignment: String
+  reason: String!
+  recommendedAction: String!
+  actionPath: String
+}
+type TeacherWorkloadWorkspace {
+  teacher: TeacherWorkloadTeacher!
+  academicYear: TeacherWorkloadAcademicYear!
+  viewMode: TeacherWorkloadViewMode!
+  weekStartDate: AWSDateTime!
+  selectedVersions: [TeacherWorkloadSelectedVersion!]!
+  policy: TeacherWorkloadEffectivePolicy!
+  summary: TeacherWorkloadSummary!
+  campusBreakdown: [TeacherWorkloadCampusBreakdown!]!
+  componentBreakdown: [TeacherWorkloadComponentBreakdown!]!
+  dailyBreakdown: [TeacherWorkloadDailyBreakdown!]!
+  assignments: [TeacherWorkloadAssignment!]!
+  timetableEntries: [TeacherWorkloadLesson!]!
+  availabilityExceptions: [TeacherAvailabilityException!]!
+  responsibilities: [TeacherAcademicResponsibilityView!]!
+  issues: [TeacherWorkloadIssue!]!
+}
+input TeacherClassWorkspaceInput {
+  academicYearId: ID
+  subjectOfferingId: ID!
+}
+type TeacherClassStudent {
+  studentId: ID!
+  studentName: String!
+  admissionNumber: String!
+  registrationNumber: String!
+  rollNumber: String
+  status: StudentStatus!
+}
+type TeacherClassWorkspace {
+  teacher: TeacherWorkloadTeacher!
+  academicYear: TeacherWorkloadAcademicYear!
+  assignment: TeacherWorkloadAssignment!
+  students: [TeacherClassStudent!]!
+  timetableEntries: [TeacherWorkloadLesson!]!
+}
+input TeacherHistoryPageInput {
+  academicYearId: ID
+  subjectOfferingId: ID
+  status: String
+  page: Int
+  pageSize: Int
+}
+type TeacherAttendanceHistoryItem {
+  id: ID!
+  date: AWSDate!
+  subjectOfferingId: ID!
+  subjectName: String!
+  className: String
+  sectionName: String
+  startTime: String!
+  endTime: String!
+  status: AttendanceSessionStatus!
+  studentCount: Int!
+  presentCount: Int!
+  absentCount: Int!
+  submittedAt: AWSDateTime
+}
+type TeacherAttendanceHistoryPage {
+  items: [TeacherAttendanceHistoryItem!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type TeacherMarksHistoryItem {
+  id: ID!
+  assessmentId: ID!
+  assessmentName: String!
+  maximumMarks: Float!
+  subjectOfferingId: ID!
+  subjectName: String!
+  className: String
+  sectionName: String
+  status: MarksSheetStatus!
+  studentCount: Int!
+  recordedCount: Int!
+  absentCount: Int!
+  pendingCount: Int!
+  submittedAt: AWSDateTime
+  updatedAt: AWSDateTime!
+}
+type TeacherMarksHistoryPage {
+  items: [TeacherMarksHistoryItem!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+enum MentorInteractionType {
+  MEETING
+  CALL
+  ACADEMIC
+  ATTENDANCE
+  GENERAL
+}
+enum MentorInteractionStatus {
+  OPEN
+  COMPLETED
+  CANCELLED
+}
+enum MentorInteractionVisibility {
+  MENTOR_ONLY
+  ACADEMIC_TEAM
+}
+input TeacherMentoringPageInput {
+  academicYearId: ID
+  search: String
+  page: Int
+  pageSize: Int
+}
+input TeacherMenteeWorkspaceInput {
+  assignmentId: ID!
+}
+input AssignStudentMentorInput {
+  academicYearId: ID!
+  mentorEmployeeId: ID!
+  studentId: ID!
+  effectiveFrom: AWSDate!
+  effectiveUntil: AWSDate
+}
+input SaveMentorInteractionInput {
+  id: ID
+  expectedVersion: Int
+  assignmentId: ID!
+  interactionType: MentorInteractionType!
+  interactionDate: AWSDate!
+  summary: String!
+  actionItems: [String!]!
+  followUpDate: AWSDate
+  visibility: MentorInteractionVisibility!
+}
+input SetMentorInteractionStatusInput {
+  id: ID!
+  expectedVersion: Int!
+  status: MentorInteractionStatus!
+}
+type StudentMentorAssignment {
+  id: ID!
+  academicYearId: ID!
+  campusId: ID!
+  mentorEmployeeId: ID!
+  studentId: ID!
+  effectiveFrom: AWSDate!
+  effectiveUntil: AWSDate
+  status: String!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+}
+type MentorInteraction {
+  id: ID!
+  assignmentId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  mentorEmployeeId: ID!
+  studentId: ID!
+  interactionType: MentorInteractionType!
+  interactionDate: AWSDate!
+  summary: String!
+  actionItems: [String!]!
+  followUpDate: AWSDate
+  visibility: MentorInteractionVisibility!
+  status: MentorInteractionStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  completedAt: AWSDateTime
+}
+type TeacherMenteeSummary {
+  assignmentId: ID!
+  studentId: ID!
+  studentName: String!
+  registrationNumber: String!
+  rollNumber: String
+  campusId: ID!
+  className: String!
+  sectionName: String
+  guardianName: String!
+  guardianPhone: String
+  lastInteractionAt: AWSDate
+  nextFollowUpDate: AWSDate
+  openActionCount: Int!
+}
+type TeacherMentoringPage {
+  items: [TeacherMenteeSummary!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+  pendingFollowUps: Int!
+  openActions: Int!
+}
+type TeacherMenteeWorkspace {
+  mentee: TeacherMenteeSummary!
+  interactions: [MentorInteraction!]!
+}
+enum SectionFollowUpType {
+  ACADEMIC
+  ATTENDANCE
+  GENERAL
+}
+enum SectionFollowUpStatus {
+  OPEN
+  RESOLVED
+}
+enum SectionFollowUpVisibility {
+  CLASS_TEACHER_ONLY
+  ACADEMIC_TEAM
+}
+input TeacherSectionWorkspaceInput {
+  academicYearId: ID
+  sectionId: ID
+  date: AWSDate
+}
+input SaveSectionFollowUpInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  sectionId: ID!
+  studentId: ID!
+  followUpType: SectionFollowUpType!
+  summary: String!
+  nextAction: String
+  followUpDate: AWSDate
+  visibility: SectionFollowUpVisibility!
+}
+input ResolveSectionFollowUpInput {
+  id: ID!
+  expectedVersion: Int!
+}
+type SectionStudentFollowUp {
+  id: ID!
+  academicYearId: ID!
+  campusId: ID!
+  classId: ID!
+  sectionId: ID!
+  studentId: ID!
+  employeeId: ID!
+  followUpType: SectionFollowUpType!
+  summary: String!
+  nextAction: String
+  followUpDate: AWSDate
+  visibility: SectionFollowUpVisibility!
+  status: SectionFollowUpStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  resolvedAt: AWSDateTime
+}
+type TeacherSectionStudent {
+  studentId: ID!
+  studentName: String!
+  admissionNumber: String!
+  registrationNumber: String!
+  rollNumber: String
+  guardianName: String!
+  guardianPhone: String
+  attendanceStatusToday: StudentAttendanceValue
+  openFollowUps: Int!
+}
+type TeacherSectionTimetableEntry {
+  id: ID!
+  dayOfWeek: String!
+  startTime: String!
+  endTime: String!
+  subjectName: String!
+  teacherName: String!
+}
+type TeacherSectionOption {
+  id: ID!
+  name: String!
+  className: String!
+  campusId: ID!
+}
+type TeacherSectionIdentity {
+  id: ID!
+  name: String!
+  classId: ID!
+  className: String!
+  campusId: ID!
+}
+type TeacherSectionSummary {
+  totalStudents: Int!
+  presentToday: Int!
+  absentToday: Int!
+  attendanceSessionsToday: Int!
+  openFollowUps: Int!
+  marksSheetsSubmitted: Int!
+  marksSheetsPending: Int!
+}
+type TeacherSectionWorkspace {
+  section: TeacherSectionIdentity!
+  availableSections: [TeacherSectionOption!]!
+  summary: TeacherSectionSummary!
+  students: [TeacherSectionStudent!]!
+  timetable: [TeacherSectionTimetableEntry!]!
+  followUps: [SectionStudentFollowUp!]!
+}
+
+input TeacherDepartmentWorkspaceInput {
+  academicYearId: ID
+  responsibilityId: ID
+  campusId: ID
+  date: AWSDate
+  dateFrom: AWSDate
+  dateTo: AWSDate
+}
+enum DepartmentCoverageStatus {
+  READY
+  UNASSIGNED
+  INCOMPLETE
+}
+enum DepartmentTimetableStatus {
+  PUBLISHED
+  DRAFT
+  NOT_CREATED
+}
+enum DepartmentCompletionStatus {
+  SUBMITTED
+  PENDING
+}
+enum DepartmentIssueSeverity {
+  ERROR
+  WARNING
+}
+type TeacherDepartmentScope {
+  responsibilityId: ID!
+  campusId: ID!
+  campusName: String!
+  academicUnitId: ID
+  programId: ID
+  programName: String
+}
+type DepartmentFaculty {
+  employeeId: ID!
+  employeeCode: String!
+  fullName: String!
+  email: AWSEmail
+  phone: String
+  department: String
+  designation: String
+  staffType: String
+  employmentType: String
+  joiningDate: AWSDateTime
+  status: String!
+  loginStatus: String!
+  assignmentCount: Int!
+  requiredPeriods: Float!
+  scheduledPeriods: Int!
+  menteeCount: Int!
+  responsibilityTypes: [String!]!
+  allocations: [DepartmentFacultyAllocation!]!
+  schedule: [DepartmentFacultySchedule!]!
+}
+type DepartmentFacultyAllocation {
+  teachingAssignmentId: ID!
+  subjectOfferingId: ID!
+  subjectName: String!
+  className: String!
+  sectionName: String
+  requiredPeriods: Float!
+  scheduledPeriods: Int!
+}
+type DepartmentFacultySchedule {
+  id: ID!
+  dayOfWeek: String!
+  startTime: String!
+  endTime: String!
+  periodLabel: String!
+  subjectName: String!
+  className: String!
+  sectionName: String!
+}
+type DepartmentCoverage {
+  subjectOfferingId: ID!
+  subjectName: String!
+  className: String!
+  sectionName: String
+  requiredPeriods: Float!
+  scheduledPeriods: Int!
+  teacherNames: [String!]!
+  status: DepartmentCoverageStatus!
+}
+type DepartmentTimetable {
+  workingDays: [String!]!
+  slots: [DepartmentTimetableSlot!]!
+  entries: [DepartmentTimetableEntry!]!
+  sectionId: ID!
+  className: String!
+  sectionName: String!
+  versionId: ID
+  versionName: String
+  status: DepartmentTimetableStatus!
+  entryCount: Int!
+  conflictCount: Int!
+}
+type DepartmentTimetableSlot {
+  id: ID!
+  sequence: Int!
+  label: String!
+  startTime: String!
+  endTime: String!
+  slotType: String!
+  applicableDays: [String!]
+}
+type DepartmentTimetableEntry {
+  id: ID!
+  dayOfWeek: String!
+  periodSlotIds: [ID!]!
+  subjectName: String!
+  teacherNames: [String!]!
+  teacherEmployeeIds: [ID!]!
+}
+type DepartmentCompletion {
+  sectionId: ID!
+  className: String!
+  sectionName: String!
+  attendanceStatus: DepartmentCompletionStatus!
+  submittedAttendanceSessions: Int!
+  marksSubmitted: Int!
+  marksPending: Int!
+}
+type DepartmentIssue {
+  code: String!
+  severity: DepartmentIssueSeverity!
+  title: String!
+  scope: String!
+  action: String!
+}
+type DepartmentAttendanceHistory {
+  date: AWSDate!
+  submittedSections: Int!
+  submittedSessions: Int!
+  presentStudents: Int!
+  absentStudents: Int!
+}
+type DepartmentAssessment {
+  id: ID!
+  assessmentId: ID!
+  assessmentName: String!
+  assessmentDate: AWSDate!
+  maximumMarks: Float!
+  subjectOfferingId: ID!
+  subjectName: String!
+  className: String!
+  sectionName: String
+  facultyNames: [String!]!
+  status: String!
+  studentCount: Int!
+  recorded: Int!
+  absent: Int!
+  pending: Int!
+  passed: Int!
+  failed: Int!
+  averagePercentage: Float
+}
+type TeacherDepartmentSummary {
+  faculty: Int!
+  classes: Int!
+  sections: Int!
+  subjectOfferings: Int!
+  unassignedOfferings: Int!
+  incompleteAllocations: Int!
+  publishedTimetables: Int!
+  pendingAttendanceSections: Int!
+  pendingMarksSheets: Int!
+}
+type TeacherDepartmentWorkspace {
+  scope: TeacherDepartmentScope!
+  availableScopes: [TeacherDepartmentScope!]!
+  academicYear: TeacherWorkloadAcademicYear!
+  date: AWSDate!
+  summary: TeacherDepartmentSummary!
+  faculty: [DepartmentFaculty!]!
+  coverage: [DepartmentCoverage!]!
+  timetables: [DepartmentTimetable!]!
+  completion: [DepartmentCompletion!]!
+  issues: [DepartmentIssue!]!
+  attendanceHistory: [DepartmentAttendanceHistory!]!
+  assessments: [DepartmentAssessment!]!
+}
+
+enum StudentAttendanceValue {
+  PRESENT
+  ABSENT
+}
+enum AttendanceSessionStatus {
+  DRAFT
+  SUBMITTED
+}
+input TeacherAttendanceWorkspaceInput {
+  date: AWSDate!
+  academicYearId: ID
+  campusId: ID
+  lessonId: ID
+}
+input TeacherAttendanceStudentInput {
+  studentId: ID!
+  status: StudentAttendanceValue!
+}
+input SaveTeacherAttendanceInput {
+  date: AWSDate!
+  academicYearId: ID
+  campusId: ID
+  lessonId: ID!
+  expectedVersion: Int
+  submit: Boolean!
+  students: [TeacherAttendanceStudentInput!]!
+}
+type TeacherAttendanceStudent {
+  studentId: ID!
+  enrollmentId: ID!
+  studentName: String!
+  rollNumber: String
+  status: StudentAttendanceValue!
+}
+type TeacherAttendanceSession {
+  id: ID!
+  timetableEntryId: ID!
+  timetableVersionId: ID!
+  campusId: ID!
+  campusName: String!
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  teachingGroupId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  startTime: String!
+  endTime: String!
+  state: TeacherWorkloadLessonState!
+}
+type AttendanceSession {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  date: AWSDate!
+  lessonId: ID!
+  timetableEntryId: ID!
+  timetableVersionId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  teachingGroupId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  startTime: String!
+  endTime: String!
+  status: AttendanceSessionStatus!
+  students: [TeacherAttendanceStudent!]!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  submittedBy: ID
+  submittedAt: AWSDateTime
+}
+type TeacherAttendanceWorkspace {
+  date: AWSDate!
+  teacherId: ID!
+  teacherName: String!
+  academicYear: TeacherWorkloadAcademicYear!
+  sessions: [TeacherAttendanceSession!]!
+  selectedSession: TeacherAttendanceSession
+  attendance: AttendanceSession
+  students: [TeacherAttendanceStudent!]!
+  canEdit: Boolean!
+}
+
+enum AssessmentDefinitionStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+enum MarksSheetStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  LOCKED
+}
+enum AssessmentScoringMode {
+  MARKS
+  RUBRIC
+}
+enum MarksModerationAction {
+  APPROVE
+  RETURN
+  LOCK
+}
+enum StudentMarkStatus {
+  NOT_RECORDED
+  RECORDED
+  ABSENT
+}
+input AssessmentDefinitionFilterInput {
+  academicYearId: ID!
+  campusId: ID
+  classId: ID
+}
+input SaveAssessmentDefinitionInput {
+  id: ID
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID
+  name: String!
+  assessmentDate: AWSDate!
+  attendanceWindowStart: AWSDate!
+  attendanceWindowEnd: AWSDate!
+  maximumMarks: Float!
+  passMarks: Float
+  weightage: Float
+  decimalPlaces: Int
+  scoringMode: AssessmentScoringMode
+  commentsEnabled: Boolean
+  moderationRequired: Boolean
+  gradeScale: [AssessmentGradeBandInput!]
+  rubricCriteria: [AssessmentRubricCriterionInput!]
+  sequence: Int!
+  expectedVersion: Int
+}
+input AssessmentGradeBandInput {
+  code: String!
+  label: String!
+  minimumPercentage: Float!
+  maximumPercentage: Float!
+  gradePoint: Float
+}
+input AssessmentRubricCriterionInput {
+  id: ID!
+  name: String!
+  description: String
+  maximumMarks: Float!
+}
+input SetAssessmentDefinitionStatusInput {
+  id: ID!
+  status: AssessmentDefinitionStatus!
+  expectedVersion: Int!
+}
+input TeacherMarksWorkspaceInput {
+  academicYearId: ID
+  campusId: ID
+  subjectOfferingId: ID
+  assessmentId: ID
+}
+input TeacherMarkStudentInput {
+  studentId: ID!
+  status: StudentMarkStatus!
+  marks: Float
+  comment: String
+  rubricScores: [StudentRubricScoreInput!]
+}
+input StudentRubricScoreInput {
+  criterionId: ID!
+  score: Float!
+}
+input SaveTeacherMarksInput {
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  assessmentId: ID!
+  expectedVersion: Int
+  submit: Boolean!
+  students: [TeacherMarkStudentInput!]!
+}
+input MarksModerationQueueInput {
+  academicYearId: ID
+  campusId: ID
+  status: MarksSheetStatus
+}
+input ModerateMarksSheetInput {
+  sheetId: ID!
+  action: MarksModerationAction!
+  note: String
+  expectedVersion: Int!
+}
+type AssessmentDefinition {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID
+  name: String!
+  assessmentDate: AWSDate!
+  attendanceWindowStart: AWSDate!
+  attendanceWindowEnd: AWSDate!
+  maximumMarks: Float!
+  passMarks: Float!
+  weightage: Float!
+  decimalPlaces: Int!
+  scoringMode: AssessmentScoringMode!
+  commentsEnabled: Boolean!
+  moderationRequired: Boolean!
+  gradeScale: [AssessmentGradeBand!]!
+  rubricCriteria: [AssessmentRubricCriterion!]!
+  sequence: Int!
+  status: AssessmentDefinitionStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+}
+type AssessmentGradeBand {
+  code: String!
+  label: String!
+  minimumPercentage: Float!
+  maximumPercentage: Float!
+  gradePoint: Float
+}
+type AssessmentRubricCriterion {
+  id: ID!
+  name: String!
+  description: String
+  maximumMarks: Float!
+}
+type StudentRubricScore {
+  criterionId: ID!
+  score: Float!
+}
+type TeacherMarksOffering {
+  id: ID!
+  campusId: ID!
+  campusName: String!
+  subjectName: String!
+  classId: ID
+  className: String
+  sectionId: ID
+  sectionName: String
+  subjectBatchId: ID
+  subjectBatchName: String
+}
+type MarksSheetStudent {
+  studentId: ID!
+  enrollmentId: ID!
+  studentName: String!
+  rollNumber: String
+  status: StudentMarkStatus!
+  marks: Float
+  percentage: Float
+  weightedScore: Float
+  gradeCode: String
+  gradeLabel: String
+  gradePoint: Float
+  passed: Boolean
+  comment: String
+  rubricScores: [StudentRubricScore!]
+}
+type TeacherMarksStudent {
+  studentId: ID!
+  enrollmentId: ID!
+  studentName: String!
+  registrationNumber: String!
+  rollNumber: String
+  status: StudentMarkStatus!
+  marks: Float
+  percentage: Float
+  weightedScore: Float
+  gradeCode: String
+  gradeLabel: String
+  gradePoint: Float
+  passed: Boolean
+  comment: String
+  rubricScores: [StudentRubricScore!]
+  attendanceAttended: Int!
+  attendanceHeld: Int!
+  attendancePercentage: Int
+}
+type MarksSheet {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  assessmentId: ID!
+  subjectOfferingId: ID!
+  teacherName: String
+  subjectName: String!
+  classId: ID
+  className: String
+  sectionName: String
+  sectionId: ID
+  subjectBatchId: ID
+  status: MarksSheetStatus!
+  students: [MarksSheetStudent!]!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  submittedBy: ID
+  submittedAt: AWSDateTime
+  moderatedBy: ID
+  moderatedAt: AWSDateTime
+  moderationNote: String
+  lockedBy: ID
+  lockedAt: AWSDateTime
+}
+type MarksModerationItem {
+  sheet: MarksSheet!
+  assessment: AssessmentDefinition!
+  recorded: Int!
+  absent: Int!
+  passed: Int!
+  failed: Int!
+  averagePercentage: Float
+}
+type MarksModerationQueue {
+  academicYear: TeacherWorkloadAcademicYear!
+  items: [MarksModerationItem!]!
+}
+type TeacherMarksWorkspace {
+  teacher: TeacherMarksTeacher!
+  academicYear: TeacherWorkloadAcademicYear!
+  offerings: [TeacherMarksOffering!]!
+  assessments: [AssessmentDefinition!]!
+  selectedOffering: TeacherMarksOffering
+  selectedAssessment: AssessmentDefinition
+  sheet: MarksSheet
+  students: [TeacherMarksStudent!]!
+  summary: TeacherMarksSummary!
+  canEdit: Boolean!
+}
+type TeacherMarksTeacher {
+  id: ID!
+  name: String!
+}
+type TeacherMarksSummary {
+  students: Int!
+  recorded: Int!
+  absent: Int!
+  pending: Int!
+  averageMarks: Float
+  highestMarks: Float
+  lowestMarks: Float
+}
+
+enum DailyStudentUpdateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+enum DailyStudentUpdateAudience {
+  STUDENTS_AND_PARENTS
+}
+input DailyStudentUpdatePageInput {
+  academicYearId: ID
+  subjectOfferingId: ID
+  status: DailyStudentUpdateStatus
+  page: Int
+  pageSize: Int
+}
+input SaveDailyStudentUpdateInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  updateDate: AWSDate!
+  title: String!
+  message: String!
+}
+input DailyStudentUpdateTransitionInput {
+  id: ID!
+  expectedVersion: Int!
+}
+type DailyStudentUpdate {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  updateDate: AWSDate!
+  title: String!
+  message: String!
+  audience: DailyStudentUpdateAudience!
+  status: DailyStudentUpdateStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  publishedBy: ID
+  publishedAt: AWSDateTime
+  archivedBy: ID
+  archivedAt: AWSDateTime
+}
+type DailyStudentUpdatePage {
+  items: [DailyStudentUpdate!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+enum LessonPlanStatus {
+  DRAFT
+  READY
+  COMPLETED
+  ARCHIVED
+}
+enum TeachingDiaryStatus {
+  DRAFT
+  RECORDED
+  ARCHIVED
+}
+enum TeachingResourceStatus {
+  ACTIVE
+  ARCHIVED
+}
+enum TeachingResourceType {
+  FILE
+  LINK
+}
+input TeacherContentPageInput {
+  academicYearId: ID
+  subjectOfferingId: ID
+  status: String
+  page: Int
+  pageSize: Int
+}
+input SaveLessonPlanInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  planDate: AWSDate!
+  title: String!
+  learningObjectives: String!
+  topics: String!
+  learningActivities: String
+  preparationNotes: String
+  homework: String
+  resourceIds: [ID!]
+}
+input SaveTeachingDiaryInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  entryDate: AWSDate!
+  topic: String!
+  summary: String!
+  homework: String
+  followUp: String
+  lessonPlanId: ID
+}
+input SaveTeachingResourceInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  title: String!
+  description: String
+  resourceType: TeachingResourceType!
+  fileId: ID
+  externalUrl: AWSURL
+  fileName: String
+  contentType: String
+}
+input TeacherContentTransitionInput {
+  id: ID!
+  expectedVersion: Int!
+  status: String
+}
+type LessonPlan {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  planDate: AWSDate!
+  title: String!
+  learningObjectives: String!
+  topics: String!
+  learningActivities: String
+  preparationNotes: String
+  homework: String
+  resourceIds: [ID!]!
+  status: LessonPlanStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  readyAt: AWSDateTime
+  completedAt: AWSDateTime
+  archivedAt: AWSDateTime
+}
+type LessonPlanPage {
+  items: [LessonPlan!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type TeachingDiaryEntry {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  entryDate: AWSDate!
+  topic: String!
+  summary: String!
+  homework: String
+  followUp: String
+  lessonPlanId: ID
+  status: TeachingDiaryStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  recordedAt: AWSDateTime
+  archivedAt: AWSDateTime
+}
+type TeachingDiaryPage {
+  items: [TeachingDiaryEntry!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type TeachingResource {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  title: String!
+  description: String
+  resourceType: TeachingResourceType!
+  fileId: ID
+  externalUrl: AWSURL
+  fileName: String
+  contentType: String
+  status: TeachingResourceStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  archivedAt: AWSDateTime
+}
+type TeachingResourcePage {
+  items: [TeachingResource!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+enum CourseworkStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  ARCHIVED
+}
+enum CourseworkSubmissionStatus {
+  SUBMITTED
+  REVIEWED
+  RETURNED
+}
+enum AcademicDoubtStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+input TeacherEngagementPageInput {
+  academicYearId: ID
+  subjectOfferingId: ID
+  courseworkId: ID
+  status: String
+  page: Int
+  pageSize: Int
+}
+input SaveCourseworkInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  title: String!
+  instructions: String!
+  assignedDate: AWSDate!
+  submissionDate: AWSDate
+  resourceIds: [ID!]
+}
+input ReviewCourseworkSubmissionInput {
+  id: ID!
+  expectedVersion: Int!
+  status: CourseworkSubmissionStatus!
+  feedback: String
+}
+input ReplyAcademicDoubtInput {
+  id: ID!
+  expectedVersion: Int!
+  message: String!
+  fileIds: [ID!]
+}
+input TeacherEngagementTransitionInput {
+  id: ID!
+  expectedVersion: Int!
+  status: String
+}
+type Coursework {
+  id: ID!
+  employeeId: ID!
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  title: String!
+  instructions: String!
+  assignedDate: AWSDate!
+  submissionDate: AWSDate
+  resourceIds: [ID!]!
+  status: CourseworkStatus!
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+  publishedAt: AWSDateTime
+  closedAt: AWSDateTime
+  archivedAt: AWSDateTime
+}
+type CourseworkPage {
+  items: [Coursework!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type CourseworkSubmission {
+  id: ID!
+  courseworkId: ID!
+  teacherEmployeeId: ID!
+  studentId: ID!
+  studentName: String!
+  rollNumber: String
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  responseText: String
+  fileIds: [ID!]!
+  status: CourseworkSubmissionStatus!
+  submittedAt: AWSDateTime!
+  feedback: String
+  reviewedBy: ID
+  reviewedAt: AWSDateTime
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+}
+type CourseworkSubmissionPage {
+  items: [CourseworkSubmission!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type AcademicDoubtReply {
+  id: ID!
+  authorType: String!
+  authorId: ID!
+  message: String!
+  fileIds: [ID!]!
+  createdAt: AWSDateTime!
+}
+type AcademicDoubt {
+  id: ID!
+  teacherEmployeeId: ID!
+  studentId: ID!
+  studentName: String!
+  academicYearId: ID!
+  campusId: ID!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  subjectName: String!
+  className: String
+  sectionName: String
+  title: String!
+  question: String!
+  fileIds: [ID!]!
+  status: AcademicDoubtStatus!
+  replies: [AcademicDoubtReply!]!
+  answeredAt: AWSDateTime
+  closedAt: AWSDateTime
+  version: Int!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedBy: ID!
+  updatedAt: AWSDateTime!
+}
+type AcademicDoubtPage {
+  items: [AcademicDoubt!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+enum RoomType {
+  CLASSROOM
+  LAB
+  COMPUTER_LAB
+  AUDITORIUM
+  SEMINAR_HALL
+  PLAYGROUND
+  OTHER
+}
+type AcademicRoom {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  buildingId: ID
+  code: String!
+  name: String!
+  roomType: RoomType!
+  capacity: Int!
+  features: [String!]
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateAcademicRoomInput {
+  campusId: ID!
+  buildingId: ID
+  code: String!
+  name: String!
+  roomType: RoomType!
+  capacity: Int!
+  features: [String!]
+}
+type CampusTravelRule {
+  id: ID!
+  tenantId: ID!
+  sourceCampusId: ID!
+  targetCampusId: ID!
+  minimumTravelMinutes: Int!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateCampusTravelRuleInput {
+  sourceCampusId: ID!
+  targetCampusId: ID!
+  minimumTravelMinutes: Int!
+}
+enum PeriodSetStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+type TimetablePeriodSet {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID
+  name: String!
+  description: String
+  instructionType: String
+  preferences: AWSJSON
+  applicableDays: [String!]!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: PeriodSetStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateTimetablePeriodSetInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID
+  name: String!
+  description: String
+  instructionType: String
+  preferences: AWSJSON
+  applicableDays: [String!]!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+enum PeriodSlotType {
+  TEACHING
+  BREAK
+  LUNCH
+  ASSEMBLY
+  ACTIVITY
+}
+type TimetablePeriodSlot {
+  id: ID!
+  tenantId: ID!
+  periodSetId: ID!
+  sequence: Int!
+  label: String!
+  startTime: String!
+  endTime: String!
+  slotType: PeriodSlotType!
+  applicableDays: [String!]
+  countsForTeachingWorkload: Boolean!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateTimetablePeriodSlotInput {
+  periodSetId: ID!
+  sequence: Int!
+  label: String!
+  startTime: String!
+  endTime: String!
+  slotType: PeriodSlotType!
+  applicableDays: [String!]
+  countsForTeachingWorkload: Boolean!
+}
+enum TimetableVersionStatus {
+  DRAFT
+  VALIDATED
+  PUBLISHED
+  ARCHIVED
+}
+enum TimetableScopeType {
+  ACADEMIC_UNIT
+  PROGRAM
+  ACADEMIC_LEVEL
+  SECTION
+}
+enum TimetableGenerationMode {
+  MANUAL
+  AUTOMATIC
+  HYBRID
+}
+type TimetableVersion {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  name: String!
+  versionNumber: Int!
+  scopeType: TimetableScopeType!
+  programId: ID
+  academicLevelId: ID
+  sectionId: ID
+  periodSetId: ID!
+  status: TimetableVersionStatus!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  generatedBy: TimetableGenerationMode!
+  publishedAt: AWSDateTime
+  publishedBy: ID
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateTimetableVersionInput {
+  campusId: ID!
+  academicYearId: ID!
+  academicUnitId: ID!
+  name: String!
+  scopeType: TimetableScopeType!
+  programId: ID
+  academicLevelId: ID
+  sectionId: ID
+  periodSetId: ID!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  generatedBy: TimetableGenerationMode!
+}
+enum TimetableEntryType {
+  REGULAR
+  PRACTICAL
+  ELECTIVE
+  SUBSTITUTION
+  ACTIVITY
+}
+type TimetableEntry {
+  id: ID!
+  tenantId: ID!
+  timetableVersionId: ID!
+  dayOfWeek: String!
+  periodSlotIds: [ID!]!
+  subjectOfferingId: ID!
+  sectionId: ID
+  subjectBatchId: ID
+  teachingGroupId: ID
+  teachingAssignmentIds: [ID!]!
+  roomId: ID
+  parallelBlockId: ID
+  entryType: TimetableEntryType!
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input AddTimetableEntryInput {
+  timetableVersionId: ID!
+  dayOfWeek: String!
+  periodSlotIds: [ID!]!
+  subjectOfferingId: ID!
+  teachingGroupId: ID
+  teachingAssignmentIds: [ID!]!
+  roomId: ID
+  parallelBlockId: ID
+  entryType: TimetableEntryType!
+}
+type TimetableUnscheduledLesson {
+  subjectOfferingId: ID!
+  remainingPeriods: Int!
+  reason: String!
+}
+type TimetableGenerationRun {
+  id: ID!
+  timetableVersionId: ID!
+  status: String!
+  requiredLessons: Int!
+  placedLessons: Int!
+  unscheduledLessons: [TimetableUnscheduledLesson!]!
+  generatedAt: AWSDateTime!
+}
+type TimetableGenerationResult {
+  run: TimetableGenerationRun!
+  entries: [TimetableEntry!]!
+  requiredLessons: Int!
+  placedLessons: Int!
+  unscheduledLessons: [TimetableUnscheduledLesson!]!
+  success: Boolean!
+}
+type TimetableReadinessIssue {
+  subjectOfferingId: ID!
+  message: String!
+}
+type TimetableReadiness {
+  campusId: ID!
+  academicYearId: ID!
+  totalOfferings: Int!
+  readyOfferings: Int!
+  issues: [TimetableReadinessIssue!]!
+  ready: Boolean!
+}
+enum ValidationRunStatus {
+  RUNNING
+  PASSED
+  FAILED
+}
+type TimetableValidationRun {
+  id: ID!
+  tenantId: ID!
+  timetableVersionId: ID!
+  status: ValidationRunStatus!
+  startedAt: AWSDateTime!
+  completedAt: AWSDateTime
+  hardConflictCount: Int!
+  warningCount: Int!
+}
+enum ConflictSeverity {
+  HARD
+  SOFT
+}
+enum ConflictResolutionStatus {
+  OPEN
+  RESOLVED
+  OVERRIDDEN
+}
+type TimetableConflict {
+  id: ID!
+  tenantId: ID!
+  validationRunId: ID!
+  conflictType: String!
+  severity: ConflictSeverity!
+  employeeId: ID
+  teachingGroupId: ID
+  subjectOfferingId: ID
+  roomId: ID
+  timetableEntryIds: [ID!]
+  message: String!
+  resolutionStatus: ConflictResolutionStatus!
+  resolvedBy: ID
+  resolvedAt: AWSDateTime
+  overrideReason: String
+}
+type TimetableValidationResult {
+  run: TimetableValidationRun!
+  conflicts: [TimetableConflict!]!
+}
+enum TimetableConstraintScope {
+  TEACHER
+  TEACHING_GROUP
+  SUBJECT_OFFERING
+  ROOM
+  CAMPUS
+  PARALLEL_BLOCK
+}
+enum TimetableConstraintType {
+  UNAVAILABLE_TIME
+  PREFERRED_TIME
+  REQUIRED_ROOM_TYPE
+  MAX_PERIODS_PER_DAY
+  MAX_CONSECUTIVE_PERIODS
+  MINIMUM_GAP
+  MUST_RUN_SIMULTANEOUSLY
+  REQUIRES_CONSECUTIVE_PERIODS
+  CAMPUS_TRAVEL_TIME
+}
+type TimetableConstraint {
+  id: ID!
+  tenantId: ID!
+  academicYearId: ID!
+  timetableVersionId: ID
+  scopeType: TimetableConstraintScope!
+  scopeId: ID!
+  constraintType: TimetableConstraintType!
+  severity: ConflictSeverity!
+  parameters: AWSJSON!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  createdBy: ID!
+  updatedAt: AWSDateTime!
+  updatedBy: ID!
+  version: Int!
+}
+input CreateTimetableConstraintInput {
+  academicYearId: ID!
+  timetableVersionId: ID
+  scopeType: TimetableConstraintScope!
+  scopeId: ID!
+  constraintType: TimetableConstraintType!
+  severity: ConflictSeverity!
+  parameters: AWSJSON!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+}
+input TimetableFilter {
+  campusId: ID
+  academicYearId: ID
+  academicUnitId: ID
+  timetableVersionId: ID
+  periodSetId: ID
+  status: String
+}
+
+input ClassSetupContextInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+}
+input ClassSetupSubjectComponentInput {
+  subjectComponentId: ID!
+  plannedPeriodsPerWeek: Int!
+}
+input UpdateClassSetupSubjectInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  subjectPlanId: ID!
+  componentPlans: [ClassSetupSubjectComponentInput!]!
+}
+input RemoveClassSetupSubjectInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  subjectPlanId: ID!
+  reason: String!
+}
+input ClassSetupTimingSlotInput {
+  label: String!
+  startTime: String!
+  endTime: String!
+  slotType: PeriodSlotType!
+  applicableDays: [String!]
+}
+input SaveClassSetupTimingInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  name: String!
+  applicableDays: [String!]!
+  effectiveFrom: AWSDateTime!
+  effectiveUntil: AWSDateTime
+  slots: [ClassSetupTimingSlotInput!]!
+}
+type ClassSetupSubjectRow {
+  subjectPlanId: ID!
+  curriculumSubjectId: ID!
+  subjectName: String!
+  subjectCategory: CurriculumSubjectCategory!
+  isMandatory: Boolean!
+  periodsPerWeek: Int!
+  offeringCount: Int!
+  sectionCount: Int!
+  primaryTeacherIds: [ID!]!
+  status: String!
+}
+type ClassSetupWorkspace {
+  academicClass: AcademicClass!
+  sections: [AcademicSection!]!
+  subjects: [ClassSetupSubjectRow!]!
+  periodSets: [TimetablePeriodSet!]!
+  versions: [TimetableVersion!]!
+  currentVersion: TimetableVersion
+  entries: [TimetableEntry!]!
+  slots: [TimetablePeriodSlot!]!
+  offerings: [SubjectOffering!]!
+  assignments: [OfferingTeacherAssignment!]!
+}
+type ClassTimetableGeneration {
+  success: Boolean!
+  requiredLessons: Int!
+  placedLessons: Int!
+  remainingLessons: Int!
+  issues: [String!]!
+}
+type ClassTimetableGenerationResult {
+  academicClass: AcademicClass!
+  sections: [AcademicSection!]!
+  subjects: [ClassSetupSubjectRow!]!
+  periodSets: [TimetablePeriodSet!]!
+  versions: [TimetableVersion!]!
+  currentVersion: TimetableVersion
+  entries: [TimetableEntry!]!
+  slots: [TimetablePeriodSlot!]!
+  offerings: [SubjectOffering!]!
+  assignments: [OfferingTeacherAssignment!]!
+  generation: ClassTimetableGeneration!
+  validation: TimetableValidationResult
+}
+
+type Curriculum {
+  id: ID!
+  tenantId: ID!
+  code: String!
+  name: String!
+  type: CurriculumType!
+  authorityName: String
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+type AcademicOffering {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  curriculumId: ID!
+  programId: ID!
+  classId: ID!
+  sectionId: ID
+  medium: String
+  capacity: Int
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+type AcademicProgram {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicUnitId: ID!
+  code: String!
+  name: String!
+  description: String
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+type AcademicClass {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  programId: ID!
+  code: String!
+  name: String!
+  description: String
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+type AcademicSection {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  programId: ID!
+  classId: ID!
+  code: String!
+  name: String!
+  description: String
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+type AcademicSubject {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  programId: ID!
+  classId: ID
+  code: String!
+  name: String!
+  subjectType: SubjectType!
+  credits: Float
+  status: AcademicEntityStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+
+input CurriculumFilter {
+  status: AcademicEntityStatus
+  type: CurriculumType
+}
+input CreateCurriculumInput {
+  name: String!
+  type: CurriculumType!
+  authorityName: String
+}
+input UpdateCurriculumInput {
+  name: String
+  type: CurriculumType
+  authorityName: String
+  status: AcademicEntityStatus
+}
+input AcademicOfferingFilter {
+  campusId: ID
+  academicYearId: ID
+  curriculumId: ID
+  programId: ID
+  classId: ID
+  status: AcademicEntityStatus
+}
+input CreateAcademicOfferingInput {
+  campusId: ID!
+  academicYearId: ID!
+  curriculumId: ID!
+  programId: ID!
+  classId: ID!
+  sectionId: ID
+  medium: String
+  capacity: Int
+}
+input UpdateAcademicOfferingInput {
+  sectionId: ID
+  medium: String
+  capacity: Int
+  status: AcademicEntityStatus
+}
+input AcademicProgramFilter {
+  campusId: ID!
+  academicUnitId: ID
+  status: AcademicEntityStatus
+}
+input AcademicClassFilter {
+  campusId: ID!
+  programId: ID
+  status: AcademicEntityStatus
+}
+input AcademicSectionFilter {
+  campusId: ID!
+  programId: ID
+  classId: ID
+  status: AcademicEntityStatus
+}
+input AcademicSubjectFilter {
+  campusId: ID!
+  programId: ID
+  classId: ID
+  status: AcademicEntityStatus
+}
+input CreateAcademicProgramInput {
+  campusId: ID!
+  academicUnitId: ID!
+  name: String!
+  description: String
+}
+input UpdateAcademicProgramInput {
+  name: String
+  description: String
+  status: AcademicEntityStatus
+}
+input CreateAcademicClassInput {
+  campusId: ID!
+  programId: ID!
+  name: String!
+  description: String
+}
+input UpdateAcademicClassInput {
+  programId: ID
+  name: String
+  description: String
+  status: AcademicEntityStatus
+}
+input CreateAcademicSectionInput {
+  campusId: ID!
+  programId: ID!
+  classId: ID!
+  name: String!
+  description: String
+}
+input UpdateAcademicSectionInput {
+  programId: ID
+  classId: ID
+  name: String
+  description: String
+  status: AcademicEntityStatus
+}
+input CreateAcademicSubjectInput {
+  campusId: ID!
+  programId: ID!
+  classId: ID
+  name: String!
+  subjectType: SubjectType!
+  credits: Float
+}
+input UpdateAcademicSubjectInput {
+  programId: ID
+  classId: ID
+  name: String
+  subjectType: SubjectType
+  credits: Float
+  status: AcademicEntityStatus
+}
+
+enum TeachingAssignmentRole {
+  SUBJECT_TEACHER
+  SECTION_INCHARGE
+}
+type TeachingAssignment {
+  id: ID!
+  tenantId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  employeeId: ID!
+  employeeName: String!
+  role: TeachingAssignmentRole!
+  programId: ID!
+  classId: ID!
+  sectionId: ID!
+  subjectId: ID
+  status: AcademicEntityStatus!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+input TeachingAssignmentFilter {
+  campusId: ID!
+  academicYearId: ID
+  employeeId: ID
+  classId: ID
+  sectionId: ID
+  subjectId: ID
+  role: TeachingAssignmentRole
+  status: AcademicEntityStatus
+}
+input CreateTeachingAssignmentInput {
+  campusId: ID!
+  academicYearId: ID!
+  employeeId: ID!
+  employeeName: String!
+  role: TeachingAssignmentRole!
+  programId: ID!
+  classId: ID!
+  sectionId: ID!
+  subjectId: ID
+}
+
+enum StudentDocumentType {
+  BONAFIDE_CERTIFICATE
+  STUDY_CERTIFICATE
+  TRANSFER_CERTIFICATE
+  STUDENT_ID_CARD
+}
+enum StudentDocumentStatus {
+  ISSUED
+  REVOKED
+}
+type StudentDocument {
+  id: ID!
+  documentNumber: String!
+  documentType: StudentDocumentType!
+  studentId: ID!
+  studentName: String!
+  admissionNumber: String!
+  registrationNumber: String!
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  sectionId: ID
+  purpose: String
+  validUntil: AWSDateTime
+  status: StudentDocumentStatus!
+  issuedBy: ID!
+  issuedAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  revokedAt: AWSDateTime
+  revokedBy: ID
+  revokeReason: String
+}
+input StudentDocumentFilter {
+  studentId: ID
+  campusId: ID
+  academicYearId: ID
+  documentType: StudentDocumentType
+  status: StudentDocumentStatus
+  search: String
+  page: Int
+  pageSize: Int
+}
+type StudentDocumentPageSummary {
+  total: Int!
+  certificates: Int!
+  idCards: Int!
+  revoked: Int!
+}
+type StudentDocumentPage {
+  items: [StudentDocument!]!
+  summary: StudentDocumentPageSummary!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+input IssueStudentDocumentInput {
+  studentId: ID!
+  documentType: StudentDocumentType!
+  purpose: String
+  validUntil: AWSDateTime
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  GRADUATED
+  TRANSFERRED
+}
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+type StudentGuardian {
+  name: String!
+  phone: String
+  relation: String
+}
+type StudentEnrollment {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  programId: ID!
+  classId: ID!
+  sectionId: ID
+  rollNumber: String
+  isClassRepresentative: Boolean!
+  status: EnrollmentStatus!
+  enrolledAt: AWSDateTime!
+}
+type Student {
+  id: ID!
+  admissionApplicationId: ID!
+  admissionNumber: String!
+  registrationNumber: String!
+  name: String!
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  phone: String!
+  email: AWSEmail
+  address: String
+  guardian: StudentGuardian!
+  status: StudentStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  enrollment: StudentEnrollment!
+}
+enum SortDirection {
+  ASC
+  DESC
+}
+enum StudentSortField {
+  name
+  admissionNumber
+  registrationNumber
+  createdAt
+}
+type StudentPage {
+  items: [Student!]!
+  overall: StudentDirectorySummary!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+  sortBy: StudentSortField!
+  sortDirection: SortDirection!
+}
+type StudentDirectorySummary {
+  total: Int!
+  active: Int!
+  inactive: Int!
+  missingSection: Int!
+}
+input StudentFilter {
+  campusId: ID
+  academicYearId: ID
+  classId: ID
+  sectionId: ID
+  status: StudentStatus
+  search: String
+  limit: Int
+  offset: Int
+  page: Int
+  pageSize: Int
+  sortBy: StudentSortField
+  sortDirection: SortDirection
+}
+input ChangeStudentEnrollmentInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  sectionId: ID
+  reason: String!
+}
+input SetClassRepresentativeInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  sectionId: ID!
+  studentId: ID!
+}
+input UpdateStudentInput {
+  name: String!
+  dateOfBirth: AWSDateTime
+  gender: EnquiryGender
+  phone: String!
+  email: AWSEmail
+  address: String
+  guardianName: String!
+  guardianPhone: String
+  guardianRelation: String
+}
+input ClassRegistrationNumberingInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  clientRequestId: ID!
+}
+input SectionRollNumberingInput {
+  campusId: ID!
+  academicYearId: ID!
+  classId: ID!
+  sectionId: ID!
+  regenerate: Boolean!
+  clientRequestId: ID!
+}
+type StudentNumberingBatchResult {
+  updated: Int!
+  skipped: Int!
+  students: [Student!]!
+}
+enum CampusTransferStatus {
+  DRAFT
+  UNDER_REVIEW
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+enum RegistrationAction {
+  KEEP
+  REGENERATE
+}
+type CampusTransferLocation {
+  campusId: ID!
+  academicYearId: ID!
+  programId: ID!
+  classId: ID!
+  sectionId: ID
+  enrollmentId: ID!
+  rollNumber: String
+}
+type CampusTransferHistory {
+  status: CampusTransferStatus!
+  at: AWSDateTime!
+  actorId: ID!
+  note: String
+}
+type CampusTransfer {
+  id: ID!
+  studentId: ID!
+  studentName: String!
+  clientRequestId: ID!
+  registrationNumber: String!
+  targetRegistrationNumber: String!
+  source: CampusTransferLocation!
+  target: CampusTransferLocation!
+  effectiveAt: AWSDateTime!
+  reason: String!
+  note: String
+  status: CampusTransferStatus!
+  registrationAction: RegistrationAction!
+  executionArn: String
+  financeAssessment: AWSJSON
+  warning: String
+  failureReason: String
+  requestedBy: ID!
+  reviewedBy: ID
+  completedAt: AWSDateTime
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  history: [CampusTransferHistory!]!
+}
+input CreateCampusTransferInput {
+  studentId: ID!
+  targetCampusId: ID!
+  academicYearId: ID!
+  targetClassId: ID!
+  targetSectionId: ID
+  effectiveAt: AWSDateTime!
+  reason: String!
+  note: String
+  clientRequestId: ID!
+}
+input CampusTransferPageFilter {
+  search: String
+  status: CampusTransferStatus
+  page: Int
+  pageSize: Int
+}
+type CampusTransferPage {
+  items: [CampusTransfer!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
+type StudentNote {
+  id: ID!
+  studentId: ID!
+  body: String!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input StudentNoteInput {
+  body: String!
+}
+
+
+enum FinanceRecordStatus {
+  ACTIVE
+  INACTIVE
+}
+enum FeeHeadCategory {
+  TUITION
+  ADMISSION
+  EXAM
+  LIBRARY
+  LAB
+  TRANSPORT
+  HOSTEL
+  OTHER
+}
+enum FeeSchedulePattern {
+  ANNUAL
+  ONE_TIME
+  PERIODIC
+  MANUAL
+}
+enum FeeCollectionPolicy {
+  FULL_ONLY
+  PARTIAL_ALLOWED
+}
+
+type FeeHead {
+  id: ID!
+  code: String!
+  name: String!
+  category: FeeHeadCategory!
+  description: String
+  refundable: Boolean!
+  status: FinanceRecordStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+type FeeSchedule {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  code: String!
+  name: String!
+  pattern: FeeSchedulePattern!
+  collectionPolicy: FeeCollectionPolicy!
+  status: FinanceRecordStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+type FeeStructureComponent {
+  feeHeadId: ID!
+  amountMinor: Int!
+  allocationPriority: Int!
+}
+type FeeStructure {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  code: String!
+  name: String!
+  currency: String!
+  components: [FeeStructureComponent!]!
+  totalAmountMinor: Int!
+  status: FinanceRecordStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+type FeeMappingTarget {
+  programId: ID
+  classId: ID!
+  sectionId: ID
+}
+type FeeMapping {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  structureId: ID!
+  scheduleId: ID!
+  target: FeeMappingTarget!
+  status: FinanceRecordStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+type FeeConfiguration {
+  feeHeads: [FeeHead!]!
+  schedules: [FeeSchedule!]!
+  structures: [FeeStructure!]!
+  mappings: [FeeMapping!]!
+}
+type FinanceMutationResult {
+  updated: Boolean!
+}
+type FinanceDashboard {
+  campusId: ID!
+  academicYearId: ID!
+  totalAssignedMinor: Int!
+  grossCollectedMinor: Int!
+  reversedMinor: Int!
+  collectedMinor: Int!
+  outstandingMinor: Int!
+  collectedTodayMinor: Int!
+  openOrders: Int!
+  paidOrders: Int!
+  paymentCount: Int!
+  adjustmentCount: Int!
+  generatedAt: AWSDateTime!
+}
+
+enum FeeOrderStatus {
+  OPEN
+  PARTIALLY_PAID
+  PAID
+  CLOSED
+  CANCELLED
+}
+enum FeeOrderSourceType {
+  ANNUAL
+  GENERAL
+  TRANSFER_ADJUSTMENT
+}
+type FeeOrderCharge {
+  id: ID!
+  feeHeadId: ID!
+  feeHeadCode: String!
+  label: String!
+  refundable: Boolean!
+  sequence: Int!
+  amountMinor: Int!
+  paidMinor: Int!
+  balanceMinor: Int!
+  creditMinor: Int
+}
+type FeeOrder {
+  id: ID!
+  orderNumber: String!
+  sourceType: FeeOrderSourceType!
+  sourceId: ID!
+  note: String
+  studentId: ID!
+  studentName: String!
+  registrationNumber: String!
+  enrollmentId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  programId: ID!
+  classId: ID!
+  sectionId: ID
+  mappingId: ID!
+  structureId: ID!
+  structureCode: String!
+  structureName: String!
+  scheduleId: ID!
+  scheduleCode: String!
+  scheduleName: String!
+  collectionPolicy: FeeCollectionPolicy!
+  currency: String!
+  charges: [FeeOrderCharge!]!
+  totalMinor: Int!
+  paidMinor: Int!
+  balanceMinor: Int!
+  transferId: ID
+  transferCreditMinor: Int
+  residualTransferCreditMinor: Int
+  closedBalanceMinor: Int
+  closureReason: String
+  closedAt: AWSDateTime
+  status: FeeOrderStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input FeeOrderFilter {
+  campusId: ID
+  academicYearId: ID
+  studentId: ID
+  classId: ID
+  sectionId: ID
+  status: FeeOrderStatus
+  sourceType: FeeOrderSourceType
+  payableOnly: Boolean
+  search: String
+  limit: Int
+  offset: Int
+}
+type FeeOrderPage {
+  items: [FeeOrder!]!
+  total: Int!
+  limit: Int!
+  offset: Int!
+}
+
+enum GeneralChargeTargetType {
+  STUDENT
+  CLASS
+  SECTION
+}
+enum GeneralChargeStatus {
+  ASSIGNING
+  ASSIGNED
+  FAILED
+}
+type GeneralChargeTarget {
+  type: GeneralChargeTargetType!
+  ids: [ID!]!
+}
+type GeneralCharge {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  name: String!
+  note: String
+  feeHeadId: ID!
+  feeHeadCode: String!
+  amountMinor: Int!
+  collectionPolicy: FeeCollectionPolicy!
+  target: GeneralChargeTarget!
+  status: GeneralChargeStatus!
+  assignedCount: Int!
+  failureReason: String
+  createdBy: ID!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input GeneralChargeTargetInput {
+  type: GeneralChargeTargetType!
+  ids: [ID!]!
+}
+input CreateGeneralChargeInput {
+  campusId: ID!
+  academicYearId: ID!
+  name: String!
+  note: String
+  feeHeadId: ID!
+  amountMinor: Int!
+  collectionPolicy: FeeCollectionPolicy!
+  target: GeneralChargeTargetInput!
+  idempotencyKey: ID!
+}
+input GeneralChargeFilter {
+  campusId: ID
+  academicYearId: ID
+  status: GeneralChargeStatus
+}
+
+input FeeConfigurationScopeInput {
+  campusId: ID!
+  academicYearId: ID!
+}
+input CreateFeeHeadInput {
+  name: String!
+  category: FeeHeadCategory!
+  description: String
+  refundable: Boolean
+}
+input UpdateFeeHeadInput {
+  name: String!
+  category: FeeHeadCategory!
+  description: String
+  refundable: Boolean
+}
+input CreateFeeScheduleInput {
+  campusId: ID!
+  academicYearId: ID!
+  name: String!
+  pattern: FeeSchedulePattern!
+  collectionPolicy: FeeCollectionPolicy!
+}
+input FeeStructureComponentInput {
+  feeHeadId: ID!
+  amountMinor: Int!
+  allocationPriority: Int
+}
+input CreateFeeStructureInput {
+  campusId: ID!
+  academicYearId: ID!
+  name: String!
+  components: [FeeStructureComponentInput!]!
+}
+input FeeMappingTargetInput {
+  programId: ID
+  classId: ID!
+  sectionId: ID
+}
+input CreateFeeMappingInput {
+  campusId: ID!
+  academicYearId: ID!
+  structureId: ID!
+  scheduleId: ID!
+  target: FeeMappingTargetInput!
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  UPI
+  BANK_TRANSFER
+  CHEQUE
+  ONLINE
+}
+enum PaymentStatus {
+  SUCCESS
+  PARTIALLY_REFUNDED
+  VOIDED
+  REFUNDED
+}
+type PaymentChargeAllocation {
+  chargeId: ID!
+  feeHeadId: ID!
+  label: String!
+  amountMinor: Int!
+}
+type PaymentAllocation {
+  feeOrderId: ID!
+  label: String!
+  amountMinor: Int!
+  chargeAllocations: [PaymentChargeAllocation!]!
+}
+type FinancePayment {
+  id: ID!
+  campusId: ID!
+  academicYearId: ID!
+  studentId: ID!
+  studentName: String!
+  receiptNumber: String!
+  amountMinor: Int!
+  reversedMinor: Int!
+  currency: String!
+  method: PaymentMethod!
+  reference: String
+  note: String
+  status: PaymentStatus!
+  allocations: [PaymentAllocation!]!
+  paidAt: AWSDateTime!
+  createdAt: AWSDateTime!
+}
+type FinancePaymentPage {
+  items: [FinancePayment!]!
+  total: Int!
+  limit: Int!
+  offset: Int!
+}
+type ReceiptStudent {
+  id: ID!
+  name: String!
+}
+type FinanceReceipt {
+  receiptNumber: String!
+  paymentId: ID!
+  status: PaymentStatus!
+  student: ReceiptStudent!
+  campusId: ID!
+  academicYearId: ID!
+  currency: String!
+  amountMinor: Int!
+  method: PaymentMethod!
+  reference: String
+  note: String
+  allocations: [PaymentAllocation!]!
+  paidAt: AWSDateTime!
+  issuedAt: AWSDateTime!
+  collectedBy: ID!
+  fileName: String!
+  documentHtml: String!
+  pdfBase64: String!
+  contentType: String!
+  paperSize: ReceiptPaperSize!
+}
+enum ReceiptPaperSize {
+  A4
+  A5
+  THERMAL_80MM
+}
+type FinanceReceiptTemplate {
+  id: ID!
+  title: String!
+  headerText: String
+  footerText: String
+  signatureLabel: String!
+  paperSize: ReceiptPaperSize!
+  accentColor: String!
+  showInstitutionLogo: Boolean!
+  showInstitutionAddress: Boolean!
+  showPaymentMethod: Boolean!
+  showPaymentReference: Boolean!
+  updatedBy: ID!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input SaveFinanceReceiptTemplateInput {
+  title: String!
+  headerText: String
+  footerText: String
+  signatureLabel: String!
+  paperSize: ReceiptPaperSize!
+  accentColor: String!
+  showInstitutionLogo: Boolean!
+  showInstitutionAddress: Boolean!
+  showPaymentMethod: Boolean!
+  showPaymentReference: Boolean!
+}
+input PaymentFilter {
+  campusId: ID
+  academicYearId: ID
+  studentId: ID
+  status: PaymentStatus
+  method: PaymentMethod
+  paidFrom: AWSDate
+  paidTo: AWSDate
+  search: String
+  limit: Int
+  offset: Int
+}
+input PaymentAllocationInput {
+  feeOrderId: ID!
+  amountMinor: Int!
+  chargeAllocations: [PaymentChargeAllocationInput!]
+}
+input PaymentChargeAllocationInput {
+  chargeId: ID!
+  amountMinor: Int!
+}
+input CollectPaymentInput {
+  studentId: ID!
+  method: PaymentMethod!
+  reference: String
+  note: String
+  allocations: [PaymentAllocationInput!]!
+  idempotencyKey: ID!
+  paidAt: AWSDateTime
+}
+
+enum PaymentAdjustmentType {
+  VOID
+  REFUND
+}
+type PaymentAdjustmentAllocation {
+  feeOrderId: ID!
+  chargeId: ID!
+  feeHeadId: ID!
+  label: String!
+  amountMinor: Int!
+}
+type FinancePaymentAdjustment {
+  id: ID!
+  adjustmentNumber: String!
+  paymentId: ID!
+  receiptNumber: String!
+  studentId: ID!
+  campusId: ID!
+  academicYearId: ID!
+  type: PaymentAdjustmentType!
+  amountMinor: Int!
+  reason: String!
+  allocations: [PaymentAdjustmentAllocation!]!
+  createdBy: ID!
+  createdAt: AWSDateTime!
+}
+input PaymentAdjustmentFilter {
+  paymentId: ID
+  campusId: ID
+  academicYearId: ID
+  type: PaymentAdjustmentType
+}
+input CreatePaymentAdjustmentInput {
+  paymentId: ID!
+  type: PaymentAdjustmentType!
+  amountMinor: Int
+  reason: String!
+  idempotencyKey: ID!
+}
+
+enum FeeOrderRecoveryStatus {
+  PENDING
+  RESOLVED
+}
+type FeeOrderRecovery {
+  id: ID!
+  eventId: ID!
+  studentId: ID!
+  studentName: String!
+  registrationNumber: String!
+  campusId: ID!
+  academicYearId: ID!
+  status: FeeOrderRecoveryStatus!
+  attempts: Int!
+  lastError: String!
+  lastAttemptAt: AWSDateTime!
+  resolvedAt: AWSDateTime
+  resolvedBy: ID
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input FeeOrderRecoveryFilter {
+  campusId: ID
+  academicYearId: ID
+  status: FeeOrderRecoveryStatus
+  search: String
+}
+
+
+enum TenantType {
+  INSTITUTION
+  SCHOOL
+  COLLEGE
+  DEGREE_COLLEGE
+}
+
+enum TenantStatus {
+  ONBOARDING
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  DELETION_PENDING
+}
+
+type Tenant {
+  id: ID!
+  name: String!
+  organizationName: String!
+  slug: String
+  type: TenantType!
+  status: TenantStatus!
+  contactEmail: String
+  contactPhone: String
+  address: String
+  academicYearStartMonth: Int
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+  deletionRequestedAt: AWSDateTime
+  deletionRequestedBy: ID
+  deletionReason: String
+  deletedAt: AWSDateTime
+  deletedBy: ID
+  purgeEligibleAt: AWSDateTime
+}
+
+type ProvisionTenantWarning {
+  code: String!
+  message: String!
+}
+type ProvisionTenantPayload {
+  tenantId: ID!
+  organizationName: String!
+  slug: String!
+  onboardingStatus: String!
+  primaryAdminInviteStatus: String!
+  warnings: [ProvisionTenantWarning!]!
+}
+input ProvisionTenantInput {
+  organizationName: String!
+  slug: String!
+  primaryAdminFullName: String!
+  primaryAdminEmail: AWSEmail!
+  clientRequestId: ID!
+}
+
+type TenantEdge {
+  cursor: String!
+  node: Tenant!
+}
+
+type PageInfo {
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
+type TenantConnection {
+  edges: [TenantEdge!]!
+  pageInfo: PageInfo!
+}
+
+type CurrentTenantSummary {
+  name: String!
+  code: String!
+  slug: String
+  status: TenantStatus!
+}
+
+type PlatformDashboardSummary {
+  tenantCount: Int!
+  activeTenantCount: Int!
+  suspendedTenantCount: Int!
+  bootstrapCount: Int!
+  activeFeatureFlagCount: Int!
+  auditLogCount: Int!
+  onboardingTenantCount: Int!
+  deletionPendingTenantCount: Int!
+  failedBootstrapCount: Int!
+  pendingBootstrapCount: Int!
+}
+
+enum FeatureFlagStatus {
+  ACTIVE
+  INACTIVE
+}
+type PlatformFeatureFlag {
+  id: ID!
+  code: String!
+  name: String!
+  description: String
+  isEnabled: Boolean!
+  status: FeatureFlagStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  deactivatedAt: AWSDateTime
+}
+
+type PlatformAuditLog {
+  id: ID!
+  actorId: ID
+  tenantId: ID
+  tenantName: String
+  action: String!
+  entityType: String!
+  entityId: ID
+  details: AWSJSON
+  createdAt: AWSDateTime!
+}
+
+enum BootstrapStatus {
+  PENDING
+  INVITED
+  COMPLETED
+  FAILED
+}
+type FirstAdminBootstrap {
+  id: ID!
+  tenantId: ID!
+  adminName: String!
+  adminEmail: AWSEmail!
+  adminPhone: String
+  roleCode: String!
+  status: BootstrapStatus!
+  inviteId: ID
+  inviteError: String
+  inviteAttempts: Int!
+  lastInviteAttemptAt: AWSDateTime
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  invitedAt: AWSDateTime
+  completedAt: AWSDateTime
+}
+
+input CreateFeatureFlagInput {
+  code: String!
+  name: String!
+  description: String
+  isEnabled: Boolean
+}
+input UpdateFeatureFlagInput {
+  id: ID!
+  name: String
+  description: String
+  isEnabled: Boolean
+  status: FeatureFlagStatus
+}
+input CreateFirstAdminBootstrapInput {
+  tenantId: ID!
+  adminName: String!
+  adminEmail: AWSEmail!
+  adminPhone: String
+}
+
+enum TenantEntitlementStatus {
+  ENABLED
+  DISABLED
+}
+type TenantCapability {
+  code: String!
+  name: String!
+  description: String!
+  owner: String!
+  designSections: [Int!]!
+  dependencies: [String!]!
+}
+type TenantEntitlement {
+  id: ID!
+  tenantId: ID!
+  featureCode: String!
+  status: TenantEntitlementStatus!
+  limits: AWSJSON
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input SetTenantEntitlementInput {
+  tenantId: ID!
+  featureCode: String!
+  status: TenantEntitlementStatus!
+  limits: AWSJSON
+}
+enum PlatformIntegrationCode {
+  EMAIL
+  SMS
+  PAYMENTS
+  STORAGE
+}
+enum PlatformIntegrationStatus {
+  CONFIGURED
+  DISABLED
+  DEGRADED
+}
+type PlatformIntegration {
+  id: ID!
+  code: PlatformIntegrationCode!
+  status: PlatformIntegrationStatus!
+  secretReference: String
+  settings: AWSJSON!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input SetPlatformIntegrationInput {
+  code: PlatformIntegrationCode!
+  status: PlatformIntegrationStatus!
+  secretReference: String
+  settings: AWSJSON
+}
+enum EmailDeliveryEventType {
+  SEND
+  DELIVERY
+  DELIVERY_DELAY
+  BOUNCE
+  COMPLAINT
+  REJECT
+  RENDERING_FAILURE
+}
+type EmailDeliveryEvent {
+  id: ID!
+  messageId: ID!
+  eventType: EmailDeliveryEventType!
+  occurredAt: AWSDateTime!
+  recipients: [AWSEmail!]!
+}
+
+input UpdateTenantInput {
+  tenantId: ID!
+  name: String
+  contactEmail: String
+  contactPhone: String
+  address: String
+  academicYearStartMonth: Int
+  clientRequestId: ID!
+}
+
+type Query {
+  apiHealth: ApiHealth!
+  currentTenantSummary: CurrentTenantSummary!
+  tenants(first: Int = 25, after: String): TenantConnection!
+  tenant(tenantId: ID!): Tenant
+  platformDashboardSummary: PlatformDashboardSummary!
+  platformFeatureFlags: [PlatformFeatureFlag!]!
+  platformAuditLogs(
+    tenantId: ID
+    entityType: String
+    action: String
+    first: Int = 50
+    after: String
+  ): [PlatformAuditLog!]!
+  firstAdminBootstrap(tenantId: ID!): FirstAdminBootstrap
+  tenantCapabilityCatalog: [TenantCapability!]!
+  tenantEntitlements(tenantId: ID): [TenantEntitlement!]!
+  platformIntegrations: [PlatformIntegration!]!
+  inviteDeliveryEvents(email: AWSEmail!): [EmailDeliveryEvent!]!
+  institutionBranding: InstitutionBranding
+  institutionProfile: InstitutionProfile
+  campuses(status: CampusStatus, search: String): [Campus!]!
+  campusAcademicUnits(filter: CampusAcademicUnitFilter): [CampusAcademicUnit!]!
+  academicYears(status: AcademicYearStatus): [AcademicYear!]!
+  tenantAdminDashboard(input: TenantAdminDashboardInput!): TenantAdminDashboard!
+  tenantTemplates(
+    status: TemplateStatus
+    templateType: TemplateType
+    search: String
+  ): [TenantTemplate!]!
+  numberingPolicies: [NumberingPolicy!]!
+  notificationPolicy: NotificationPolicy!
+  curricula(filter: CurriculumFilter): [Curriculum!]!
+  academicOfferings(filter: AcademicOfferingFilter): [AcademicOffering!]!
+  academicPrograms(filter: AcademicProgramFilter): [AcademicProgram!]!
+  academicClasses(filter: AcademicClassFilter): [AcademicClass!]!
+  academicSections(filter: AcademicSectionFilter): [AcademicSection!]!
+  academicSubjects(filter: AcademicSubjectFilter): [AcademicSubject!]!
+  subjectCatalogue(filter: SubjectCatalogueFilter): [SubjectCatalogueItem!]!
+  subjectCatalogueItem(id: ID!): SubjectCatalogueItem!
+  curriculumSubjects(filter: CurriculumSubjectFilter): [CurriculumSubject!]!
+  subjectComponents(curriculumSubjectId: ID): [SubjectComponent!]!
+  academicYearSubjectPlans(filter: SubjectPlanFilter): [AcademicYearSubjectPlan!]!
+  sectionSubjectExceptions(filter: LearningDeliveryFilter): [SectionSubjectException!]!
+  subjectChoiceGroups(filter: LearningDeliveryFilter): [SubjectChoiceGroup!]!
+  studentSubjectChoices(filter: LearningDeliveryFilter): [StudentSubjectChoice!]!
+  teachingGroups(filter: LearningDeliveryFilter): [TeachingGroup!]!
+  teachingGroupMemberships(filter: LearningDeliveryFilter): [TeachingGroupMembership!]!
+  subjectBatches(filter: LearningDeliveryFilter): [SubjectBatch!]!
+  subjectBatchMemberships(filter: LearningDeliveryFilter): [SubjectBatchMembership!]!
+  subjectOfferings(filter: LearningDeliveryFilter): [SubjectOffering!]!
+  parallelTimetableBlocks(filter: LearningDeliveryFilter): [ParallelTimetableBlock!]!
+  employeeCampusAssignments(filter: FacultyPlanningFilter): [EmployeeCampusAssignment!]!
+  teacherSubjectEligibility(filter: FacultyPlanningFilter): [TeacherSubjectEligibility!]!
+  offeringTeacherAssignments(filter: FacultyPlanningFilter): [OfferingTeacherAssignment!]!
+  academicResponsibilities(filter: FacultyPlanningFilter): [AcademicResponsibility!]!
+  teacherAvailability(filter: FacultyPlanningFilter): [TeacherAvailability!]!
+  teacherWorkloadPolicies(filter: FacultyPlanningFilter): [TeacherWorkloadPolicy!]!
+  facultyWorkload(employeeId: ID!): FacultyWorkload!
+  teacherWorkloadWorkspace(input: TeacherWorkloadWorkspaceInput!): TeacherWorkloadWorkspace!
+  teacherClassWorkspace(input: TeacherClassWorkspaceInput!): TeacherClassWorkspace!
+  teacherAttendanceHistory(input: TeacherHistoryPageInput!): TeacherAttendanceHistoryPage!
+  teacherMarksHistory(input: TeacherHistoryPageInput!): TeacherMarksHistoryPage!
+  teacherMentees(input: TeacherMentoringPageInput!): TeacherMentoringPage!
+  teacherMenteeWorkspace(input: TeacherMenteeWorkspaceInput!): TeacherMenteeWorkspace!
+  teacherSectionWorkspace(input: TeacherSectionWorkspaceInput!): TeacherSectionWorkspace!
+  teacherDepartmentWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
+  teacherCoordinationWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
+  teacherLeadershipWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
+  teacherAttendanceWorkspace(input: TeacherAttendanceWorkspaceInput!): TeacherAttendanceWorkspace!
+  assessmentDefinitions(input: AssessmentDefinitionFilterInput!): [AssessmentDefinition!]!
+  teacherMarksWorkspace(input: TeacherMarksWorkspaceInput!): TeacherMarksWorkspace!
+  marksModerationQueue(input: MarksModerationQueueInput!): MarksModerationQueue!
+  teacherDailyStudentUpdates(input: DailyStudentUpdatePageInput!): DailyStudentUpdatePage!
+  teacherLessonPlans(input: TeacherContentPageInput!): LessonPlanPage!
+  teacherDiaryEntries(input: TeacherContentPageInput!): TeachingDiaryPage!
+  teacherResources(input: TeacherContentPageInput!): TeachingResourcePage!
+  teacherCoursework(input: TeacherEngagementPageInput!): CourseworkPage!
+  teacherCourseworkSubmissions(input: TeacherEngagementPageInput!): CourseworkSubmissionPage!
+  teacherAcademicDoubts(input: TeacherEngagementPageInput!): AcademicDoubtPage!
+  academicRooms(filter: TimetableFilter): [AcademicRoom!]!
+  campusTravelRules(filter: TimetableFilter): [CampusTravelRule!]!
+  timetablePeriodSets(filter: TimetableFilter): [TimetablePeriodSet!]!
+  timetablePeriodSlots(filter: TimetableFilter): [TimetablePeriodSlot!]!
+  timetableVersions(filter: TimetableFilter): [TimetableVersion!]!
+  timetableEntries(filter: TimetableFilter): [TimetableEntry!]!
+  timetableReadiness(campusId: ID!, academicYearId: ID!): TimetableReadiness!
+  timetableValidationRuns(filter: TimetableFilter): [TimetableValidationRun!]!
+  timetableConflicts(filter: TimetableFilter): [TimetableConflict!]!
+  timetableConstraints(filter: TimetableFilter): [TimetableConstraint!]!
+  classSetupWorkspace(input: ClassSetupContextInput!): ClassSetupWorkspace!
+  teachingAssignments(filter: TeachingAssignmentFilter!): [TeachingAssignment!]!
+  studentDocuments(filter: StudentDocumentFilter): [StudentDocument!]!
+  studentDocumentPage(filter: StudentDocumentFilter): StudentDocumentPage!
+  studentNotes(id: ID!): [StudentNote!]!
+  studentDocument(id: ID!): StudentDocument!
+  students(filter: StudentFilter): [Student!]!
+  studentPage(filter: StudentFilter): StudentPage!
+  student(id: ID!): Student!
+  studentByAdmissionApplicationId(id: ID!): Student!
+  campusTransfers(studentId: ID!): [CampusTransfer!]!
+  campusTransferPage(filter: CampusTransferPageFilter): CampusTransferPage!
+  campusTransfer(id: ID!): CampusTransfer!
+  identityUsers: [IdentityUser!]!
+  identityUserPage(filter: IdentityUserPageFilter): IdentityUserPage!
+  identityRoles: [IdentityRole!]!
+  identityRolePage(filter: IdentityRolePageFilter): IdentityRolePage!
+  identityAccess: IdentityAccessSnapshot!
+  identityAssignmentPage(filter: IdentityAssignmentPageFilter): IdentityAssignmentPage!
+  employees(filter: EmployeeFilter): [Employee!]!
+  employeePage(filter: EmployeeFilter): EmployeePage!
+  employee(id: ID!): Employee!
+  employeeInviteAttempts(id: ID!): [EmployeeInviteAttempt!]!
+  employeeInviteDeliveryEvents(id: ID!): [EmailDeliveryEvent!]!
+  enquiries(filter: EnquiryFilter): [Enquiry!]!
+  enquiryPage(filter: EnquiryFilter): EnquiryPage!
+  enquiry(id: ID!): Enquiry!
+  applications(filter: ApplicationFilter): [AdmissionApplication!]!
+  applicationPage(filter: ApplicationFilter): AdmissionApplicationPage!
+  application(id: ID!): AdmissionApplication!
+  applicationDuplicateCheck(id: ID!): ApplicationDuplicateCheck!
+  feeConfiguration(scope: FeeConfigurationScopeInput!): FeeConfiguration!
+  financeDashboard(scope: FeeConfigurationScopeInput!): FinanceDashboard!
+  feeOrders(filter: FeeOrderFilter): [FeeOrder!]!
+  feeOrderPage(filter: FeeOrderFilter): FeeOrderPage!
+  generalCharges(filter: GeneralChargeFilter): [GeneralCharge!]!
+  feeOrder(id: ID!): FeeOrder!
+  financeReceipt(paymentId: ID!): FinanceReceipt!
+  financeReceiptTemplate: FinanceReceiptTemplate!
+  financePayments(filter: PaymentFilter): [FinancePayment!]!
+  financePaymentPage(filter: PaymentFilter): FinancePaymentPage!
+  financePaymentAdjustments(filter: PaymentAdjustmentFilter): [FinancePaymentAdjustment!]!
+  feeOrderRecoveries(filter: FeeOrderRecoveryFilter): [FeeOrderRecovery!]!
+}
+
+type Mutation {
+  provisionTenant(input: ProvisionTenantInput!): ProvisionTenantPayload!
+  updateTenant(input: UpdateTenantInput!): Tenant!
+  deactivateTenant(tenantId: ID!, clientRequestId: ID!): Tenant!
+  activateTenant(tenantId: ID!, clientRequestId: ID!): Tenant!
+  suspendTenant(tenantId: ID!, clientRequestId: ID!): Tenant!
+  requestTenantDeletion(tenantId: ID!, reason: String!, clientRequestId: ID!): Tenant!
+  confirmTenantDeletion(tenantId: ID!, clientRequestId: ID!): Tenant!
+  createPlatformFeatureFlag(input: CreateFeatureFlagInput!): PlatformFeatureFlag!
+  updatePlatformFeatureFlag(input: UpdateFeatureFlagInput!): PlatformFeatureFlag!
+  createFirstAdminBootstrap(input: CreateFirstAdminBootstrapInput!): FirstAdminBootstrap!
+  resendFirstAdminBootstrapInvite(tenantId: ID!): FirstAdminBootstrap!
+  completeFirstAdminBootstrap(tenantId: ID!, inviteId: ID): FirstAdminBootstrap!
+  setTenantEntitlement(input: SetTenantEntitlementInput!): TenantEntitlement!
+  setPlatformIntegration(input: SetPlatformIntegrationInput!): PlatformIntegration!
+  updateInstitutionProfile(input: UpdateInstitutionProfileInput!): InstitutionProfile!
+  createCampus(input: CreateCampusInput!): Campus!
+  createCampusSetup(input: CreateCampusSetupInput!): CampusSetupPayload!
+  createCampusAcademicUnit(
+    campusId: ID!
+    input: CreateCampusAcademicUnitInput!
+  ): CampusAcademicUnit!
+  updateCampusAcademicUnit(id: ID!, input: UpdateCampusAcademicUnitInput!): CampusAcademicUnit!
+  updateCampus(id: ID!, input: UpdateCampusInput!): Campus!
+  deactivateCampus(id: ID!): Campus!
+  reactivateCampus(id: ID!): Campus!
+  createAcademicYear(input: CreateAcademicYearInput!): AcademicYear!
+  updateAcademicYear(id: ID!, input: UpdateAcademicYearInput!): AcademicYear!
+  activateAcademicYear(id: ID!): AcademicYear!
+  closeAcademicYear(id: ID!, reason: String!): AcademicYear!
+  reopenAcademicYear(id: ID!, reason: String!): AcademicYear!
+  createTenantTemplate(input: CreateTenantTemplateInput!): TenantTemplate!
+  updateTenantTemplate(id: ID!, input: UpdateTenantTemplateInput!): TenantTemplate!
+  publishTenantTemplate(id: ID!): TenantTemplate!
+  archiveTenantTemplate(id: ID!): Boolean!
+  saveNumberingPolicy(input: SaveNumberingPolicyInput!): NumberingPolicy!
+  updateNotificationPolicy(input: UpdateNotificationPolicyInput!): NotificationPolicy!
+  createCurriculum(input: CreateCurriculumInput!): Curriculum!
+  updateCurriculum(id: ID!, input: UpdateCurriculumInput!): Curriculum!
+  deactivateCurriculum(id: ID!): Curriculum!
+  createAcademicOffering(input: CreateAcademicOfferingInput!): AcademicOffering!
+  updateAcademicOffering(id: ID!, input: UpdateAcademicOfferingInput!): AcademicOffering!
+  deactivateAcademicOffering(id: ID!): AcademicOffering!
+  createAcademicProgram(input: CreateAcademicProgramInput!): AcademicProgram!
+  updateAcademicProgram(id: ID!, input: UpdateAcademicProgramInput!): AcademicProgram!
+  deactivateAcademicProgram(id: ID!): AcademicProgram!
+  createAcademicClass(input: CreateAcademicClassInput!): AcademicClass!
+  updateAcademicClass(id: ID!, input: UpdateAcademicClassInput!): AcademicClass!
+  deactivateAcademicClass(id: ID!): AcademicClass!
+  createAcademicSection(input: CreateAcademicSectionInput!): AcademicSection!
+  updateAcademicSection(id: ID!, input: UpdateAcademicSectionInput!): AcademicSection!
+  deactivateAcademicSection(id: ID!): AcademicSection!
+  createAcademicSubject(input: CreateAcademicSubjectInput!): AcademicSubject!
+  createSubjectCatalogueItem(input: CreateSubjectCatalogueItemInput!): SubjectCatalogueItem!
+  updateSubjectCatalogueItem(
+    id: ID!
+    input: UpdateSubjectCatalogueItemInput!
+  ): SubjectCatalogueItem!
+  deactivateSubjectCatalogueItem(id: ID!, reason: String!): SubjectCatalogueItem!
+  createCurriculumSubject(input: CreateCurriculumSubjectInput!): CurriculumSubject!
+  updateCurriculumSubject(id: ID!, input: UpdateCurriculumSubjectInput!): CurriculumSubject!
+  deactivateCurriculumSubject(id: ID!, reason: String!): CurriculumSubject!
+  createSubjectComponent(input: CreateSubjectComponentInput!): SubjectComponent!
+  deactivateSubjectComponent(id: ID!, reason: String!): SubjectComponent!
+  createAcademicYearSubjectPlan(
+    input: CreateAcademicYearSubjectPlanInput!
+  ): AcademicYearSubjectPlan!
+  activateAcademicYearSubjectPlan(id: ID!): AcademicYearSubjectPlan!
+  createSectionSubjectException(
+    input: CreateSectionSubjectExceptionInput!
+  ): SectionSubjectException!
+  createSubjectChoiceGroup(input: CreateSubjectChoiceGroupInput!): SubjectChoiceGroup!
+  selectStudentSubject(input: SelectStudentSubjectInput!): StudentSubjectChoice!
+  createTeachingGroup(input: CreateTeachingGroupInput!): TeachingGroup!
+  addTeachingGroupMembership(input: AddTeachingGroupMembershipInput!): TeachingGroupMembership!
+  createSubjectBatch(input: CreateSubjectBatchInput!): SubjectBatch!
+  addSubjectBatchMembership(input: AddSubjectBatchMembershipInput!): SubjectBatchMembership!
+  createSubjectOffering(input: CreateSubjectOfferingInput!): SubjectOffering!
+  createParallelTimetableBlock(input: CreateParallelTimetableBlockInput!): ParallelTimetableBlock!
+  assignEmployeeCampus(input: AssignEmployeeCampusInput!): EmployeeCampusAssignment!
+  addTeacherEligibility(input: AddTeacherEligibilityInput!): TeacherSubjectEligibility!
+  assignOfferingTeacher(input: AssignOfferingTeacherInput!): OfferingTeacherAssignment!
+  addAcademicResponsibility(input: AddAcademicResponsibilityInput!): AcademicResponsibility!
+  setTeacherAvailability(input: SetTeacherAvailabilityInput!): TeacherAvailability!
+  saveTeacherWorkloadPolicy(input: SaveTeacherWorkloadPolicyInput!): TeacherWorkloadPolicy!
+  saveTeacherAttendance(input: SaveTeacherAttendanceInput!): AttendanceSession!
+  saveAssessmentDefinition(input: SaveAssessmentDefinitionInput!): AssessmentDefinition!
+  setAssessmentDefinitionStatus(input: SetAssessmentDefinitionStatusInput!): AssessmentDefinition!
+  saveTeacherMarks(input: SaveTeacherMarksInput!): MarksSheet!
+  moderateMarksSheet(input: ModerateMarksSheetInput!): MarksSheet!
+  saveTeacherDailyStudentUpdate(input: SaveDailyStudentUpdateInput!): DailyStudentUpdate!
+  publishTeacherDailyStudentUpdate(input: DailyStudentUpdateTransitionInput!): DailyStudentUpdate!
+  archiveTeacherDailyStudentUpdate(input: DailyStudentUpdateTransitionInput!): DailyStudentUpdate!
+  saveTeacherLessonPlan(input: SaveLessonPlanInput!): LessonPlan!
+  setTeacherLessonPlanStatus(input: TeacherContentTransitionInput!): LessonPlan!
+  saveTeacherDiaryEntry(input: SaveTeachingDiaryInput!): TeachingDiaryEntry!
+  setTeacherDiaryStatus(input: TeacherContentTransitionInput!): TeachingDiaryEntry!
+  saveTeacherResource(input: SaveTeachingResourceInput!): TeachingResource!
+  archiveTeacherResource(input: TeacherContentTransitionInput!): TeachingResource!
+  saveTeacherCoursework(input: SaveCourseworkInput!): Coursework!
+  setTeacherCourseworkStatus(input: TeacherEngagementTransitionInput!): Coursework!
+  reviewTeacherCourseworkSubmission(input: ReviewCourseworkSubmissionInput!): CourseworkSubmission!
+  replyTeacherAcademicDoubt(input: ReplyAcademicDoubtInput!): AcademicDoubt!
+  closeTeacherAcademicDoubt(input: TeacherEngagementTransitionInput!): AcademicDoubt!
+  assignStudentMentor(input: AssignStudentMentorInput!): StudentMentorAssignment!
+  saveTeacherMentorInteraction(input: SaveMentorInteractionInput!): MentorInteraction!
+  setTeacherMentorInteractionStatus(input: SetMentorInteractionStatusInput!): MentorInteraction!
+  saveTeacherSectionFollowUp(input: SaveSectionFollowUpInput!): SectionStudentFollowUp!
+  resolveTeacherSectionFollowUp(input: ResolveSectionFollowUpInput!): SectionStudentFollowUp!
+  createAcademicRoom(input: CreateAcademicRoomInput!): AcademicRoom!
+  createCampusTravelRule(input: CreateCampusTravelRuleInput!): CampusTravelRule!
+  createTimetablePeriodSet(input: CreateTimetablePeriodSetInput!): TimetablePeriodSet!
+  createTimetablePeriodSlot(input: CreateTimetablePeriodSlotInput!): TimetablePeriodSlot!
+  createTimetableVersion(input: CreateTimetableVersionInput!): TimetableVersion!
+  addTimetableEntry(input: AddTimetableEntryInput!): TimetableEntry!
+  updateTimetableEntry(id: ID!, input: AddTimetableEntryInput!): TimetableEntry!
+  deactivateTimetableEntry(id: ID!): TimetableEntry!
+  createTimetableRevision(id: ID!): TimetableVersion!
+  generateTimetable(id: ID!): TimetableGenerationResult!
+  validateTimetable(id: ID!): TimetableValidationResult!
+  publishTimetable(id: ID!, validationRunId: ID!): TimetableVersion!
+  createTimetableConstraint(input: CreateTimetableConstraintInput!): TimetableConstraint!
+  resolveTimetableConflict(id: ID!, overrideReason: String): TimetableConflict!
+  generateClassTimetable(input: ClassSetupContextInput!): ClassTimetableGenerationResult!
+  updateClassSetupSubject(input: UpdateClassSetupSubjectInput!): ClassSetupWorkspace!
+  removeClassSetupSubject(input: RemoveClassSetupSubjectInput!): ClassSetupWorkspace!
+  saveClassSetupTiming(input: SaveClassSetupTimingInput!): ClassSetupWorkspace!
+  updateAcademicSubject(id: ID!, input: UpdateAcademicSubjectInput!): AcademicSubject!
+  deactivateAcademicSubject(id: ID!): AcademicSubject!
+  createTeachingAssignment(input: CreateTeachingAssignmentInput!): TeachingAssignment!
+  deactivateTeachingAssignment(id: ID!): TeachingAssignment!
+  issueStudentDocument(input: IssueStudentDocumentInput!): StudentDocument!
+  revokeStudentDocument(id: ID!, reason: String!): StudentDocument!
+  changeStudentEnrollment(id: ID!, input: ChangeStudentEnrollmentInput!): Student!
+  updateStudent(id: ID!, input: UpdateStudentInput!): Student!
+  setClassRepresentative(input: SetClassRepresentativeInput!): Student!
+  generateClassRegistrationNumbers(
+    input: ClassRegistrationNumberingInput!
+  ): StudentNumberingBatchResult!
+  generateSectionRollNumbers(input: SectionRollNumberingInput!): StudentNumberingBatchResult!
+  createCampusTransfer(input: CreateCampusTransferInput!): CampusTransfer!
+  approveCampusTransfer(id: ID!): CampusTransfer!
+  retryCampusTransfer(id: ID!): CampusTransfer!
+  cancelCampusTransfer(id: ID!, reason: String!): CampusTransfer!
+  createStudentNote(id: ID!, input: StudentNoteInput!): StudentNote!
+  updateStudentNote(id: ID!, input: StudentNoteInput!): StudentNote!
+  createIdentityRole(input: CreateIdentityRoleInput!): IdentityRole!
+  updateIdentityRole(id: ID!, input: UpdateIdentityRoleInput!): IdentityRole!
+  deactivateIdentityRole(id: ID!): IdentityRole!
+  assignIdentityUserRole(input: AssignIdentityUserRoleInput!): UserRoleAssignment!
+  revokeIdentityUserRole(id: ID!): UserRoleAssignment!
+  saveIdentityRolePermissions(input: SaveIdentityRolePermissionsInput!): [RolePermissionBinding!]!
+  createEmployee(input: CreateEmployeeInput!): Employee!
+  updateEmployee(id: ID!, input: UpdateEmployeeInput!): Employee!
+  deactivateEmployee(id: ID!): Employee!
+  reactivateEmployee(id: ID!): Employee!
+  resendEmployeeInvite(id: ID!): Employee!
+  createEnquiry(input: CreateEnquiryInput!): Enquiry!
+  updateEnquiry(id: ID!, input: UpdateEnquiryInput!): Enquiry!
+  closeEnquiry(id: ID!): Enquiry!
+  createApplication(input: CreateApplicationInput!): AdmissionApplication!
+  updateApplication(id: ID!, input: UpdateApplicationInput!): AdmissionApplication!
+  submitApplication(id: ID!): AdmissionApplication!
+  approveApplication(id: ID!, input: ApplicationReviewInput): AdmissionApplication!
+  rejectApplication(id: ID!, input: ApplicationRejectInput!): AdmissionApplication!
+  cancelApplication(id: ID!, input: ApplicationCancelInput!): AdmissionApplication!
+  confirmApplication(id: ID!, input: AdmissionConfirmationInput!): AdmissionApplication!
+  createFeeHead(input: CreateFeeHeadInput!): FeeHead!
+  updateFeeHead(id: ID!, input: UpdateFeeHeadInput!): FeeHead!
+  createFeeSchedule(input: CreateFeeScheduleInput!): FeeSchedule!
+  createFeeStructure(input: CreateFeeStructureInput!): FeeStructure!
+  createFeeMapping(input: CreateFeeMappingInput!): FeeMapping!
+  setFeeConfigurationStatus(
+    entity: String!
+    id: ID!
+    status: FinanceRecordStatus!
+  ): FinanceMutationResult!
+  collectFinancePayment(input: CollectPaymentInput!): FinancePayment!
+  createGeneralCharge(input: CreateGeneralChargeInput!): GeneralCharge!
+  retryGeneralCharge(id: ID!): GeneralCharge!
+  saveFinanceReceiptTemplate(input: SaveFinanceReceiptTemplateInput!): FinanceReceiptTemplate!
+  createFinancePaymentAdjustment(input: CreatePaymentAdjustmentInput!): FinancePaymentAdjustment!
+  retryFeeOrderRecovery(id: ID!): FeeOrderRecovery!
+}
