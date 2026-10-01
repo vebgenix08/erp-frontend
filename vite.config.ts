@@ -7,6 +7,7 @@ const requiredBuildVariables = [
   "VITE_COGNITO_CLIENT_ID",
   "VITE_GRAPHQL_URL",
   "VITE_API_BASE_URL",
+  "VITE_DEPLOY_ENV",
 ];
 
 export default defineConfig(({ command, mode }) => {

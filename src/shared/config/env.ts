@@ -4,7 +4,8 @@ type RuntimeEnv = Partial<
     | "VITE_GRAPHQL_URL"
     | "VITE_AWS_REGION"
     | "VITE_COGNITO_CLIENT_ID"
-    | "VITE_APP_NAME",
+    | "VITE_APP_NAME"
+    | "VITE_DEPLOY_ENV",
     string
   >
 >;
@@ -16,6 +17,7 @@ const developmentDefaults: Required<RuntimeEnv> = {
   VITE_AWS_REGION: "ap-south-1",
   VITE_COGNITO_CLIENT_ID: "7vebgt37o3gg0vrj41ndr79d6v",
   VITE_APP_NAME: "Vebgenix",
+  VITE_DEPLOY_ENV: "development",
 };
 
 declare global {
@@ -40,4 +42,5 @@ export const env = {
   awsRegion: readEnv("VITE_AWS_REGION"),
   cognitoClientId: readEnv("VITE_COGNITO_CLIENT_ID"),
   appName: readEnv("VITE_APP_NAME"),
+  deployEnvironment: readEnv("VITE_DEPLOY_ENV"),
 };
