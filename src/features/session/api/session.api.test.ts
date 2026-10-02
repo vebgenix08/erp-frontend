@@ -61,6 +61,6 @@ describe("session API authentication", () => {
       authenticatedAt: new Date().toISOString(),
     } as SessionPayload;
 
-    expect(getSessionDashboardPath(session)).toBe("/teacher/dashboard");
+    expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
   });
 });

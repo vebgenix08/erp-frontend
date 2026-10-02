@@ -16,7 +16,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../../shared/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
@@ -42,10 +42,13 @@ type WorkspaceTab = "OVERVIEW" | "STUDENTS" | "ATTENDANCE" | "GRADING" | "RESOUR
 export function TeacherClassWorkspacePage() {
   const { workspace, workspaceLoading, workspaceError } = useTeacherWorkspace();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const routeState = location.state as { offeringId?: string } | null;
+  const legacyOfferingId = new URLSearchParams(location.search).get("offering");
 
   const activeOfferingId =
-    params.get("offering") ||
+    routeState?.offeringId ||
+    legacyOfferingId ||
     workspace?.assignments[0]?.subjectOfferingId ||
     workspace?.assignments[0]?.id ||
     "";
@@ -56,6 +59,14 @@ export function TeacherClassWorkspacePage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<WorkspaceTab>("OVERVIEW");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!legacyOfferingId) return;
+    navigate("/workspace/class-workspace", {
+      replace: true,
+      state: { offeringId: legacyOfferingId },
+    });
+  }, [legacyOfferingId, navigate]);
 
   // Select the active assignment from workspace
   const currentAssignment = useMemo(() => {
@@ -156,7 +167,7 @@ export function TeacherClassWorkspacePage() {
       .filter(Boolean)
       .join(" - ") || "Assigned Group";
   const offeringId = currentAssignment.subjectOfferingId || currentAssignment.id;
-  const contextualPath = (path: string) => `${path}?offering=${encodeURIComponent(offeringId)}`;
+  const openContextualPage = (path: string) => navigate(path, { state: { offeringId } });
 
   const totalStudents = rawStudents.length;
   const activeStudents = rawStudents.filter((s) => s.status === "ACTIVE").length;
@@ -202,14 +213,14 @@ export function TeacherClassWorkspacePage() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              onClick={() => navigate(contextualPath("/teacher/attendance"))}
+              onClick={() => openContextualPage("/workspace/attendance")}
               className="rounded-xl shadow-2xs text-xs font-bold"
             >
               <CalendarCheck className="mr-1.5 h-4 w-4 text-blue-950" /> Mark Attendance
             </Button>
             <Button
               variant="default"
-              onClick={() => navigate(contextualPath("/teacher/marks-register"))}
+              onClick={() => openContextualPage("/workspace/marks-register")}
               className="rounded-xl shadow-2xs text-xs font-bold bg-brand-600 hover:bg-brand-700"
             >
               <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Enter Marks
@@ -228,7 +239,12 @@ export function TeacherClassWorkspacePage() {
             <ModernSelect
               aria-label="Assigned class"
               value={currentAssignment.subjectOfferingId || currentAssignment.id}
-              onValueChange={(val) => setParams({ offering: val })}
+              onValueChange={(val) =>
+                navigate("/workspace/class-workspace", {
+                  replace: true,
+                  state: { offeringId: val },
+                })
+              }
               className="w-full"
               options={offeringOptions}
             />
@@ -533,7 +549,7 @@ export function TeacherClassWorkspacePage() {
                 </p>
               </div>
               <Button
-                onClick={() => navigate(contextualPath("/teacher/attendance"))}
+                onClick={() => openContextualPage("/workspace/attendance")}
                 className="rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 shadow-2xs"
               >
                 <CalendarCheck className="mr-1.5 h-4 w-4" /> Open Roll-Call Register
@@ -558,7 +574,7 @@ export function TeacherClassWorkspacePage() {
                 </p>
               </div>
               <Button
-                onClick={() => navigate(contextualPath("/teacher/marks-register"))}
+                onClick={() => openContextualPage("/workspace/marks-register")}
                 className="rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 shadow-2xs"
               >
                 <Award className="mr-1.5 h-4 w-4" /> Enter / Update Exam Marks
@@ -583,7 +599,7 @@ export function TeacherClassWorkspacePage() {
                 </p>
               </div>
               <Button
-                onClick={() => navigate(contextualPath("/teacher/teaching-resources"))}
+                onClick={() => openContextualPage("/workspace/teaching-resources")}
                 className="rounded-xl text-xs font-bold bg-brand-600 hover:bg-brand-700 shadow-2xs"
               >
                 <Upload className="mr-1.5 h-4 w-4" /> Upload Study Material

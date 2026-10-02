@@ -151,6 +151,9 @@ export function TeacherProfilePage() {
       <ErrorState message="The authenticated user is not linked to an active teaching employee." />
     );
   const teacher = workspace.teacher;
+  const visibleResponsibilities = workspace.responsibilities.filter(
+    (item) => item.responsibilityType !== "SECTION_INCHARGE",
+  );
   const initials = teacher.fullName
     .split(" ")
     .map((part) => part[0])
@@ -342,9 +345,9 @@ export function TeacherProfilePage() {
           description="Current non-teaching academic responsibilities and scope."
           action={<ShieldCheck size={17} className="text-blue-950" />}
         />
-        {workspace.responsibilities.length ? (
+        {visibleResponsibilities.length ? (
           <div className="divide-y divide-slate-100">
-            {workspace.responsibilities.map((responsibility) => (
+            {visibleResponsibilities.map((responsibility) => (
               <div
                 key={responsibility.id}
                 className="grid gap-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_180px] md:items-center"

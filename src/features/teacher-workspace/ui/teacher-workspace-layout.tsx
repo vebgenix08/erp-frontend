@@ -162,7 +162,7 @@ function TeacherWorkspaceShell() {
   }, [selectedWorkspaceCampus, workspaceCampusId]);
 
   if (!workspaceLoading && workspace && !canAccessTeacherPage(page, capabilities)) {
-    return <Navigate to="/teacher/dashboard" replace />;
+    return <Navigate to="/workspace/dashboard" replace />;
   }
   const defaultDashboard = getSessionDashboardPath(session);
   const missingTeacher = /active teacher|not linked to an active teaching employee/i.test(
@@ -345,7 +345,7 @@ function TeacherWorkspaceShell() {
                   {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
                 </strong>
                 <span className="block truncate text-xs font-medium text-slate-400">
-                  Teacher Workspace
+                  {accessLabel}
                 </span>
               </div>
             ) : null}
@@ -367,7 +367,7 @@ function TeacherWorkspaceShell() {
 
           {/* Navigation Items (Clean Grouping with Dashboard under Overview) */}
           <nav
-            aria-label="Teacher workspace navigation"
+            aria-label={`${accessLabel} workspace navigation`}
             className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
           >
             {visibleNavigation.map((group) => (

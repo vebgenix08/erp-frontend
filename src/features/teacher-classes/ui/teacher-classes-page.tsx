@@ -94,9 +94,7 @@ export function TeacherClassesPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() =>
-                    navigate(`/teacher/class-workspace?offering=${encodeURIComponent(offeringId)}`)
-                  }
+                  onClick={() => navigate("/workspace/class-workspace", { state: { offeringId } })}
                   className="group flex min-h-48 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-2xs transition-all hover:border-brand-400 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   <div>

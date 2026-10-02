@@ -96,7 +96,7 @@ export interface RazorpayPaymentAttempt {
   amountMinor: number;
   currency: "INR";
   status: "ORDER_CREATED" | "FAILED" | "CANCELLED" | "CAPTURED";
-  source: "ORDER" | "CHECKOUT" | "VERIFICATION" | "WEBHOOK";
+  source: "ORDER" | "CHECKOUT" | "VERIFICATION" | "WEBHOOK" | "RECONCILIATION";
   paymentMethod?: string;
   errorCode?: string;
   errorDescription?: string;

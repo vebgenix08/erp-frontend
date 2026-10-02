@@ -366,7 +366,9 @@ export function AppRoutes() {
             </Route>
           </Route>
           <Route element={<TeacherWorkspaceLayout />}>
-            <Route path="/teacher" element={<Navigate to="/teacher/dashboard" replace />} />
+            <Route path="/workspace" element={<Navigate to="/workspace/dashboard" replace />} />
+            <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
+            <Route path="/teacher" element={<Navigate to="/workspace/dashboard" replace />} />
             <Route path="/teacher/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
           </Route>
           <Route element={<RoleLayout />}>

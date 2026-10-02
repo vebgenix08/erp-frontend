@@ -1,6 +1,6 @@
 import { Archive, Download, Edit3, ExternalLink, FileUp, Link2, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   archiveTeacherResource,
   listTeacherResources,
@@ -44,7 +44,20 @@ const emptyForm = (subjectOfferingId = ""): ResourceForm => ({
 export function TeacherResourcesPage() {
   const { workspace, workspaceLoading, workspaceError, operatingContext } = useTeacherWorkspace();
   const [params, setParams] = useSearchParams();
-  const requestedOfferingId = params.get("offering") ?? "";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeState = location.state as { offeringId?: string } | null;
+  const legacyOfferingId = params.get("offering") ?? "";
+  const requestedOfferingId = routeState?.offeringId ?? legacyOfferingId;
+  useEffect(() => {
+    if (!legacyOfferingId) return;
+    const next = new URLSearchParams(params);
+    next.delete("offering");
+    navigate(
+      { pathname: location.pathname, search: next.toString() },
+      { replace: true, state: { ...routeState, offeringId: legacyOfferingId } },
+    );
+  }, [legacyOfferingId, location.pathname, navigate, params, routeState]);
   const assignments = useMemo(
     () =>
       workspace?.assignments.filter(

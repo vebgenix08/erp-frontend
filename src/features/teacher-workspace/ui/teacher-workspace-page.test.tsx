@@ -270,7 +270,7 @@ function renderPage(
       >
         <Routes>
           <Route
-            path="/teacher/:pageSlug"
+            path="/workspace/:pageSlug"
             element={
               <>
                 <TeacherWorkspacePage />
@@ -682,7 +682,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders the authoritative employee error instead of redirecting the dashboard to itself", async () => {
-    renderPage("/teacher/dashboard", null, ["TEACHER"], {
+    renderPage("/workspace/dashboard", null, ["TEACHER"], {
       hasEmployee: false,
       workspaceError: "active teacher was not found",
     });
@@ -693,7 +693,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("uploads and attaches a self-service profile photo", async () => {
-    renderPage("/teacher/profile", emptyTeacherWorkspace);
+    renderPage("/workspace/profile", emptyTeacherWorkspace);
     expect(
       await screen.findByRole("heading", { name: "My Profile" }, { timeout: 5_000 }),
     ).toBeInTheDocument();
@@ -724,7 +724,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("preserves a saved photo when loading its preview fails", async () => {
-    renderPage("/teacher/profile", emptyTeacherWorkspace);
+    renderPage("/workspace/profile", emptyTeacherWorkspace);
     vi.mocked(getFileDownloadUrl).mockRejectedValueOnce(new Error("network unavailable"));
     fireEvent.change(await screen.findByLabelText("Choose profile photo", {}, { timeout: 5_000 }), {
       target: { files: [new File(["photo"], "photo.png", { type: "image/png" })] },
@@ -737,7 +737,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("keeps a failed attendance request on its page with the actual error", () => {
-    renderPage("/teacher/attendance", null, ["TEACHER"], {
+    renderPage("/workspace/attendance", null, ["TEACHER"], {
       hasEmployee: false,
       workspaceError: "Academic service is temporarily unavailable",
     });
@@ -745,7 +745,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders real teaching context instead of repeating workload-only dashboard cards", async () => {
-    renderPage("/teacher/dashboard", assignedTeacherWorkspace);
+    renderPage("/workspace/dashboard", assignedTeacherWorkspace);
 
     expect(await screen.findByText("Teaching groups", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByText("Subjects handled")).toBeInTheDocument();
@@ -761,7 +761,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("switches timetable views and supports a full-screen focus mode", async () => {
-    renderPage("/teacher/schedule", assignedTeacherWorkspace);
+    renderPage("/workspace/schedule", assignedTeacherWorkspace);
 
     expect(
       await screen.findByRole("heading", { name: "My Teaching Timetable" }, { timeout: 5_000 }),
@@ -783,7 +783,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("opens workload details for an issue without a backend action path", async () => {
-    renderPage("/teacher/dashboard", {
+    renderPage("/workspace/dashboard", {
       ...assignedTeacherWorkspace,
       issues: [
         {
@@ -799,13 +799,13 @@ describe("teacher workspace pages", () => {
       await screen.findByRole("button", { name: /32 periods exceeds/i }, { timeout: 5_000 }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId("location")).toHaveTextContent("/teacher/workload"),
+      expect(screen.getByTestId("location")).toHaveTextContent("/workspace/workload"),
     );
   });
 
   it("prefers the class-teacher section in the active campus", async () => {
     vi.mocked(getTeacherSectionWorkspace).mockClear();
-    renderPage("/teacher/section-workspace", {
+    renderPage("/workspace/section-workspace", {
       ...assignedTeacherWorkspace,
       responsibilities: [
         {
@@ -841,7 +841,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders assessment entry with the configured attendance interval", async () => {
-    renderPage("/teacher/marks-entry", assignedTeacherWorkspace);
+    renderPage("/workspace/marks-entry", assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: "Marks Register" })).toBeInTheDocument();
     expect(await screen.findByText(/2027-02-07 through 2027-03-07/i)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Assessment" })).toBeInTheDocument();
@@ -855,7 +855,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders Present and Absent as the only attendance states", async () => {
-    renderPage("/teacher/attendance", assignedTeacherWorkspace);
+    renderPage("/workspace/attendance", assignedTeacherWorkspace);
     const presentButtons = await screen.findAllByRole("button", { name: "Present" });
     const absentButtons = screen.getAllByRole("button", { name: "Absent" });
     expect(presentButtons).toHaveLength(2);
@@ -870,7 +870,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders the academic report catalog", async () => {
-    renderPage("/teacher/academic-reports", assignedTeacherWorkspace);
+    renderPage("/workspace/academic-reports", assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: "Academic Reports" })).toBeInTheDocument();
     expect(
       await screen.findByRole("option", { name: "Daily Attendance Register" }),
@@ -884,9 +884,9 @@ describe("teacher workspace pages", () => {
   });
 
   it.each([
-    ["/teacher/lesson-plans", "Lesson Plans"],
-    ["/teacher/teaching-diary", "Teaching Diary"],
-    ["/teacher/teaching-resources", "Teaching Resources"],
+    ["/workspace/lesson-plans", "Lesson Plans"],
+    ["/workspace/teaching-diary", "Teaching Diary"],
+    ["/workspace/teaching-resources", "Teaching Resources"],
   ])("renders the real teacher content page at %s", async (path, heading) => {
     renderPage(path, assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
@@ -894,9 +894,9 @@ describe("teacher workspace pages", () => {
   });
 
   it.each([
-    ["/teacher/coursework", "Coursework"],
-    ["/teacher/submission-review", "Submission Review"],
-    ["/teacher/academic-doubts", "Academic Doubts"],
+    ["/workspace/coursework", "Coursework"],
+    ["/workspace/submission-review", "Submission Review"],
+    ["/workspace/academic-doubts", "Academic Doubts"],
   ])("renders the real teacher engagement page at %s", async (path, heading) => {
     renderPage(path, assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
@@ -904,16 +904,16 @@ describe("teacher workspace pages", () => {
   });
 
   it.each([
-    ["/teacher/classes", "My Classes"],
-    ["/teacher/substitutions", "Substitution Center"],
-    ["/teacher/workload", "My Workload"],
+    ["/workspace/classes", "My Classes"],
+    ["/workspace/substitutions", "Substitution Center"],
+    ["/workspace/workload", "My Workload"],
   ])("renders the real teacher allocation page at %s", async (path, heading) => {
     renderPage(path, assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
   });
 
   it("loads the assignment-scoped class workspace", async () => {
-    renderPage("/teacher/class-workspace", assignedTeacherWorkspace);
+    renderPage("/workspace/class-workspace", assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: "Class Workspace" })).toBeInTheDocument();
     expect((await screen.findAllByText(/Grade 8 - Section A/i)).length).toBeGreaterThan(0);
 
@@ -928,19 +928,18 @@ describe("teacher workspace pages", () => {
   });
 
   it("keeps the selected class context when opening attendance", async () => {
-    renderPage("/teacher/class-workspace?offering=offering-1", assignedTeacherWorkspace);
+    renderPage("/workspace/class-workspace?offering=offering-1", assignedTeacherWorkspace);
 
     fireEvent.click(await screen.findByRole("button", { name: /mark attendance/i }));
 
     await waitFor(() =>
-      expect(screen.getByTestId("location")).toHaveTextContent(
-        "/teacher/attendance?offering=offering-1",
-      ),
+      expect(screen.getByTestId("location")).toHaveTextContent("/workspace/attendance"),
     );
+    expect(screen.getByTestId("location")).not.toHaveTextContent("offering=");
   });
 
   it("keeps the selected class context when opening marks", async () => {
-    renderPage("/teacher/class-workspace?offering=offering-1", assignedTeacherWorkspace);
+    renderPage("/workspace/class-workspace?offering=offering-1", assignedTeacherWorkspace);
 
     fireEvent.click(await screen.findByRole("button", { name: /enter marks/i }));
 
@@ -954,7 +953,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("keeps the selected class context when opening teaching resources", async () => {
-    renderPage("/teacher/class-workspace?offering=offering-1", assignedTeacherWorkspace);
+    renderPage("/workspace/class-workspace?offering=offering-1", assignedTeacherWorkspace);
 
     fireEvent.click(await screen.findByRole("button", { name: "Study Resources" }));
     fireEvent.click(screen.getByRole("button", { name: /upload study material/i }));
@@ -971,7 +970,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("opens the canonical class workspace from the assigned classes list", async () => {
-    renderPage("/teacher/classes", assignedTeacherWorkspace);
+    renderPage("/workspace/classes", assignedTeacherWorkspace);
 
     fireEvent.click(await screen.findByRole("button", { name: /Open Class Workspace/i }));
 
@@ -983,7 +982,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("keeps My Classes inside the selected operating campus", async () => {
-    renderPage("/teacher/classes", {
+    renderPage("/workspace/classes", {
       ...assignedTeacherWorkspace,
       assignments: [
         ...assignedTeacherWorkspace.assignments,
@@ -1007,8 +1006,8 @@ describe("teacher workspace pages", () => {
   });
 
   it.each([
-    ["/teacher/attendance-history", "Attendance History"],
-    ["/teacher/marks-history", "Marks Submission History"],
+    ["/workspace/attendance-history", "Attendance History"],
+    ["/workspace/marks-history", "Marks Submission History"],
   ])("renders the server-backed teacher history page at %s", async (path, heading) => {
     renderPage(path, assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
@@ -1029,7 +1028,7 @@ describe("teacher workspace pages", () => {
         },
       ],
     };
-    renderPage("/teacher/dept-overview", hodWorkspace);
+    renderPage("/workspace/dept-overview", hodWorkspace);
     expect(await screen.findByRole("heading", { name: "Department Overview" })).toBeInTheDocument();
     expect(await screen.findByTestId("department-operational-overview")).toBeInTheDocument();
     expect(screen.queryByText("Anitha Rao")).not.toBeInTheDocument();
@@ -1086,7 +1085,7 @@ describe("teacher workspace pages", () => {
         },
       ],
     });
-    renderPage("/teacher/department-reports", hodWorkspace);
+    renderPage("/workspace/department-reports", hodWorkspace);
 
     expect(
       await screen.findByRole("heading", { name: "Department Academic Reports" }),
@@ -1170,7 +1169,7 @@ describe("teacher workspace pages", () => {
     };
 
     renderPage(
-      "/teacher/department-reports?report=ASSESSMENT_RESULTS&table_status=Submitted",
+      "/workspace/department-reports?report=ASSESSMENT_RESULTS&table_status=Submitted",
       hodWorkspace,
     );
 
@@ -1187,7 +1186,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("renders campus-wide report formats for principals", async () => {
-    renderPage("/teacher/institution-reports", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/institution-reports", emptyTeacherWorkspace, ["PRINCIPAL"]);
 
     expect(await screen.findByRole("heading", { name: "Institution Reports" })).toBeInTheDocument();
     const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
@@ -1227,7 +1226,7 @@ describe("teacher workspace pages", () => {
         },
       ],
     });
-    renderPage("/teacher/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
     expect(
       await screen.findByRole("heading", { name: "Sections needing intervention" }),
     ).toBeInTheDocument();
@@ -1250,7 +1249,7 @@ describe("teacher workspace pages", () => {
       completion: [],
       issues: [],
     });
-    renderPage("/teacher/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
     expect(
       await screen.findByText(/No subject offerings are configured in this scope/),
     ).toBeInTheDocument();
@@ -1274,7 +1273,7 @@ describe("teacher workspace pages", () => {
         },
       ],
     };
-    renderPage("/teacher/dashboard", hodWorkspace);
+    renderPage("/workspace/dashboard", hodWorkspace);
     expect(await screen.findByRole("heading", { name: "Department Overview" })).toBeInTheDocument();
   });
 
@@ -1293,7 +1292,7 @@ describe("teacher workspace pages", () => {
         },
       ],
     };
-    renderPage("/teacher/dept-faculty", hodWorkspace);
+    renderPage("/workspace/dept-faculty", hodWorkspace);
 
     expect(
       await screen.findByRole("heading", { name: "Faculty & Allocation" }),
@@ -1311,7 +1310,7 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByRole("columnheader", { name: "Phone Number" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("faculty=");
+    expect(screen.getByTestId("location")).not.toHaveTextContent("faculty=");
     expect(screen.getByTestId("faculty-details-workspace")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Anitha Rao" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -1321,7 +1320,7 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Workload" }));
-    expect(screen.getByTestId("location")).toHaveTextContent("tab=WORKLOAD");
+    expect(screen.getByTestId("location")).not.toHaveTextContent("tab=");
     expect(screen.getByText("Allocation balanced")).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Mathematics" })).toBeInTheDocument();
     expect(screen.getByText("Teacher Timetable")).toBeInTheDocument();
@@ -1347,7 +1346,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("shows variable required and scheduled periods with subjects and classes on workload", async () => {
-    renderPage("/teacher/dept-workload", {
+    renderPage("/workspace/dept-workload", {
       ...emptyTeacherWorkspace,
       responsibilities: [
         {
@@ -1385,7 +1384,7 @@ describe("teacher workspace pages", () => {
         },
       ],
     };
-    renderPage("/teacher/coord-overview", coordinatorWorkspace);
+    renderPage("/workspace/coord-overview", coordinatorWorkspace);
     expect(
       await screen.findByRole("heading", { name: "Academic Operations Overview" }),
     ).toBeInTheDocument();
@@ -1399,7 +1398,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("redirects a coordinator dashboard to academic operations", async () => {
-    renderPage("/teacher/dashboard", {
+    renderPage("/workspace/dashboard", {
       ...emptyTeacherWorkspace,
       responsibilities: [
         {
@@ -1419,7 +1418,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("dispatches institution management through a campus-scoped operation", async () => {
-    renderPage("/teacher/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/leadership-dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
     expect(
       await screen.findByRole("heading", { name: "Institution Overview" }),
     ).toBeInTheDocument();
@@ -1433,14 +1432,14 @@ describe("teacher workspace pages", () => {
   });
 
   it("redirects a principal dashboard to the institution overview", async () => {
-    renderPage("/teacher/dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/dashboard", emptyTeacherWorkspace, ["PRINCIPAL"]);
     expect(
       await screen.findByRole("heading", { name: "Institution Overview" }),
     ).toBeInTheDocument();
   });
 
   it("renders academic overview from section completion instead of repeating exceptions", async () => {
-    renderPage("/teacher/academic-overview", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/academic-overview", emptyTeacherWorkspace, ["PRINCIPAL"]);
 
     expect(await screen.findByRole("heading", { name: "Academic Overview" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Class / Program" })).toBeInTheDocument();
@@ -1452,7 +1451,7 @@ describe("teacher workspace pages", () => {
   });
 
   it("gives academic leadership a campus-scoped faculty directory", async () => {
-    renderPage("/teacher/leadership-faculty", emptyTeacherWorkspace, ["PRINCIPAL"]);
+    renderPage("/workspace/leadership-faculty", emptyTeacherWorkspace, ["PRINCIPAL"]);
     expect(
       await screen.findByRole("heading", { name: "Faculty & Allocation" }),
     ).toBeInTheDocument();

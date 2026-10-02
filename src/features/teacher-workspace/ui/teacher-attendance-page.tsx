@@ -1,6 +1,6 @@
 import { CheckCircle2, Clock3, Save, Send, UserCheck, UserX, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   getTeacherAttendanceWorkspace,
   saveTeacherAttendance,
@@ -34,8 +34,12 @@ const groupLabel = (value?: { className?: string; sectionName?: string }) =>
 
 export function TeacherAttendancePage() {
   const { operatingContext, workspace: teacherWorkspace } = useTeacherWorkspace();
-  const [params, setParams] = useSearchParams();
-  const requestedOfferingId = params.get("offering") ?? "";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedOfferingId =
+    (location.state as { offeringId?: string } | null)?.offeringId ??
+    new URLSearchParams(location.search).get("offering") ??
+    "";
   const [date, setDate] = useState(localDateValue);
   const [selectedClassOfferingId, setSelectedClassOfferingId] = useState(requestedOfferingId);
   const [lessonId, setLessonId] = useState("");
@@ -170,7 +174,7 @@ export function TeacherAttendancePage() {
 
   const onClassSelect = (offeringId: string) => {
     setSelectedClassOfferingId(offeringId);
-    setParams({ offering: offeringId }, { replace: true });
+    navigate("/workspace/attendance", { replace: true, state: { offeringId } });
     setLessonId("");
   };
 

@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import type { TeacherPageDefinition } from "../../teacher-workspace/model/teacher-workspace.types";
 import {
   WorkspaceDataTable,
@@ -241,6 +241,9 @@ export function ScopedAcademicReports({
   page: TeacherPageDefinition;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const requestedSectionId =
+    (location.state as { sectionId?: string } | null)?.sectionId ?? searchParams.get("section");
   const [reportType, setReportType] = useState<ScopedReportType>(() => {
     const requested = searchParams.get("report") as ScopedReportType | null;
     if (requested) return requested;
@@ -772,8 +775,7 @@ export function ScopedAcademicReports({
   };
   const initialTableFilters = useMemo(() => {
     const initial: Record<string, string> = {};
-    const requestedSection = searchParams.get("section");
-    const section = data.completion.find((item) => item.sectionId === requestedSection);
+    const section = data.completion.find((item) => item.sectionId === requestedSectionId);
     if (section) initial.classSection = classSection(section.className, section.sectionName);
     const filter = searchParams.get("filter");
     if (filter === "attendance-pending" || filter === "marks-pending") initial.status = "Pending";
@@ -791,7 +793,7 @@ export function ScopedAcademicReports({
       if (value) initial[key] = value;
     }
     return initial;
-  }, [data.completion, searchParams]);
+  }, [data.completion, requestedSectionId, searchParams]);
   const persistTableFilters = (filters: Record<string, string>) => {
     setSearchParams(
       (current) => {

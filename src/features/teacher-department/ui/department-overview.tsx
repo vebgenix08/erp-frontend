@@ -66,14 +66,20 @@ export function DepartmentOverview({
       : "Open department reports";
   const target = (path: string, filter: string, sectionId?: string) => {
     const query = new URLSearchParams({ filter });
-    if (data.scope.responsibilityId) query.set("scope", data.scope.responsibilityId);
-    if (sectionId) query.set("section", sectionId);
-    return `/teacher/${path}?${query.toString()}`;
+    return {
+      to: `/workspace/${path}?${query.toString()}`,
+      state: {
+        ...(data.scope.responsibilityId ? { scopeId: data.scope.responsibilityId } : {}),
+        ...(sectionId ? { sectionId } : {}),
+      },
+    };
   };
   const reportTarget = (report: "ATTENDANCE_HISTORY" | "ASSESSMENT_RESULTS") => {
     const query = new URLSearchParams({ report });
-    if (data.scope.responsibilityId) query.set("scope", data.scope.responsibilityId);
-    return `/teacher/${completionPath}?${query.toString()}`;
+    return {
+      to: `/workspace/${completionPath}?${query.toString()}`,
+      state: data.scope.responsibilityId ? { scopeId: data.scope.responsibilityId } : undefined,
+    };
   };
 
   const attendanceSubmitted = data.completion.filter(
@@ -231,7 +237,7 @@ export function DepartmentOverview({
             return (
               <Link
                 key={lane.label}
-                to={target(lane.path, lane.filter)}
+                {...target(lane.path, lane.filter)}
                 className="group p-4 transition-colors hover:bg-slate-50"
               >
                 <div className="flex items-start justify-between gap-3">
@@ -269,7 +275,7 @@ export function DepartmentOverview({
               {actions.map((action) => (
                 <Link
                   key={action.label}
-                  to={target(action.path, action.filter)}
+                  {...target(action.path, action.filter)}
                   className="group flex min-h-20 items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50"
                 >
                   <div>
@@ -298,7 +304,7 @@ export function DepartmentOverview({
               <p className="mt-1 text-sm text-slate-500">Top sections ranked by unresolved work.</p>
             </div>
             <Link
-              to={target(completionPath, "attention")}
+              {...target(completionPath, "attention")}
               className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700"
             >
               {reportsLabel} <ArrowRight className="h-4 w-4" />
@@ -324,7 +330,7 @@ export function DepartmentOverview({
                     <tr key={section.sectionId} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3">
                         <Link
-                          to={target(completionPath, "attention", section.sectionId)}
+                          {...target(completionPath, "attention", section.sectionId)}
                           className="font-semibold text-blue-800 hover:underline"
                         >
                           {section.className} · {section.sectionName}
@@ -358,7 +364,7 @@ export function DepartmentOverview({
               <p className="mt-1 text-sm text-slate-500">Most recent submitted attendance dates.</p>
             </div>
             <Link
-              to={reportTarget("ATTENDANCE_HISTORY")}
+              {...reportTarget("ATTENDANCE_HISTORY")}
               className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700"
             >
               View history <ArrowRight className="h-4 w-4" />
@@ -405,7 +411,7 @@ export function DepartmentOverview({
               </p>
             </div>
             <Link
-              to={reportTarget("ASSESSMENT_RESULTS")}
+              {...reportTarget("ASSESSMENT_RESULTS")}
               className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-blue-700"
             >
               Open results <ArrowRight className="h-4 w-4" />
@@ -450,7 +456,7 @@ export function DepartmentOverview({
             </p>
           </div>
           <Link
-            to={target(allocationPath, "workload-exceptions")}
+            {...target(allocationPath, "workload-exceptions")}
             className="inline-flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold text-blue-700"
           >
             Review workload <ArrowRight className="h-4 w-4" />

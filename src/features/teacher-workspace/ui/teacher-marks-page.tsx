@@ -1,6 +1,6 @@
 import { Download, Save, Send, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   getTeacherMarksWorkspace,
   saveTeacherMarks,
@@ -59,8 +59,12 @@ function previewResult(
 
 export function TeacherMarksPage() {
   const { operatingContext } = useTeacherWorkspace();
-  const [params, setParams] = useSearchParams();
-  const requestedOfferingId = params.get("offering") ?? "";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedOfferingId =
+    (location.state as { offeringId?: string } | null)?.offeringId ??
+    new URLSearchParams(location.search).get("offering") ??
+    "";
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [offeringId, setOfferingId] = useState(requestedOfferingId);
   const [assessmentId, setAssessmentId] = useState("");
@@ -401,7 +405,10 @@ export function TeacherMarksPage() {
               onValueChange={(value) => {
                 setOfferingId(value);
                 setAssessmentId("");
-                setParams({ offering: value }, { replace: true });
+                navigate("/workspace/marks-register", {
+                  replace: true,
+                  state: { offeringId: value },
+                });
               }}
               placeholder={
                 workspace?.offerings.length ? "Select a subject offering" : "No assigned subjects"
