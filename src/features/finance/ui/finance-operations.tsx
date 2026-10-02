@@ -470,6 +470,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   } catch {
                     // Webhook failure tracking remains authoritative when client reporting is unavailable.
                   }
+                  // A terminal gateway result cannot be retried with the same order. Give the next
+                  // checkout submission a fresh idempotency key while keeping the form open.
+                  setCollectionRequestId(crypto.randomUUID());
                 }
                 throw checkoutError;
               }
