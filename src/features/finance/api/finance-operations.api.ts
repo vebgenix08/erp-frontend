@@ -9,6 +9,8 @@ import type {
   FinanceReceipt,
   FinanceReceiptTemplate,
   PaymentMethod,
+  RazorpayCheckoutOrder,
+  RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 
 const orderFields =
@@ -105,6 +107,66 @@ export async function collectFinancePayment(input: {
       { input },
     )
   ).collectFinancePayment;
+}
+export async function getRazorpayGatewayConfig() {
+  return (
+    await graphqlClient<{ razorpayGatewayConfig: RazorpayGatewayConfig }>(
+      `query RazorpayGatewayConfig { razorpayGatewayConfig { enabled mode keyIdLast4 credentialsConfigured webhookPath updatedBy updatedAt } }`,
+    )
+  ).razorpayGatewayConfig;
+}
+export async function saveRazorpayGatewayConfig(input: {
+  enabled: boolean;
+  mode: RazorpayGatewayConfig["mode"];
+  keyId?: string;
+  keySecret?: string;
+  webhookSecret?: string;
+}) {
+  return (
+    await graphqlClient<
+      { saveRazorpayGatewayConfig: RazorpayGatewayConfig },
+      { input: typeof input }
+    >(
+      `mutation SaveRazorpayGatewayConfig($input: SaveRazorpayGatewayConfigInput!) { saveRazorpayGatewayConfig(input:$input) { enabled mode keyIdLast4 credentialsConfigured webhookPath updatedBy updatedAt } }`,
+      { input },
+    )
+  ).saveRazorpayGatewayConfig;
+}
+export async function testRazorpayGatewayConnection() {
+  return (
+    await graphqlClient<{ testRazorpayGatewayConnection: { ok: boolean; checkedAt: string } }>(
+      `mutation TestRazorpayGatewayConnection { testRazorpayGatewayConnection { ok checkedAt } }`,
+    )
+  ).testRazorpayGatewayConnection;
+}
+export async function createRazorpayOrder(input: {
+  studentId: string;
+  allocations: Array<{
+    feeOrderId: string;
+    amountMinor: number;
+    chargeAllocations?: Array<{ chargeId: string; amountMinor: number }>;
+  }>;
+  note?: string;
+  idempotencyKey: string;
+}) {
+  return (
+    await graphqlClient<{ createRazorpayOrder: RazorpayCheckoutOrder }, { input: typeof input }>(
+      `mutation CreateRazorpayOrder($input: CreateRazorpayOrderInput!) { createRazorpayOrder(input:$input) { id gatewayOrderId keyId amountMinor currency studentName description status } }`,
+      { input },
+    )
+  ).createRazorpayOrder;
+}
+export async function verifyRazorpayPayment(input: {
+  gatewayOrderId: string;
+  gatewayPaymentId: string;
+  signature: string;
+}) {
+  return (
+    await graphqlClient<{ verifyRazorpayPayment: FinancePayment }, { input: typeof input }>(
+      `mutation VerifyRazorpayPayment($input: VerifyRazorpayPaymentInput!) { verifyRazorpayPayment(input:$input) { ${paymentFields} } }`,
+      { input },
+    )
+  ).verifyRazorpayPayment;
 }
 export async function getFinanceReceipt(paymentId: string) {
   return (

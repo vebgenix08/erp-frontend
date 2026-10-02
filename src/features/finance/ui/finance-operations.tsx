@@ -21,10 +21,13 @@ import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-ac
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import {
   collectFinancePayment,
+  createRazorpayOrder,
   createFinancePaymentAdjustment,
   getFinanceReceipt,
+  getRazorpayGatewayConfig,
   listFeeOrderPage,
   listFinancePaymentPage,
+  verifyRazorpayPayment,
 } from "../api/finance-operations.api";
 import type {
   FeeOrder,
@@ -32,8 +35,10 @@ import type {
   FinancePaymentAdjustment,
   FinanceReceipt,
   PaymentMethod,
+  RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
+import { openRazorpayCheckout } from "../lib/razorpay-checkout";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
@@ -151,6 +156,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [adjustAllocation, setAdjustAllocation] = useState(false);
   const [manualAllocation, setManualAllocation] = useState<Record<string, string>>({});
   const [collectionRequestId, setCollectionRequestId] = useState("");
+  const [razorpayConfig, setRazorpayConfig] = useState<RazorpayGatewayConfig | null>(null);
 
   const [receipt, setReceipt] = useState<FinanceReceipt | null>(null);
   const [receiptCopies, setReceiptCopies] = useState<ReceiptCopyMode>("student");
@@ -220,6 +226,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void getRazorpayGatewayConfig()
+      .then(setRazorpayConfig)
+      .catch(() => setRazorpayConfig(null));
+  }, []);
 
   useEffect(() => {
     if (!selectedCampus) {
@@ -413,20 +425,40 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setBusy(true);
     setError(null);
     try {
-      const payload = await collectFinancePayment({
-        studentId: selected.studentId,
-        method,
-        reference: reference.trim(),
-        note: paymentNote.trim(),
-        allocations: [
-          {
-            feeOrderId: selected.id,
-            amountMinor: minor,
-            ...(chargeAllocations ? { chargeAllocations } : {}),
-          },
-        ],
-        idempotencyKey: collectionRequestId,
-      });
+      const allocations = [
+        {
+          feeOrderId: selected.id,
+          amountMinor: minor,
+          ...(chargeAllocations ? { chargeAllocations } : {}),
+        },
+      ];
+      const payload =
+        method === "ONLINE"
+          ? await (async () => {
+              const order = await createRazorpayOrder({
+                studentId: selected.studentId,
+                allocations,
+                note: paymentNote.trim(),
+                idempotencyKey: collectionRequestId,
+              });
+              const response = await openRazorpayCheckout(
+                order,
+                `${selected.orderNumber} · ${selected.structureName}`,
+              );
+              return verifyRazorpayPayment({
+                gatewayOrderId: response.razorpay_order_id,
+                gatewayPaymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+              });
+            })()
+          : await collectFinancePayment({
+              studentId: selected.studentId,
+              method,
+              reference: reference.trim(),
+              note: paymentNote.trim(),
+              allocations,
+              idempotencyKey: collectionRequestId,
+            });
       setSelected(null);
       setCollectionRequestId("");
       await load();
@@ -864,7 +896,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 <option value="CARD">Card</option>
                 <option value="BANK_TRANSFER">Bank transfer</option>
                 <option value="CHEQUE">Cheque</option>
-                <option value="ONLINE">Online</option>
+                <option value="ONLINE" disabled={!razorpayConfig?.enabled}>
+                  {razorpayConfig?.enabled ? "Online · Razorpay" : "Online · setup required"}
+                </option>
               </select>
             </div>
             <div className="space-y-1.5">
@@ -877,18 +911,25 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 readOnly
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="col-ref">
-                {method === "CASH" ? "Reference (optional)" : "Transaction reference"}
-              </Label>
-              <Input
-                id="col-ref"
-                required={method !== "CASH"}
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                placeholder="Transaction or cheque reference"
-              />
-            </div>
+            {method !== "ONLINE" ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="col-ref">
+                  {method === "CASH" ? "Reference (optional)" : "Transaction reference"}
+                </Label>
+                <Input
+                  id="col-ref"
+                  required={method !== "CASH"}
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  placeholder="Transaction or cheque reference"
+                />
+              </div>
+            ) : (
+              <div className="sm:col-span-2 border-l-4 border-brand-500 bg-brand-50 px-4 py-3 text-xs text-brand-900">
+                Razorpay Checkout will open after you review the allocation. The receipt is created
+                only after payment verification.
+              </div>
+            )}
             <div className="space-y-1.5 sm:col-span-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="col-note">Note (optional)</Label>
@@ -998,11 +1039,17 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <Button
               disabled={
                 busy ||
-                (method !== "CASH" && !reference.trim()) ||
+                (method !== "CASH" && method !== "ONLINE" && !reference.trim()) ||
                 previewAllocatedMinor !== parsedCollectionMinor
               }
             >
-              {busy ? "Collecting..." : "Collect & generate receipt"}
+              {busy
+                ? method === "ONLINE"
+                  ? "Waiting for Razorpay..."
+                  : "Collecting..."
+                : method === "ONLINE"
+                  ? "Open Razorpay Checkout"
+                  : "Collect & generate receipt"}
             </Button>
           </div>
         </form>

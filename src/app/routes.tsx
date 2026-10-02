@@ -136,6 +136,10 @@ const AdminFinanceDashboardPage = lazyComponent(
   () => import("../pages/admin/finance-dashboard-page"),
   "AdminFinanceDashboardPage",
 );
+const AdminOnlinePaymentSettingsPage = lazyComponent(
+  () => import("../pages/admin/online-payment-settings-page"),
+  "AdminOnlinePaymentSettingsPage",
+);
 const AdminFeeHeadsPage = lazyComponent(
   () => import("../pages/admin/fee-heads-page"),
   "AdminFeeHeadsPage",
@@ -311,6 +315,10 @@ export function AppRoutes() {
               <Route path="/admin/access" element={<Navigate to="/admin/access/users" replace />} />
               <Route path="/admin/finance/setup" element={<AdminFinanceSetupPage />} />
               <Route path="/admin/finance/dashboard" element={<AdminFinanceDashboardPage />} />
+              <Route
+                path="/admin/finance/online-payments"
+                element={<AdminOnlinePaymentSettingsPage />}
+              />
               <Route
                 path="/admin/finance"
                 element={<Navigate to="/admin/finance/dashboard" replace />}

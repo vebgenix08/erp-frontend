@@ -22,6 +22,7 @@ import {
   UserRoundCog,
   UsersRound,
   X,
+  CreditCard,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -124,6 +125,7 @@ function TenantWorkspace() {
   const financeLinks = [
     ["/admin/finance/dashboard", "Finance Overview", BadgeIndianRupee],
     ["/admin/finance/setup", "Finance Setup", Settings2],
+    ["/admin/finance/online-payments", "Online Payments", CreditCard],
     ["/admin/finance/collections", "Fee Collections", BadgeIndianRupee],
     ["/admin/finance/general-charges", "Additional Fees", FileText],
     ["/admin/finance/outstanding", "Outstanding Fees", FileSearch],

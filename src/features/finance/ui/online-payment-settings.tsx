@@ -1,0 +1,270 @@
+import { CheckCircle2, Copy, ExternalLink, ShieldCheck, TestTube2 } from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { env } from "../../../shared/config/env";
+import { Button } from "../../../shared/ui/button";
+import { Input } from "../../../shared/ui/input";
+import { Label } from "../../../shared/ui/label";
+import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import {
+  getRazorpayGatewayConfig,
+  saveRazorpayGatewayConfig,
+  testRazorpayGatewayConnection,
+} from "../api/finance-operations.api";
+import type { RazorpayGatewayConfig } from "../model/finance-operations.types";
+
+export function OnlinePaymentSettings() {
+  const [config, setConfig] = useState<RazorpayGatewayConfig | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  const [mode, setMode] = useState<RazorpayGatewayConfig["mode"]>("TEST");
+  const [keyId, setKeyId] = useState("");
+  const [keySecret, setKeySecret] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    void getRazorpayGatewayConfig()
+      .then((value) => {
+        setConfig(value);
+        setEnabled(value.enabled);
+        setMode(value.mode);
+      })
+      .catch((value) =>
+        setError(value instanceof Error ? value.message : "Unable to load online payment settings"),
+      )
+      .finally(() => setLoading(false));
+  }, []);
+
+  const webhookUrl = useMemo(
+    () =>
+      config?.webhookPath
+        ? `${env.apiBaseUrl.replace(/\/$/, "")}${config.webhookPath}`
+        : "Save credentials to generate the webhook URL",
+    [config?.webhookPath],
+  );
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const hasAnyCredential = Boolean(keyId || keySecret || webhookSecret);
+    if (hasAnyCredential && !(keyId && keySecret && webhookSecret)) {
+      setError("Enter the key ID, key secret and webhook secret together");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const value = await saveRazorpayGatewayConfig({
+        enabled,
+        mode,
+        ...(hasAnyCredential ? { keyId, keySecret, webhookSecret } : {}),
+      });
+      setConfig(value);
+      setKeyId("");
+      setKeySecret("");
+      setWebhookSecret("");
+      setNotice("Online payment settings saved");
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to save online payment settings");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function testConnection() {
+    setTesting(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await testRazorpayGatewayConnection();
+      setNotice(
+        result.ok
+          ? `Connection verified at ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.checkedAt))}`
+          : "Connection test failed",
+      );
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Razorpay connection could not be verified",
+      );
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  if (loading) return <LoadingState label="Loading online payment settings" />;
+  if (!config && error) return <ErrorState message={error} />;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-8">
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-600">Finance</p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950">
+            Online payments
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-500">
+            Connect Razorpay, verify the credentials, then enable checkout for fee collection.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
+          <span
+            className={`h-2.5 w-2.5 rounded-full ${config?.enabled ? "bg-emerald-500" : "bg-slate-300"}`}
+          />
+          {config?.enabled ? "Checkout enabled" : "Checkout disabled"}
+        </div>
+      </header>
+
+      {error ? (
+        <div
+          role="alert"
+          className="border-l-4 border-red-500 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div className="flex items-center gap-2 border-l-4 border-emerald-500 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <CheckCircle2 className="h-4 w-4" /> {notice}
+        </div>
+      ) : null}
+
+      <form onSubmit={(event) => void save(event)} className="grid gap-8 lg:grid-cols-[1fr_18rem]">
+        <div className="space-y-8">
+          <section className="space-y-5">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">Gateway credentials</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Secrets are stored on the server. Saved values are never returned to this page.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="razorpay-mode">Mode</Label>
+                <select
+                  id="razorpay-mode"
+                  value={mode}
+                  onChange={(event) => setMode(event.target.value as RazorpayGatewayConfig["mode"])}
+                  className="flex h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-900 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                >
+                  <option value="TEST">Test</option>
+                  <option value="LIVE" disabled={env.deployEnvironment === "development"}>
+                    Live
+                  </option>
+                </select>
+              </div>
+              <div className="flex items-end">
+                <label className="flex h-9 w-full cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700">
+                  Enable online checkout
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={(event) => setEnabled(event.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                  />
+                </label>
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="razorpay-key-id">Key ID</Label>
+                <Input
+                  id="razorpay-key-id"
+                  value={keyId}
+                  autoComplete="off"
+                  onChange={(event) => setKeyId(event.target.value.trim())}
+                  placeholder={
+                    config?.keyIdLast4 ? `Configured · ending ${config.keyIdLast4}` : "rzp_test_..."
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="razorpay-key-secret">Key secret</Label>
+                <Input
+                  id="razorpay-key-secret"
+                  type="password"
+                  value={keySecret}
+                  autoComplete="new-password"
+                  onChange={(event) => setKeySecret(event.target.value)}
+                  placeholder={
+                    config?.credentialsConfigured ? "Leave blank to keep saved value" : "Required"
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="razorpay-webhook-secret">Webhook secret</Label>
+                <Input
+                  id="razorpay-webhook-secret"
+                  type="password"
+                  value={webhookSecret}
+                  autoComplete="new-password"
+                  onChange={(event) => setWebhookSecret(event.target.value)}
+                  placeholder={
+                    config?.credentialsConfigured ? "Leave blank to keep saved value" : "Required"
+                  }
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="space-y-3 border-t border-slate-200 pt-6">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">Webhook endpoint</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Add this URL in Razorpay and subscribe to the payment.captured event.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Input value={webhookUrl} readOnly aria-label="Razorpay webhook URL" />
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                disabled={!config?.webhookPath}
+                aria-label="Copy webhook URL"
+                onClick={() => void navigator.clipboard.writeText(webhookUrl)}
+              >
+                <Copy />
+              </Button>
+            </div>
+          </section>
+
+          <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-6">
+            <Button disabled={saving}>{saving ? "Saving..." : "Save settings"}</Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={testing || !config?.credentialsConfigured}
+              onClick={() => void testConnection()}
+            >
+              <TestTube2 /> {testing ? "Testing..." : "Test connection"}
+            </Button>
+          </div>
+        </div>
+
+        <aside className="space-y-5 border-l border-slate-200 pl-6 text-xs text-slate-600">
+          <div className="flex gap-3">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+            <div>
+              <strong className="block text-slate-900">Server-side security</strong>
+              Checkout receives only the public key ID. Key and webhook secrets remain in AWS
+              Secrets Manager.
+            </div>
+          </div>
+          <div>
+            <strong className="block text-slate-900">Development rule</strong>
+            Use Razorpay test credentials here. Live mode is unavailable in the development build.
+          </div>
+          <a
+            href="https://dashboard.razorpay.com/app/website-app-settings/api-keys"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-bold text-brand-700 hover:underline"
+          >
+            Open Razorpay dashboard <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </aside>
+      </form>
+    </div>
+  );
+}
