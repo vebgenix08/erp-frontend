@@ -282,7 +282,7 @@ function TeacherWorkspaceShell() {
                   autoFocus
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search Teacher workspace pages..."
+                  placeholder={`Search ${accessLabel} workspace pages...`}
                   className="min-w-0 flex-1 border-0 text-sm font-semibold outline-none"
                 />
                 <button
@@ -524,7 +524,7 @@ function TeacherWorkspaceShell() {
 
               {/* Quick Search Button */}
               <button
-                aria-label="Search Teacher workspace"
+                aria-label={`Search ${accessLabel} workspace`}
                 onClick={() => setSearchOpen(true)}
                 className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors sm:flex"
               >
