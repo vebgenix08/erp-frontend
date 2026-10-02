@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openRazorpayCheckout } from "./razorpay-checkout";
+import { openRazorpayCheckout, RazorpayCheckoutError } from "./razorpay-checkout";
 
 afterEach(() => {
   delete window.Razorpay;
@@ -52,5 +52,80 @@ describe("Razorpay Checkout", () => {
       razorpay_payment_id: "payment_1",
       razorpay_signature: "signed_response",
     });
+  });
+
+  it("returns structured failure details for durable reporting", async () => {
+    let failed: ((value: Record<string, unknown>) => void) | undefined;
+    class CheckoutMock {
+      on(_event: string, handler: (value: Record<string, unknown>) => void) {
+        failed = handler;
+      }
+      open() {
+        failed?.({
+          error: {
+            code: "BAD_REQUEST_ERROR",
+            description: "Declined",
+            source: "bank",
+            step: "payment_authorization",
+            reason: "payment_failed",
+            metadata: { payment_id: "pay_1" },
+          },
+        });
+      }
+    }
+    window.Razorpay = CheckoutMock;
+    const promise = openRazorpayCheckout(
+      {
+        id: "internal_1",
+        gatewayOrderId: "order_1",
+        keyId: "rzp_test_public",
+        amountMinor: 500,
+        currency: "INR",
+        studentName: "Aarav",
+        description: "Fee",
+        status: "CREATED",
+      },
+      "Fee",
+    );
+    await expect(promise).rejects.toMatchObject({
+      name: "RazorpayCheckoutError",
+      message: "Declined",
+      details: {
+        status: "FAILED",
+        gatewayPaymentId: "pay_1",
+        errorCode: "BAD_REQUEST_ERROR",
+        errorSource: "bank",
+      },
+    } satisfies Partial<RazorpayCheckoutError>);
+  });
+
+  it("distinguishes a checkout cancellation from a gateway failure", async () => {
+    let options: Record<string, unknown> | undefined;
+    class CheckoutMock {
+      constructor(value: Record<string, unknown>) {
+        options = value;
+      }
+      on() {}
+      open() {
+        const modal = options?.modal as { ondismiss?: () => void } | undefined;
+        modal?.ondismiss?.();
+      }
+    }
+    window.Razorpay = CheckoutMock;
+    await expect(
+      openRazorpayCheckout(
+        {
+          id: "internal_1",
+          gatewayOrderId: "order_1",
+          keyId: "rzp_test_public",
+          amountMinor: 500,
+          currency: "INR",
+          studentName: "Aarav",
+          description: "Fee",
+          status: "CREATED",
+        },
+        "Fee",
+      ),
+    ).rejects.toMatchObject({ name: "RazorpayCheckoutError", details: { status: "CANCELLED" } });
   });
 });

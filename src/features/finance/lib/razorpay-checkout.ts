@@ -7,7 +7,31 @@ interface RazorpaySuccess {
 }
 
 interface RazorpayFailure {
-  error?: { description?: string };
+  error?: {
+    code?: string;
+    description?: string;
+    source?: string;
+    step?: string;
+    reason?: string;
+    metadata?: { payment_id?: string; order_id?: string };
+  };
+}
+
+export class RazorpayCheckoutError extends Error {
+  constructor(
+    message: string,
+    readonly details: {
+      status: "FAILED" | "CANCELLED";
+      gatewayPaymentId?: string;
+      errorCode?: string;
+      errorSource?: string;
+      errorStep?: string;
+      errorReason?: string;
+    },
+  ) {
+    super(message);
+    this.name = "RazorpayCheckoutError";
+  }
 }
 
 interface RazorpayInstance {
@@ -57,12 +81,27 @@ export async function openRazorpayCheckout(
       description,
       prefill: { name: order.studentName },
       theme: { color: "#4f46e5" },
-      modal: { ondismiss: () => reject(new Error("Online payment was cancelled")) },
+      modal: {
+        ondismiss: () =>
+          reject(
+            new RazorpayCheckoutError("Online payment was cancelled", { status: "CANCELLED" }),
+          ),
+      },
       handler: (response: RazorpaySuccess) => resolve(response),
     });
-    checkout.on("payment.failed", (failure) =>
-      reject(new Error(failure.error?.description ?? "Online payment failed")),
-    );
+    checkout.on("payment.failed", (failure) => {
+      const error = failure.error;
+      reject(
+        new RazorpayCheckoutError(error?.description ?? "Online payment failed", {
+          status: "FAILED",
+          ...(error?.metadata?.payment_id ? { gatewayPaymentId: error.metadata.payment_id } : {}),
+          ...(error?.code ? { errorCode: error.code } : {}),
+          ...(error?.source ? { errorSource: error.source } : {}),
+          ...(error?.step ? { errorStep: error.step } : {}),
+          ...(error?.reason ? { errorReason: error.reason } : {}),
+        }),
+      );
+    });
     checkout.open();
   });
 }

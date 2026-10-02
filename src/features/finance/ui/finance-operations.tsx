@@ -28,6 +28,7 @@ import {
   listFeeOrderPage,
   listFinancePaymentPage,
   verifyRazorpayPayment,
+  recordRazorpayCheckoutOutcome,
 } from "../api/finance-operations.api";
 import type {
   FeeOrder,
@@ -38,7 +39,7 @@ import type {
   RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
-import { openRazorpayCheckout } from "../lib/razorpay-checkout";
+import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
@@ -441,10 +442,35 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 note: paymentNote.trim(),
                 idempotencyKey: collectionRequestId,
               });
-              const response = await openRazorpayCheckout(
-                order,
-                `${selected.orderNumber} · ${selected.structureName}`,
-              );
+              let response;
+              try {
+                response = await openRazorpayCheckout(
+                  order,
+                  `${selected.orderNumber} · ${selected.structureName}`,
+                );
+              } catch (checkoutError) {
+                if (checkoutError instanceof RazorpayCheckoutError) {
+                  const details = checkoutError.details;
+                  try {
+                    await recordRazorpayCheckoutOutcome({
+                      gatewayOrderId: order.gatewayOrderId,
+                      clientAttemptId: crypto.randomUUID(),
+                      status: details.status,
+                      errorDescription: checkoutError.message,
+                      ...(details.gatewayPaymentId
+                        ? { gatewayPaymentId: details.gatewayPaymentId }
+                        : {}),
+                      ...(details.errorCode ? { errorCode: details.errorCode } : {}),
+                      ...(details.errorSource ? { errorSource: details.errorSource } : {}),
+                      ...(details.errorStep ? { errorStep: details.errorStep } : {}),
+                      ...(details.errorReason ? { errorReason: details.errorReason } : {}),
+                    });
+                  } catch {
+                    // Webhook failure tracking remains authoritative when client reporting is unavailable.
+                  }
+                }
+                throw checkoutError;
+              }
               return verifyRazorpayPayment({
                 gatewayOrderId: response.razorpay_order_id,
                 gatewayPaymentId: response.razorpay_payment_id,

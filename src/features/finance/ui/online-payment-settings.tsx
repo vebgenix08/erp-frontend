@@ -1,4 +1,4 @@
-import { CheckCircle2, Copy, ExternalLink, ShieldCheck, TestTube2 } from "lucide-react";
+import { CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, TestTube2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { env } from "../../../shared/config/env";
 import { Button } from "../../../shared/ui/button";
@@ -7,10 +7,23 @@ import { Label } from "../../../shared/ui/label";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import {
   getRazorpayGatewayConfig,
+  listRazorpayPaymentAttempts,
   saveRazorpayGatewayConfig,
   testRazorpayGatewayConnection,
 } from "../api/finance-operations.api";
-import type { RazorpayGatewayConfig } from "../model/finance-operations.types";
+import type {
+  RazorpayGatewayConfig,
+  RazorpayPaymentAttempt,
+} from "../model/finance-operations.types";
+
+const money = (minor: number) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
+const dateTime = (value: string) =>
+  new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    hour12: true,
+  }).format(new Date(value));
 
 export function OnlinePaymentSettings() {
   const [config, setConfig] = useState<RazorpayGatewayConfig | null>(null);
@@ -24,13 +37,27 @@ export function OnlinePaymentSettings() {
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [attempts, setAttempts] = useState<RazorpayPaymentAttempt[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function loadAttempts() {
+    setRefreshing(true);
+    try {
+      setAttempts(await listRazorpayPaymentAttempts());
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to load payment activity");
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   useEffect(() => {
-    void getRazorpayGatewayConfig()
-      .then((value) => {
+    void Promise.all([getRazorpayGatewayConfig(), listRazorpayPaymentAttempts()])
+      .then(([value, activity]) => {
         setConfig(value);
         setEnabled(value.enabled);
         setMode(value.mode);
+        setAttempts(activity);
       })
       .catch((value) =>
         setError(value instanceof Error ? value.message : "Unable to load online payment settings"),
@@ -98,7 +125,7 @@ export function OnlinePaymentSettings() {
   if (!config && error) return <ErrorState message={error} />;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="mx-auto max-w-7xl space-y-8">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand-600">Finance</p>
@@ -211,7 +238,7 @@ export function OnlinePaymentSettings() {
             <div>
               <h2 className="text-base font-extrabold text-slate-900">Webhook endpoint</h2>
               <p className="mt-1 text-xs text-slate-500">
-                Add this URL in Razorpay and subscribe to the payment.captured event.
+                Add this URL in Razorpay and subscribe to payment.captured and payment.failed.
               </p>
             </div>
             <div className="flex gap-2">
@@ -265,6 +292,76 @@ export function OnlinePaymentSettings() {
           </a>
         </aside>
       </form>
+
+      <section className="space-y-4 border-t border-slate-200 pt-7">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">Gateway activity</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Orders, cancellations, failures and verified captures. No card or secret data is
+              stored.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={refreshing}
+            onClick={() => void loadAttempts()}
+          >
+            <RefreshCw className={refreshing ? "animate-spin" : ""} /> Refresh
+          </Button>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-4 py-3">Time</th>
+                <th className="px-4 py-3">Student</th>
+                <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Source</th>
+                <th className="px-4 py-3">Reference / reason</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {attempts.map((attempt) => (
+                <tr key={attempt.id} className="align-top">
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                    {dateTime(attempt.occurredAt)}
+                  </td>
+                  <td className="px-4 py-3 font-bold text-slate-900">{attempt.studentName}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{money(attempt.amountMinor)}</td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2 py-1 font-bold ${attempt.status === "CAPTURED" ? "bg-emerald-50 text-emerald-700" : attempt.status === "FAILED" ? "bg-red-50 text-red-700" : attempt.status === "CANCELLED" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700"}`}
+                    >
+                      {attempt.status.replace("_", " ")}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-slate-600">{attempt.source}</td>
+                  <td className="max-w-xs px-4 py-3 text-slate-600">
+                    <span className="block font-mono text-[11px] text-slate-700">
+                      {attempt.gatewayPaymentId ?? attempt.gatewayOrderId}
+                    </span>
+                    {attempt.errorDescription ??
+                      attempt.errorReason ??
+                      attempt.errorCode ??
+                      attempt.paymentMethod ??
+                      "—"}
+                  </td>
+                </tr>
+              ))}
+              {attempts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                    No gateway activity recorded yet.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

@@ -84,6 +84,28 @@ export interface RazorpayCheckoutOrder {
   description: string;
   status: "CREATED" | "PAID" | "FAILED";
 }
+export interface RazorpayPaymentAttempt {
+  id: string;
+  internalOrderId: string;
+  gatewayOrderId: string;
+  gatewayPaymentId?: string;
+  studentId: string;
+  studentName: string;
+  campusId: string;
+  academicYearId: string;
+  amountMinor: number;
+  currency: "INR";
+  status: "ORDER_CREATED" | "FAILED" | "CANCELLED" | "CAPTURED";
+  source: "ORDER" | "CHECKOUT" | "VERIFICATION" | "WEBHOOK";
+  paymentMethod?: string;
+  errorCode?: string;
+  errorDescription?: string;
+  errorSource?: string;
+  errorStep?: string;
+  errorReason?: string;
+  actorId: string;
+  occurredAt: string;
+}
 export type FinancePaymentStatus = "SUCCESS" | "PARTIALLY_REFUNDED" | "VOIDED" | "REFUNDED";
 export interface PaymentChargeAllocation {
   chargeId: string;

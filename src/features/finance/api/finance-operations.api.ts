@@ -11,6 +11,7 @@ import type {
   PaymentMethod,
   RazorpayCheckoutOrder,
   RazorpayGatewayConfig,
+  RazorpayPaymentAttempt,
 } from "../model/finance-operations.types";
 
 const orderFields =
@@ -167,6 +168,38 @@ export async function verifyRazorpayPayment(input: {
       { input },
     )
   ).verifyRazorpayPayment;
+}
+const razorpayAttemptFields =
+  "id internalOrderId gatewayOrderId gatewayPaymentId studentId studentName campusId academicYearId amountMinor currency status source paymentMethod errorCode errorDescription errorSource errorStep errorReason actorId occurredAt";
+export async function listRazorpayPaymentAttempts(limit = 50) {
+  return (
+    await graphqlClient<{ razorpayPaymentAttempts: RazorpayPaymentAttempt[] }, { limit: number }>(
+      `query RazorpayPaymentAttempts($limit:Int) { razorpayPaymentAttempts(limit:$limit) { ${razorpayAttemptFields} } }`,
+      { limit },
+    )
+  ).razorpayPaymentAttempts;
+}
+export async function recordRazorpayCheckoutOutcome(input: {
+  gatewayOrderId: string;
+  clientAttemptId: string;
+  status: "FAILED" | "CANCELLED";
+  gatewayPaymentId?: string;
+  paymentMethod?: string;
+  errorCode?: string;
+  errorDescription?: string;
+  errorSource?: string;
+  errorStep?: string;
+  errorReason?: string;
+}) {
+  return (
+    await graphqlClient<
+      { recordRazorpayCheckoutOutcome: RazorpayPaymentAttempt },
+      { input: typeof input }
+    >(
+      `mutation RecordRazorpayCheckoutOutcome($input:RecordRazorpayCheckoutOutcomeInput!) { recordRazorpayCheckoutOutcome(input:$input) { ${razorpayAttemptFields} } }`,
+      { input },
+    )
+  ).recordRazorpayCheckoutOutcome;
 }
 export async function getFinanceReceipt(paymentId: string) {
   return (
