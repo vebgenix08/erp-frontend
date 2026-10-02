@@ -158,6 +158,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [manualAllocation, setManualAllocation] = useState<Record<string, string>>({});
   const [collectionRequestId, setCollectionRequestId] = useState("");
   const [razorpayConfig, setRazorpayConfig] = useState<RazorpayGatewayConfig | null>(null);
+  const [razorpayCheckoutOpen, setRazorpayCheckoutOpen] = useState(false);
 
   const [receipt, setReceipt] = useState<FinanceReceipt | null>(null);
   const [receiptCopies, setReceiptCopies] = useState<ReceiptCopyMode>("student");
@@ -444,6 +445,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               });
               let response;
               try {
+                setRazorpayCheckoutOpen(true);
                 response = await openRazorpayCheckout(
                   order,
                   `${selected.orderNumber} · ${selected.structureName}`,
@@ -494,6 +496,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         value instanceof Error ? value.message : "Payment collection could not be completed",
       );
     } finally {
+      setRazorpayCheckoutOpen(false);
       setBusy(false);
     }
   }
@@ -858,7 +861,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
       {/* Collect Payment Modal */}
       <Modal
-        open={Boolean(selected)}
+        open={Boolean(selected) && !razorpayCheckoutOpen}
         title="Collect payment"
         {...(selected
           ? {
