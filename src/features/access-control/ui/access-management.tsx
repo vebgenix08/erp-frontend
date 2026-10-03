@@ -2,6 +2,8 @@ import {
   Ban,
   Building2,
   Check,
+  ChevronDown,
+  ChevronRight,
   KeyRound,
   Lock,
   Plus,
@@ -69,6 +71,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
   const [assignModal, setAssignModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<IdentityUser | null>(null);
   const [selectedRole, setSelectedRole] = useState<IdentityRole | null>(null);
+  const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
   const [roleForm, setRoleForm] = useState({ code: "", name: "", description: "" });
   const [assignment, setAssignment] = useState({
     roleId: "",
@@ -249,20 +252,13 @@ export function AccessManagement({ view }: { view: AccessView }) {
     }
   }
 
-  async function togglePermission(code: string) {
+  async function savePermissions(permissions: string[]) {
     if (!selectedRole || !access) return;
-    const current = new Set(
-      access.rolePermissions
-        .filter((item) => item.roleId === selectedRole.id)
-        .map((item) => item.permission),
-    );
-    if (current.has(code)) current.delete(code);
-    else current.add(code);
     setBusy(true);
     try {
       const saved = await saveIdentityRolePermissions({
         roleId: selectedRole.id,
-        permissions: [...current],
+        permissions,
       });
       setAccess((value) =>
         value
@@ -280,6 +276,41 @@ export function AccessManagement({ view }: { view: AccessView }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function selectedRolePermissionSet() {
+    return new Set(
+      access?.rolePermissions
+        .filter((item) => item.roleId === selectedRole?.id)
+        .map((item) => item.permission) ?? [],
+    );
+  }
+
+  async function togglePermission(code: string) {
+    const current = selectedRolePermissionSet();
+    if (current.has(code)) current.delete(code);
+    else current.add(code);
+    await savePermissions([...current]);
+  }
+
+  async function toggleDomainPermissions(domain: string) {
+    if (!access) return;
+    const current = selectedRolePermissionSet();
+    const domainCodes = access.permissions
+      .filter((item) => item.domain === domain)
+      .map((item) => item.code);
+    const allSelected = domainCodes.every((code) => current.has(code));
+    domainCodes.forEach((code) => (allSelected ? current.delete(code) : current.add(code)));
+    await savePermissions([...current]);
+  }
+
+  function toggleDomainCollapsed(domain: string) {
+    setCollapsedDomains((current) => {
+      const next = new Set(current);
+      if (next.has(domain)) next.delete(domain);
+      else next.add(domain);
+      return next;
+    });
   }
 
   if (loading) return <LoadingState label="Loading users and access directory..." />;
@@ -701,57 +732,97 @@ export function AccessManagement({ view }: { view: AccessView }) {
           {/* Permissions grid */}
           <div className="md:col-span-3 space-y-4">
             {selectedRole ? (
-              [...new Set(access?.permissions.map((item) => item.domain) ?? [])].map((domain) => (
-                <Card
-                  key={domain}
-                  className="border border-slate-200/90 shadow-2xs rounded-2xl bg-white p-0 overflow-hidden"
-                >
-                  <CardHeader className="p-3.5 pb-2 border-b border-slate-100 flex-row items-center justify-between">
-                    <CardTitle className="text-xs font-bold capitalize text-slate-800">
-                      {domain}
-                    </CardTitle>
-                    <span className="text-[10px] font-bold text-slate-400">
-                      {access?.permissions.filter((item) => item.domain === domain).length}{" "}
-                      capabilities
-                    </span>
-                  </CardHeader>
-                  <CardContent className="p-3 divide-y divide-slate-100">
-                    {access?.permissions
-                      .filter((item) => item.domain === domain)
-                      .map((permission) => {
-                        const checked = access.rolePermissions.some(
-                          (item) =>
-                            item.roleId === selectedRole.id && item.permission === permission.code,
-                        );
-                        return (
-                          <label
-                            key={permission.code}
-                            className="flex items-center justify-between py-2 cursor-pointer hover:bg-slate-50/70 rounded-lg px-2 transition-colors"
-                          >
-                            <div className="flex items-center gap-3">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                disabled={busy}
-                                onChange={() => void togglePermission(permission.code)}
-                                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                              />
-                              <div>
-                                <p className="text-xs font-bold text-slate-800">
-                                  {permission.resource}
-                                </p>
-                                <p className="text-[10px] text-slate-400 font-medium">
-                                  {permission.action}
-                                </p>
+              [...new Set(access?.permissions.map((item) => item.domain) ?? [])].map((domain) => {
+                const domainPermissions =
+                  access?.permissions.filter((item) => item.domain === domain) ?? [];
+                const selectedPermissions = selectedRolePermissionSet();
+                const selectedCount = domainPermissions.filter((item) =>
+                  selectedPermissions.has(item.code),
+                ).length;
+                const allSelected =
+                  domainPermissions.length > 0 && selectedCount === domainPermissions.length;
+                const partiallySelected = selectedCount > 0 && !allSelected;
+                const collapsed = collapsedDomains.has(domain);
+
+                return (
+                  <Card
+                    key={domain}
+                    className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xs"
+                  >
+                    <CardHeader className="flex-row items-center gap-3 border-b border-slate-100 p-3.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleDomainCollapsed(domain)}
+                        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                        aria-expanded={!collapsed}
+                        aria-controls={`permission-domain-${domain}`}
+                      >
+                        {collapsed ? (
+                          <ChevronRight size={16} className="shrink-0 text-slate-400" />
+                        ) : (
+                          <ChevronDown size={16} className="shrink-0 text-slate-400" />
+                        )}
+                        <div className="min-w-0">
+                          <CardTitle className="text-xs font-bold capitalize text-slate-800">
+                            {domain}
+                          </CardTitle>
+                          <p className="mt-0.5 text-[10px] font-medium text-slate-400">
+                            {selectedCount} of {domainPermissions.length} selected
+                          </p>
+                        </div>
+                      </button>
+                      <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50">
+                        <input
+                          type="checkbox"
+                          checked={allSelected}
+                          ref={(element) => {
+                            if (element) element.indeterminate = partiallySelected;
+                          }}
+                          disabled={busy || domainPermissions.length === 0}
+                          onChange={() => void toggleDomainPermissions(domain)}
+                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        Select all
+                      </label>
+                    </CardHeader>
+                    {!collapsed && (
+                      <CardContent
+                        id={`permission-domain-${domain}`}
+                        className="divide-y divide-slate-100 p-3"
+                      >
+                        {domainPermissions.map((permission) => {
+                          const checked = selectedPermissions.has(permission.code);
+                          return (
+                            <label
+                              key={permission.code}
+                              className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-slate-50/70"
+                            >
+                              <div className="flex items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={busy}
+                                  onChange={() => void togglePermission(permission.code)}
+                                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
+                                <div>
+                                  <p className="text-xs font-bold text-slate-800">
+                                    {permission.resource}
+                                  </p>
+                                  <p className="text-[10px] font-medium text-slate-400">
+                                    {permission.action}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                            {checked && <Check size={14} className="text-indigo-600 font-bold" />}
-                          </label>
-                        );
-                      })}
-                  </CardContent>
-                </Card>
-              ))
+                              {checked && <Check size={14} className="text-indigo-600" />}
+                            </label>
+                          );
+                        })}
+                      </CardContent>
+                    )}
+                  </Card>
+                );
+              })
             ) : (
               <EmptyState
                 title="Select a security role"
