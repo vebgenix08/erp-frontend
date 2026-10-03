@@ -72,6 +72,7 @@ function RoleWorkspace() {
 
   const prefix = location.pathname.split("/")[1] as keyof typeof portalDefinitions;
   const portal = portalDefinitions[prefix] ?? portalDefinitions.accountant;
+  const darkSidebar = prefix === "accountant";
   const requiredRole: Partial<Record<keyof typeof portalDefinitions, string>> = {
     accountant: "ACCOUNTANT",
     admissions: "ADMISSION_OFFICER",
@@ -96,13 +97,21 @@ function RoleWorkspace() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200 bg-white shadow-sm transition-transform duration-300",
+            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r shadow-sm transition-transform duration-300",
+            darkSidebar
+              ? "border-slate-800 bg-slate-950 text-slate-100 shadow-slate-950/20"
+              : "border-slate-200 bg-white",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <div
+            className={cn(
+              "flex items-center gap-3 border-b px-5 py-4",
+              darkSidebar ? "border-slate-800 bg-slate-950" : "border-slate-100",
+            )}
+          >
             <span
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded text-white shadow-sm",
@@ -120,13 +129,30 @@ function RoleWorkspace() {
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-bold text-slate-900">
+              <p
+                className={cn(
+                  "truncate text-base font-bold",
+                  darkSidebar ? "text-white" : "text-slate-900",
+                )}
+              >
                 {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
               </p>
-              <p className="truncate text-sm text-slate-500">{portal.label} workspace</p>
+              <p
+                className={cn(
+                  "truncate text-sm",
+                  darkSidebar ? "text-violet-300" : "text-slate-500",
+                )}
+              >
+                {portal.label} workspace
+              </p>
             </div>
             <button
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 md:hidden"
+              className={cn(
+                "rounded-md p-1 md:hidden",
+                darkSidebar
+                  ? "text-slate-400 hover:bg-slate-800 hover:text-white"
+                  : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
+              )}
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
             >
@@ -136,6 +162,11 @@ function RoleWorkspace() {
 
           {/* Navigation */}
           <nav className="flex-1 overflow-y-auto p-3.5">
+            {darkSidebar && (
+              <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                Finance operations
+              </p>
+            )}
             <div className="space-y-0.5">
               {portal.links.map(([to, label, Icon]) => (
                 <NavLink
@@ -145,8 +176,12 @@ function RoleWorkspace() {
                     cn(
                       "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
                       isActive
-                        ? cn(portal.accentOpen, "font-semibold")
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
+                        ? darkSidebar
+                          ? "bg-violet-500/15 font-semibold text-violet-200 ring-1 ring-inset ring-violet-400/20"
+                          : cn(portal.accentOpen, "font-semibold")
+                        : darkSidebar
+                          ? "text-slate-400 hover:bg-slate-800/80 hover:text-white"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                     )
                   }
                 >
@@ -158,8 +193,18 @@ function RoleWorkspace() {
           </nav>
 
           {/* User section */}
-          <div className="border-t border-slate-100 p-3">
-            <div className="flex items-center gap-2 rounded-md px-2 py-2">
+          <div
+            className={cn(
+              "border-t p-3",
+              darkSidebar ? "border-slate-800 bg-slate-950" : "border-slate-100",
+            )}
+          >
+            <div
+              className={cn(
+                "flex items-center gap-2 rounded-lg px-2 py-2",
+                darkSidebar && "border border-slate-800 bg-slate-900/80",
+              )}
+            >
               <Avatar className="h-8 w-8 shrink-0">
                 {memberPhoto ? (
                   <AvatarImage
@@ -172,12 +217,33 @@ function RoleWorkspace() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-slate-900">{portal.label}</p>
-                <p className="truncate text-xs text-slate-500">{session?.user.email}</p>
+                <p
+                  className={cn(
+                    "truncate text-xs font-semibold",
+                    darkSidebar ? "text-white" : "text-slate-900",
+                  )}
+                >
+                  {portal.label}
+                </p>
+                <p
+                  className={cn(
+                    "truncate text-xs",
+                    darkSidebar ? "text-slate-400" : "text-slate-500",
+                  )}
+                >
+                  {session?.user.email}
+                </p>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button asChild variant="ghost" size="icon-sm">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      darkSidebar && "text-slate-400 hover:bg-slate-800 hover:text-white",
+                    )}
+                  >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={15} />
                     </a>
