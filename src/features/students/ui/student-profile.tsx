@@ -19,7 +19,7 @@ import {
   Upload,
   UserRound,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -152,6 +152,7 @@ export function StudentProfile() {
   const [issuedDocuments, setIssuedDocuments] = useState<StudentDocument[]>([]);
   const [notes, setNotes] = useState<StudentNote[]>([]);
   const [campusTransfers, setCampusTransfers] = useState<CampusTransfer[]>([]);
+  const loadedResources = useRef(new Set<string>());
   const [noteBody, setNoteBody] = useState("");
   const [editingNoteId, setEditingNoteId] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -196,18 +197,7 @@ export function StudentProfile() {
       setLoading(true);
       setError(null);
       const record = await getStudent(studentId);
-      const [
-        programsData,
-        classesData,
-        sectionsData,
-        feeOrders,
-        financePayments,
-        storedFiles,
-        issuedDocumentRows,
-        campusRows,
-        noteRows,
-        transferRows,
-      ] = await Promise.all([
+      const [programsData, classesData, sectionsData, feeOrders, campusRows] = await Promise.all([
         listPrograms(record.enrollment.campusId),
         listClasses(record.enrollment.campusId),
         listSections(record.enrollment.campusId),
@@ -216,32 +206,20 @@ export function StudentProfile() {
           campusId: record.enrollment.campusId,
           academicYearId: record.enrollment.academicYearId,
         }),
-        listFinancePayments({
-          studentId: record.id,
-          campusId: record.enrollment.campusId,
-          academicYearId: record.enrollment.academicYearId,
-        }),
-        listFiles({
-          scopeType: "STUDENT",
-          scopeId: record.id,
-          status: "AVAILABLE",
-        }),
-        listStudentDocuments({ studentId: record.id }),
         listCampuses(),
-        listStudentNotes(record.id),
-        listCampusTransfers(record.id),
       ]);
+      loadedResources.current.clear();
       setStudent(record);
       setOrders(feeOrders);
-      setPayments(financePayments);
-      setDocuments(storedFiles);
-      setIssuedDocuments(issuedDocumentRows);
+      setPayments([]);
+      setDocuments([]);
+      setIssuedDocuments([]);
       setClasses(classesData);
       setSections(sectionsData);
       setPrograms(programsData);
       setCampuses(campusRows);
-      setNotes(noteRows);
-      setCampusTransfers(transferRows);
+      setNotes([]);
+      setCampusTransfers([]);
       setLabels({
         program: programsData.find((item) => item.id === record.enrollment.programId)?.name ?? "—",
         academicClass:
@@ -281,6 +259,61 @@ export function StudentProfile() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!student || tab === "summary") return;
+    let active = true;
+    const required = new Set<string>();
+    if (tab === "finance" || tab === "timeline") required.add("payments");
+    if (tab === "documents" || tab === "timeline") required.add("files");
+    if (
+      tab === "documents" ||
+      tab === "timeline" ||
+      (tab === "academic" && academicSubTab === "DOCS")
+    ) {
+      required.add("issuedDocuments");
+    }
+    if (tab === "notes" || tab === "timeline") required.add("notes");
+    if (tab === "academic" || tab === "timeline") required.add("transfers");
+    const missing = [...required].filter((key) => !loadedResources.current.has(key));
+    if (!missing.length) return;
+
+    const requests = missing.map(async (key) => {
+      if (key === "payments") {
+        const rows = await listFinancePayments({
+          studentId: student.id,
+          campusId: student.enrollment.campusId,
+          academicYearId: student.enrollment.academicYearId,
+        });
+        if (active) setPayments(rows);
+      } else if (key === "files") {
+        const rows = await listFiles({
+          scopeType: "STUDENT",
+          scopeId: student.id,
+          status: "AVAILABLE",
+        });
+        if (active) setDocuments(rows);
+      } else if (key === "issuedDocuments") {
+        const rows = await listStudentDocuments({ studentId: student.id });
+        if (active) setIssuedDocuments(rows);
+      } else if (key === "notes") {
+        const rows = await listStudentNotes(student.id);
+        if (active) setNotes(rows);
+      } else if (key === "transfers") {
+        const rows = await listCampusTransfers(student.id);
+        if (active) setCampusTransfers(rows);
+      }
+      if (active) loadedResources.current.add(key);
+    });
+
+    void Promise.all(requests).catch((value) => {
+      if (active)
+        setError(value instanceof Error ? value.message : "Unable to load student tab details");
+    });
+    return () => {
+      active = false;
+    };
+  }, [academicSubTab, student, tab]);
 
   const totals = useMemo(
     () =>

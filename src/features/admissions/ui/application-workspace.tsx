@@ -139,6 +139,7 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const search = query.get("search") ?? "";
   const [draftSearch, setDraftSearch] = useState(search);
   const rawStatus = query.get("status") ?? "";
@@ -197,8 +198,9 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
     }
     setLoading(true);
     setError(null);
+    setLoadFailed(false);
     try {
-      const [applications, leads, templates, classRows, sectionRows] = await Promise.all([
+      const [applications, classRows, sectionRows] = await Promise.all([
         listApplicationPage({
           ...(status ? { status } : {}),
           campusId: selectedCampus.id,
@@ -218,30 +220,47 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
           page,
           pageSize,
         }),
-        listEnquiries(),
-        listTenantTemplates(),
         listClasses(selectedCampus.id),
         listSections(selectedCampus.id),
       ]);
       if (sequence !== loadSequence.current) return;
       setItems(applications.items);
       setTotal(applications.total);
-      setEnquiries(leads.filter((item) => item.status !== "CLOSED"));
-      setTemplate(
+      setClasses(classRows.filter((item) => item.status === "ACTIVE"));
+      setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
+    } catch (value) {
+      if (sequence !== loadSequence.current) return;
+      setLoadFailed(true);
+      setError(value instanceof Error ? value.message : "Unable to load applications");
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
+    }
+  };
+
+  const startCreate = async () => {
+    if (!selectedCampus || !selectedAcademicYear) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const [leads, templates] = await Promise.all([listEnquiries(), listTenantTemplates()]);
+      const published =
         templates
           .filter((item) => item.status === "PUBLISHED" && item.layout === "APPLICATION_FORM")
           .sort(
             (left, right) =>
               (right.publishedVersion ?? right.version) - (left.publishedVersion ?? left.version),
-          )[0] ?? null,
-      );
-      setClasses(classRows.filter((item) => item.status === "ACTIVE"));
-      setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
+          )[0] ?? null;
+      setEnquiries(leads.filter((item) => item.status !== "CLOSED"));
+      setTemplate(published);
+      if (!published) {
+        setError("Publish an admission form template under Setup → Templates first.");
+        return;
+      }
+      setOpen(true);
     } catch (value) {
-      if (sequence !== loadSequence.current) return;
-      setError(value instanceof Error ? value.message : "Unable to load applications");
+      setError(value instanceof Error ? value.message : "Unable to prepare a new application");
     } finally {
-      if (sequence === loadSequence.current) setLoading(false);
+      setBusy(false);
     }
   };
 
@@ -440,7 +459,7 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
   };
 
   if (loading) return <LoadingState label="Loading admission applications" />;
-  if (error && !items.length && !template)
+  if (error && !items.length && loadFailed)
     return <ErrorState message={error} retry={() => void load()} />;
 
   const draftCount = items.filter((i) => i.status === "DRAFT").length;
@@ -465,8 +484,8 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
         {!confirmedOnly && (
           <Button
             size="sm"
-            disabled={!template || !selectedCampus || !selectedAcademicYear}
-            onClick={() => setOpen(true)}
+            disabled={busy || !selectedCampus || !selectedAcademicYear}
+            onClick={() => void startCreate()}
             className="h-9 px-4 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
           >
             <Plus className="h-4 w-4 mr-1.5" />
@@ -481,16 +500,6 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
           className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 shadow-xs"
         >
           {error}
-        </div>
-      )}
-
-      {!template && !confirmedOnly && (
-        <div
-          role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-800 shadow-xs"
-        >
-          Publish an admission form template under Setup → Templates before creating new
-          applications.
         </div>
       )}
 

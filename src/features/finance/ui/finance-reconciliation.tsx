@@ -13,7 +13,6 @@ import {
   listFeeOrderRecoveries,
   getFinanceDashboard,
   listFinancePaymentAdjustments,
-  listFinancePayments,
   retryFeeOrderRecovery,
 } from "../api/finance-operations.api";
 import type {
@@ -61,12 +60,8 @@ export function FinanceReconciliation() {
     setLoading(true);
     setError(null);
     try {
-      const [dashboard, , adjustmentRows, recoveryRows] = await Promise.all([
+      const [dashboard, adjustmentRows, recoveryRows] = await Promise.all([
         getFinanceDashboard(selectedCampus.id, selectedAcademicYear.id),
-        listFinancePayments({
-          campusId: selectedCampus.id,
-          academicYearId: selectedAcademicYear.id,
-        }),
         listFinancePaymentAdjustments({
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,

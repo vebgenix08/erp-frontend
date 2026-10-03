@@ -34,7 +34,6 @@ import {
   type NavLinkRenderProps,
 } from "react-router-dom";
 import {
-  fetchCurrentTenantSummary,
   getSessionTenantLabel,
   isTenantCapabilityEnabled,
 } from "../../features/session/api/session.api";
@@ -72,7 +71,6 @@ function TenantWorkspace() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdSearch, setCmdSearch] = useState("");
-  const [registryName, setRegistryName] = useState<string | null>(null);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
@@ -95,20 +93,6 @@ function TenantWorkspace() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    void fetchCurrentTenantSummary()
-      .then((summary) => {
-        if (active) setRegistryName(summary.name);
-      })
-      .catch(() => {
-        if (active) setRegistryName(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session?.selectedTenant?.tenantId, session?.tenant?.tenantId]);
 
   if (!financeEnabled && location.pathname.startsWith("/admin/finance")) {
     return <Navigate to="/admin/dashboard" replace />;
@@ -194,7 +178,6 @@ function TenantWorkspace() {
 
   const tenantLabel =
     institutionName ??
-    registryName ??
     getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
 
   const userEmail = session?.user.email ?? "Admin";

@@ -186,6 +186,7 @@ export function TeacherReportsPage() {
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [attendanceHistory, setAttendanceHistory] = useState<TeacherAttendanceHistoryItem[]>([]);
   const [marksHistory, setMarksHistory] = useState<TeacherMarksHistoryItem[]>([]);
+  const [marksHistoryLoaded, setMarksHistoryLoaded] = useState(false);
   const [reportType, setReportType] = useState<ReportType>("DAILY_ATTENDANCE");
   const [offeringId, setOfferingId] = useState("");
   const [assessmentId, setAssessmentId] = useState("");
@@ -195,7 +196,7 @@ export function TeacherReportsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (selection?: { offeringId?: string; assessmentId?: string }, includeHistory = false) => {
+    async (selection?: { offeringId?: string; assessmentId?: string }, includeAttendance = false) => {
       setLoading(true);
       setError(null);
       try {
@@ -209,34 +210,57 @@ export function TeacherReportsPage() {
         const historyInput = operatingContext.academicYearId
           ? { academicYearId: operatingContext.academicYearId }
           : {};
-        const [marksWorkspace, attendance, submissions] = await Promise.all([
+        const [marksWorkspace, attendance] = await Promise.all([
           getTeacherMarksWorkspace(context),
-          includeHistory
+          includeAttendance
             ? loadAll(listTeacherAttendanceHistory, historyInput)
             : Promise.resolve(attendanceHistory),
-          includeHistory
-            ? loadAll(listTeacherMarksHistory, historyInput)
-            : Promise.resolve(marksHistory),
         ]);
         setWorkspace(marksWorkspace);
         setOfferingId(selection?.offeringId ?? offeringId);
         setAssessmentId(marksWorkspace.selectedAssessment?.id ?? "");
         setAttendanceHistory(attendance);
-        setMarksHistory(submissions);
       } catch (value) {
         setError(value instanceof Error ? value.message : "Unable to load academic reports");
       } finally {
         setLoading(false);
       }
     },
-    [attendanceHistory, marksHistory, offeringId, operatingContext.academicYearId],
+    [attendanceHistory, offeringId, operatingContext.academicYearId],
   );
 
   useEffect(() => {
+    setMarksHistory([]);
+    setMarksHistoryLoaded(false);
     void load(undefined, true);
     // History is loaded once for the selected academic year; filters are applied locally.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [operatingContext.academicYearId]);
+
+  useEffect(() => {
+    if (reportType !== "SUBMISSION_STATUS" || marksHistoryLoaded) return;
+    let active = true;
+    setLoading(true);
+    const historyInput = operatingContext.academicYearId
+      ? { academicYearId: operatingContext.academicYearId }
+      : {};
+    void loadAll(listTeacherMarksHistory, historyInput)
+      .then((items) => {
+        if (!active) return;
+        setMarksHistory(items);
+        setMarksHistoryLoaded(true);
+      })
+      .catch((value) => {
+        if (active)
+          setError(value instanceof Error ? value.message : "Unable to load submission history");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [marksHistoryLoaded, operatingContext.academicYearId, reportType]);
 
   const filteredAttendance = useMemo(
     () =>

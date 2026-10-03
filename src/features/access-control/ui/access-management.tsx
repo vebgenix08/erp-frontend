@@ -14,7 +14,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { listCampuses } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
@@ -78,25 +78,42 @@ export function AccessManagement({ view }: { view: AccessView }) {
     scopeType: "TENANT" as AccessScopeType,
     campusIds: [] as string[],
   });
+  const skipFirstPageLoad = useRef(true);
 
   const loadBase = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [roleLookup, nextAccess, nextCampuses, userCount, activeUserCount] = await Promise.all([
+      const [roleLookup, nextAccess, nextCampuses, userPage, activeUserCount] = await Promise.all([
         listIdentityRolePage({ page: 1, pageSize: 100 }),
         getIdentityAccess(),
         listCampuses(),
-        listIdentityUserPage({ page: 1, pageSize: 1 }),
+        listIdentityUserPage({ page: 1, pageSize: view === "users" ? pageSize : 1 }),
         listIdentityUserPage({ status: "ACTIVE", page: 1, pageSize: 1 }),
       ]);
-      setRoles(roleLookup.items);
+      setRoles(view === "roles" ? roleLookup.items.slice(0, pageSize) : roleLookup.items);
       setRoleOptions(roleLookup.items);
-      setAccess(nextAccess);
       setCampuses(nextCampuses.filter((item) => item.status === "ACTIVE"));
-      setTotalUsers(userCount.total);
+      setTotalUsers(userPage.total);
       setActiveUsers(activeUserCount.total);
       setTotalRoles(roleLookup.total);
+      if (view === "users") {
+        const assignments = userPage.items.length
+          ? await listIdentityAssignmentPage({
+              userIds: userPage.items.map((item) => item.id),
+              page: 1,
+              pageSize: 100,
+            })
+          : { items: [] as UserRoleAssignment[] };
+        setUsers(userPage.items);
+        setTotal(userPage.total);
+        setAccess({ ...nextAccess, assignments: assignments.items });
+      } else if (view === "roles") {
+        setTotal(roleLookup.total);
+        setAccess(nextAccess);
+      } else {
+        setAccess(nextAccess);
+      }
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load access control");
     } finally {
@@ -106,10 +123,16 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
   useEffect(() => {
     void loadBase();
+    // The route mounts a fresh view; later page/search changes are handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (loading || view === "permissions") return;
+    if (skipFirstPageLoad.current) {
+      skipFirstPageLoad.current = false;
+      return;
+    }
     let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {

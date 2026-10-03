@@ -42,7 +42,12 @@ export async function getInstitutionBranding() {
         logoUrl?: string;
         logoFileId?: string;
       } | null;
-    }>("query InstitutionBranding { institutionBranding { name shortName logoUrl logoFileId } }")
+    }>(
+      "query InstitutionBranding { institutionBranding { name shortName logoUrl logoFileId } }",
+      undefined,
+      undefined,
+      { cacheTimeMs: 45 * 60 * 1000 },
+    )
   ).institutionBranding;
 }
 export async function saveInstitutionProfile(input: InstitutionProfileInput) {
