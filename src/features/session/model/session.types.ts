@@ -1,5 +1,19 @@
 export type Permission = string;
 
+export type TenantCapabilityCode =
+  | "STAFF_MANAGEMENT"
+  | "ACADEMICS"
+  | "STUDENT_MANAGEMENT"
+  | "ADMISSIONS"
+  | "FINANCE"
+  | "ATTENDANCE"
+  | "TIMETABLE"
+  | "EXAMS_RESULTS"
+  | "COMMUNICATIONS"
+  | "LEAVE"
+  | "REPORTING"
+  | "PARENT_STUDENT_PORTAL";
+
 export interface SessionUserSnapshot {
   id: string;
   email?: string;
@@ -34,6 +48,7 @@ export interface SessionPayload {
   user: SessionUserSnapshot;
   tenant: SessionTenantSnapshot | null;
   selectedTenant: SessionTenantSnapshot | null;
+  capabilities?: Partial<Record<TenantCapabilityCode, boolean>>;
   authenticatedAt: string;
 }
 

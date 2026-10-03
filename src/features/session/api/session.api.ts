@@ -1,5 +1,9 @@
 import { httpClient } from "../../../shared/api/http-client";
-import type { SessionPayload, SessionTenantSnapshot } from "../model/session.types";
+import type {
+  SessionPayload,
+  SessionTenantSnapshot,
+  TenantCapabilityCode,
+} from "../model/session.types";
 import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
 import { graphqlClient } from "../../../shared/api/graphql-client";
 
@@ -85,7 +89,22 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     hr_manager: "/workspace-unavailable",
   };
 
+  const requiredCapability: Partial<Record<string, TenantCapabilityCode>> = {
+    accountant: "FINANCE",
+    admission_officer: "ADMISSIONS",
+  };
+  const capability = requiredCapability[role];
+  if (capability && !isTenantCapabilityEnabled(session, capability)) {
+    return "/workspace-unavailable";
+  }
   return map[role] ?? "/workspace-unavailable";
+}
+
+export function isTenantCapabilityEnabled(
+  session: SessionPayload | null,
+  capability: TenantCapabilityCode,
+) {
+  return session?.capabilities?.[capability] !== false;
 }
 
 export function getSessionTenantLabel(tenant: SessionTenantSnapshot | null): string {

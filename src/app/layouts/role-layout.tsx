@@ -13,7 +13,10 @@ import {
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
-import { getSessionDashboardPath } from "../../features/session/api/session.api";
+import {
+  getSessionDashboardPath,
+  isTenantCapabilityEnabled,
+} from "../../features/session/api/session.api";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
@@ -79,6 +82,10 @@ function RoleWorkspace() {
   };
   if (session?.user.role?.trim().toUpperCase() !== requiredRole[prefix]) {
     return <Navigate to={getSessionDashboardPath(session)} replace />;
+  }
+  const requiredCapability = prefix === "accountant" ? "FINANCE" : "ADMISSIONS";
+  if (!isTenantCapabilityEnabled(session, requiredCapability)) {
+    return <Navigate to="/workspace-unavailable" replace />;
   }
   const active = portal.links.find(([to]) => location.pathname.startsWith(to));
 

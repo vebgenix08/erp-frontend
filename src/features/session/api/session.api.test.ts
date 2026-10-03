@@ -63,4 +63,26 @@ describe("session API authentication", () => {
 
     expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
   });
+
+  it.each([
+    ["ACCOUNTANT", "FINANCE"],
+    ["ADMISSION_OFFICER", "ADMISSIONS"],
+  ] as const)("blocks %s when its tenant capability is disabled", (role, capability) => {
+    const session = {
+      user: {
+        id: "user-1",
+        role,
+        roles: [],
+        scopes: [],
+        permissions: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { [capability]: false },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+  });
 });

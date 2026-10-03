@@ -27,6 +27,7 @@ import {
 import { useEffect, useState } from "react";
 import {
   NavLink,
+  Navigate,
   Outlet,
   useLocation,
   useNavigate,
@@ -35,6 +36,7 @@ import {
 import {
   fetchCurrentTenantSummary,
   getSessionTenantLabel,
+  isTenantCapabilityEnabled,
 } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
@@ -74,6 +76,8 @@ function TenantWorkspace() {
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
+  const financeEnabled = isTenantCapabilityEnabled(session, "FINANCE");
+  const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -105,6 +109,13 @@ function TenantWorkspace() {
       active = false;
     };
   }, [session?.selectedTenant?.tenantId, session?.tenant?.tenantId]);
+
+  if (!financeEnabled && location.pathname.startsWith("/admin/finance")) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  if (!admissionsEnabled && location.pathname.startsWith("/admin/admissions")) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   const dashboardLink = ["/admin/dashboard", "Institution Health", LayoutDashboard] as const;
 
@@ -159,14 +170,18 @@ function TenantWorkspace() {
   const allSearchItems = [
     ...setupLinks.map(([to, label]) => ({ category: "Academic Setup", label, to })),
     ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
-    ...financeLinks.map(([to, label]) => ({ category: "Finance", label, to })),
+    ...(financeEnabled
+      ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
+      : []),
     ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
     ...academicOperationsLinks.map(([to, label]) => ({
       category: "Academic Operations",
       label,
       to,
     })),
-    ...admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to })),
+    ...(admissionsEnabled
+      ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
+      : []),
     ...accessLinks.map(([to, label]) => ({ category: "Access & Security", label, to })),
     ...administrationLinks.map(([to, label]) => ({ category: "Administration", label, to })),
   ];
@@ -304,11 +319,13 @@ function TenantWorkspace() {
 
             {/* Categorized ERP Nav Groups */}
             <div className="space-y-3.5">
-              <SidebarGroup
-                categoryLabel="Admissions"
-                links={admissionsLinks}
-                defaultOpen={location.pathname.startsWith("/admin/admissions")}
-              />
+              {admissionsEnabled ? (
+                <SidebarGroup
+                  categoryLabel="Admissions"
+                  links={admissionsLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/admissions")}
+                />
+              ) : null}
 
               <SidebarGroup
                 categoryLabel="Students & staff"
@@ -341,11 +358,13 @@ function TenantWorkspace() {
                 defaultOpen={location.pathname.startsWith("/admin/exams")}
               />
 
-              <SidebarGroup
-                categoryLabel="Finance"
-                links={financeLinks}
-                defaultOpen={location.pathname.startsWith("/admin/finance")}
-              />
+              {financeEnabled ? (
+                <SidebarGroup
+                  categoryLabel="Finance"
+                  links={financeLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/finance")}
+                />
+              ) : null}
 
               <SidebarGroup
                 categoryLabel="Administration"
