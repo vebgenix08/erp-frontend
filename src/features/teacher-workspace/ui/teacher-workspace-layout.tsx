@@ -123,7 +123,7 @@ function TeacherWorkspaceShell() {
     void getTeacherWorkloadWorkspace({
       ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
       viewMode: "PUBLISHED",
-      weekStartDate: new Date().toISOString(),
+      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
     })
       .then((value) => {
         if (active) setWorkspace(value);

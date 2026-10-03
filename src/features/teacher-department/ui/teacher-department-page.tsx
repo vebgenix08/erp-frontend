@@ -782,7 +782,7 @@ function FacultyDetailsWorkspace({
       teacherId: faculty.employeeId,
       academicYearId,
       viewMode: "PUBLISHED",
-      weekStartDate: new Date().toISOString(),
+      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
     })
       .then((result) => {
         if (active) setWorkload(result);
