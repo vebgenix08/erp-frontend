@@ -45,7 +45,13 @@ const dateStr = (value?: string) =>
       )
     : "—";
 
-export function FinanceDashboard({ basePath = "/admin/finance" }: { basePath?: string }) {
+export function FinanceDashboard({
+  basePath = "/admin/finance",
+  showFeeSetup = true,
+}: {
+  basePath?: string;
+  showFeeSetup?: boolean;
+}) {
   const navigate = useNavigate();
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
@@ -122,14 +128,16 @@ export function FinanceDashboard({ basePath = "/admin/finance" }: { basePath?: s
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => navigate(`${basePath}/fee-schedules`)}
-            className="h-9 px-3 text-xs font-semibold border-slate-200 text-slate-700 hover:bg-slate-50"
-          >
-            <Plus className="h-3.5 w-3.5 mr-1" /> Fee Schedule
-          </Button>
+          {showFeeSetup && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate(`${basePath}/fee-schedules`)}
+              className="h-9 px-3 text-xs font-semibold border-slate-200 text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1" /> Fee Schedule
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={() => navigate(`${basePath}/collections`)}
@@ -318,17 +326,19 @@ export function FinanceDashboard({ basePath = "/admin/finance" }: { basePath?: s
               <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => navigate(`${basePath}/fee-schedules`)}
-              className="w-full p-2.5 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 flex items-center justify-between text-slate-800 transition-all"
-            >
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-purple-600" />
-                <span>Fee Schedules & Orders</span>
-              </div>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-            </button>
+            {showFeeSetup && (
+              <button
+                type="button"
+                onClick={() => navigate(`${basePath}/fee-schedules`)}
+                className="w-full p-2.5 rounded-lg border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 flex items-center justify-between text-slate-800 transition-all"
+              >
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-purple-600" />
+                  <span>Fee Schedules & Orders</span>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -337,7 +347,7 @@ export function FinanceDashboard({ basePath = "/admin/finance" }: { basePath?: s
             >
               <div className="flex items-center gap-2">
                 <Receipt className="h-4 w-4 text-emerald-600" />
-                <span>Generate Fee Receipt</span>
+                <span>Browse Receipts</span>
               </div>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
             </button>
@@ -395,7 +405,7 @@ export function FinanceDashboard({ basePath = "/admin/finance" }: { basePath?: s
             <TableHeader className="bg-slate-50">
               <TableRow className="border-b border-slate-200">
                 <TableHead className="font-bold text-slate-700 text-xs py-3">Receipt No.</TableHead>
-                <TableHead className="font-bold text-slate-700 text-xs py-3">Payment ID</TableHead>
+                <TableHead className="font-bold text-slate-700 text-xs py-3">Student</TableHead>
                 <TableHead className="font-bold text-slate-700 text-xs py-3">
                   Payment Date
                 </TableHead>
@@ -423,8 +433,8 @@ export function FinanceDashboard({ basePath = "/admin/finance" }: { basePath?: s
                     <TableCell className="font-mono text-xs font-bold text-blue-700 py-3">
                       {p.receiptNumber}
                     </TableCell>
-                    <TableCell className="font-mono text-slate-500 text-[11px] py-3">
-                      {p.id.substring(0, 8)}
+                    <TableCell className="text-slate-700 font-semibold text-xs py-3">
+                      {p.studentName}
                     </TableCell>
                     <TableCell className="text-slate-600 font-medium text-xs py-3">
                       {dateStr(p.paidAt)}
