@@ -110,6 +110,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
   useEffect(() => {
     if (loading || view === "permissions") return;
+    let cancelled = false;
     const timer = window.setTimeout(() => {
       void (async () => {
         setError(null);
@@ -121,8 +122,6 @@ export function AccessManagement({ view }: { view: AccessView }) {
               page,
               pageSize,
             });
-            setUsers(result.items);
-            setTotal(result.total);
             const assignments = result.items.length
               ? await listIdentityAssignmentPage({
                   userIds: result.items.map((item) => item.id),
@@ -130,6 +129,9 @@ export function AccessManagement({ view }: { view: AccessView }) {
                   pageSize: 100,
                 })
               : { items: [] as UserRoleAssignment[] };
+            if (cancelled) return;
+            setUsers(result.items);
+            setTotal(result.total);
             setAccess((current) =>
               current ? { ...current, assignments: assignments.items } : current,
             );
@@ -140,15 +142,20 @@ export function AccessManagement({ view }: { view: AccessView }) {
               page,
               pageSize,
             });
+            if (cancelled) return;
             setRoles(result.items);
             setTotal(result.total);
           }
         } catch (value) {
+          if (cancelled) return;
           setError(value instanceof Error ? value.message : "Unable to load access records");
         }
       })();
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [loading, page, pageSize, search, view]);
 
   useEffect(() => setPage(1), [search, view]);
@@ -157,6 +164,21 @@ export function AccessManagement({ view }: { view: AccessView }) {
     roleOptions.find((item) => item.id === id)?.name ?? "Unavailable role";
   const assignmentsFor = (userId: string) =>
     access?.assignments.filter((item) => item.userId === userId && item.isActive) ?? [];
+  const availableRolesFor = (userId: string) => {
+    const assignedRoleIds = new Set(assignmentsFor(userId).map((item) => item.roleId));
+    return roleOptions.filter((role) => role.isActive && !assignedRoleIds.has(role.id));
+  };
+
+  function openAssignmentModal(user: IdentityUser) {
+    const availableRoles = availableRolesFor(user.id);
+    setSelectedUser(user);
+    setAssignment({
+      roleId: availableRoles[0]?.id ?? "",
+      scopeType: "TENANT",
+      campusIds: [],
+    });
+    setAssignModal(true);
+  }
 
   async function openProfile(user: IdentityUser) {
     setProfileUser(user);
@@ -562,18 +584,11 @@ export function AccessManagement({ view }: { view: AccessView }) {
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => {
-                          setSelectedUser(user);
-                          setAssignment({
-                            roleId: roleOptions.find((role) => role.isActive)?.id ?? "",
-                            scopeType: "TENANT",
-                            campusIds: [],
-                          });
-                          setAssignModal(true);
-                        }}
+                        onClick={() => openAssignmentModal(user)}
                         className="h-8 px-3 text-xs font-bold gap-1 rounded-lg border-slate-200 text-brand-600 hover:bg-brand-50 hover:border-brand-300 shadow-2xs"
                       >
-                        <ShieldCheck size={13} /> Assign Role
+                        <ShieldCheck size={13} />
+                        {assignedRoles.length ? "Manage Roles" : "Assign Role"}
                       </Button>
                     </div>
                   </CardContent>
@@ -958,30 +973,60 @@ export function AccessManagement({ view }: { view: AccessView }) {
       {/* Assign Role Modal */}
       <Modal
         open={assignModal}
-        title={`Assign Role to ${selectedUser?.name ?? "User"}`}
-        description="Select the security role and specify the institutional scope."
+        title={`${selectedUser && assignmentsFor(selectedUser.id).length ? "Manage Roles for" : "Assign Role to"} ${selectedUser?.name ?? "User"}`}
+        description={
+          selectedUser && assignmentsFor(selectedUser.id).length
+            ? "Review the current assignment or add another role with its institutional scope."
+            : "Select the security role and specify the institutional scope."
+        }
         onClose={() => setAssignModal(false)}
       >
         <form className="space-y-4" onSubmit={(e) => void submitAssignment(e)}>
+          {selectedUser && assignmentsFor(selectedUser.id).length > 0 && (
+            <div className="space-y-2">
+              <Label className="text-xs font-bold text-slate-700">Current Roles</Label>
+              <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                {assignmentsFor(selectedUser.id).map((item) => (
+                  <div
+                    key={item.id}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs shadow-2xs"
+                  >
+                    <ShieldCheck size={13} className="text-indigo-600" />
+                    <span className="font-bold text-slate-800">{roleName(item.roleId)}</span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-[10px] font-semibold text-slate-500">
+                      {scopeLabel(item.scope)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="assign-role-id" className="text-xs font-bold text-slate-700">
-              Security Role
+              {selectedUser && assignmentsFor(selectedUser.id).length
+                ? "Add Another Role"
+                : "Security Role"}
             </Label>
-            <select
-              id="assign-role-id"
-              required
-              value={assignment.roleId}
-              onChange={(event) => setAssignment((v) => ({ ...v, roleId: event.target.value }))}
-              className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-2xs"
-            >
-              {roleOptions
-                .filter((role) => role.isActive)
-                .map((role) => (
+            {selectedUser && availableRolesFor(selectedUser.id).length ? (
+              <select
+                id="assign-role-id"
+                required
+                value={assignment.roleId}
+                onChange={(event) => setAssignment((v) => ({ ...v, roleId: event.target.value }))}
+                className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-2xs"
+              >
+                {availableRolesFor(selectedUser.id).map((role) => (
                   <option key={role.id} value={role.id}>
                     {role.name}
                   </option>
                 ))}
-            </select>
+              </select>
+            ) : (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
+                All active roles are already assigned to this user.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="assign-scope" className="text-xs font-bold text-slate-700">
