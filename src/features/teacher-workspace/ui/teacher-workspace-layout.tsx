@@ -117,6 +117,8 @@ function TeacherWorkspaceShell() {
   }, []);
 
   useEffect(() => {
+    if (yearLoading) return;
+
     let active = true;
     setWorkspaceLoading(true);
     setWorkspaceError(null);
@@ -141,7 +143,7 @@ function TeacherWorkspaceShell() {
     return () => {
       active = false;
     };
-  }, [selectedAcademicYear?.id, workspaceRevision]);
+  }, [selectedAcademicYear?.id, workspaceRevision, yearLoading]);
 
   const scopedCampuses = workspace
     ? workspace.campusBreakdown
