@@ -102,8 +102,9 @@ const getStatusVariant = (status: EnquiryStatus) => {
 
 export function EnquiryWorkspace() {
   const [query, setQuery] = useSearchParams();
-  const { selectedCampus } = useSelectedCampus();
-  const { selectedAcademicYear } = useSelectedAcademicYear();
+  const { selectedCampus, loading: campusLoading } = useSelectedCampus();
+  const { selectedAcademicYear, loading: academicYearLoading } = useSelectedAcademicYear();
+  const loadSequence = useRef(0);
   const operatingContextRef = useRef(
     `${selectedCampus?.id ?? ""}:${selectedAcademicYear?.id ?? ""}`,
   );
@@ -131,14 +132,23 @@ export function EnquiryWorkspace() {
   const [form, setForm] = useState(emptyForm);
 
   const load = async () => {
+    const sequence = ++loadSequence.current;
+    if (campusLoading || academicYearLoading) return;
+    if (!selectedCampus || !selectedAcademicYear) {
+      setItems([]);
+      setClasses([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     setLoadFailed(false);
     try {
       const [enquiries, academicClasses] = await Promise.all([
         listEnquiryPage({
-          ...(selectedCampus ? { campusId: selectedCampus.id } : {}),
-          ...(selectedAcademicYear ? { academicYearId: selectedAcademicYear.id } : {}),
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
           ...(academicTargetId ? { academicTargetId } : {}),
           ...(status ? { status } : {}),
           ...(source ? { source } : {}),
@@ -148,16 +158,18 @@ export function EnquiryWorkspace() {
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),
-        selectedCampus ? listClasses(selectedCampus.id) : Promise.resolve([]),
+        listClasses(selectedCampus.id),
       ]);
+      if (sequence !== loadSequence.current) return;
       setItems(enquiries.items);
       setTotal(enquiries.total);
       setClasses(academicClasses.filter((item) => item.status === "ACTIVE"));
     } catch (value) {
+      if (sequence !== loadSequence.current) return;
       setLoadFailed(true);
       setError(value instanceof Error ? value.message : "Unable to load enquiries");
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   };
 
@@ -199,6 +211,8 @@ export function EnquiryWorkspace() {
     search,
     page,
     pageSize,
+    campusLoading,
+    academicYearLoading,
     selectedCampus?.id,
     selectedAcademicYear?.id,
   ]);
