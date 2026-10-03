@@ -196,7 +196,10 @@ export function TeacherReportsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (selection?: { offeringId?: string; assessmentId?: string }, includeAttendance = false) => {
+    async (
+      selection?: { offeringId?: string; assessmentId?: string },
+      includeAttendance = false,
+    ) => {
       setLoading(true);
       setError(null);
       try {

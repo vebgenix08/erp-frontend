@@ -177,8 +177,7 @@ function TenantWorkspace() {
     : allSearchItems;
 
   const tenantLabel =
-    institutionName ??
-    getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
+    institutionName ?? getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
 
   const userEmail = session?.user.email ?? "Admin";
   const userInitial = userEmail.slice(0, 1).toUpperCase();

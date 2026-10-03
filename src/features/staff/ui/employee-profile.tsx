@@ -869,7 +869,9 @@ export function EmployeeProfile() {
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500 font-medium">Assignments</span>
                   <span className="font-bold text-blue-600">
-                    {academicDetailsLoaded ? `${assignments.length} assigned` : "Open academic details"}
+                    {academicDetailsLoaded
+                      ? `${assignments.length} assigned`
+                      : "Open academic details"}
                   </span>
                 </div>
               </div>
