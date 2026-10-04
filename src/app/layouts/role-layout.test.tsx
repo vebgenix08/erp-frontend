@@ -39,7 +39,7 @@ function accountantSession(permissions: string[] = []): SessionPayload {
     },
     tenant: { tenantId: "tenant-1", displayName: "Test Institution", source: "request" },
     selectedTenant: null,
-    capabilities: { FINANCE: true, ADMISSIONS: true },
+    capabilities: { FINANCE: true, ADMISSIONS: true, ACADEMICS: true, EXAMS_RESULTS: true },
     authenticatedAt: new Date().toISOString(),
   };
 }
@@ -51,6 +51,7 @@ function renderAccountant(path = "/accountant/dashboard") {
         <Route element={<RoleLayout />}>
           <Route path="/accountant/dashboard" element={<div>Finance dashboard</div>} />
           <Route path="/accountant/admissions/enquiries" element={<div>Enquiry workspace</div>} />
+          <Route path="/accountant/academics/setup" element={<div>Academic setup</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -84,5 +85,21 @@ describe("accountant role layout", () => {
 
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
     expect(screen.queryByText("Enquiry workspace")).not.toBeInTheDocument();
+  });
+
+  it("shows academic administration only when the role has a management permission", () => {
+    currentSession = accountantSession(["academics.structure.manage"]);
+    renderAccountant();
+
+    expect(screen.getByRole("link", { name: "Academic Structure" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Classes & Sections" })).not.toBeInTheDocument();
+  });
+
+  it("blocks direct academic administration routes without management permission", () => {
+    currentSession = accountantSession(["academics.structure.read"]);
+    renderAccountant("/accountant/academics/setup");
+
+    expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
+    expect(screen.queryByText("Academic setup")).not.toBeInTheDocument();
   });
 });

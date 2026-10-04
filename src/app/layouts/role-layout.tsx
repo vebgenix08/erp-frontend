@@ -1,5 +1,6 @@
 import {
   BadgeIndianRupee,
+  BookOpenCheck,
   ClipboardCheck,
   FileSearch,
   FileText,
@@ -8,6 +9,7 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  School,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -70,6 +72,30 @@ const accountantAdmissionsLinks = [
   ["/accountant/admissions/applications", "Student Applications", ClipboardCheck],
 ] as const;
 
+const accountantAcademicLinks = [
+  {
+    to: "/accountant/academics/setup",
+    label: "Academic Structure",
+    icon: School,
+    capability: "ACADEMICS" as const,
+    permissions: ["academics.structure.manage"],
+  },
+  {
+    to: "/accountant/academics/classes",
+    label: "Classes & Sections",
+    icon: GraduationCap,
+    capability: "ACADEMICS" as const,
+    permissions: ["academics.classes.create", "academics.classes.update"],
+  },
+  {
+    to: "/accountant/exams/setup",
+    label: "Tests & Exams",
+    icon: BookOpenCheck,
+    capability: "EXAMS_RESULTS" as const,
+    permissions: ["academics.assessment.manage"],
+  },
+] as const;
+
 export function RoleLayout() {
   return (
     <SelectedCampusProvider>
@@ -109,6 +135,13 @@ function RoleWorkspace() {
       to.endsWith("/enquiries") ? "admissions.enquiry.read" : "admissions.application.read",
     ),
   );
+  const academicLinks = accountantAcademicLinks
+    .filter(
+      (link) =>
+        isTenantCapabilityEnabled(session, link.capability) &&
+        link.permissions.some((permission) => hasSessionPermission(session, permission)),
+    )
+    .map(({ to, label, icon }) => [to, label, icon] as const);
   const isAccountantAdmissionsRoute =
     prefix === "accountant" && location.pathname.startsWith("/accountant/admissions/");
   if (isAccountantAdmissionsRoute) {
@@ -119,6 +152,18 @@ function RoleWorkspace() {
       return <Navigate to="/accountant/dashboard" replace />;
     }
   }
+  const accountantAcademicRoute =
+    prefix === "accountant" &&
+    accountantAcademicLinks.find((link) => location.pathname.startsWith(link.to));
+  if (
+    accountantAcademicRoute &&
+    (!isTenantCapabilityEnabled(session, accountantAcademicRoute.capability) ||
+      !accountantAcademicRoute.permissions.some((permission) =>
+        hasSessionPermission(session, permission),
+      ))
+  ) {
+    return <Navigate to="/accountant/dashboard" replace />;
+  }
   const navigationGroups: Array<{ label: string; links: readonly PortalLink[] }> = [
     {
       label: prefix === "accountant" ? "Finance operations" : "Admissions",
@@ -126,6 +171,9 @@ function RoleWorkspace() {
     },
     ...(prefix === "accountant" && admissionsEnabled && admissionsLinks.length
       ? [{ label: "Admissions", links: admissionsLinks }]
+      : []),
+    ...(prefix === "accountant" && academicLinks.length
+      ? [{ label: "Academic administration", links: academicLinks }]
       : []),
   ];
   const active = navigationGroups

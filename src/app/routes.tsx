@@ -405,6 +405,9 @@ export function AppRoutes() {
               path="/accountant/admissions/applications/:applicationId"
               element={<AccountantAdmissionApplicationDetailPage />}
             />
+            <Route path="/accountant/academics/setup" element={<AdminAcademicStructurePage />} />
+            <Route path="/accountant/academics/classes" element={<AdminClassSetupPage />} />
+            <Route path="/accountant/exams/setup" element={<AdminAssessmentSetupPage />} />
             <Route
               path="/admissions/dashboard"
               element={<Navigate to="/admissions/enquiries" replace />}
