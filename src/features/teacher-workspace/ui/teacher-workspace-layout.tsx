@@ -507,10 +507,10 @@ function TeacherWorkspaceShell() {
                     disabled={yearLoading || (!academicYears.length && !workspace)}
                     value={selectedAcademicYear?.id ?? workspace?.academicYear.id ?? ""}
                     onValueChange={(val) => selectAcademicYear(val)}
-                    className="min-w-[130px] max-w-[180px]"
+                    className="min-w-[100px] max-w-[120px]"
                     options={
                       academicYears.length
-                        ? academicYears.map((year) => ({ label: year.name, value: year.id }))
+                        ? academicYears.map((year) => ({ label: year.code, value: year.id }))
                         : workspace
                           ? [
                               {

@@ -82,13 +82,13 @@ export function OperatingContextControls() {
           >
             <SelectTrigger
               aria-label="Operating academic year"
-              className="h-6 border-0 bg-transparent p-0 text-xs font-bold text-slate-900 shadow-none focus:ring-0 gap-1.5 min-w-[130px]"
+              className="h-6 min-w-[82px] gap-1.5 border-0 bg-transparent p-0 text-xs font-bold text-slate-900 shadow-none focus:ring-0"
             >
               <SelectValue placeholder={yearsLoading ? "Loading..." : "Select year"} />
             </SelectTrigger>
             <SelectContent
               align="start"
-              className="min-w-[200px] bg-white border border-slate-200 shadow-lg rounded-xl p-1"
+              className="min-w-[130px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
             >
               {academicYears.map((year) => (
                 <SelectItem
@@ -96,7 +96,7 @@ export function OperatingContextControls() {
                   value={year.id}
                   className="text-xs font-semibold py-2 pl-3 pr-9 cursor-pointer rounded-lg"
                 >
-                  {year.name} ({year.code})
+                  {year.code}
                 </SelectItem>
               ))}
             </SelectContent>
