@@ -118,7 +118,15 @@ const getStatusVariant = (status: ApplicationStatus) => {
   }
 };
 
-export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?: boolean }) {
+export function ApplicationWorkspace({
+  confirmedOnly = false,
+  applicationBasePath = "/admin/admissions/applications",
+  studentBasePath = "/admin/students",
+}: {
+  confirmedOnly?: boolean;
+  applicationBasePath?: string;
+  studentBasePath?: string | null;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
@@ -169,11 +177,12 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
   };
 
   const openConfirmedStudent = async (application: AdmissionApplication) => {
+    if (!studentBasePath) return;
     try {
       setResolvingStudentId(application.id);
       setError(null);
       const student = await getStudentByAdmissionApplicationId(application.id);
-      navigate(`/admin/students/${student.id}`, {
+      navigate(`${studentBasePath}/${student.id}`, {
         state: { from: `${location.pathname}${location.search}` },
       });
     } catch (value) {
@@ -712,7 +721,7 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
                         ) : (
                           <Link
                             className="font-bold text-slate-900 text-xs hover:text-blue-600 transition-colors"
-                            to={`/admin/admissions/applications/${item.id}`}
+                            to={`${applicationBasePath}/${item.id}`}
                           >
                             {item.studentName}
                           </Link>
@@ -765,7 +774,7 @@ export function ApplicationWorkspace({ confirmedOnly = false }: { confirmedOnly?
                           size="sm"
                           className="h-8 px-2.5 text-xs font-semibold"
                         >
-                          <Link to={`/admin/admissions/applications/${item.id}`}>View Details</Link>
+                          <Link to={`${applicationBasePath}/${item.id}`}>View Details</Link>
                         </Button>
                       )}
 

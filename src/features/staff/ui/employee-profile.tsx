@@ -51,15 +51,7 @@ import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { cn } from "../../../shared/ui/utils";
 import { EditEmployeeDialog } from "./edit-employee-dialog";
 import { TeacherWorkloadPage } from "../../teacher-workload/ui/teacher-workload-page";
-
-type ProfileTab =
-  | "SUMMARY"
-  | "ACADEMICS"
-  | "WORKLOAD"
-  | "MENTORING"
-  | "DOCUMENTS"
-  | "ACCESS"
-  | "TIMELINE";
+import { isTeachingProfileTab, profileTabsFor, type ProfileTab } from "../model/staff-profile-tabs";
 
 const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "SUMMARY", label: "Summary", icon: UserRound },
@@ -217,7 +209,15 @@ export function EmployeeProfile() {
 
   useEffect(() => {
     if (!employee) return;
-    if ((tab === "ACADEMICS" || tab === "MENTORING") && !academicDetailsLoaded) {
+    if (employee.staffCategory !== "TEACHING" && isTeachingProfileTab(tab)) {
+      setTab("SUMMARY");
+      return;
+    }
+    if (
+      employee.staffCategory === "TEACHING" &&
+      (tab === "ACADEMICS" || tab === "MENTORING") &&
+      !academicDetailsLoaded
+    ) {
       void loadAcademicDetails(employee).catch((value) =>
         setError(value instanceof Error ? value.message : "Unable to load academic assignments"),
       );
@@ -307,7 +307,7 @@ export function EmployeeProfile() {
   };
 
   return (
-    <section className="space-y-6 pb-12 font-sans text-slate-900">
+    <section className="min-w-0 max-w-full space-y-6 pb-12 font-sans text-slate-900">
       {/* Top Breadcrumb Link */}
       <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
         <Link to="/admin/staff" className="hover:text-blue-600 transition-colors">
@@ -438,9 +438,9 @@ export function EmployeeProfile() {
       )}
 
       {/* Modern Horizontal Sub-Tabs Bar (Matching Student Profile) */}
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
+      <nav className="flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
         {tabConfig
-          .filter((item) => item.key !== "WORKLOAD" || employee.staffCategory === "TEACHING")
+          .filter((item) => profileTabsFor(employee.staffCategory).includes(item.key))
           .map((t) => {
             const isActive = tab === t.key;
             const Icon = t.icon;
@@ -866,14 +866,16 @@ export function EmployeeProfile() {
                   <span className="text-slate-500 font-medium">Employment</span>
                   <span className="font-bold text-slate-900">{label(employee.employmentType)}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-medium">Assignments</span>
-                  <span className="font-bold text-blue-600">
-                    {academicDetailsLoaded
-                      ? `${assignments.length} assigned`
-                      : "Open academic details"}
-                  </span>
-                </div>
+                {employee.staffCategory === "TEACHING" && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 font-medium">Assignments</span>
+                    <span className="font-bold text-blue-600">
+                      {academicDetailsLoaded
+                        ? `${assignments.length} assigned`
+                        : "Open academic details"}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <Separator />

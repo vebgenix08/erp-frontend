@@ -232,6 +232,18 @@ const AccountantReconciliationPage = lazyComponent(
   () => import("../pages/accountant/reconciliation-page"),
   "AccountantReconciliationPage",
 );
+const AccountantAdmissionsEnquiriesPage = lazyComponent(
+  () => import("../pages/accountant/admissions-enquiries-page"),
+  "AccountantAdmissionsEnquiriesPage",
+);
+const AccountantAdmissionsApplicationsPage = lazyComponent(
+  () => import("../pages/accountant/admissions-applications-page"),
+  "AccountantAdmissionsApplicationsPage",
+);
+const AccountantAdmissionApplicationDetailPage = lazyComponent(
+  () => import("../pages/accountant/admission-application-detail-page"),
+  "AccountantAdmissionApplicationDetailPage",
+);
 const AdmissionsEnquiriesPage = lazyComponent(
   () => import("../pages/admissions/enquiries-page"),
   "AdmissionsEnquiriesPage",
@@ -239,6 +251,10 @@ const AdmissionsEnquiriesPage = lazyComponent(
 const AdmissionsApplicationsPage = lazyComponent(
   () => import("../pages/admissions/applications-page"),
   "AdmissionsApplicationsPage",
+);
+const AdmissionsApplicationDetailPage = lazyComponent(
+  () => import("../pages/admissions/application-detail-page"),
+  "AdmissionsApplicationDetailPage",
 );
 const TeacherWorkspaceRoutePage = lazyComponent(
   () => import("../pages/teacher/workspace-page"),
@@ -378,11 +394,27 @@ export function AppRoutes() {
             <Route path="/accountant/receipts" element={<AccountantReceiptsPage />} />
             <Route path="/accountant/reconciliation" element={<AccountantReconciliationPage />} />
             <Route
+              path="/accountant/admissions/enquiries"
+              element={<AccountantAdmissionsEnquiriesPage />}
+            />
+            <Route
+              path="/accountant/admissions/applications"
+              element={<AccountantAdmissionsApplicationsPage />}
+            />
+            <Route
+              path="/accountant/admissions/applications/:applicationId"
+              element={<AccountantAdmissionApplicationDetailPage />}
+            />
+            <Route
               path="/admissions/dashboard"
               element={<Navigate to="/admissions/enquiries" replace />}
             />
             <Route path="/admissions/enquiries" element={<AdmissionsEnquiriesPage />} />
             <Route path="/admissions/applications" element={<AdmissionsApplicationsPage />} />
+            <Route
+              path="/admissions/applications/:applicationId"
+              element={<AdmissionsApplicationDetailPage />}
+            />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

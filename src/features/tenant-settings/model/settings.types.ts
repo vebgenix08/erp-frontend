@@ -25,7 +25,7 @@ export interface Campus {
   updatedAt: string;
   deactivatedAt?: string;
 }
-export type AcademicUnitType = "SCHOOL" | "PU" | "DEGREE";
+export type AcademicUnitType = "SCHOOL" | "PU" | "DEGREE" | "DIPLOMA" | "OTHER";
 export interface CampusAcademicUnit {
   id: string;
   tenantId: string;

@@ -29,11 +29,26 @@ const COLLEGE_PLAN: PlanRow[] = [
 ];
 const DEGREE_SUGGESTIONS = ["B.Com", "B.Sc", "B.A", "BBA", "BCA"];
 const DEGREE_CLASSES = "Semester 1, Semester 2, Semester 3, Semester 4, Semester 5, Semester 6";
+const DIPLOMA_CLASSES = "Semester 1, Semester 2, Semester 3, Semester 4, Semester 5, Semester 6";
+
+const unitLabels: Record<AcademicUnitType, string> = {
+  SCHOOL: "School",
+  PU: "PU college",
+  DEGREE: "Degree college",
+  DIPLOMA: "Diploma college",
+  OTHER: "Academic unit",
+};
 
 function initialPlan(type: AcademicUnitType): PlanRow[] {
   if (type === "SCHOOL") return SCHOOL_PLAN.map((row) => ({ ...row }));
   if (type === "PU") return COLLEGE_PLAN.map((row) => ({ ...row }));
-  return [{ id: crypto.randomUUID(), program: "B.Com", classes: DEGREE_CLASSES }];
+  if (type === "DEGREE") {
+    return [{ id: crypto.randomUUID(), program: "B.Com", classes: DEGREE_CLASSES }];
+  }
+  if (type === "DIPLOMA") {
+    return [{ id: crypto.randomUUID(), program: "Diploma Programme", classes: DIPLOMA_CLASSES }];
+  }
+  return [{ id: crypto.randomUUID(), program: "", classes: "" }];
 }
 
 export function AcademicStructurePlanner({
@@ -85,7 +100,12 @@ export function AcademicStructurePlanner({
       {
         id: crypto.randomUUID(),
         program: name,
-        classes: academicUnitType === "DEGREE" ? DEGREE_CLASSES : "",
+        classes:
+          academicUnitType === "DEGREE"
+            ? DEGREE_CLASSES
+            : academicUnitType === "DIPLOMA"
+              ? DIPLOMA_CLASSES
+              : "",
       },
     ]);
   }
@@ -158,7 +178,7 @@ export function AcademicStructurePlanner({
       </Button>
       <Modal
         open={open}
-        title={`${academicUnitType === "SCHOOL" ? "School" : academicUnitType === "PU" ? "PU college" : "Degree college"} structure plan`}
+        title={`${unitLabels[academicUnitType]} structure plan`}
         description={`Review the suggested structure for ${campusName}. Edit every name before applying.`}
         onClose={() => !busy && setOpen(false)}
       >
@@ -303,7 +323,9 @@ export function AcademicStructurePlanner({
                         ? "Classes"
                         : academicUnitType === "PU"
                           ? "Years"
-                          : "Semesters"}
+                          : academicUnitType === "OTHER"
+                            ? "Levels"
+                            : "Semesters"}
                     </Badge>
                   </div>
                   <textarea

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchSession,
   getSessionDashboardPath,
+  hasSessionPermission,
   logoutSession,
   selectSessionTenant,
 } from "./session.api";
@@ -84,5 +85,30 @@ describe("session API authentication", () => {
     } as SessionPayload;
 
     expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+  });
+
+  it("matches only explicitly granted permissions or the global wildcard", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "ACCOUNTANT",
+        roles: [],
+        scopes: [],
+        permissions: ["admissions.enquiry.read"],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(hasSessionPermission(session, "ADMISSIONS.ENQUIRY.READ")).toBe(true);
+    expect(hasSessionPermission(session, "admissions.application.read")).toBe(false);
+    expect(
+      hasSessionPermission(
+        { ...session, user: { ...session.user, permissions: ["*"] } },
+        "admissions.application.read",
+      ),
+    ).toBe(true);
   });
 });

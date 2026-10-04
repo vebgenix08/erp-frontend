@@ -1,7 +1,5 @@
+import { ApplicationWorkspace } from "../../features/admissions/ui/application-workspace";
+
 export function AdmissionsApplicationsPage() {
-  return (
-    <main>
-      <h1>Applications</h1>
-    </main>
-  );
+  return <ApplicationWorkspace applicationBasePath="/admissions/applications" />;
 }

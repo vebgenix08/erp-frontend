@@ -1,7 +1,5 @@
+import { EnquiryWorkspace } from "../../features/admissions/ui/enquiry-workspace";
+
 export function AdmissionsEnquiriesPage() {
-  return (
-    <main>
-      <h1>Enquiries</h1>
-    </main>
-  );
+  return <EnquiryWorkspace />;
 }

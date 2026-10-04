@@ -466,7 +466,7 @@ function TenantWorkspace() {
           </header>
 
           {/* Content Area */}
-          <div className="flex-1 overflow-y-auto p-5 md:p-6">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5 md:p-6">
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

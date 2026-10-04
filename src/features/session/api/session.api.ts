@@ -107,6 +107,14 @@ export function isTenantCapabilityEnabled(
   return session?.capabilities?.[capability] !== false;
 }
 
+export function hasSessionPermission(session: SessionPayload | null, permission: string) {
+  const normalized = permission.trim().toLowerCase();
+  return (session?.user.permissions ?? []).some((value) => {
+    const candidate = value.trim().toLowerCase();
+    return candidate === "*" || candidate === normalized;
+  });
+}
+
 export function getSessionTenantLabel(tenant: SessionTenantSnapshot | null): string {
   if (!tenant) {
     return "No tenant selected";

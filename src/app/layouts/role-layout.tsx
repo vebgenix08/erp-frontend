@@ -9,12 +9,14 @@ import {
   Menu,
   RefreshCw,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import {
   getSessionDashboardPath,
+  hasSessionPermission,
   isTenantCapabilityEnabled,
 } from "../../features/session/api/session.api";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
@@ -28,7 +30,16 @@ import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 
-const portalDefinitions = {
+type PortalLink = readonly [to: string, label: string, icon: LucideIcon];
+type PortalDefinition = {
+  label: string;
+  color: string;
+  accentOpen: string;
+  accentFallback: string;
+  links: readonly PortalLink[];
+};
+
+const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> = {
   accountant: {
     label: "Accountant",
     color: "bg-violet-600",
@@ -52,7 +63,12 @@ const portalDefinitions = {
       ["/admissions/applications", "Applications", ClipboardCheck],
     ],
   },
-} as const;
+};
+
+const accountantAdmissionsLinks = [
+  ["/accountant/admissions/enquiries", "Admission Enquiries", FileSearch],
+  ["/accountant/admissions/applications", "Student Applications", ClipboardCheck],
+] as const;
 
 export function RoleLayout() {
   return (
@@ -75,7 +91,6 @@ function RoleWorkspace() {
 
   const prefix = location.pathname.split("/")[1] as keyof typeof portalDefinitions;
   const portal = portalDefinitions[prefix] ?? portalDefinitions.accountant;
-  const darkSidebar = prefix === "accountant";
   const requiredRole: Partial<Record<keyof typeof portalDefinitions, string>> = {
     accountant: "ACCOUNTANT",
     admissions: "ADMISSION_OFFICER",
@@ -87,7 +102,35 @@ function RoleWorkspace() {
   if (!isTenantCapabilityEnabled(session, requiredCapability)) {
     return <Navigate to="/workspace-unavailable" replace />;
   }
-  const active = portal.links.find(([to]) => location.pathname.startsWith(to));
+  const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
+  const admissionsLinks = accountantAdmissionsLinks.filter(([to]) =>
+    hasSessionPermission(
+      session,
+      to.endsWith("/enquiries") ? "admissions.enquiry.read" : "admissions.application.read",
+    ),
+  );
+  const isAccountantAdmissionsRoute =
+    prefix === "accountant" && location.pathname.startsWith("/accountant/admissions/");
+  if (isAccountantAdmissionsRoute) {
+    const permission = location.pathname.includes("/enquiries")
+      ? "admissions.enquiry.read"
+      : "admissions.application.read";
+    if (!admissionsEnabled || !hasSessionPermission(session, permission)) {
+      return <Navigate to="/accountant/dashboard" replace />;
+    }
+  }
+  const navigationGroups: Array<{ label: string; links: readonly PortalLink[] }> = [
+    {
+      label: prefix === "accountant" ? "Finance operations" : "Admissions",
+      links: portal.links,
+    },
+    ...(prefix === "accountant" && admissionsEnabled && admissionsLinks.length
+      ? [{ label: "Admissions", links: admissionsLinks }]
+      : []),
+  ];
+  const active = navigationGroups
+    .flatMap((group) => group.links)
+    .find(([to]) => location.pathname.startsWith(to));
 
   return (
     <TooltipProvider>
@@ -104,21 +147,13 @@ function RoleWorkspace() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r shadow-sm transition-transform duration-300",
-            darkSidebar
-              ? "border-slate-800 bg-slate-950 text-slate-100 shadow-slate-950/20"
-              : "border-slate-200 bg-white",
+            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-[#0f172a] text-slate-200 shadow-xl transition-transform duration-200",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand */}
-          <div
-            className={cn(
-              "flex items-center gap-3 border-b px-5 py-4",
-              darkSidebar ? "border-slate-800 bg-slate-950" : "border-slate-100",
-            )}
-          >
+          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-[#0b1329]/50 px-4 py-3.5">
             <span
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded text-white shadow-sm",
@@ -136,29 +171,17 @@ function RoleWorkspace() {
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p
-                className={cn(
-                  "truncate text-base font-bold",
-                  darkSidebar ? "text-white" : "text-slate-900",
-                )}
-              >
+              <p className="truncate text-sm font-bold leading-tight text-white">
                 {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
               </p>
-              <p
-                className={cn(
-                  "truncate text-sm",
-                  darkSidebar ? "text-violet-300" : "text-slate-500",
-                )}
-              >
+              <p className="truncate text-xs font-medium text-slate-400">
                 {portal.label} workspace
               </p>
             </div>
             <button
               className={cn(
                 "rounded-md p-1 md:hidden",
-                darkSidebar
-                  ? "text-slate-400 hover:bg-slate-800 hover:text-white"
-                  : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
+                "text-slate-400 hover:bg-slate-800 hover:text-white",
               )}
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
@@ -168,50 +191,38 @@ function RoleWorkspace() {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto p-3.5">
-            {darkSidebar && (
-              <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                Finance operations
-              </p>
-            )}
-            <div className="space-y-0.5">
-              {portal.links.map(([to, label, Icon]) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }: NavLinkRenderProps) =>
-                    cn(
-                      "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                      isActive
-                        ? darkSidebar
-                          ? "bg-violet-500/15 font-semibold text-violet-200 ring-1 ring-inset ring-violet-400/20"
-                          : cn(portal.accentOpen, "font-semibold")
-                        : darkSidebar
-                          ? "text-slate-400 hover:bg-slate-800/80 hover:text-white"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-                    )
-                  }
-                >
-                  <Icon size={19} className="shrink-0" />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
+          <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+            {navigationGroups.map((group) => (
+              <div key={group.label}>
+                <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                  {group.label}
+                </p>
+                <div className="space-y-1">
+                  {group.links.map(([to, label, Icon]) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      className={({ isActive }: NavLinkRenderProps) =>
+                        cn(
+                          "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                          isActive
+                            ? "bg-brand-600 font-semibold text-white shadow-sm"
+                            : "text-slate-300 hover:bg-slate-800/80 hover:text-white",
+                        )
+                      }
+                    >
+                      <Icon size={17} className="shrink-0" />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ))}
           </nav>
 
           {/* User section */}
-          <div
-            className={cn(
-              "border-t p-3",
-              darkSidebar ? "border-slate-800 bg-slate-950" : "border-slate-100",
-            )}
-          >
-            <div
-              className={cn(
-                "flex items-center gap-2 rounded-lg px-2 py-2",
-                darkSidebar && "border border-slate-800 bg-slate-900/80",
-              )}
-            >
+          <div className="border-t border-slate-800 bg-[#0b1329]/40 p-3">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-2">
               <Avatar className="h-8 w-8 shrink-0">
                 {memberPhoto ? (
                   <AvatarImage
@@ -224,22 +235,8 @@ function RoleWorkspace() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p
-                  className={cn(
-                    "truncate text-xs font-semibold",
-                    darkSidebar ? "text-white" : "text-slate-900",
-                  )}
-                >
-                  {portal.label}
-                </p>
-                <p
-                  className={cn(
-                    "truncate text-xs",
-                    darkSidebar ? "text-slate-400" : "text-slate-500",
-                  )}
-                >
-                  {session?.user.email}
-                </p>
+                <p className="truncate text-xs font-semibold text-white">{portal.label}</p>
+                <p className="truncate text-xs text-slate-400">{session?.user.email}</p>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -247,9 +244,7 @@ function RoleWorkspace() {
                     asChild
                     variant="ghost"
                     size="icon-sm"
-                    className={cn(
-                      darkSidebar && "text-slate-400 hover:bg-slate-800 hover:text-white",
-                    )}
+                    className={cn("text-slate-400 hover:bg-slate-800 hover:text-white")}
                   >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={15} />
