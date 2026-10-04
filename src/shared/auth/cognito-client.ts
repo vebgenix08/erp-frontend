@@ -36,6 +36,13 @@ export type SignInResult =
   | { type: "authenticated"; idToken: string }
   | { type: "new-password-required"; session: string; username: string };
 
+export function normalizeCognitoUsername(value: string) {
+  const trimmed = value.trim();
+  return trimmed.includes("@")
+    ? trimmed.toLowerCase()
+    : `${trimmed.toLowerCase()}@login.vebgenix.internal`;
+}
+
 async function cognitoRequest(
   target: string,
   body: Record<string, unknown>,
@@ -61,10 +68,7 @@ async function cognitoRequest(
 }
 
 export async function signIn(username: string, password: string): Promise<SignInResult> {
-  const trimmedUsername = username.trim();
-  const normalizedUsername = trimmedUsername.includes("@")
-    ? trimmedUsername.toLowerCase()
-    : trimmedUsername.toUpperCase();
+  const normalizedUsername = normalizeCognitoUsername(username);
   const payload = await cognitoRequest("InitiateAuth", {
     AuthFlow: "USER_PASSWORD_AUTH",
     ClientId: env.cognitoClientId,
