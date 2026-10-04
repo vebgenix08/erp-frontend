@@ -179,6 +179,24 @@ export async function listRazorpayPaymentAttempts(limit = 50) {
     )
   ).razorpayPaymentAttempts;
 }
+export async function listRazorpayPaymentAttemptPage(limit = 25, offset = 0) {
+  return (
+    await graphqlClient<
+      {
+        razorpayPaymentAttemptPage: {
+          items: RazorpayPaymentAttempt[];
+          total: number;
+          limit: number;
+          offset: number;
+        };
+      },
+      { limit: number; offset: number }
+    >(
+      `query RazorpayPaymentAttemptPage($limit:Int,$offset:Int) { razorpayPaymentAttemptPage(limit:$limit,offset:$offset) { items { ${razorpayAttemptFields} } total limit offset } }`,
+      { limit, offset },
+    )
+  ).razorpayPaymentAttemptPage;
+}
 export async function recordRazorpayCheckoutOutcome(input: {
   gatewayOrderId: string;
   clientAttemptId: string;

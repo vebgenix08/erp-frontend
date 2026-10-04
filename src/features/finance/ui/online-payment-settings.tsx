@@ -1,13 +1,14 @@
 import { CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, TestTube2 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { env } from "../../../shared/config/env";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { ServerPagination } from "../../../shared/ui/server-pagination";
 import {
   getRazorpayGatewayConfig,
-  listRazorpayPaymentAttempts,
+  listRazorpayPaymentAttemptPage,
   saveRazorpayGatewayConfig,
   testRazorpayGatewayConnection,
 } from "../api/finance-operations.api";
@@ -38,32 +39,43 @@ export function OnlinePaymentSettings() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<RazorpayPaymentAttempt[]>([]);
+  const [attemptTotal, setAttemptTotal] = useState(0);
+  const [attemptPage, setAttemptPage] = useState(1);
+  const [attemptPageSize, setAttemptPageSize] = useState(25);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function loadAttempts() {
+  const loadAttempts = useCallback(async () => {
     setRefreshing(true);
     try {
-      setAttempts(await listRazorpayPaymentAttempts());
+      const result = await listRazorpayPaymentAttemptPage(
+        attemptPageSize,
+        (attemptPage - 1) * attemptPageSize,
+      );
+      setAttempts(result.items);
+      setAttemptTotal(result.total);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load payment activity");
     } finally {
       setRefreshing(false);
     }
-  }
+  }, [attemptPage, attemptPageSize]);
 
   useEffect(() => {
-    void Promise.all([getRazorpayGatewayConfig(), listRazorpayPaymentAttempts()])
-      .then(([value, activity]) => {
+    void getRazorpayGatewayConfig()
+      .then((value) => {
         setConfig(value);
         setEnabled(value.enabled);
         setMode(value.mode);
-        setAttempts(activity);
       })
       .catch((value) =>
         setError(value instanceof Error ? value.message : "Unable to load online payment settings"),
       )
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    void loadAttempts();
+  }, [loadAttempts]);
 
   const webhookUrl = useMemo(
     () =>
@@ -361,6 +373,16 @@ export function OnlinePaymentSettings() {
             </tbody>
           </table>
         </div>
+        <ServerPagination
+          page={attemptPage}
+          pageSize={attemptPageSize}
+          total={attemptTotal}
+          onPageChange={setAttemptPage}
+          onPageSizeChange={(value) => {
+            setAttemptPageSize(value);
+            setAttemptPage(1);
+          }}
+        />
       </section>
     </div>
   );
