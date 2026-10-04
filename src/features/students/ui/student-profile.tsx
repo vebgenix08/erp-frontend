@@ -2265,17 +2265,17 @@ export function StudentProfile() {
             </span>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="portal-email">Email address (optional)</Label>
+            <Label htmlFor="portal-email">Contact email (optional)</Label>
             <Input
               id="portal-email"
               type="email"
               value={portalEmail}
               onChange={(event) => setPortalEmail(event.target.value)}
-              placeholder="Email can also be used to sign in"
+              placeholder="student@example.com"
             />
             <p className="text-[11px] leading-4 text-slate-500">
-              Leave this empty for younger students or guardians without email. The generated login
-              ID will still work.
+              Login uses the generated short ID. Keep this empty for students or guardians who do
+              not have an email address.
             </p>
           </div>
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
