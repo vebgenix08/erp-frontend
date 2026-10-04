@@ -4,7 +4,7 @@ import { cn } from "./utils";
 const Table = forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
     <div
-      className="relative w-full overflow-auto overscroll-contain"
+      className="relative w-full overflow-x-auto overscroll-x-contain"
       role="region"
       aria-label="Scrollable data table"
       tabIndex={0}
