@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Cloud,
   Flag,
-  GraduationCap,
   Home,
   LayoutDashboard,
   LogOut,
@@ -63,9 +62,11 @@ export function PlatformLayout() {
         >
           {/* Brand */}
           <div className="flex items-center gap-3 border-b border-slate-800 bg-slate-950 px-5 py-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-accent-600 text-white font-bold">
-              <GraduationCap size={21} />
-            </span>
+            <img
+              src="/brand/vebgenix-logo.svg"
+              alt="Vebgenix logo"
+              className="h-10 w-10 shrink-0 object-contain"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-bold text-white leading-tight">Vebgenix ERP</p>
               <p className="mt-0.5 truncate text-xs font-semibold uppercase tracking-wide text-slate-400">

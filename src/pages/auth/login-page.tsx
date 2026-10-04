@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Building2, Eye, EyeOff, GraduationCap, Loader2, ShieldCheck } from "lucide-react";
+import { Building2, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { getSessionDashboardPath } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import {
@@ -125,9 +125,11 @@ export function LoginPage() {
         <div className="absolute inset-0 bg-slate-950/65" />
         <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
           <div className="flex items-center gap-3 text-white">
-            <span className="flex h-11 w-11 items-center justify-center rounded bg-accent-600">
-              <GraduationCap size={24} />
-            </span>
+            <img
+              src="/brand/vebgenix-logo.svg"
+              alt="Vebgenix logo"
+              className="h-11 w-11 shrink-0 object-contain"
+            />
             <div>
               <strong className="block text-xl">Vebgenix ERP</strong>
               <span className="text-sm font-medium text-slate-300">
@@ -162,9 +164,11 @@ export function LoginPage() {
       <section className="flex flex-1 items-center justify-center bg-white px-5 py-10 sm:px-10 lg:px-12">
         <div className="w-full max-w-[460px]">
           <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <span className="flex h-11 w-11 items-center justify-center rounded bg-accent-600 text-white">
-              <GraduationCap size={22} />
-            </span>
+            <img
+              src="/brand/vebgenix-logo.svg"
+              alt="Vebgenix logo"
+              className="h-11 w-11 shrink-0 object-contain"
+            />
             <div>
               <span className="block text-xl font-bold text-slate-900">Vebgenix ERP</span>
               <span className="text-sm text-slate-500">Education operations platform</span>
