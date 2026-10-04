@@ -182,7 +182,7 @@ function RoleWorkspace() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50">
         {/* Mobile scrim */}
         {mobileOpen && (
           <button
@@ -239,7 +239,7 @@ function RoleWorkspace() {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-3 py-4">
             {navigationGroups.map((group) => (
               <div key={group.label}>
                 <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
@@ -306,7 +306,7 @@ function RoleWorkspace() {
         </aside>
 
         {/* Main */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar */}
           <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm">
             <button
@@ -339,7 +339,11 @@ function RoleWorkspace() {
           </header>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-5">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

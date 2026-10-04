@@ -34,7 +34,7 @@ const DialogContent = forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 flex flex-col w-[92vw] sm:max-w-2xl max-h-[88vh] translate-x-[-50%] translate-y-[-50%] gap-0",
+        "fixed left-[50%] top-[50%] z-50 flex min-h-0 flex-col w-[92vw] sm:max-w-2xl max-h-[88dvh] translate-x-[-50%] translate-y-[-50%] gap-0",
         "max-sm:left-0 max-sm:top-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none",
         "bg-white border border-slate-300 shadow-2xl rounded-2xl overflow-hidden",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
@@ -114,7 +114,10 @@ DialogDescription.displayName = DialogPrimitive.Description.displayName;
 
 const DialogBody = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("px-4 py-4 space-y-3 overflow-y-auto max-h-[calc(85vh-100px)]", className)}
+    className={cn(
+      "app-scroll-region min-h-0 flex-1 px-4 py-4 space-y-3 overflow-y-auto overscroll-y-contain",
+      className,
+    )}
     {...props}
   />
 );

@@ -184,7 +184,7 @@ function TenantWorkspace() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50">
         {/* MobileScrim */}
         {mobileOpen && (
           <button
@@ -280,7 +280,7 @@ function TenantWorkspace() {
           </div>
 
           {/* Navigation Items */}
-          <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3">
+          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-3 space-y-3">
             {/* Dashboard Link */}
             <div>
               <NavLink
@@ -401,7 +401,7 @@ function TenantWorkspace() {
         </aside>
 
         {/* Main Content Workspace */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar Header with Backdrop Blur */}
           <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 z-20 gap-4">
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -466,7 +466,11 @@ function TenantWorkspace() {
           </header>
 
           {/* Content Area */}
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5 md:p-6">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5 md:p-6"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

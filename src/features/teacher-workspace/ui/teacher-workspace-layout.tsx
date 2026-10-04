@@ -261,7 +261,7 @@ function TeacherWorkspaceShell() {
         },
       }}
     >
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-900">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900">
         {mobileOpen ? (
           <button
             aria-label="Close navigation"
@@ -370,7 +370,7 @@ function TeacherWorkspaceShell() {
           {/* Navigation Items (Clean Grouping with Dashboard under Overview) */}
           <nav
             aria-label={`${accessLabel} workspace navigation`}
-            className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
           >
             {visibleNavigation.map((group) => (
               <div key={group.label}>
@@ -453,7 +453,7 @@ function TeacherWorkspaceShell() {
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar */}
           <header className="flex min-h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 lg:px-6 shadow-2xs">
             {/* Left Title / Breadcrumbs */}
@@ -567,7 +567,11 @@ function TeacherWorkspaceShell() {
           </header>
 
           {/* Page Content Body */}
-          <div className="flex-1 overflow-y-auto">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>
