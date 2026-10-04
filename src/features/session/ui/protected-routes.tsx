@@ -46,7 +46,11 @@ export function ProtectedRoutes({
         ? "/platform/dashboard"
         : role === "TENANT_ADMIN" || role === "ADMIN"
           ? "/admin/dashboard"
-          : "/tenant-not-found";
+          : role === "STUDENT"
+            ? "/student/dashboard"
+            : role === "PARENT"
+              ? "/parent/dashboard"
+              : "/tenant-not-found";
     return <Navigate to={destination} replace />;
   }
 

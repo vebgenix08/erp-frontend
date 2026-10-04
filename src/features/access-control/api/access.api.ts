@@ -12,7 +12,8 @@ import type {
   UserRoleAssignment,
 } from "../model/access.types";
 
-const userFields = "id email name status createdAt updatedAt deactivatedAt";
+const userFields =
+  "id email loginId principalType principalId name status createdAt updatedAt deactivatedAt";
 const roleFields = "id code name description isSystemRole isActive createdAt updatedAt";
 const assignmentFields =
   "id userId roleId isActive createdAt updatedAt scope { scopeType campusIds programIds classIds sectionIds }";

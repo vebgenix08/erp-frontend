@@ -1,7 +1,10 @@
 export type UserStatus = "ACTIVE" | "INACTIVE" | "SUSPENDED" | "INVITED";
 export interface IdentityUser {
   id: string;
-  email: string;
+  email?: string;
+  loginId?: string;
+  principalType?: "STAFF" | "STUDENT" | "PARENT";
+  principalId?: string;
   name: string;
   status: UserStatus;
   createdAt: string;

@@ -27,7 +27,7 @@ import { cn } from "../../shared/ui/utils";
 // ─── Zod schemas ──────────────────────────────────────────────────────────────
 
 const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
+  email: z.string().trim().min(2, "Enter your email or institution login ID"),
   password: z.string().min(1, "Password is required"),
 });
 type LoginForm = z.infer<typeof loginSchema>;
@@ -202,11 +202,11 @@ export function LoginPage() {
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email address</FormLabel>
+                        <FormLabel>Email or login ID</FormLabel>
                         <FormControl>
                           <Input
-                            type="email"
-                            placeholder="name@institution.com"
+                            type="text"
+                            placeholder="name@institution.com or TBL-S12345"
                             autoComplete="username"
                             {...field}
                           />

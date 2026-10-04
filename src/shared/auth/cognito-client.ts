@@ -61,7 +61,10 @@ async function cognitoRequest(
 }
 
 export async function signIn(username: string, password: string): Promise<SignInResult> {
-  const normalizedUsername = username.trim().toLowerCase();
+  const trimmedUsername = username.trim();
+  const normalizedUsername = trimmedUsername.includes("@")
+    ? trimmedUsername.toLowerCase()
+    : trimmedUsername.toUpperCase();
   const payload = await cognitoRequest("InitiateAuth", {
     AuthFlow: "USER_PASSWORD_AUTH",
     ClientId: env.cognitoClientId,

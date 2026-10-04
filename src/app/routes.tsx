@@ -19,6 +19,10 @@ const WorkspaceUnavailablePage = lazyComponent(
   () => import("../pages/workspace-unavailable-page"),
   "WorkspaceUnavailablePage",
 );
+const PortalStarterPage = lazyComponent(
+  () => import("../pages/portal/portal-starter-page"),
+  "PortalStarterPage",
+);
 
 const SelectTenantPage = lazyComponent(
   () => import("../pages/auth/select-tenant-page"),
@@ -286,6 +290,14 @@ export function AppRoutes() {
         </Route>
         <Route element={<ProtectedRoutes />}>
           <Route path="/workspace-unavailable" element={<WorkspaceUnavailablePage />} />
+          <Route element={<ProtectedRoutes allowedRoles={["STUDENT"]} />}>
+            <Route path="/student" element={<Navigate to="/student/dashboard" replace />} />
+            <Route path="/student/dashboard" element={<PortalStarterPage audience="Student" />} />
+          </Route>
+          <Route element={<ProtectedRoutes allowedRoles={["PARENT"]} />}>
+            <Route path="/parent" element={<Navigate to="/parent/dashboard" replace />} />
+            <Route path="/parent/dashboard" element={<PortalStarterPage audience="Parent" />} />
+          </Route>
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
               <Route path="/platform/dashboard" element={<PlatformDashboardPage />} />
