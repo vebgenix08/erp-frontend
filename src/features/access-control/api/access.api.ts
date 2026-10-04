@@ -67,7 +67,7 @@ export async function listIdentityAssignmentPage(filter: IdentityAssignmentPageF
 export async function getIdentityAccess() {
   return (
     await graphqlClient<{ identityAccess: IdentityAccessSnapshot }>(
-      `query IdentityAccess { identityAccess { permissions { code domain resource action label } assignments { ${assignmentFields} } rolePermissions { id roleId permission } } }`,
+      `query IdentityAccess { identityAccess { permissions { code domain resource action label } assignments { ${assignmentFields} } rolePermissions { id roleId permission } recommendedRolePermissions { roleCode permissions } } }`,
     )
   ).identityAccess;
 }

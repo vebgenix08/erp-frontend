@@ -7,6 +7,7 @@ import {
   KeyRound,
   Lock,
   Plus,
+  RotateCcw,
   Search,
   Shield,
   ShieldCheck,
@@ -69,6 +70,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
   const [profileAssignments, setProfileAssignments] = useState<UserRoleAssignment[]>([]);
   const [roleModal, setRoleModal] = useState(false);
   const [assignModal, setAssignModal] = useState(false);
+  const [recommendedModal, setRecommendedModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<IdentityUser | null>(null);
   const [selectedRole, setSelectedRole] = useState<IdentityRole | null>(null);
   const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
@@ -329,6 +331,24 @@ export function AccessManagement({ view }: { view: AccessView }) {
         .filter((item) => item.roleId === selectedRole?.id)
         .map((item) => item.permission) ?? [],
     );
+  }
+
+  function selectedRecommendedPermissions() {
+    return (
+      access?.recommendedRolePermissions.find((profile) => profile.roleCode === selectedRole?.code)
+        ?.permissions ?? []
+    );
+  }
+
+  function recommendationMatchesCurrent() {
+    const current = selectedRolePermissionSet();
+    const recommended = selectedRecommendedPermissions();
+    return current.size === recommended.length && recommended.every((code) => current.has(code));
+  }
+
+  async function applyRecommendedPermissions() {
+    await savePermissions(selectedRecommendedPermissions());
+    setRecommendedModal(false);
   }
 
   async function togglePermission(code: string) {
@@ -770,97 +790,128 @@ export function AccessManagement({ view }: { view: AccessView }) {
           {/* Permissions grid */}
           <div className="md:col-span-3 space-y-4">
             {selectedRole ? (
-              [...new Set(access?.permissions.map((item) => item.domain) ?? [])].map((domain) => {
-                const domainPermissions =
-                  access?.permissions.filter((item) => item.domain === domain) ?? [];
-                const selectedPermissions = selectedRolePermissionSet();
-                const selectedCount = domainPermissions.filter((item) =>
-                  selectedPermissions.has(item.code),
-                ).length;
-                const allSelected =
-                  domainPermissions.length > 0 && selectedCount === domainPermissions.length;
-                const partiallySelected = selectedCount > 0 && !allSelected;
-                const collapsed = collapsedDomains.has(domain);
+              <>
+                {selectedRole.isSystemRole && selectedRecommendedPermissions().length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3">
+                    <div>
+                      <p className="text-xs font-bold text-indigo-950">
+                        Recommended least-privilege profile
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-medium text-indigo-700">
+                        {selectedRecommendedPermissions().length} permissions for{" "}
+                        {selectedRole.name}. Applying it replaces this role&apos;s current
+                        permissions.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy || recommendationMatchesCurrent()}
+                      onClick={() => setRecommendedModal(true)}
+                      className="h-9 gap-1.5 rounded-xl border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                    >
+                      <RotateCcw size={14} />
+                      {recommendationMatchesCurrent()
+                        ? "Recommended profile applied"
+                        : "Apply recommended profile"}
+                    </Button>
+                  </div>
+                )}
+                {[...new Set(access?.permissions.map((item) => item.domain) ?? [])].map(
+                  (domain) => {
+                    const domainPermissions =
+                      access?.permissions.filter((item) => item.domain === domain) ?? [];
+                    const selectedPermissions = selectedRolePermissionSet();
+                    const selectedCount = domainPermissions.filter((item) =>
+                      selectedPermissions.has(item.code),
+                    ).length;
+                    const allSelected =
+                      domainPermissions.length > 0 && selectedCount === domainPermissions.length;
+                    const partiallySelected = selectedCount > 0 && !allSelected;
+                    const collapsed = collapsedDomains.has(domain);
 
-                return (
-                  <Card
-                    key={domain}
-                    className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xs"
-                  >
-                    <CardHeader className="flex-row items-center gap-3 border-b border-slate-100 p-3.5">
-                      <button
-                        type="button"
-                        onClick={() => toggleDomainCollapsed(domain)}
-                        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                        aria-expanded={!collapsed}
-                        aria-controls={`permission-domain-${domain}`}
+                    return (
+                      <Card
+                        key={domain}
+                        className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xs"
                       >
-                        {collapsed ? (
-                          <ChevronRight size={16} className="shrink-0 text-slate-400" />
-                        ) : (
-                          <ChevronDown size={16} className="shrink-0 text-slate-400" />
+                        <CardHeader className="flex-row items-center gap-3 border-b border-slate-100 p-3.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleDomainCollapsed(domain)}
+                            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                            aria-expanded={!collapsed}
+                            aria-controls={`permission-domain-${domain}`}
+                          >
+                            {collapsed ? (
+                              <ChevronRight size={16} className="shrink-0 text-slate-400" />
+                            ) : (
+                              <ChevronDown size={16} className="shrink-0 text-slate-400" />
+                            )}
+                            <div className="min-w-0">
+                              <CardTitle className="text-xs font-bold capitalize text-slate-800">
+                                {domain}
+                              </CardTitle>
+                              <p className="mt-0.5 text-[10px] font-medium text-slate-400">
+                                {selectedCount} of {domainPermissions.length} selected
+                              </p>
+                            </div>
+                          </button>
+                          <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50">
+                            <input
+                              type="checkbox"
+                              checked={allSelected}
+                              ref={(element) => {
+                                if (element) element.indeterminate = partiallySelected;
+                              }}
+                              disabled={busy || domainPermissions.length === 0}
+                              onChange={() => void toggleDomainPermissions(domain)}
+                              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            Select all
+                          </label>
+                        </CardHeader>
+                        {!collapsed && (
+                          <CardContent
+                            id={`permission-domain-${domain}`}
+                            className="divide-y divide-slate-100 p-3"
+                          >
+                            {domainPermissions.map((permission) => {
+                              const checked = selectedPermissions.has(permission.code);
+                              return (
+                                <label
+                                  key={permission.code}
+                                  className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-slate-50/70"
+                                >
+                                  <div className="flex items-center gap-3">
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      disabled={busy}
+                                      onChange={() => void togglePermission(permission.code)}
+                                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                    />
+                                    <div>
+                                      <p className="text-xs font-bold text-slate-800">
+                                        {permission.resource}
+                                      </p>
+                                      <p className="text-[10px] font-medium text-slate-400">
+                                        {permission.action}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {checked && <Check size={14} className="text-indigo-600" />}
+                                </label>
+                              );
+                            })}
+                          </CardContent>
                         )}
-                        <div className="min-w-0">
-                          <CardTitle className="text-xs font-bold capitalize text-slate-800">
-                            {domain}
-                          </CardTitle>
-                          <p className="mt-0.5 text-[10px] font-medium text-slate-400">
-                            {selectedCount} of {domainPermissions.length} selected
-                          </p>
-                        </div>
-                      </button>
-                      <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50">
-                        <input
-                          type="checkbox"
-                          checked={allSelected}
-                          ref={(element) => {
-                            if (element) element.indeterminate = partiallySelected;
-                          }}
-                          disabled={busy || domainPermissions.length === 0}
-                          onChange={() => void toggleDomainPermissions(domain)}
-                          className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                        />
-                        Select all
-                      </label>
-                    </CardHeader>
-                    {!collapsed && (
-                      <CardContent
-                        id={`permission-domain-${domain}`}
-                        className="divide-y divide-slate-100 p-3"
-                      >
-                        {domainPermissions.map((permission) => {
-                          const checked = selectedPermissions.has(permission.code);
-                          return (
-                            <label
-                              key={permission.code}
-                              className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-slate-50/70"
-                            >
-                              <div className="flex items-center gap-3">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={busy}
-                                  onChange={() => void togglePermission(permission.code)}
-                                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                                />
-                                <div>
-                                  <p className="text-xs font-bold text-slate-800">
-                                    {permission.resource}
-                                  </p>
-                                  <p className="text-[10px] font-medium text-slate-400">
-                                    {permission.action}
-                                  </p>
-                                </div>
-                              </div>
-                              {checked && <Check size={14} className="text-indigo-600" />}
-                            </label>
-                          );
-                        })}
-                      </CardContent>
-                    )}
-                  </Card>
-                );
-              })
+                      </Card>
+                    );
+                  },
+                )}
+              </>
             ) : (
               <EmptyState
                 title="Select a security role"
@@ -870,6 +921,40 @@ export function AccessManagement({ view }: { view: AccessView }) {
           </div>
         </div>
       )}
+
+      <Modal
+        open={recommendedModal}
+        title={`Apply ${selectedRole?.name ?? "role"} profile?`}
+        description="This replaces the role's current permission set with the backend-maintained least-privilege recommendation."
+        onClose={() => setRecommendedModal(false)}
+      >
+        <div className="space-y-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+            Current: {selectedRolePermissionSet().size} permissions · Recommended:{" "}
+            {selectedRecommendedPermissions().length} permissions
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRecommendedModal(false)}
+              className="h-9 rounded-xl px-4 text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void applyRecommendedPermissions()}
+              className="h-9 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700"
+            >
+              Apply profile
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* User Profile History Modal */}
       <Modal

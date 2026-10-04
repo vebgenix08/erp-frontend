@@ -57,6 +57,7 @@ export interface IdentityAccessSnapshot {
   permissions: PermissionCatalogItem[];
   assignments: UserRoleAssignment[];
   rolePermissions: RolePermissionBinding[];
+  recommendedRolePermissions: Array<{ roleCode: string; permissions: string[] }>;
 }
 export interface PageResult<T> {
   items: T[];
