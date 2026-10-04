@@ -40,6 +40,7 @@ import type {
 } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
+import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
@@ -151,6 +152,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   const [selected, setSelected] = useState<FeeOrder | null>(null);
   const [amount, setAmount] = useState("");
+  const [amountNotice, setAmountNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [reference, setReference] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
@@ -389,6 +391,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setManualAllocation({});
     setCollectionRequestId(crypto.randomUUID());
     setError(null);
+    setAmountNotice(null);
     setAmount((order.balanceMinor / 100).toFixed(2));
   }
 
@@ -396,8 +399,18 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     event.preventDefault();
     if (!selected) return;
     const minor = Math.round(Number(amount) * 100);
-    if (!Number.isSafeInteger(minor) || minor <= 0 || minor > selected.balanceMinor) {
-      setError(`Enter an amount between ${money(1)} and ${money(selected.balanceMinor)}`);
+    if (
+      !isPaymentAmountAllowed(
+        amount,
+        selected.balanceMinor,
+        selected.collectionPolicy === "FULL_ONLY",
+      )
+    ) {
+      setAmountNotice(
+        selected.collectionPolicy === "FULL_ONLY"
+          ? `This fee order requires the full outstanding balance of ${money(selected.balanceMinor)}.`
+          : `Enter an amount between ${money(1)} and ${money(selected.balanceMinor)}.`,
+      );
       return;
     }
     const chargeAllocations = adjustAllocation
@@ -562,6 +575,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     false;
 
   const parsedCollectionMinor = Math.round(Number(amount || "0") * 100);
+  const collectionAmountAllowed = selected
+    ? isPaymentAmountAllowed(
+        amount,
+        selected.balanceMinor,
+        selected.collectionPolicy === "FULL_ONLY",
+      )
+    : false;
   const automaticAllocationPreview = useMemo(() => {
     if (!selected || !Number.isSafeInteger(parsedCollectionMinor)) return [];
     let remaining = Math.max(0, parsedCollectionMinor);
@@ -875,6 +895,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           if (!busy) {
             setSelected(null);
             setCollectionRequestId("");
+            setAmountNotice(null);
           }
         }}
       >
@@ -909,11 +930,33 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 inputMode="decimal"
                 type="text"
                 value={amount}
-                onChange={(event) =>
-                  /^\d*(\.\d{0,2})?$/.test(event.target.value) && setAmount(event.target.value)
-                }
+                aria-invalid={!collectionAmountAllowed}
+                aria-describedby="col-amount-help"
+                onChange={(event) => {
+                  if (!selected) return;
+                  const constrained = constrainPaymentAmountInput(
+                    event.target.value,
+                    selected.balanceMinor,
+                  );
+                  if (!constrained) return;
+                  setAmount(constrained.value);
+                  setAmountNotice(
+                    constrained.capped
+                      ? `Amount capped at the outstanding balance of ${money(selected.balanceMinor)}.`
+                      : null,
+                  );
+                }}
                 placeholder="0.00"
               />
+              <p
+                id="col-amount-help"
+                className={`text-xs ${amountNotice || !collectionAmountAllowed ? "text-red-700" : "text-slate-500"}`}
+              >
+                {amountNotice ??
+                  (selected?.collectionPolicy === "FULL_ONLY"
+                    ? `Full payment required: ${money(selected.balanceMinor)}`
+                    : `Maximum: ${money(selected?.balanceMinor ?? 0)}`)}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-method">Payment method</Label>
@@ -1071,6 +1114,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <Button
               disabled={
                 busy ||
+                !collectionAmountAllowed ||
                 (method !== "CASH" && method !== "ONLINE" && !reference.trim()) ||
                 previewAllocatedMinor !== parsedCollectionMinor
               }

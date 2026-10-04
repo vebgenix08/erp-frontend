@@ -83,6 +83,10 @@ import { Separator } from "../../../shared/ui/separator";
 import { cn } from "../../../shared/ui/utils";
 import { downloadReceiptPdf, printReceiptPdf } from "../../finance/lib/receipt-document";
 import {
+  constrainPaymentAmountInput,
+  isPaymentAmountAllowed,
+} from "../../finance/lib/payment-amount";
+import {
   downloadStudentDocument,
   listStudentDocuments,
 } from "../../student-documents/api/student-documents.api";
@@ -174,6 +178,7 @@ export function StudentProfile() {
   const [savingEnrollment, setSavingEnrollment] = useState(false);
   const [collectingOrder, setCollectingOrder] = useState<FeeOrder | null>(null);
   const [collectionAmount, setCollectionAmount] = useState("");
+  const [collectionAmountNotice, setCollectionAmountNotice] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("UPI");
   const [paymentReference, setPaymentReference] = useState("");
   const [collectionRequestId, setCollectionRequestId] = useState("");
@@ -345,17 +350,24 @@ export function StudentProfile() {
     setPaymentReference("");
     setCollectionRequestId(crypto.randomUUID());
     setError(null);
+    setCollectionAmountNotice(null);
   }
 
   async function collectStudentFee() {
     if (!student || !collectingOrder) return;
     const amountMinor = Math.round(Number(collectionAmount) * 100);
     if (
-      !Number.isSafeInteger(amountMinor) ||
-      amountMinor <= 0 ||
-      amountMinor > collectingOrder.balanceMinor
+      !isPaymentAmountAllowed(
+        collectionAmount,
+        collectingOrder.balanceMinor,
+        collectingOrder.collectionPolicy === "FULL_ONLY",
+      )
     ) {
-      setError(`Enter an amount up to ${money(collectingOrder.balanceMinor)}`);
+      setCollectionAmountNotice(
+        collectingOrder.collectionPolicy === "FULL_ONLY"
+          ? `This fee order requires the full outstanding balance of ${money(collectingOrder.balanceMinor)}.`
+          : `Enter an amount up to ${money(collectingOrder.balanceMinor)}.`,
+      );
       return;
     }
     if (paymentMethod !== "CASH" && !paymentReference.trim()) {
@@ -1957,6 +1969,7 @@ export function StudentProfile() {
           if (!collecting) {
             setCollectingOrder(null);
             setCollectionRequestId("");
+            setCollectionAmountNotice(null);
           }
         }}
       >
@@ -1988,12 +2001,40 @@ export function StudentProfile() {
                 type="text"
                 inputMode="decimal"
                 value={collectionAmount}
+                aria-invalid={
+                  !isPaymentAmountAllowed(
+                    collectionAmount,
+                    collectingOrder?.balanceMinor ?? 0,
+                    collectingOrder?.collectionPolicy === "FULL_ONLY",
+                  )
+                }
+                aria-describedby="student-collection-amount-help"
                 onChange={(e) => {
-                  if (/^\d*(\.\d{0,2})?$/.test(e.target.value)) setCollectionAmount(e.target.value);
+                  if (!collectingOrder) return;
+                  const constrained = constrainPaymentAmountInput(
+                    e.target.value,
+                    collectingOrder.balanceMinor,
+                  );
+                  if (!constrained) return;
+                  setCollectionAmount(constrained.value);
+                  setCollectionAmountNotice(
+                    constrained.capped
+                      ? `Amount capped at the outstanding balance of ${money(collectingOrder.balanceMinor)}.`
+                      : null,
+                  );
                 }}
                 placeholder="0.00"
                 className="h-8.5 text-xs font-bold"
               />
+              <p
+                id="student-collection-amount-help"
+                className={`text-[11px] ${collectionAmountNotice ? "text-red-700" : "text-slate-500"}`}
+              >
+                {collectionAmountNotice ??
+                  (collectingOrder?.collectionPolicy === "FULL_ONLY"
+                    ? `Full payment required: ${money(collectingOrder.balanceMinor)}`
+                    : `Maximum: ${money(collectingOrder?.balanceMinor ?? 0)}`)}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-method" className="font-bold text-slate-800">
@@ -2037,6 +2078,7 @@ export function StudentProfile() {
               onClick={() => {
                 setCollectingOrder(null);
                 setCollectionRequestId("");
+                setCollectionAmountNotice(null);
               }}
               disabled={collecting}
               className="h-8 text-xs font-bold"
@@ -2044,7 +2086,15 @@ export function StudentProfile() {
               Cancel
             </Button>
             <Button
-              disabled={collecting || (paymentMethod !== "CASH" && !paymentReference.trim())}
+              disabled={
+                collecting ||
+                !isPaymentAmountAllowed(
+                  collectionAmount,
+                  collectingOrder?.balanceMinor ?? 0,
+                  collectingOrder?.collectionPolicy === "FULL_ONLY",
+                ) ||
+                (paymentMethod !== "CASH" && !paymentReference.trim())
+              }
               size="sm"
               variant="brand"
               className="h-8 text-xs font-bold"
