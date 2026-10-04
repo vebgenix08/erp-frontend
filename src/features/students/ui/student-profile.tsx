@@ -370,10 +370,6 @@ export function StudentProfile() {
       );
       return;
     }
-    if (paymentMethod !== "CASH" && !paymentReference.trim()) {
-      setError("Enter the payment transaction reference");
-      return;
-    }
     try {
       setCollecting(true);
       setError(null);
@@ -2056,16 +2052,18 @@ export function StudentProfile() {
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="col-ref" className="font-bold text-slate-800">
-                {paymentMethod === "CASH" ? "Reference (Optional)" : "Transaction Reference"}
+                {paymentMethod === "CASH"
+                  ? "Reference (Optional)"
+                  : "Transaction Reference (Optional)"}
               </Label>
               <Input
                 id="col-ref"
-                required={paymentMethod !== "CASH"}
                 value={paymentReference}
                 onChange={(e) => setPaymentReference(e.target.value)}
                 placeholder="Transaction or cheque reference"
                 className="h-8.5 text-xs font-medium"
               />
+              <p className="text-[11px] text-slate-500">Add a reference when one is available.</p>
             </div>
           </div>
 
@@ -2092,8 +2090,7 @@ export function StudentProfile() {
                   collectionAmount,
                   collectingOrder?.balanceMinor ?? 0,
                   collectingOrder?.collectionPolicy === "FULL_ONLY",
-                ) ||
-                (paymentMethod !== "CASH" && !paymentReference.trim())
+                )
               }
               size="sm"
               variant="brand"

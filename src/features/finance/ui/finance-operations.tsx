@@ -989,15 +989,15 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             {method !== "ONLINE" ? (
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="col-ref">
-                  {method === "CASH" ? "Reference (optional)" : "Transaction reference"}
+                  {method === "CASH" ? "Reference (optional)" : "Transaction reference (optional)"}
                 </Label>
                 <Input
                   id="col-ref"
-                  required={method !== "CASH"}
                   value={reference}
                   onChange={(event) => setReference(event.target.value)}
                   placeholder="Transaction or cheque reference"
                 />
+                <p className="text-xs text-slate-500">Add a reference when one is available.</p>
               </div>
             ) : (
               <div className="sm:col-span-2 border-l-4 border-brand-500 bg-brand-50 px-4 py-3 text-xs text-brand-900">
@@ -1113,10 +1113,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <div className="flex justify-end">
             <Button
               disabled={
-                busy ||
-                !collectionAmountAllowed ||
-                (method !== "CASH" && method !== "ONLINE" && !reference.trim()) ||
-                previewAllocatedMinor !== parsedCollectionMinor
+                busy || !collectionAmountAllowed || previewAllocatedMinor !== parsedCollectionMinor
               }
             >
               {busy
