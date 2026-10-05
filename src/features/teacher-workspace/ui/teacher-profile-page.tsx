@@ -8,7 +8,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { updateEmployee } from "../../staff/api/staff.api";
-import { getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
+import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
 import { publishMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ImageEditorDialog } from "../../../shared/ui/image-editor-dialog";
@@ -100,6 +100,7 @@ export function TeacherProfilePage() {
   async function changePhoto(file: File) {
     const teacher = workspace?.teacher;
     if (!teacher) return;
+    const previousPhotoFileId = teacher.profilePhotoFileId;
     setSelectedPhoto(null);
     setPhotoMessage(undefined);
     const controller = new AbortController();
@@ -118,6 +119,9 @@ export function TeacherProfilePage() {
       controller.signal.throwIfAborted();
       setPhotoStage("saving");
       await updateEmployee(teacher.id, { profilePhotoFileId: stored.id });
+      if (previousPhotoFileId && previousPhotoFileId !== stored.id) {
+        await deleteFile(previousPhotoFileId).catch(() => undefined);
+      }
       try {
         const signedPhotoUrl = await getFileDownloadUrl(stored.id);
         setPhotoUrl(signedPhotoUrl);

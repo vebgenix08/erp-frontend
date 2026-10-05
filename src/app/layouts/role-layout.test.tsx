@@ -26,7 +26,16 @@ vi.mock("./operating-context-controls", () => ({
   OperatingContextControls: () => null,
 }));
 
-function accountantSession(permissions: string[] = []): SessionPayload {
+function accountantSession(
+  permissions: string[] = [
+    "finance.dashboard.read",
+    "finance.fee-order.read",
+    "finance.payment.collect",
+    "finance.payment.read",
+    "finance.receipt.read",
+    "finance.reconciliation.manage",
+  ],
+): SessionPayload {
   return {
     user: {
       id: "accountant-1",
@@ -50,9 +59,42 @@ function renderAccountant(path = "/accountant/dashboard") {
       <Routes>
         <Route element={<RoleLayout />}>
           <Route path="/accountant/dashboard" element={<div>Finance dashboard</div>} />
+          <Route path="/accountant/collections" element={<div>Collections workspace</div>} />
           <Route path="/accountant/admissions/enquiries" element={<div>Enquiry workspace</div>} />
           <Route path="/accountant/academics/setup" element={<div>Academic setup</div>} />
         </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function admissionOfficerSession(permissions: string[]): SessionPayload {
+  return {
+    user: {
+      id: "admission-officer-1",
+      email: "admissions@example.com",
+      role: "ADMISSION_OFFICER",
+      roles: [],
+      permissions,
+      scopes: [],
+      source: "jwt-claims",
+    },
+    tenant: { tenantId: "tenant-1", displayName: "Test Institution", source: "request" },
+    selectedTenant: null,
+    capabilities: { FINANCE: true, ADMISSIONS: true, ACADEMICS: true, EXAMS_RESULTS: true },
+    authenticatedAt: new Date().toISOString(),
+  };
+}
+
+function renderAdmissionOfficer(path = "/admissions/enquiries") {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<RoleLayout />}>
+          <Route path="/admissions/enquiries" element={<div>Admission enquiries</div>} />
+          <Route path="/admissions/applications" element={<div>Admission applications</div>} />
+        </Route>
+        <Route path="/workspace-unavailable" element={<div>Workspace unavailable</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -73,7 +115,7 @@ describe("accountant role layout", () => {
   });
 
   it("shows only admissions areas granted through the admin permission matrix", () => {
-    currentSession = accountantSession(["admissions.enquiry.read"]);
+    currentSession = accountantSession(["finance.dashboard.read", "admissions.enquiry.read"]);
     renderAccountant();
 
     expect(screen.getByRole("link", { name: "Admission Enquiries" })).toBeInTheDocument();
@@ -88,7 +130,7 @@ describe("accountant role layout", () => {
   });
 
   it("shows academic administration only when the role has a management permission", () => {
-    currentSession = accountantSession(["academics.structure.manage"]);
+    currentSession = accountantSession(["finance.dashboard.read", "academics.structure.manage"]);
     renderAccountant();
 
     expect(screen.getByRole("link", { name: "Academic Structure" })).toBeInTheDocument();
@@ -96,10 +138,57 @@ describe("accountant role layout", () => {
   });
 
   it("blocks direct academic administration routes without management permission", () => {
-    currentSession = accountantSession(["academics.structure.read"]);
+    currentSession = accountantSession(["finance.dashboard.read", "academics.structure.read"]);
     renderAccountant("/accountant/academics/setup");
 
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
     expect(screen.queryByText("Academic setup")).not.toBeInTheDocument();
+  });
+
+  it("hides accountant finance areas removed by the permission matrix", () => {
+    currentSession = accountantSession(["finance.dashboard.read"]);
+    renderAccountant("/accountant/dashboard");
+
+    expect(screen.getAllByText("Finance Overview")).toHaveLength(2);
+    expect(screen.queryByText("Collections")).not.toBeInTheDocument();
+    expect(screen.queryByText("Outstanding Fees")).not.toBeInTheDocument();
+    expect(screen.queryByText("Receipts")).not.toBeInTheDocument();
+    expect(screen.queryByText("Reconciliation")).not.toBeInTheDocument();
+  });
+
+  it("blocks a direct accountant finance URL when its permission is absent", () => {
+    currentSession = accountantSession(["finance.dashboard.read"]);
+    renderAccountant("/accountant/collections");
+
+    expect(screen.getAllByText("Finance Overview")).toHaveLength(2);
+    expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
+  });
+});
+
+describe("admission officer role layout", () => {
+  afterEach(cleanup);
+
+  it("shows only the admission areas granted by the permission matrix", () => {
+    currentSession = admissionOfficerSession(["admissions.enquiry.read"]);
+    renderAdmissionOfficer();
+
+    expect(screen.getByRole("link", { name: "Enquiries" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Applications" })).not.toBeInTheDocument();
+    expect(screen.getByText("Admission enquiries")).toBeInTheDocument();
+  });
+
+  it("blocks a direct admission URL when its permission is absent", () => {
+    currentSession = admissionOfficerSession(["admissions.enquiry.read"]);
+    renderAdmissionOfficer("/admissions/applications");
+
+    expect(screen.getByText("Admission enquiries")).toBeInTheDocument();
+    expect(screen.queryByText("Admission applications")).not.toBeInTheDocument();
+  });
+
+  it("shows the unavailable page when no admission area is granted", () => {
+    currentSession = admissionOfficerSession([]);
+    renderAdmissionOfficer();
+
+    expect(screen.getByText("Workspace unavailable")).toBeInTheDocument();
   });
 });

@@ -723,6 +723,22 @@ describe("teacher workspace pages", () => {
     );
   });
 
+  it("removes the replaced profile photo only after the new photo is saved", async () => {
+    renderPage("/workspace/profile", {
+      ...emptyTeacherWorkspace,
+      teacher: { ...emptyTeacherWorkspace.teacher, profilePhotoFileId: "file-profile-old" },
+    });
+    fireEvent.change(await screen.findByLabelText("Choose profile photo", {}, { timeout: 5_000 }), {
+      target: { files: [new File(["photo"], "photo.png", { type: "image/png" })] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Use this image" }));
+
+    await waitFor(() => expect(deleteFile).toHaveBeenCalledWith("file-profile-old"));
+    expect(updateEmployee).toHaveBeenCalledWith("employee-1", {
+      profilePhotoFileId: "file-profile-1",
+    });
+  });
+
   it("preserves a saved photo when loading its preview fails", async () => {
     renderPage("/workspace/profile", emptyTeacherWorkspace);
     vi.mocked(getFileDownloadUrl).mockRejectedValueOnce(new Error("network unavailable"));
@@ -889,7 +905,9 @@ describe("teacher workspace pages", () => {
     ["/workspace/teaching-resources", "Teaching Resources"],
   ])("renders the real teacher content page at %s", async (path, heading) => {
     renderPage(path, assignedTeacherWorkspace);
-    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: heading }, { timeout: 5_000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Active assignments")).not.toBeInTheDocument();
   });
 

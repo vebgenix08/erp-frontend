@@ -41,6 +41,16 @@ type PortalDefinition = {
   links: readonly PortalLink[];
 };
 
+const portalLinkPermissions: Readonly<Record<string, readonly string[]>> = {
+  "/accountant/dashboard": ["finance.dashboard.read"],
+  "/accountant/collections": ["finance.fee-order.read", "finance.payment.collect"],
+  "/accountant/outstanding": ["finance.fee-order.read"],
+  "/accountant/receipts": ["finance.payment.read", "finance.receipt.read"],
+  "/accountant/reconciliation": ["finance.reconciliation.manage"],
+  "/admissions/enquiries": ["admissions.enquiry.read"],
+  "/admissions/applications": ["admissions.application.read"],
+};
+
 const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> = {
   accountant: {
     label: "Accountant",
@@ -129,6 +139,11 @@ function RoleWorkspace() {
     return <Navigate to="/workspace-unavailable" replace />;
   }
   const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
+  const portalLinks = portal.links.filter(([to]) =>
+    (portalLinkPermissions[to] ?? []).every((permission) =>
+      hasSessionPermission(session, permission),
+    ),
+  );
   const admissionsLinks = accountantAdmissionsLinks.filter(([to]) =>
     hasSessionPermission(
       session,
@@ -167,7 +182,7 @@ function RoleWorkspace() {
   const navigationGroups: Array<{ label: string; links: readonly PortalLink[] }> = [
     {
       label: prefix === "accountant" ? "Finance operations" : "Admissions",
-      links: portal.links,
+      links: portalLinks,
     },
     ...(prefix === "accountant" && admissionsEnabled && admissionsLinks.length
       ? [{ label: "Admissions", links: admissionsLinks }]
@@ -176,6 +191,14 @@ function RoleWorkspace() {
       ? [{ label: "Academic administration", links: academicLinks }]
       : []),
   ];
+  const requestedPortalLink = portal.links.find(([to]) => location.pathname.startsWith(to));
+  if (requestedPortalLink && !portalLinks.some(([to]) => to === requestedPortalLink[0])) {
+    const firstAllowedPath = navigationGroups.flatMap((group) => group.links)[0]?.[0];
+    return <Navigate to={firstAllowedPath ?? "/workspace-unavailable"} replace />;
+  }
+  if (prefix === "admissions" && !navigationGroups.some((group) => group.links.length)) {
+    return <Navigate to="/workspace-unavailable" replace />;
+  }
   const active = navigationGroups
     .flatMap((group) => group.links)
     .find(([to]) => location.pathname.startsWith(to));
