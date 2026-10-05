@@ -1,0 +1,351 @@
+import {
+  Bell,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  CreditCard,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  User,
+  Users,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
+import { useSession } from "../../features/session/model/session-provider";
+import { getSessionDashboardPath } from "../../features/session/api/session.api";
+import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
+import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
+import { PortalContextProvider } from "../../features/portal/model/portal-context";
+import { usePortalContext } from "../../features/portal/model/use-portal-context";
+import { cn } from "../../shared/ui/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
+
+import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
+
+export function PortalLayout() {
+  const { session } = useSession();
+  const role = session?.user.role?.trim().toUpperCase();
+  const portalRole: "STUDENT" | "PARENT" = role === "PARENT" ? "PARENT" : "STUDENT";
+
+  return (
+    <PortalContextProvider role={portalRole}>
+      <PortalWorkspace />
+    </PortalContextProvider>
+  );
+}
+
+function PortalWorkspace() {
+  const { session } = useSession();
+  const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [wardDropdownOpen, setWardDropdownOpen] = useState(false);
+  const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
+  const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
+  const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
+
+  const { selectedStudent, availableStudents, selectStudent, activeRole } = usePortalContext();
+
+  const isStudent = activeRole === "STUDENT";
+  const portalTheme = isStudent
+    ? {
+        roleLabel: "Student Portal",
+        accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        activeNav: "bg-emerald-600 text-white shadow-sm",
+        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
+        avatarBg: "bg-emerald-600 text-white",
+        roleColor: "text-emerald-400",
+      }
+    : {
+        roleLabel: "Parent Portal",
+        accentBadge: "bg-indigo-50 text-indigo-700 border-indigo-200",
+        activeNav: "bg-indigo-600 text-white shadow-sm",
+        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
+        avatarBg: "bg-indigo-600 text-white",
+        roleColor: "text-indigo-400",
+      };
+
+  const studentLinks = [
+    { to: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/student/timetable", label: "Timetable", icon: Calendar },
+    { to: "/student/attendance", label: "Attendance", icon: Clock },
+    { to: "/student/results", label: "Exams & Results", icon: GraduationCap },
+    { to: "/student/fees", label: "Fee Ledger", icon: CreditCard },
+    { to: "/student/learning", label: "Learning & Syllabus", icon: BookOpen },
+    { to: "/student/profile", label: "Student Profile", icon: User },
+  ];
+
+  const parentLinks = [
+    { to: "/parent/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/parent/children", label: "My Children", icon: Users },
+    { to: "/parent/attendance", label: "Attendance & Leave", icon: Clock },
+    { to: "/parent/results", label: "Results & Progress", icon: GraduationCap },
+    { to: "/parent/fees", label: "Fee Payments", icon: CreditCard },
+    { to: "/parent/notices", label: "School Notices", icon: Bell },
+    { to: "/parent/profile", label: "Guardian Profile", icon: User },
+  ];
+
+  const navLinks = isStudent ? studentLinks : parentLinks;
+  const currentLink = navLinks.find((l) => location.pathname.startsWith(l.to));
+
+  // Role validation: if logged in role doesn't match active portal path
+  const userRole = session?.user.role?.trim().toUpperCase();
+  if (
+    userRole &&
+    userRole !== activeRole &&
+    userRole !== "SUPER_ADMIN" &&
+    userRole !== "ADMIN" &&
+    userRole !== "TENANT_ADMIN"
+  ) {
+    return <Navigate to={getSessionDashboardPath(session)} replace />;
+  }
+
+  return (
+    <div className="flex h-screen w-full overflow-hidden bg-slate-50 font-sans antialiased">
+      {/* Mobile scrim */}
+      {mobileOpen && (
+        <button
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs md:hidden"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Institutional Dark Sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        {/* Brand Header */}
+        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-800 p-1 ring-1 ring-white/10 shadow-inner">
+            {institutionLogo ? (
+              <img
+                src={institutionLogo}
+                alt={`${institutionName ?? "Institution"} logo`}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <GraduationCap size={20} className={portalTheme.roleColor} />
+            )}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-sm font-bold tracking-tight text-white">
+              {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
+            </h2>
+            <div className="flex items-center gap-1.5 mt-0.5">
+              <span
+                className={cn(
+                  "inline-block h-1.5 w-1.5 rounded-full",
+                  isStudent ? "bg-emerald-400" : "bg-indigo-400",
+                )}
+              />
+              <span className="text-[11px] font-medium tracking-wide uppercase text-slate-400">
+                {portalTheme.roleLabel}
+              </span>
+            </div>
+          </div>
+          <button
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Selected Context Card in Sidebar */}
+        <div className="px-4 py-3 border-b border-slate-800/60 bg-slate-950/40">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+              {isStudent ? "Enrolled Student" : "Active Ward"}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+              <ShieldCheck size={11} className="text-emerald-400" />
+              Verified
+            </span>
+          </div>
+          <div className="mt-2 flex items-center gap-2.5">
+            <Avatar className="h-8 w-8 ring-1 ring-slate-700">
+              <AvatarFallback className="bg-slate-800 text-xs font-semibold text-slate-200">
+                {selectedStudent.fullName.slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-white">
+                {selectedStudent.fullName}
+              </p>
+              <p className="truncate text-[11px] text-slate-400">
+                {selectedStudent.className} • {selectedStudent.sectionName}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Items */}
+        <nav className="flex-1 overflow-y-auto px-3.5 py-4 space-y-1">
+          {navLinks.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }: NavLinkRenderProps) =>
+                cn(
+                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
+                  isActive ? portalTheme.activeNav : portalTheme.inactiveNav,
+                )
+              }
+            >
+              <Icon size={18} className="shrink-0" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        {/* User Footer Card */}
+        <div className="border-t border-slate-800 p-3 bg-slate-950/60">
+          <div className="flex items-center gap-2.5 rounded-xl bg-slate-900/80 px-2.5 py-2 border border-slate-800/80">
+            <Avatar className="h-8 w-8 shrink-0">
+              {memberPhoto ? <AvatarImage src={memberPhoto} /> : null}
+              <AvatarFallback className={portalTheme.avatarBg}>
+                {session?.user.email?.slice(0, 1).toUpperCase() ?? "U"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-slate-200">
+                {session?.user.fullName ?? session?.user.email ?? "Portal User"}
+              </p>
+              <p className="truncate text-[10px] text-slate-400">{selectedStudent.studentRef}</p>
+            </div>
+            <a
+              href="/logout"
+              title="Sign Out"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400 transition-colors"
+            >
+              <LogOut size={16} />
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Surface */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-3">
+            <button
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+              aria-label="Open menu"
+              onClick={() => setMobileOpen(true)}
+            >
+              <Menu size={20} />
+            </button>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base font-bold text-slate-900 tracking-tight sm:text-lg">
+                  {currentLink?.label ?? "Portal Overview"}
+                </h1>
+                <span className="hidden sm:inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  {selectedStudent.academicYear}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 hidden sm:block">
+                {selectedStudent.campusName} • {selectedStudent.className} (
+                {selectedStudent.sectionName})
+              </p>
+            </div>
+          </div>
+
+          {/* Right Header Controls */}
+          <div className="flex items-center gap-3">
+            {/* Parent Ward Selector (if role is PARENT) */}
+            {!isStudent && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setWardDropdownOpen((v) => !v)}
+                  className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-900 shadow-2xs hover:bg-indigo-100/70 transition-colors"
+                >
+                  <Users size={14} className="text-indigo-600" />
+                  <span className="max-w-[130px] truncate sm:max-w-[180px]">
+                    {selectedStudent.fullName}
+                  </span>
+                  <ChevronDown size={14} className="text-indigo-500" />
+                </button>
+
+                {wardDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50">
+                    <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Switch Linked Child
+                    </p>
+                    <div className="mt-1 space-y-1">
+                      {availableStudents.map((stu) => {
+                        const isCurrent = stu.studentRef === selectedStudent.studentRef;
+                        return (
+                          <button
+                            key={stu.studentRef}
+                            onClick={() => {
+                              selectStudent(stu.studentRef);
+                              setWardDropdownOpen(false);
+                            }}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors",
+                              isCurrent
+                                ? "bg-indigo-50 text-indigo-900 font-semibold"
+                                : "text-slate-700 hover:bg-slate-50",
+                            )}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs">{stu.fullName}</p>
+                              <p className="text-[10px] text-slate-400">
+                                {stu.className} • {stu.sectionName}
+                              </p>
+                            </div>
+                            {isCurrent && (
+                              <CheckCircle2 size={15} className="text-indigo-600 shrink-0 ml-2" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Profile Avatar Top Right */}
+            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+              <Avatar className="h-9 w-9 ring-2 ring-slate-100 shadow-xs">
+                {memberPhoto ? <AvatarImage src={memberPhoto} /> : null}
+                <AvatarFallback className="bg-slate-800 text-xs font-bold text-white">
+                  {session?.user.fullName ? session.user.fullName.slice(0, 2).toUpperCase() : "P"}
+                </AvatarFallback>
+              </Avatar>
+            </div>
+          </div>
+        </header>
+
+        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 sm:px-6">
+          Preview only: student and parent pages currently use sample data. Do not use these values
+          as live records.
+        </div>
+
+        {/* Scrollable Main Surface */}
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-7xl">
+            <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
+              <Outlet />
+            </RouteContentBoundary>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
