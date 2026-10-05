@@ -34,7 +34,10 @@ enum IdentityUserStatus {
 }
 type IdentityUser {
   id: ID!
-  email: AWSEmail!
+  email: AWSEmail
+  loginId: String
+  principalType: String
+  principalId: ID
   name: String!
   status: IdentityUserStatus!
   createdAt: AWSDateTime!
@@ -134,6 +137,11 @@ type IdentityAccessSnapshot {
   permissions: [PermissionCatalogItem!]!
   assignments: [UserRoleAssignment!]!
   rolePermissions: [RolePermissionBinding!]!
+  recommendedRolePermissions: [RecommendedRolePermissionProfile!]!
+}
+type RecommendedRolePermissionProfile {
+  roleCode: String!
+  permissions: [String!]!
 }
 input CreateIdentityRoleInput {
   code: String!
@@ -315,6 +323,57 @@ input UpdateEmployeeInput {
   externalHrCode: String
   profilePhotoFileId: ID
   customFields: AWSJSON
+}
+
+enum PortalAccountType {
+  STUDENT
+  PARENT
+}
+enum PortalAccountStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+type InstitutionAccessSettings {
+  id: ID!
+  institutionCode: String!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+type PortalAccount {
+  id: ID!
+  userId: ID!
+  accountType: PortalAccountType!
+  loginId: String!
+  email: AWSEmail
+  displayName: String!
+  studentIds: [ID!]!
+  status: PortalAccountStatus!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+  passwordResetAt: AWSDateTime
+}
+type StudentPortalAccess {
+  studentAccount: PortalAccount
+  parentAccount: PortalAccount
+}
+input ConfigureInstitutionAccessInput {
+  institutionCode: String!
+}
+input ProvisionPortalAccountInput {
+  studentId: ID!
+  accountType: PortalAccountType!
+  email: AWSEmail
+  displayName: String
+}
+type ProvisionPortalAccountPayload {
+  account: PortalAccount!
+  temporaryPassword: String
+  created: Boolean!
+}
+type ResetPortalPasswordPayload {
+  account: PortalAccount!
+  temporaryPassword: String!
 }
 
 
@@ -4658,6 +4717,105 @@ input CollectPaymentInput {
   paidAt: AWSDateTime
 }
 
+enum RazorpayMode {
+  TEST
+  LIVE
+}
+type RazorpayGatewayConfig {
+  enabled: Boolean!
+  mode: RazorpayMode!
+  keyIdLast4: String
+  credentialsConfigured: Boolean!
+  webhookPath: String!
+  updatedBy: ID
+  updatedAt: AWSDateTime
+}
+input SaveRazorpayGatewayConfigInput {
+  enabled: Boolean!
+  mode: RazorpayMode!
+  keyId: String
+  keySecret: String
+  webhookSecret: String
+}
+input CreateRazorpayOrderInput {
+  studentId: ID!
+  allocations: [PaymentAllocationInput!]!
+  note: String
+  idempotencyKey: ID!
+}
+type RazorpayCheckoutOrder {
+  id: ID!
+  gatewayOrderId: String!
+  keyId: String!
+  amountMinor: Int!
+  currency: String!
+  studentName: String!
+  description: String!
+  status: String!
+}
+input VerifyRazorpayPaymentInput {
+  gatewayOrderId: String!
+  gatewayPaymentId: String!
+  signature: String!
+}
+enum RazorpayPaymentAttemptStatus {
+  ORDER_CREATED
+  FAILED
+  CANCELLED
+  CAPTURED
+}
+enum RazorpayPaymentAttemptSource {
+  ORDER
+  CHECKOUT
+  VERIFICATION
+  WEBHOOK
+  RECONCILIATION
+}
+type RazorpayPaymentAttempt {
+  id: ID!
+  internalOrderId: ID!
+  gatewayOrderId: String!
+  gatewayPaymentId: String
+  studentId: ID!
+  studentName: String!
+  campusId: ID!
+  academicYearId: ID!
+  amountMinor: Int!
+  currency: String!
+  status: RazorpayPaymentAttemptStatus!
+  source: RazorpayPaymentAttemptSource!
+  paymentMethod: String
+  errorCode: String
+  errorDescription: String
+  errorSource: String
+  errorStep: String
+  errorReason: String
+  actorId: ID!
+  occurredAt: AWSDateTime!
+}
+type RazorpayPaymentAttemptPage {
+  items: [RazorpayPaymentAttempt!]!
+  total: Int!
+  limit: Int!
+  offset: Int!
+}
+input RecordRazorpayCheckoutOutcomeInput {
+  gatewayOrderId: String!
+  clientAttemptId: ID!
+  status: RazorpayPaymentAttemptStatus!
+  gatewayPaymentId: String
+  paymentMethod: String
+  errorCode: String
+  errorDescription: String
+  errorSource: String
+  errorStep: String
+  errorReason: String
+}
+type RazorpayConnectionCheck {
+  ok: Boolean!
+  checkedAt: AWSDateTime!
+}
+
 enum PaymentAdjustmentType {
   VOID
   REFUND
@@ -5085,6 +5243,8 @@ type Query {
   employee(id: ID!): Employee!
   employeeInviteAttempts(id: ID!): [EmployeeInviteAttempt!]!
   employeeInviteDeliveryEvents(id: ID!): [EmailDeliveryEvent!]!
+  institutionAccessSettings: InstitutionAccessSettings
+  studentPortalAccess(id: ID!): StudentPortalAccess!
   enquiries(filter: EnquiryFilter): [Enquiry!]!
   enquiryPage(filter: EnquiryFilter): EnquiryPage!
   enquiry(id: ID!): Enquiry!
@@ -5104,6 +5264,9 @@ type Query {
   financePaymentPage(filter: PaymentFilter): FinancePaymentPage!
   financePaymentAdjustments(filter: PaymentAdjustmentFilter): [FinancePaymentAdjustment!]!
   feeOrderRecoveries(filter: FeeOrderRecoveryFilter): [FeeOrderRecovery!]!
+  razorpayGatewayConfig: RazorpayGatewayConfig!
+  razorpayPaymentAttempts(limit: Int = 50): [RazorpayPaymentAttempt!]!
+  razorpayPaymentAttemptPage(limit: Int = 25, offset: Int = 0): RazorpayPaymentAttemptPage!
 }
 
 type Mutation {
@@ -5263,6 +5426,9 @@ type Mutation {
   deactivateEmployee(id: ID!): Employee!
   reactivateEmployee(id: ID!): Employee!
   resendEmployeeInvite(id: ID!): Employee!
+  configureInstitutionAccess(input: ConfigureInstitutionAccessInput!): InstitutionAccessSettings!
+  provisionPortalAccount(input: ProvisionPortalAccountInput!): ProvisionPortalAccountPayload!
+  resetPortalPassword(id: ID!): ResetPortalPasswordPayload!
   createEnquiry(input: CreateEnquiryInput!): Enquiry!
   updateEnquiry(id: ID!, input: UpdateEnquiryInput!): Enquiry!
   closeEnquiry(id: ID!): Enquiry!
@@ -5289,4 +5455,9 @@ type Mutation {
   saveFinanceReceiptTemplate(input: SaveFinanceReceiptTemplateInput!): FinanceReceiptTemplate!
   createFinancePaymentAdjustment(input: CreatePaymentAdjustmentInput!): FinancePaymentAdjustment!
   retryFeeOrderRecovery(id: ID!): FeeOrderRecovery!
+  saveRazorpayGatewayConfig(input: SaveRazorpayGatewayConfigInput!): RazorpayGatewayConfig!
+  testRazorpayGatewayConnection: RazorpayConnectionCheck!
+  createRazorpayOrder(input: CreateRazorpayOrderInput!): RazorpayCheckoutOrder!
+  verifyRazorpayPayment(input: VerifyRazorpayPaymentInput!): FinancePayment!
+  recordRazorpayCheckoutOutcome(input: RecordRazorpayCheckoutOutcomeInput!): RazorpayPaymentAttempt!
 }
