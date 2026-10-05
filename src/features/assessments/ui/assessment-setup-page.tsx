@@ -496,11 +496,23 @@ export function AssessmentSetupPage() {
               Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
             </span>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" onClick={() => setPage((current) => current - 1)} disabled={page <= 1 || loading}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setPage((current) => current - 1)}
+                disabled={page <= 1 || loading}
+              >
                 Previous
               </Button>
-              <span className="font-semibold">Page {page} of {totalPages}</span>
-              <Button size="sm" variant="outline" onClick={() => setPage((current) => current + 1)} disabled={page >= totalPages || loading}>
+              <span className="font-semibold">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setPage((current) => current + 1)}
+                disabled={page >= totalPages || loading}
+              >
                 Next
               </Button>
             </div>

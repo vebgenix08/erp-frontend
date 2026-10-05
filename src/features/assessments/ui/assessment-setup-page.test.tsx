@@ -78,7 +78,11 @@ describe("AssessmentSetupPage", () => {
       { id: "class-1", name: "Class 8", status: "ACTIVE" },
     ] as never);
     vi.mocked(listAssessmentDefinitionPage).mockResolvedValue({
-      items: [], page: 1, pageSize: 25, total: 0, totalPages: 1,
+      items: [],
+      page: 1,
+      pageSize: 25,
+      total: 0,
+      totalPages: 1,
     });
   });
 
@@ -89,7 +93,13 @@ describe("AssessmentSetupPage", () => {
     vi.mocked(saveAssessmentDefinition).mockResolvedValue(savedAssessment);
     vi.mocked(listAssessmentDefinitionPage)
       .mockResolvedValueOnce({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 1 })
-      .mockResolvedValue({ items: [savedAssessment], page: 1, pageSize: 25, total: 1, totalPages: 1 });
+      .mockResolvedValue({
+        items: [savedAssessment],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+        totalPages: 1,
+      });
 
     render(<AssessmentSetupPage />);
     await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
@@ -126,10 +136,18 @@ describe("AssessmentSetupPage", () => {
     const user = userEvent.setup();
     vi.mocked(listAssessmentDefinitionPage)
       .mockResolvedValueOnce({
-        items: [savedAssessment], page: 1, pageSize: 25, total: 26, totalPages: 2,
+        items: [savedAssessment],
+        page: 1,
+        pageSize: 25,
+        total: 26,
+        totalPages: 2,
       })
       .mockResolvedValueOnce({
-        items: [], page: 2, pageSize: 25, total: 26, totalPages: 2,
+        items: [],
+        page: 2,
+        pageSize: 25,
+        total: 26,
+        totalPages: 2,
       });
 
     render(<AssessmentSetupPage />);
