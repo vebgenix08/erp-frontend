@@ -28,6 +28,38 @@ export async function listAssessmentDefinitions(input: {
   return result.assessmentDefinitions;
 }
 
+export interface AssessmentDefinitionPage {
+  items: AssessmentDefinition[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export async function listAssessmentDefinitionPage(input: {
+  academicYearId: string;
+  campusId?: string;
+  classId?: string;
+  status?: AssessmentDefinitionStatus;
+  search?: string;
+  page: number;
+  pageSize: number;
+}) {
+  const result = await graphqlClient<
+    { assessmentDefinitionPage: AssessmentDefinitionPage },
+    { input: typeof input }
+  >(
+    `query AssessmentDefinitionPage($input:AssessmentDefinitionPageInput!){assessmentDefinitionPage(input:$input){items{${fields}} page pageSize total totalPages}}`,
+    { input },
+    undefined,
+    {
+      cacheKey: `assessment-definition-page:${JSON.stringify(input)}`,
+      cacheTimeMs: 60_000,
+    },
+  );
+  return result.assessmentDefinitionPage;
+}
+
 export async function saveAssessmentDefinition(input: SaveAssessmentDefinitionInput) {
   const result = await graphqlClient<
     { saveAssessmentDefinition: AssessmentDefinition },

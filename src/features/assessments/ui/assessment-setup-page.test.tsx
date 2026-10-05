@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
-import { listAssessmentDefinitions, saveAssessmentDefinition } from "../api/assessments.api";
+import { listAssessmentDefinitionPage, saveAssessmentDefinition } from "../api/assessments.api";
 import type { AssessmentDefinition } from "../model/assessment.types";
 import { AssessmentSetupPage } from "./assessment-setup-page";
 
@@ -11,7 +11,7 @@ vi.mock("../../academic-structure/api/academic-structure.api", () => ({
 }));
 
 vi.mock("../api/assessments.api", () => ({
-  listAssessmentDefinitions: vi.fn(),
+  listAssessmentDefinitionPage: vi.fn(),
   saveAssessmentDefinition: vi.fn(),
   setAssessmentDefinitionStatus: vi.fn(),
 }));
@@ -77,7 +77,9 @@ describe("AssessmentSetupPage", () => {
     vi.mocked(listClasses).mockResolvedValue([
       { id: "class-1", name: "Class 8", status: "ACTIVE" },
     ] as never);
-    vi.mocked(listAssessmentDefinitions).mockResolvedValue([]);
+    vi.mocked(listAssessmentDefinitionPage).mockResolvedValue({
+      items: [], page: 1, pageSize: 25, total: 0, totalPages: 1,
+    });
   });
 
   afterEach(cleanup);
@@ -85,9 +87,9 @@ describe("AssessmentSetupPage", () => {
   it("shows a newly saved draft immediately and clears filters that could hide it", async () => {
     const user = userEvent.setup();
     vi.mocked(saveAssessmentDefinition).mockResolvedValue(savedAssessment);
-    vi.mocked(listAssessmentDefinitions)
-      .mockResolvedValueOnce([])
-      .mockResolvedValue([savedAssessment]);
+    vi.mocked(listAssessmentDefinitionPage)
+      .mockResolvedValueOnce({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 1 })
+      .mockResolvedValue({ items: [savedAssessment], page: 1, pageSize: 25, total: 1, totalPages: 1 });
 
     render(<AssessmentSetupPage />);
     await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
@@ -118,5 +120,26 @@ describe("AssessmentSetupPage", () => {
       ),
     );
     expect(screen.getByRole("heading", { name: "Add test or exam" })).toBeInTheDocument();
+  });
+
+  it("requests the next assessment page from the server", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listAssessmentDefinitionPage)
+      .mockResolvedValueOnce({
+        items: [savedAssessment], page: 1, pageSize: 25, total: 26, totalPages: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [], page: 2, pageSize: 25, total: 26, totalPages: 2,
+      });
+
+    render(<AssessmentSetupPage />);
+    expect(await screen.findByText("Showing 1–25 of 26")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(vi.mocked(listAssessmentDefinitionPage)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 25 }),
+      ),
+    );
+    expect(await screen.findByText("Showing 26–26 of 26")).toBeInTheDocument();
   });
 });

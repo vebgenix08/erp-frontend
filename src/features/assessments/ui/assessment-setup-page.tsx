@@ -19,7 +19,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import {
-  listAssessmentDefinitions,
+  listAssessmentDefinitionPage,
   saveAssessmentDefinition,
   setAssessmentDefinitionStatus,
 } from "../api/assessments.api";
@@ -122,6 +122,8 @@ const emptyForm = (): AssessmentForm => ({
   sequence: "",
 });
 
+const pageSize = 25;
+
 export function AssessmentSetupPage() {
   const { selectedCampus, loading: campusLoading } = useSelectedCampus();
   const { selectedAcademicYear, loading: yearLoading } = useSelectedAcademicYear();
@@ -130,6 +132,9 @@ export function AssessmentSetupPage() {
   const [status, setStatus] = useState<"ALL" | AssessmentDefinition["status"]>("ALL");
   const [classFilter, setClassFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [form, setForm] = useState<AssessmentForm>(emptyForm);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -148,43 +153,34 @@ export function AssessmentSetupPage() {
     setLoading(true);
     setError(null);
     try {
-      const [definitions, classRows] = await Promise.all([
-        listAssessmentDefinitions({
+      const [definitionPage, classRows] = await Promise.all([
+        listAssessmentDefinitionPage({
           academicYearId: selectedAcademicYear.id,
           campusId: selectedCampus.id,
+          ...(classFilter ? { classId: classFilter } : {}),
+          ...(status !== "ALL" ? { status } : {}),
+          ...(search.trim() ? { search: search.trim() } : {}),
+          page,
+          pageSize,
         }),
         listClasses(selectedCampus.id),
       ]);
-      setItems(
-        definitions.sort(
-          (left, right) =>
-            left.sequence - right.sequence ||
-            left.assessmentDate.localeCompare(right.assessmentDate),
-        ),
-      );
+      setItems(definitionPage.items);
+      setTotal(definitionPage.total);
+      setTotalPages(definitionPage.totalPages);
       setClasses(classRows.filter((item) => item.status === "ACTIVE"));
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load tests and exams");
     } finally {
       setLoading(false);
     }
-  }, [selectedAcademicYear, selectedCampus]);
+  }, [classFilter, page, search, selectedAcademicYear, selectedCampus, status]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
-  const visibleItems = items.filter((item) => {
-    const query = search.trim().toLowerCase();
-    const className = item.classId ? (classNames.get(item.classId) ?? "") : "All classes";
-    return (
-      (status === "ALL" || item.status === status) &&
-      (!classFilter || !item.classId || item.classId === classFilter) &&
-      (!query || `${item.name} ${className} ${item.status}`.toLowerCase().includes(query))
-    );
-  });
-
   function edit(item: AssessmentDefinition) {
     setFormError(null);
     setForm({
@@ -260,6 +256,7 @@ export function AssessmentSetupPage() {
       setClassFilter("");
       setStatus("ALL");
       setSearch(saved.name);
+      setPage(1);
       setSuccess(`“${saved.name}” was saved as a draft and is shown below.`);
       setOpen(false);
       setForm(emptyForm());
@@ -318,7 +315,7 @@ export function AssessmentSetupPage() {
         </div>
         <Button
           onClick={() => {
-            setForm({ ...emptyForm(), sequence: String(items.length + 1) });
+            setForm({ ...emptyForm(), sequence: String(total + 1) });
             setFormError(null);
             setOpen(true);
           }}
@@ -359,15 +356,21 @@ export function AssessmentSetupPage() {
             </span>
             <Input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Name, class or status"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Test or exam name"
             />
           </label>
           <label>
             <span className="mb-1.5 block text-xs font-bold text-slate-600">Class</span>
             <select
               value={classFilter}
-              onChange={(event) => setClassFilter(event.target.value)}
+              onChange={(event) => {
+                setClassFilter(event.target.value);
+                setPage(1);
+              }}
               className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
             >
               <option value="">All classes</option>
@@ -382,7 +385,10 @@ export function AssessmentSetupPage() {
             <span className="mb-1.5 block text-xs font-bold text-slate-600">Status</span>
             <select
               value={status}
-              onChange={(event) => setStatus(event.target.value as typeof status)}
+              onChange={(event) => {
+                setStatus(event.target.value as typeof status);
+                setPage(1);
+              }}
               className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
             >
               <option value="ALL">All statuses</option>
@@ -392,7 +398,7 @@ export function AssessmentSetupPage() {
             </select>
           </label>
         </div>
-        {visibleItems.length ? (
+        {items.length ? (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -406,7 +412,7 @@ export function AssessmentSetupPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {visibleItems.map((item) => (
+                {items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <strong className="text-slate-950">{item.name}</strong>
@@ -484,6 +490,22 @@ export function AssessmentSetupPage() {
             description="Add a test or exam, or change the filters."
           />
         )}
+        {total ? (
+          <div className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm text-slate-600">
+            <span>
+              Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} of {total}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button size="sm" variant="outline" onClick={() => setPage((current) => current - 1)} disabled={page <= 1 || loading}>
+                Previous
+              </Button>
+              <span className="font-semibold">Page {page} of {totalPages}</span>
+              <Button size="sm" variant="outline" onClick={() => setPage((current) => current + 1)} disabled={page >= totalPages || loading}>
+                Next
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <Modal
