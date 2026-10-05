@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { getSessionDashboardPath } from "../api/session.api";
 import { useSession } from "../model/session-provider";
 import { ErrorState } from "../../../shared/ui/page-state";
 
@@ -41,17 +42,7 @@ export function ProtectedRoutes({
 
   const role = session?.user.role?.trim().toUpperCase();
   if (allowedRoles?.length && (!role || !allowedRoles.includes(role))) {
-    const destination =
-      role === "SUPER_ADMIN"
-        ? "/platform/dashboard"
-        : role === "TENANT_ADMIN" || role === "ADMIN"
-          ? "/admin/dashboard"
-          : role === "STUDENT"
-            ? "/student/dashboard"
-            : role === "PARENT"
-              ? "/parent/dashboard"
-              : "/tenant-not-found";
-    return <Navigate to={destination} replace />;
+    return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
 
   if (children) return <>{children}</>;

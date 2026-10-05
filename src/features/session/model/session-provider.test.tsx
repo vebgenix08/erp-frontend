@@ -6,10 +6,11 @@ import type { SessionPayload } from "./session.types";
 import { SESSION_EXPIRED_EVENT } from "../../../shared/auth/session-expiry";
 import { ProtectedRoutes } from "../ui/protected-routes";
 
-const { fetchSession } = vi.hoisted(() => ({
+const { fetchSession, getSessionDashboardPath } = vi.hoisted(() => ({
   fetchSession: vi.fn<() => Promise<SessionPayload>>(),
+  getSessionDashboardPath: vi.fn(),
 }));
-vi.mock("../api/session.api", () => ({ fetchSession }));
+vi.mock("../api/session.api", () => ({ fetchSession, getSessionDashboardPath }));
 
 import { SessionProvider, useSession } from "./session-provider";
 
@@ -20,6 +21,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 describe("session provider recovery", () => {
   beforeEach(() => {
     fetchSession.mockReset();
+    getSessionDashboardPath.mockReset();
     sessionStorage.clear();
   });
 
@@ -92,5 +94,39 @@ describe("session provider recovery", () => {
     act(() => window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT)));
 
     expect(await screen.findByRole("heading", { name: "Login" })).toBeInTheDocument();
+  });
+
+  it("returns an authenticated teacher to the teacher workspace after a role mismatch", async () => {
+    const session = {
+      user: {
+        id: "teacher-1",
+        role: "TEACHER",
+        roles: [{ code: "TEACHER", name: "Teacher" }],
+        permissions: [],
+        scopes: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } satisfies SessionPayload;
+    fetchSession.mockResolvedValueOnce(session);
+    getSessionDashboardPath.mockReturnValue("/workspace/dashboard");
+
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={["/student/dashboard"]}>
+          <Routes>
+            <Route element={<ProtectedRoutes allowedRoles={["STUDENT"]} />}>
+              <Route path="/student/dashboard" element={<h1>Student dashboard</h1>} />
+            </Route>
+            <Route path="/workspace/dashboard" element={<h1>Teacher workspace</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Teacher workspace" })).toBeInTheDocument();
+    expect(getSessionDashboardPath).toHaveBeenCalledWith(session);
   });
 });
