@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getFinanceDashboard, listFinancePayments } from "../api/finance-operations.api";
+import { getFinanceDashboard, listFinancePaymentPage } from "../api/finance-operations.api";
 import type {
   FinanceDashboard as Summary,
   FinancePayment,
@@ -72,15 +72,17 @@ export function FinanceDashboard({
     setError(null);
     void Promise.all([
       getFinanceDashboard(selectedCampus.id, selectedAcademicYear.id),
-      listFinancePayments({
+      listFinancePaymentPage({
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
+        limit: 6,
+        offset: 0,
       }),
     ])
       .then(([summaryRes, paymentsRes]) => {
         if (active) {
           setData(summaryRes);
-          setRecentPayments(paymentsRes.slice(0, 6));
+          setRecentPayments(paymentsRes.items);
         }
       })
       .catch((value) => {

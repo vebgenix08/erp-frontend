@@ -19,6 +19,11 @@ export async function listAssessmentDefinitions(input: {
   >(
     `query AssessmentDefinitions($input:AssessmentDefinitionFilterInput!){assessmentDefinitions(input:$input){${fields}}}`,
     { input },
+    undefined,
+    {
+      cacheKey: `assessment-definitions:${JSON.stringify(input)}`,
+      cacheTimeMs: 60_000,
+    },
   );
   return result.assessmentDefinitions;
 }

@@ -87,6 +87,11 @@ export async function listFinancePaymentPage(filter: Parameters<typeof listFinan
     >(
       `query FinancePaymentPage($filter: PaymentFilter) { financePaymentPage(filter:$filter) { items { ${paymentFields} } total limit offset } }`,
       { filter },
+      undefined,
+      {
+        cacheKey: `finance-payment-page:${JSON.stringify(filter)}`,
+        cacheTimeMs: 30_000,
+      },
     )
   ).financePaymentPage;
 }
