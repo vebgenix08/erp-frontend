@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, Edit3, LockKeyhole, Plus } from "lucide-react";
+import { CalendarClock, CheckCircle2, Edit3, LockKeyhole, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
 import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import {
+  deleteAssessmentDefinition,
   listAssessmentDefinitionPage,
   saveAssessmentDefinition,
   setAssessmentDefinitionStatus,
@@ -300,6 +301,21 @@ export function AssessmentSetupPage() {
     }
   }
 
+  async function removeDraft(item: AssessmentDefinition) {
+    if (!window.confirm(`Delete the draft “${item.name}”? This cannot be undone.`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAssessmentDefinition({ id: item.id, expectedVersion: item.version });
+      setSuccess(`“${item.name}” was deleted.`);
+      await load();
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to delete this draft");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (campusLoading || yearLoading || loading)
     return <LoadingState label="Loading tests and exams" />;
   if (!selectedCampus || !selectedAcademicYear)
@@ -315,10 +331,10 @@ export function AssessmentSetupPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-950">Examination & Test Management</h1>
+          <h1 className="text-xl font-bold text-slate-950">Examinations & Institution Tests</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Institution administrators schedule examinations and centrally managed tests here.
-            Teachers manage coursework from their assigned classes.
+            Create the examination or test, confirm its class and marking rules, then release it for
+            marks entry. Assignments and coursework remain in the teacher workspace.
           </p>
           <p className="mt-1 text-xs font-semibold text-slate-600">
             {selectedCampus.name} · {selectedAcademicYear.name}
@@ -332,9 +348,37 @@ export function AssessmentSetupPage() {
           }}
         >
           <Plus />
-          Add test or exam
+          Create examination or test
         </Button>
       </header>
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Draft setup</p>
+          <strong className="mt-2 block text-2xl text-slate-950">
+            {items.filter((item) => item.status === "DRAFT").length}
+          </strong>
+          <p className="mt-1 text-xs text-slate-500">Can still be edited</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            Marks entry open
+          </p>
+          <strong className="mt-2 block text-2xl text-slate-950">
+            {items.filter((item) => item.status === "OPEN").length}
+          </strong>
+          <p className="mt-1 text-xs text-slate-500">Teachers can enter assigned marks</p>
+        </div>
+        <div className="rounded-lg border border-slate-200 bg-white p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            Marks entry closed
+          </p>
+          <strong className="mt-2 block text-2xl text-slate-950">
+            {items.filter((item) => item.status === "CLOSED").length}
+          </strong>
+          <p className="mt-1 text-xs text-slate-500">No further marks can be entered</p>
+        </div>
+      </section>
 
       {error ? (
         <div
@@ -363,7 +407,7 @@ export function AssessmentSetupPage() {
         <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-3">
           <label>
             <span className="mb-1.5 block text-xs font-bold text-slate-600">
-              Search tests and exams
+              Search examinations and tests
             </span>
             <Input
               value={search}
@@ -371,7 +415,7 @@ export function AssessmentSetupPage() {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Test or exam name"
+              placeholder="Examination or test name"
             />
           </label>
           <label>
@@ -414,7 +458,7 @@ export function AssessmentSetupPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Test or exam</TableHead>
+                  <TableHead>Examination or test</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Class</TableHead>
                   <TableHead>Date</TableHead>
@@ -459,45 +503,62 @@ export function AssessmentSetupPage() {
                               : "blue"
                         }
                       >
-                        {item.status}
+                        {item.status === "DRAFT"
+                          ? "Draft setup"
+                          : item.status === "OPEN"
+                            ? "Marks entry open"
+                            : "Marks entry closed"}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         {item.status === "DRAFT" ? (
                           <Button
-                            size="icon-sm"
+                            size="sm"
                             variant="ghost"
+                            title="Delete draft"
+                            aria-label={`Delete ${item.name}`}
+                            onClick={() => void removeDraft(item)}
+                            disabled={busy}
+                            className="text-red-700 hover:bg-red-50 hover:text-red-800"
+                          >
+                            <Trash2 /> Delete draft
+                          </Button>
+                        ) : null}
+                        {item.status === "DRAFT" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
                             title="Edit draft"
                             aria-label={`Edit ${item.name}`}
                             onClick={() => edit(item)}
                             disabled={busy}
                           >
-                            <Edit3 />
+                            <Edit3 /> Edit setup
                           </Button>
                         ) : null}
                         {item.status === "DRAFT" ? (
                           <Button
-                            size="icon-sm"
-                            variant="ghost"
+                            size="sm"
+                            variant="outline"
                             title="Open marks entry"
                             aria-label={`Open ${item.name}`}
                             onClick={() => void changeStatus(item, "OPEN")}
                             disabled={busy}
                           >
-                            <CheckCircle2 />
+                            <CheckCircle2 /> Start marks entry
                           </Button>
                         ) : null}
                         {item.status === "OPEN" ? (
                           <Button
-                            size="icon-sm"
-                            variant="ghost"
+                            size="sm"
+                            variant="outline"
                             title="Close marks entry"
                             aria-label={`Close ${item.name}`}
                             onClick={() => void changeStatus(item, "CLOSED")}
                             disabled={busy}
                           >
-                            <LockKeyhole />
+                            <LockKeyhole /> Close marks entry
                           </Button>
                         ) : null}
                       </div>
@@ -509,8 +570,8 @@ export function AssessmentSetupPage() {
           </div>
         ) : (
           <EmptyState
-            title="No tests or exams in this view"
-            description="Add a test or exam, or change the filters."
+            title="No examinations or tests found"
+            description="Create one, or change the search and filters."
           />
         )}
         {total ? (
@@ -546,8 +607,8 @@ export function AssessmentSetupPage() {
       <Modal
         open={open}
         className="max-w-5xl"
-        title={form.id ? "Edit draft test or exam" : "Add test or exam"}
-        description="Enter the basic details first. Optional grading and approval settings are available below."
+        title={form.id ? "Edit draft setup" : "Create examination or test"}
+        description="Complete the required setup. Saving keeps it as a draft until you start marks entry."
         onClose={() => {
           if (!busy) setOpen(false);
         }}
@@ -563,7 +624,7 @@ export function AssessmentSetupPage() {
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="assessment-kind">Academic evaluation type</Label>
+              <Label htmlFor="assessment-kind">What are you creating?</Label>
               <select
                 id="assessment-kind"
                 value={form.assessmentKind}
@@ -579,12 +640,13 @@ export function AssessmentSetupPage() {
                 <option value="EXAMINATION">Examination</option>
               </select>
               <p className="text-xs text-slate-500">
-                Coursework, homework, projects and teacher-created class activities are managed in
-                the teacher workspace.
+                Choose Examination for formal on-campus, online, board or university examinations.
+                Choose Institution test for centrally managed class, unit, monthly or internal
+                tests.
               </p>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="assessment-name">Test or exam name</Label>
+              <Label htmlFor="assessment-name">Examination or test name</Label>
               <Input
                 id="assessment-name"
                 required

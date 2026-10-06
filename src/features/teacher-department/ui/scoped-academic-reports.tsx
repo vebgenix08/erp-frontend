@@ -29,7 +29,6 @@ import {
 
 type ScopedReportType =
   | "SECTION_READINESS"
-  | "TEACHING_COVERAGE"
   | "FACULTY_WORKLOAD"
   | "TIMETABLE_READINESS"
   | "DAILY_ATTENDANCE"
@@ -87,15 +86,9 @@ const reports: Array<{
 }> = [
   {
     id: "SECTION_READINESS",
-    label: "Academic Readiness by Section",
+    label: "Institution Academic Summary",
     description:
-      "Coverage, timetable, attendance and marks readiness for every class section in scope.",
-  },
-  {
-    id: "TEACHING_COVERAGE",
-    label: "Teaching Coverage Report",
-    description:
-      "Subject allocation and scheduled-period completion, including unassigned offerings.",
+      "Attendance, marks completion, timetable status and pending actions for every class section.",
   },
   {
     id: "FACULTY_WORKLOAD",
@@ -104,32 +97,32 @@ const reports: Array<{
   },
   {
     id: "TIMETABLE_READINESS",
-    label: "Timetable Readiness Report",
+    label: "Timetable Status Report",
     description: "Publication, period population and conflict status for every section.",
   },
   {
     id: "DAILY_ATTENDANCE",
-    label: "Daily Attendance Completion",
+    label: "Attendance Completion Report",
     description: "Attendance submission status for the selected operational date.",
   },
   {
     id: "MARKS_COMPLETION",
-    label: "Marks Submission Completion",
+    label: "Marks Completion Report",
     description: "Submitted and pending marks registers for each class section.",
   },
   {
     id: "ATTENDANCE_HISTORY",
-    label: "Attendance History by Date",
+    label: "Attendance Trend Report",
     description: "Submitted sessions and student attendance totals across the selected period.",
   },
   {
     id: "ASSESSMENT_RESULTS",
-    label: "Assessment Results by Test",
+    label: "Assessment Performance Report",
     description: "Test-wise submission, recording, pass/fail and average results by subject.",
   },
   {
     id: "PERIOD_COMPARISON",
-    label: "Attendance Period Comparison",
+    label: "Attendance Comparison Report",
     description: "Compare the selected attendance period with the immediately preceding period.",
   },
 ];
@@ -137,34 +130,29 @@ const reports: Array<{
 const departmentReports: typeof reports = [
   {
     id: "SECTION_READINESS",
-    label: "Department Readiness by Section",
-    description: "One operational view of attendance, marks, timetable and allocation by section.",
+    label: "Department Academic Summary",
+    description: "Attendance, marks completion, timetable status and pending actions by section.",
   },
   {
     id: "EXCEPTION_REGISTER",
-    label: "Department Exception Register",
+    label: "Pending Academic Actions",
     description:
       "Unique attendance, marks, timetable, allocation and workload issues for HOD action.",
   },
   {
     id: "ATTENDANCE_HISTORY",
-    label: "Attendance History by Date",
+    label: "Attendance Trend Report",
     description: "Submitted sessions and student attendance totals across the selected period.",
   },
   {
     id: "ASSESSMENT_RESULTS",
-    label: "Assessment Results by Test",
+    label: "Assessment Performance Report",
     description: "Test-wise submission, recording, pass/fail and average results by subject.",
   },
   {
     id: "PERIOD_COMPARISON",
-    label: "Attendance Period Comparison",
+    label: "Attendance Comparison Report",
     description: "Compare the selected attendance period with the immediately preceding period.",
-  },
-  {
-    id: "TEACHING_COVERAGE",
-    label: "Subject Allocation & Coverage",
-    description: "Teacher allocation and scheduled-period completion for each subject offering.",
   },
   ...reports.filter((report) =>
     ["FACULTY_WORKLOAD", "TIMETABLE_READINESS", "DAILY_ATTENDANCE", "MARKS_COMPLETION"].includes(
@@ -492,31 +480,6 @@ export function ScopedAcademicReports({
       ];
     }
     if (reportType === "EXCEPTION_REGISTER") return exceptionRows;
-    if (reportType === "TEACHING_COVERAGE") {
-      return data.coverage.map((item) => {
-        const deficit = Math.max(0, item.requiredPeriods - item.scheduledPeriods);
-        return {
-          id: item.subjectOfferingId,
-          subject: item.subjectName,
-          classSection: classSection(item.className, item.sectionName),
-          faculty: item.teacherNames.join(", ") || "Unassigned",
-          requiredPeriods: item.requiredPeriods,
-          scheduledPeriods: item.scheduledPeriods,
-          periodBalance: deficit
-            ? `${deficit} short`
-            : item.scheduledPeriods > item.requiredPeriods
-              ? `${item.scheduledPeriods - item.requiredPeriods} over`
-              : "Balanced",
-          status:
-            item.status === "READY"
-              ? "Ready"
-              : item.status === "UNASSIGNED"
-                ? "Unassigned"
-                : "Incomplete",
-          action: item.status === "READY" ? "No action" : "Complete teacher allocation",
-        };
-      });
-    }
     if (reportType === "FACULTY_WORKLOAD") {
       return data.faculty.map((item) => {
         const difference = item.requiredPeriods - item.scheduledPeriods;
@@ -669,18 +632,6 @@ export function ScopedAcademicReports({
         { key: "category", label: "Category" },
         { key: "scope", label: "Affected scope" },
         { key: "severity", label: "Severity" },
-        statusColumn,
-        { key: "action", label: "Required action" },
-      ];
-    }
-    if (reportType === "TEACHING_COVERAGE") {
-      return [
-        { key: "subject", label: "Subject" },
-        { key: "classSection", label: "Class / section" },
-        { key: "faculty", label: "Assigned faculty" },
-        { key: "requiredPeriods", label: "Required periods" },
-        { key: "scheduledPeriods", label: "Scheduled periods" },
-        { key: "periodBalance", label: "Difference" },
         statusColumn,
         { key: "action", label: "Required action" },
       ];

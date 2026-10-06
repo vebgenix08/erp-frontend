@@ -16,6 +16,7 @@ import { listApplicationPage } from "../../admissions/api/applications.api";
 import { listAssessmentDefinitionPage } from "../../assessments/api/assessments.api";
 import { listEmployeePage } from "../../staff/api/staff.api";
 import { listStudentPage } from "../../students/api/students.api";
+import { getTeacherLeadershipWorkspace } from "../../teacher-department/api/teacher-department.api";
 import { listStudentDocumentPage } from "../../student-documents/api/student-documents.api";
 import {
   listAcademicRooms,
@@ -369,6 +370,137 @@ export function AdminReportsPage() {
           ];
           rows = [{ campus: selectedCampus.name, employees: records.length }];
         }
+      } else if (selected.source === "ACADEMIC_MONITORING") {
+        const workspace = await getTeacherLeadershipWorkspace({
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
+          date: new Date().toISOString().slice(0, 10),
+        });
+        if (selected.label === "Faculty Workload Report") {
+          columns = [
+            { key: "employee", label: "Faculty member" },
+            { key: "department", label: "Department" },
+            { key: "required", label: "Required periods" },
+            { key: "scheduled", label: "Scheduled periods" },
+            { key: "balance", label: "Period balance" },
+          ];
+          rows = workspace.faculty.map((item) => ({
+            employee: item.fullName,
+            department: text(item.department),
+            required: item.requiredPeriods,
+            scheduled: item.scheduledPeriods,
+            balance: item.scheduledPeriods - item.requiredPeriods,
+          }));
+        } else if (selected.label === "Timetable Status Report") {
+          columns = [
+            { key: "classSection", label: "Class and section" },
+            { key: "version", label: "Timetable" },
+            { key: "status", label: "Status" },
+            { key: "periods", label: "Scheduled periods" },
+            { key: "conflicts", label: "Conflicts" },
+          ];
+          rows = workspace.timetables.map((item) => ({
+            classSection: [item.className, item.sectionName].filter(Boolean).join(" · "),
+            version: text(item.versionName),
+            status: item.status === "PUBLISHED" ? "Published" : "Draft",
+            periods: item.entryCount,
+            conflicts: item.conflictCount,
+          }));
+        } else if (selected.label === "Attendance Completion Report") {
+          columns = [
+            { key: "classSection", label: "Class and section" },
+            { key: "status", label: "Attendance status" },
+            { key: "sessions", label: "Submitted sessions" },
+          ];
+          rows = workspace.completion.map((item) => ({
+            classSection: [item.className, item.sectionName].filter(Boolean).join(" · "),
+            status: item.attendanceStatus === "SUBMITTED" ? "Submitted" : "Pending",
+            sessions: item.submittedAttendanceSessions,
+          }));
+        } else if (selected.label === "Marks Completion Report") {
+          columns = [
+            { key: "classSection", label: "Class and section" },
+            { key: "submitted", label: "Submitted registers" },
+            { key: "pending", label: "Pending registers" },
+            { key: "status", label: "Status" },
+          ];
+          rows = workspace.completion.map((item) => ({
+            classSection: [item.className, item.sectionName].filter(Boolean).join(" · "),
+            submitted: item.marksSubmitted,
+            pending: item.marksPending,
+            status: item.marksPending ? "Pending" : "Complete",
+          }));
+        } else if (selected.label === "Attendance Trend Report") {
+          columns = [
+            { key: "date", label: "Date" },
+            { key: "sections", label: "Sections submitted" },
+            { key: "sessions", label: "Sessions submitted" },
+            { key: "present", label: "Present" },
+            { key: "absent", label: "Absent" },
+          ];
+          rows = workspace.attendanceHistory.map((item) => ({
+            date: date(item.date),
+            sections: item.submittedSections,
+            sessions: item.submittedSessions,
+            present: item.presentStudents,
+            absent: item.absentStudents,
+          }));
+        } else if (selected.label === "Assessment Performance Report") {
+          columns = [
+            { key: "assessment", label: "Assessment" },
+            { key: "subject", label: "Subject" },
+            { key: "classSection", label: "Class and section" },
+            { key: "recorded", label: "Marks recorded" },
+            { key: "pending", label: "Pending" },
+            { key: "passed", label: "Passed" },
+            { key: "failed", label: "Not passed" },
+            { key: "average", label: "Average" },
+          ];
+          rows = workspace.assessments.map((item) => ({
+            assessment: item.assessmentName,
+            subject: item.subjectName,
+            classSection: [item.className, item.sectionName].filter(Boolean).join(" · "),
+            recorded: item.recorded,
+            pending: item.pending,
+            passed: item.passed,
+            failed: item.failed,
+            average:
+              item.averagePercentage === undefined || item.averagePercentage === null
+                ? "Not available"
+                : `${item.averagePercentage}%`,
+          }));
+        } else if (selected.label === "Pending Academic Actions") {
+          columns = [
+            { key: "area", label: "Area" },
+            { key: "issue", label: "Issue" },
+            { key: "scope", label: "Class, section or subject" },
+            { key: "priority", label: "Priority" },
+            { key: "action", label: "Required action" },
+          ];
+          rows = workspace.issues.map((item) => ({
+            area: item.code.replaceAll("_", " "),
+            issue: item.title,
+            scope: item.scope,
+            priority: item.severity === "ERROR" ? "High" : "Review",
+            action: item.action,
+          }));
+        } else {
+          columns = [
+            { key: "classSection", label: "Class and section" },
+            { key: "attendance", label: "Attendance" },
+            { key: "marks", label: "Marks completion" },
+            { key: "status", label: "Overall status" },
+          ];
+          rows = workspace.completion.map((item) => ({
+            classSection: [item.className, item.sectionName].filter(Boolean).join(" · "),
+            attendance: item.attendanceStatus === "SUBMITTED" ? "Submitted" : "Pending",
+            marks: `${item.marksSubmitted} submitted · ${item.marksPending} pending`,
+            status:
+              item.attendanceStatus === "SUBMITTED" && item.marksPending === 0
+                ? "Complete"
+                : "Action required",
+          }));
+        }
       } else if (selected.source === "ACADEMIC_STRUCTURE") {
         const [programs, classes, sections, subjects] = await Promise.all([
           listPrograms(selectedCampus.id),
@@ -656,17 +788,17 @@ export function AdminReportsPage() {
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-xl font-bold text-slate-950">Reports</h1>
+        <h1 className="text-xl font-bold text-slate-950">Report Centre</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Generate permission-controlled ERP reports for the selected campus and academic year.
+          Choose a report, review its filters, and generate it using the latest saved data.
         </p>
       </header>
       <section className="rounded-lg border border-slate-200 bg-white p-4">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_2fr_auto]">
           <label className="space-y-1.5 text-sm font-semibold text-slate-700">
-            Report area
+            Report category
             <select
-              aria-label="Report area"
+              aria-label="Report category"
               value={category}
               onChange={(event) => {
                 const next = event.target.value;
@@ -684,9 +816,9 @@ export function AdminReportsPage() {
             </select>
           </label>
           <label className="space-y-1.5 text-sm font-semibold text-slate-700">
-            Report type
+            Choose report
             <select
-              aria-label="Report type"
+              aria-label="Choose report"
               value={selected.id}
               onChange={(event) => {
                 setReportId(event.target.value);
@@ -697,7 +829,6 @@ export function AdminReportsPage() {
               {available.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
-                  {item.available ? "" : " · setup required"}
                 </option>
               ))}
             </select>

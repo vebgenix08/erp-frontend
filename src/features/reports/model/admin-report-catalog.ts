@@ -3,6 +3,7 @@ export type AdminReportSource =
   | "ADMISSION"
   | "STAFF"
   | "ACADEMIC_STRUCTURE"
+  | "ACADEMIC_MONITORING"
   | "EXAMINATION"
   | "TIMETABLE"
   | "COMMUNICATION"
@@ -34,7 +35,7 @@ const definitions = (
         .replaceAll(/^_|_$/g, "")}`,
       category,
       label,
-      description: `Generate the ${label.toLowerCase()} for the selected ERP operating context.`,
+      description: `Build the ${label.toLowerCase()} for the selected campus and academic year.`,
       source,
       permission,
       available: unavailableReason === undefined,
@@ -42,7 +43,7 @@ const definitions = (
     };
   });
 
-export const adminReportCatalog: AdminReportDefinition[] = [
+const reportCatalog: AdminReportDefinition[] = [
   ...definitions("Students", "STUDENT", "academics.student.read", [
     "Student Master Report",
     "Student Strength Report",
@@ -87,7 +88,7 @@ export const adminReportCatalog: AdminReportDefinition[] = [
     ["Teacher Assignment Report", "This report requires the academic assignment reporting view."],
     ["Employee Qualification Report", "Structured employee qualifications are not available yet."],
   ]),
-  ...definitions("Academic structure", "ACADEMIC_STRUCTURE", "academics.structure.read", [
+  ...definitions("Academic Setup", "ACADEMIC_STRUCTURE", "academics.structure.read", [
     "Campus Structure Report",
     "Academic-Year Report",
     ["Academic Unit Report", "Academic unit reporting is not available yet."],
@@ -97,6 +98,16 @@ export const adminReportCatalog: AdminReportDefinition[] = [
     "Subject Report",
     ["Subject Offering Report", "This report requires the academic offering reporting view."],
     ["Teaching Assignment Report", "This report requires the academic assignment reporting view."],
+  ]),
+  ...definitions("Academic Reports", "ACADEMIC_MONITORING", "academics.faculty-planning.read", [
+    "Institution Academic Summary",
+    "Faculty Workload Report",
+    "Timetable Status Report",
+    "Attendance Completion Report",
+    "Marks Completion Report",
+    "Attendance Trend Report",
+    "Assessment Performance Report",
+    "Pending Academic Actions",
   ]),
   ...definitions("Timetable", "TIMETABLE", "academics.timetable.read", [
     "Published Class Timetable",
@@ -108,8 +119,8 @@ export const adminReportCatalog: AdminReportDefinition[] = [
     ["Teacher Utilization Report", "Teacher utilization requires the assignment reporting view."],
     ["Substitute Allocation Report", "Substitute allocation history is not recorded yet."],
   ]),
-  ...definitions("Examinations", "EXAMINATION", "academics.assessment.read", [
-    "Examination Schedule",
+  ...definitions("Examinations & Tests", "EXAMINATION", "academics.assessment.read", [
+    "Examination & Test Schedule",
     ["Subject / Paper Schedule", "Exam papers and sessions are not configured yet."],
     ["Room Allocation", "Exam room allocation is not configured yet."],
     ["Seating Arrangement", "Exam seating is not configured yet."],
@@ -124,7 +135,7 @@ export const adminReportCatalog: AdminReportDefinition[] = [
       "Hall-ticket eligibility and generation are not configured yet.",
     ],
   ]),
-  ...definitions("Access and system", "ACCESS", "access.users.read", [
+  ...definitions("Users & Access", "ACCESS", "access.users.read", [
     "User Account Report",
     "Active / Inactive User Report",
     ["Locked Account Report", "Account lock events are not available to tenant reporting yet."],
@@ -135,7 +146,7 @@ export const adminReportCatalog: AdminReportDefinition[] = [
     ["Access Change Report", "Access audit events are not exposed to tenant reporting yet."],
     ["Audit Trail Report", "A unified tenant audit trail is not available yet."],
   ]),
-  ...definitions("Communication", "COMMUNICATION", "settings.notifications.read", [
+  ...definitions("Communication Settings", "COMMUNICATION", "settings.notifications.read", [
     ["Notification Delivery Report", "Notification delivery events are not exposed yet."],
     ["Push Notification Report", "Push delivery events are not exposed yet."],
     ["Email Delivery Report", "Email delivery events are not exposed yet."],
@@ -146,5 +157,9 @@ export const adminReportCatalog: AdminReportDefinition[] = [
     ["Parent Communication History", "Parent communication history is not recorded yet."],
   ]),
 ];
+
+// Do not put unfinished reports in a working report selector. A disabled report
+// is a dead end, and it makes the report centre look larger than it really is.
+export const adminReportCatalog = reportCatalog.filter((item) => item.available);
 
 export const adminReportCategories = [...new Set(adminReportCatalog.map((item) => item.category))];

@@ -10,6 +10,9 @@ vi.mock("../../students/api/students.api", () => ({ listStudentPage: vi.fn() }))
 vi.mock("../../staff/api/staff.api", () => ({ listEmployeePage: vi.fn() }));
 vi.mock("../../admissions/api/applications.api", () => ({ listApplicationPage: vi.fn() }));
 vi.mock("../../assessments/api/assessments.api", () => ({ listAssessmentDefinitionPage: vi.fn() }));
+vi.mock("../../teacher-department/api/teacher-department.api", () => ({
+  getTeacherLeadershipWorkspace: vi.fn(),
+}));
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
   listPrograms: vi.fn(),
   listClasses: vi.fn(),
@@ -93,7 +96,7 @@ describe("AdminReportsPage", () => {
     const user = userEvent.setup();
     render(<AdminReportsPage />);
 
-    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Report Centre" })).toBeInTheDocument();
     expect(screen.getByText("Report not generated")).toBeInTheDocument();
     expect(listStudentPage).not.toHaveBeenCalled();
 
@@ -104,28 +107,39 @@ describe("AdminReportsPage", () => {
     expect(screen.getByText(/1 records/)).toBeInTheDocument();
   });
 
-  it("does not pretend an unimplemented exam operation is a generated report", async () => {
+  it("shows only reports that can currently be generated", async () => {
     const user = userEvent.setup();
     render(<AdminReportsPage />);
 
-    await user.selectOptions(screen.getByLabelText("Report area"), "Examinations");
-    await user.selectOptions(
-      screen.getByLabelText("Report type"),
-      "examination_subject_paper_schedule",
-    );
+    await user.selectOptions(screen.getByLabelText("Report category"), "Examinations & Tests");
 
-    expect(
-      screen.getByText("Exam papers and sessions are not configured yet."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Generate report" })).toBeDisabled();
+    expect(screen.getByLabelText("Choose report")).toHaveTextContent("Examination & Test Schedule");
+    expect(screen.getByLabelText("Choose report")).not.toHaveTextContent("setup required");
+    expect(screen.getByRole("button", { name: "Generate report" })).toBeEnabled();
     expect(listAssessmentDefinitionPage).not.toHaveBeenCalled();
+  });
+
+  it("gives tenant administrators the institution reports used by academic leadership", async () => {
+    const user = userEvent.setup();
+    render(<AdminReportsPage />);
+
+    await user.selectOptions(screen.getByLabelText("Report category"), "Academic Reports");
+
+    const reports = screen.getByLabelText("Choose report");
+    expect(reports).toHaveTextContent("Institution Academic Summary");
+    expect(reports).toHaveTextContent("Faculty Workload Report");
+    expect(reports).toHaveTextContent("Attendance Completion Report");
+    expect(reports).toHaveTextContent("Assessment Performance Report");
   });
 
   it("generates a report-specific student status summary", async () => {
     const user = userEvent.setup();
     render(<AdminReportsPage />);
 
-    await user.selectOptions(screen.getByLabelText("Report type"), "student_student_status_report");
+    await user.selectOptions(
+      screen.getByLabelText("Choose report"),
+      "student_student_status_report",
+    );
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
     expect(await screen.findByRole("columnheader", { name: "Students" })).toBeInTheDocument();

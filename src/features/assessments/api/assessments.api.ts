@@ -71,6 +71,17 @@ export async function saveAssessmentDefinition(input: SaveAssessmentDefinitionIn
   return result.saveAssessmentDefinition;
 }
 
+export async function deleteAssessmentDefinition(input: { id: string; expectedVersion: number }) {
+  const result = await graphqlClient<
+    { deleteAssessmentDefinition: boolean },
+    { input: typeof input }
+  >(
+    `mutation DeleteAssessmentDefinition($input:DeleteAssessmentDefinitionInput!){deleteAssessmentDefinition(input:$input)}`,
+    { input },
+  );
+  return result.deleteAssessmentDefinition;
+}
+
 export async function setAssessmentDefinitionStatus(input: {
   id: string;
   status: AssessmentDefinitionStatus;
