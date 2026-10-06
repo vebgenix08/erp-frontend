@@ -67,7 +67,7 @@ export async function enablePushNotifications(publicKey: string) {
   if (permission !== "granted") {
     throw new Error(
       permission === "denied"
-        ? "Notifications are blocked in this browser's site settings."
+        ? "Notifications are blocked for this site. In your browser’s site settings, set Notifications to Allow, reload this page, then select Enable alerts."
         : "Notification permission was not granted.",
     );
   }

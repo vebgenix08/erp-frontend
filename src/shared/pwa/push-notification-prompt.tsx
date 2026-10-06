@@ -12,6 +12,10 @@ import {
 } from "./push-notifications";
 
 const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+const BLOCKED_PERMISSION_MESSAGE =
+  "Notifications are blocked for this site. In your browser’s site settings, set Notifications to Allow, reload this page, then select Enable alerts.";
+const UNSUPPORTED_BROWSER_MESSAGE =
+  "This browser cannot receive background notifications. Open this app in an installed version of Chrome, Edge, or Brave and try again.";
 
 export function PushNotificationPrompt() {
   const { session, status } = useSession();
@@ -24,22 +28,34 @@ export function PushNotificationPrompt() {
 
   useEffect(() => {
     let active = true;
-    if (status !== "authenticated" || !session || !supportsWebPush() || !import.meta.env.PROD) {
+    if (status !== "authenticated" || !session || !import.meta.env.PROD) {
       setVisible(false);
       return;
     }
-    void Promise.all([getPushNotificationStatus(), currentPushSubscription()])
+    const browserSupported = supportsWebPush();
+    void Promise.all([
+      getPushNotificationStatus(),
+      browserSupported ? currentPushSubscription() : Promise.resolve(null),
+    ])
       .then(async ([server, browser]) => {
         if (!active || !server.configured || !server.publicKey) return;
         setPublicKey(server.publicKey);
+        if (!browserSupported) {
+          setMessage(UNSUPPORTED_BROWSER_MESSAGE);
+          setVisible(true);
+          return;
+        }
+        if (Notification.permission === "denied") {
+          setMessage(BLOCKED_PERMISSION_MESSAGE);
+          setVisible(true);
+          return;
+        }
         if (browser && Notification.permission === "granted") {
           if (!server.subscribed) await reconcilePushSubscription();
           return;
         }
         const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
-        if (Notification.permission !== "denied" && Date.now() - dismissedAt > DISMISS_MS) {
-          setVisible(true);
-        }
+        if (Date.now() - dismissedAt > DISMISS_MS) setVisible(true);
       })
       .catch(() => undefined);
     return () => {
