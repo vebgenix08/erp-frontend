@@ -298,7 +298,7 @@ export async function saveNumberingPolicy(input: NumberingPolicyInput) {
   ).saveNumberingPolicy;
 }
 const notificationFields =
-  "id tenantId adminEmail replyToEmail emailEnabled smsEnabled timezone createdAt updatedAt events { event label audience email sms }";
+  "id tenantId adminEmail replyToEmail emailEnabled smsEnabled pushEnabled timezone createdAt updatedAt events { event label audience email sms push }";
 export async function getNotificationPolicy() {
   return (
     await graphqlClient<{ notificationPolicy: NotificationPolicy }>(
@@ -314,6 +314,7 @@ export async function saveNotificationPolicy(input: NotificationPolicyInput) {
       audience: event.audience,
       email: event.email,
       sms: event.sms,
+      push: event.push,
     })),
   };
   return (

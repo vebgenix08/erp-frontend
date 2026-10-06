@@ -56,6 +56,7 @@ export default defineConfig(({ command, mode }) => {
           ],
         },
         workbox: {
+          importScripts: ["push-notifications.js"],
           cleanupOutdatedCaches: true,
           navigateFallback: "/index.html",
           globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],

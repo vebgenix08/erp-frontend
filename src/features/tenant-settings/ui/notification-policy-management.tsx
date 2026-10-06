@@ -1,4 +1,4 @@
-import { Bell, Mail, MessageSquare, Save } from "lucide-react";
+import { Bell, BellRing, Mail, MessageSquare, Save, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { getNotificationPolicy, saveNotificationPolicy } from "../api/settings.api";
@@ -12,6 +12,14 @@ import { Badge } from "../../../shared/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
 import { Separator } from "../../../shared/ui/separator";
 import { cn } from "../../../shared/ui/utils";
+import {
+  getPushNotificationStatus,
+  type PushNotificationStatus,
+} from "../../../shared/pwa/push-notifications.api";
+import {
+  currentPushSubscription,
+  testPushNotifications,
+} from "../../../shared/pwa/push-notifications";
 
 const audienceLabel: Record<string, string> = {
   TENANT_ADMINS: "Tenant administrators",
@@ -24,6 +32,9 @@ export function NotificationPolicyManagement() {
   const [policy, setPolicy] = useState<NotificationPolicy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pushStatus, setPushStatus] = useState<PushNotificationStatus | null>(null);
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const [testingPush, setTestingPush] = useState(false);
   const [activeTab, setActiveTab] = useState<"POLICY" | "STAFF_INVITE">("POLICY");
 
   const load = () => {
@@ -33,6 +44,9 @@ export function NotificationPolicyManagement() {
       .catch((v) =>
         setError(v instanceof Error ? v.message : "Unable to load notification policy"),
       );
+    getPushNotificationStatus()
+      .then(setPushStatus)
+      .catch(() => setPushStatus(null));
   };
 
   useEffect(load, []);
@@ -47,6 +61,22 @@ export function NotificationPolicyManagement() {
       setError(v instanceof Error ? v.message : "Unable to save notification policy");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function testCurrentDevice() {
+    setTestingPush(true);
+    setPushMessage(null);
+    try {
+      const subscription = await currentPushSubscription();
+      if (!subscription) throw new Error("Enable alerts on this device before sending a test.");
+      const result = await testPushNotifications(subscription);
+      if (result.delivered !== 1) throw new Error("The test alert could not be delivered.");
+      setPushMessage("Test alert sent to this device.");
+    } catch (value) {
+      setPushMessage(value instanceof Error ? value.message : "The test alert could not be sent.");
+    } finally {
+      setTestingPush(false);
     }
   }
 
@@ -134,7 +164,7 @@ export function NotificationPolicyManagement() {
           )}
 
           {/* Settings Grid */}
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
             {/* Email Delivery Card */}
             <Card>
               <CardHeader className="flex-row items-start justify-between pb-3 shrink-0">
@@ -223,6 +253,54 @@ export function NotificationPolicyManagement() {
                 </p>
               </CardContent>
             </Card>
+
+            <Card className={!pushStatus?.configured ? "bg-slate-50/50 opacity-75" : undefined}>
+              <CardHeader className="flex-row items-start justify-between pb-3 shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                    <BellRing size={17} />
+                  </span>
+                  <div>
+                    <CardTitle className="text-sm font-bold text-slate-800">Browser push</CardTitle>
+                    <p className="mt-0.5 text-[10px] text-slate-400">
+                      {pushStatus?.configured
+                        ? `${pushStatus.deviceCount} device${pushStatus.deviceCount === 1 ? "" : "s"} registered`
+                        : "VAPID keys not configured"}
+                    </p>
+                  </div>
+                </div>
+                <label className="relative inline-flex cursor-pointer items-center">
+                  <input
+                    type="checkbox"
+                    disabled={!pushStatus?.configured}
+                    checked={policy.pushEnabled && Boolean(pushStatus?.configured)}
+                    onChange={() => setPolicy({ ...policy, pushEnabled: !policy.pushEnabled })}
+                    className="peer sr-only"
+                  />
+                  <div className="peer h-5 w-9 rounded-full bg-slate-200 after:absolute after:left-[2px] after:top-[2px] after:h-4 after:w-4 after:rounded-full after:border after:border-slate-300 after:bg-white after:transition-all after:content-[''] peer-checked:bg-accent-600 peer-checked:after:translate-x-full peer-checked:after:border-white peer-disabled:opacity-50"></div>
+                </label>
+              </CardHeader>
+              <Separator />
+              <CardContent className="space-y-3 pt-4">
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Users opt in on each browser. Subscriptions are scoped to their account and
+                  removed when they sign out or the push provider expires the endpoint.
+                </p>
+                {pushMessage && (
+                  <p className="text-xs font-medium text-slate-700" role="status">
+                    {pushMessage}
+                  </p>
+                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!pushStatus?.configured || testingPush}
+                  onClick={() => void testCurrentDevice()}
+                >
+                  <Send size={14} /> {testingPush ? "Sending..." : "Test this device"}
+                </Button>
+              </CardContent>
+            </Card>
           </div>
 
           {/* Business Events List */}
@@ -289,6 +367,25 @@ export function NotificationPolicyManagement() {
                           className="h-4 w-4 rounded border-slate-300 text-slate-400"
                         />
                         <span className="text-xs text-slate-400 font-medium">SMS</span>
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          disabled={!policy.pushEnabled || !pushStatus?.configured}
+                          checked={event.push}
+                          onChange={(e) =>
+                            setPolicy({
+                              ...policy,
+                              events: policy.events.map((item) =>
+                                item.event === event.event
+                                  ? { ...item, push: e.target.checked }
+                                  : item,
+                              ),
+                            })
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-accent-650 focus:ring-accent-600 disabled:opacity-50"
+                        />
+                        <span className="text-xs font-medium text-slate-650">Push</span>
                       </label>
                     </div>
                   </div>

@@ -1,0 +1,126 @@
+import { BellRing, Loader2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSession } from "../../features/session/model/session-provider";
+import { Button } from "../ui/button";
+import { getPushNotificationStatus } from "./push-notifications.api";
+import {
+  currentPushSubscription,
+  enablePushNotifications,
+  reconcilePushSubscription,
+  supportsWebPush,
+  testPushNotifications,
+} from "./push-notifications";
+
+const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function PushNotificationPrompt() {
+  const { session, status } = useSession();
+  const [publicKey, setPublicKey] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const dismissKey = session?.user.id ? `push-prompt-dismissed:${session.user.id}` : null;
+
+  useEffect(() => {
+    let active = true;
+    if (status !== "authenticated" || !session || !supportsWebPush() || !import.meta.env.PROD) {
+      setVisible(false);
+      return;
+    }
+    void Promise.all([getPushNotificationStatus(), currentPushSubscription()])
+      .then(async ([server, browser]) => {
+        if (!active || !server.configured || !server.publicKey) return;
+        setPublicKey(server.publicKey);
+        if (browser && Notification.permission === "granted") {
+          if (!server.subscribed) await reconcilePushSubscription();
+          return;
+        }
+        const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
+        if (Notification.permission !== "denied" && Date.now() - dismissedAt > DISMISS_MS) {
+          setVisible(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [dismissKey, session, status]);
+
+  function dismiss() {
+    if (dismissKey) localStorage.setItem(dismissKey, String(Date.now()));
+    setVisible(false);
+  }
+
+  async function enable() {
+    if (!publicKey) return;
+    setWorking(true);
+    setMessage(null);
+    try {
+      const subscription = await enablePushNotifications(publicKey);
+      const result = await testPushNotifications(subscription);
+      if (result.delivered !== 1) {
+        throw new Error(
+          "The browser subscription was saved, but the test alert was not delivered.",
+        );
+      }
+      setMessage("Notifications enabled. A test alert was sent to this device.");
+      window.setTimeout(() => setVisible(false), 4_000);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Notifications could not be enabled.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  if (!visible) return null;
+
+  return (
+    <aside
+      aria-live="polite"
+      className="fixed bottom-4 left-1/2 z-[101] w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-2xl sm:left-auto sm:right-4 sm:translate-x-0"
+    >
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300">
+          <BellRing aria-hidden="true" size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <strong className="block text-sm font-semibold">
+            Enable notifications on this device
+          </strong>
+          <p className="mt-1 text-xs leading-5 text-slate-300">
+            Receive attendance, timetable, assessment and institutional updates even when the app is
+            closed.
+          </p>
+          {message && (
+            <p className="mt-2 text-xs font-medium text-blue-200" role="status">
+              {message}
+            </p>
+          )}
+          <div className="mt-3 flex items-center gap-2">
+            <Button size="sm" disabled={working} onClick={() => void enable()}>
+              {working ? <Loader2 className="animate-spin" /> : <BellRing />}
+              {working ? "Enabling..." : "Enable alerts"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
+              onClick={dismiss}
+            >
+              Not now
+            </Button>
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-label="Dismiss notification setup"
+          className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+          onClick={dismiss}
+        >
+          <X aria-hidden="true" size={16} />
+        </button>
+      </div>
+    </aside>
+  );
+}

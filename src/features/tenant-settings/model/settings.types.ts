@@ -129,6 +129,7 @@ export interface NotificationEventPolicy {
   audience: NotificationAudience;
   email: boolean;
   sms: boolean;
+  push: boolean;
 }
 export interface NotificationPolicy {
   id: string;
@@ -137,6 +138,7 @@ export interface NotificationPolicy {
   replyToEmail?: string;
   emailEnabled: boolean;
   smsEnabled: boolean;
+  pushEnabled: boolean;
   timezone: string;
   events: NotificationEventPolicy[];
   createdAt: string;
@@ -144,7 +146,13 @@ export interface NotificationPolicy {
 }
 export type NotificationPolicyInput = Pick<
   NotificationPolicy,
-  "adminEmail" | "replyToEmail" | "emailEnabled" | "smsEnabled" | "timezone" | "events"
+  | "adminEmail"
+  | "replyToEmail"
+  | "emailEnabled"
+  | "smsEnabled"
+  | "pushEnabled"
+  | "timezone"
+  | "events"
 >;
 export type AcademicYearInput = Pick<AcademicYear, "name" | "startDate" | "endDate">;
 export interface TenantAdminDashboardActivity {
