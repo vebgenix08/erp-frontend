@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 const requiredBuildVariables = [
   "VITE_AWS_REGION",
@@ -20,7 +21,74 @@ export default defineConfig(({ command, mode }) => {
       throw new Error(`Missing required frontend build variables: ${missing.join(", ")}`);
   }
   return {
-    plugins: [tailwindcss(), react()],
+    plugins: [
+      tailwindcss(),
+      react(),
+      VitePWA({
+        registerType: "prompt",
+        includeAssets: ["favicon.ico", "favicon.svg", "apple-touch-icon.png"],
+        manifest: {
+          id: "/",
+          name: "Vebgenix Educational ERP",
+          short_name: "Vebgenix",
+          description:
+            "Educational ERP for admissions, academics, attendance, assessments and finance.",
+          start_url: "/login",
+          scope: "/",
+          display: "standalone",
+          background_color: "#f8fafc",
+          theme_color: "#0f172a",
+          lang: "en-IN",
+          categories: ["education", "business", "productivity"],
+          icons: [
+            {
+              src: "/pwa-192x192.png",
+              sizes: "192x192",
+              type: "image/png",
+              purpose: "any",
+            },
+            {
+              src: "/pwa-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "any",
+            },
+          ],
+        },
+        workbox: {
+          cleanupOutdatedCaches: true,
+          navigateFallback: "/index.html",
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],
+          globIgnores: [
+            "**/exceljs*.js",
+            "**/jspdf*.js",
+            "**/html2canvas*.js",
+            "**/purify*.js",
+            "images/campus.jpg",
+          ],
+          runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler: "StaleWhileRevalidate",
+              options: {
+                cacheName: "google-font-stylesheets",
+                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler: "CacheFirst",
+              options: {
+                cacheName: "google-font-files",
+                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       // Lazy route chunks must share the same React runtime during local HMR.
       dedupe: ["react", "react-dom"],
