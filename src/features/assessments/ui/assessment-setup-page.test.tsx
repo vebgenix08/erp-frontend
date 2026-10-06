@@ -38,6 +38,7 @@ const savedAssessment: AssessmentDefinition = {
   academicYearId: "year-1",
   classId: "class-1",
   name: "Unit Test 3",
+  assessmentKind: "INSTITUTION_TEST",
   assessmentDate: "2026-11-15",
   attendanceWindowStart: "2026-10-01",
   attendanceWindowEnd: "2026-11-14",
@@ -45,6 +46,7 @@ const savedAssessment: AssessmentDefinition = {
   passMarks: 9,
   weightage: 100,
   decimalPlaces: 0,
+  deliveryMode: "OFFLINE",
   scoringMode: "MARKS",
   commentsEnabled: true,
   moderationRequired: true,
@@ -63,7 +65,7 @@ async function completeRequiredFields() {
   fireEvent.change(dialog.getByLabelText("Class"), {
     target: { value: "class-1" },
   });
-  fireEvent.change(dialog.getByLabelText("Test date"), {
+  fireEvent.change(dialog.getByLabelText("Scheduled date"), {
     target: { value: savedAssessment.assessmentDate },
   });
   fireEvent.change(dialog.getByLabelText("List position"), { target: { value: "3" } });
@@ -105,6 +107,10 @@ describe("AssessmentSetupPage", () => {
     await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
     await completeRequiredFields();
     await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(vi.mocked(saveAssessmentDefinition)).toHaveBeenCalledWith(
+      expect.objectContaining({ assessmentKind: "INSTITUTION_TEST", deliveryMode: "OFFLINE" }),
+    );
 
     expect(await screen.findByText(/Unit Test 3.*saved as a draft/i)).toBeInTheDocument();
     expect(screen.getByLabelText("Search tests and exams")).toHaveValue("Unit Test 3");

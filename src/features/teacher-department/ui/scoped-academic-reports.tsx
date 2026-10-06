@@ -14,6 +14,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import type { TeacherPageDefinition } from "../../teacher-workspace/model/teacher-workspace.types";
 import {
   WorkspaceDataTable,
+  WorkspaceButton,
   WorkspaceKpi,
   WorkspaceStatus,
   WorkspaceSurface,
@@ -263,6 +264,9 @@ export function ScopedAcademicReports({
   const periodFrom = searchParams.get("from") ?? data.date;
   const periodTo = searchParams.get("to") ?? data.date;
   const [comparisonData, setComparisonData] = useState<TeacherDepartmentWorkspace | null>(null);
+  const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState<string | null>(null);
 
   useEffect(() => {
     const requested = searchParams.get("report") as ScopedReportType | null;
@@ -276,11 +280,19 @@ export function ScopedAcademicReports({
   }, [availableReports, searchParams]);
 
   useEffect(() => {
+    setGeneratedAt(null);
+    setGenerationError(null);
+  }, [periodFrom, periodTo, reportType]);
+
+  const generateReport = async () => {
+    setGenerating(true);
+    setGenerationError(null);
+    setComparisonData(null);
     if (reportType !== "PERIOD_COMPARISON") {
-      setComparisonData(null);
+      setGeneratedAt(new Date());
+      setGenerating(false);
       return;
     }
-    let active = true;
     const span = daysBetween(periodFrom, periodTo);
     const previousTo = shiftDate(periodFrom, -1);
     const previousFrom = shiftDate(previousTo, -(span - 1));
@@ -290,33 +302,26 @@ export function ScopedAcademicReports({
         : page.id === "coord_reports"
           ? getTeacherCoordinationWorkspace
           : getTeacherLeadershipWorkspace;
-    void loader({
-      academicYearId: data.academicYear.id,
-      ...(page.id === "leadership_reports"
-        ? { campusId: data.scope.campusId }
-        : { responsibilityId: data.scope.responsibilityId }),
-      date: previousTo,
-      dateFrom: previousFrom,
-      dateTo: previousTo,
-    })
-      .then((result) => {
-        if (active) setComparisonData(result);
-      })
-      .catch(() => {
-        if (active) setComparisonData(null);
+    try {
+      const result = await loader({
+        academicYearId: data.academicYear.id,
+        ...(page.id === "leadership_reports"
+          ? { campusId: data.scope.campusId }
+          : { responsibilityId: data.scope.responsibilityId }),
+        date: previousTo,
+        dateFrom: previousFrom,
+        dateTo: previousTo,
       });
-    return () => {
-      active = false;
-    };
-  }, [
-    data.academicYear.id,
-    data.scope.campusId,
-    data.scope.responsibilityId,
-    page.id,
-    periodFrom,
-    periodTo,
-    reportType,
-  ]);
+      setComparisonData(result);
+      setGeneratedAt(new Date());
+    } catch (value) {
+      setGenerationError(
+        value instanceof Error ? value.message : "Unable to generate the comparison report",
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
   const exceptionRows = useMemo<ReportRow[]>(() => {
     const backendIssues: ReportRow[] = data.issues.map((item, index) => ({
       id: `${item.code}-${index}`,
@@ -736,6 +741,7 @@ export function ScopedAcademicReports({
 
   const usesDateRange = ["ATTENDANCE_HISTORY", "PERIOD_COMPARISON"].includes(reportType);
   const updateReportType = (nextType: ScopedReportType) => {
+    setGeneratedAt(null);
     setReportType(nextType);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -823,10 +829,10 @@ export function ScopedAcademicReports({
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)] lg:items-end">
           <label>
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
-              Report format
+              Report type
             </span>
             <select
-              aria-label="Report format"
+              aria-label="Report type"
               value={reportType}
               onChange={(event) => updateReportType(event.target.value as ScopedReportType)}
               className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
@@ -838,6 +844,16 @@ export function ScopedAcademicReports({
               ))}
             </select>
           </label>
+          <div className="flex items-end justify-start lg:justify-end">
+            <WorkspaceButton
+              variant="primary"
+              icon={BarChart3}
+              disabled={generating}
+              onClick={() => void generateReport()}
+            >
+              {generating ? "Generating report..." : "Generate report"}
+            </WorkspaceButton>
+          </div>
           <dl className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <dt className="font-bold uppercase tracking-wide text-slate-400">Scope</dt>
@@ -934,92 +950,117 @@ export function ScopedAcademicReports({
         </WorkspaceSurface>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <WorkspaceKpi
-          label="Faculty"
-          value={data.summary.faculty}
-          detail="In selected academic scope"
-          icon={Users}
-        />
-        <WorkspaceKpi
-          label={page.id === "dept_reports" ? "Sections" : "Class sections"}
-          value={data.summary.sections}
-          detail={`${data.summary.classes} classes or programs`}
-          icon={CalendarDays}
-          tone="blue"
-        />
-        <WorkspaceKpi
-          label="Teaching coverage"
-          value={`${readyCoverage} / ${data.summary.subjectOfferings}`}
-          detail={`${data.summary.unassignedOfferings} unassigned offerings`}
-          icon={BookOpenCheck}
-          tone={data.summary.unassignedOfferings ? "amber" : "green"}
-        />
-        <WorkspaceKpi
-          label={page.id === "dept_reports" ? "Open exceptions" : "Pending marks"}
-          value={page.id === "dept_reports" ? operationalExceptionCount : pendingMarks}
-          detail={`${data.summary.pendingAttendanceSections} sections pending attendance`}
-          icon={page.id === "dept_reports" ? FileWarning : ClipboardCheck}
-          tone={
-            (page.id === "dept_reports" ? operationalExceptionCount : pendingMarks)
-              ? "rose"
-              : "green"
-          }
-        />
-      </div>
+      {generatedAt ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <WorkspaceKpi
+            label="Faculty"
+            value={data.summary.faculty}
+            detail="In selected academic scope"
+            icon={Users}
+          />
+          <WorkspaceKpi
+            label={page.id === "dept_reports" ? "Sections" : "Class sections"}
+            value={data.summary.sections}
+            detail={`${data.summary.classes} classes or programs`}
+            icon={CalendarDays}
+            tone="blue"
+          />
+          <WorkspaceKpi
+            label="Teaching coverage"
+            value={`${readyCoverage} / ${data.summary.subjectOfferings}`}
+            detail={`${data.summary.unassignedOfferings} unassigned offerings`}
+            icon={BookOpenCheck}
+            tone={data.summary.unassignedOfferings ? "amber" : "green"}
+          />
+          <WorkspaceKpi
+            label={page.id === "dept_reports" ? "Open exceptions" : "Pending marks"}
+            value={page.id === "dept_reports" ? operationalExceptionCount : pendingMarks}
+            detail={`${data.summary.pendingAttendanceSections} sections pending attendance`}
+            icon={page.id === "dept_reports" ? FileWarning : ClipboardCheck}
+            tone={
+              (page.id === "dept_reports" ? operationalExceptionCount : pendingMarks)
+                ? "rose"
+                : "green"
+            }
+          />
+        </div>
+      ) : null}
 
       <WorkspaceSurface>
         <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-sm font-extrabold text-slate-950">{selectedReport.label}</h2>
-            <p className="mt-1 text-xs font-medium text-slate-500">{selectedReport.description}</p>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              {generatedAt
+                ? `${selectedReport.description} Generated ${new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(generatedAt)}.`
+                : "Choose the report type and filters, then select Generate report to create the preview."}
+            </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            {reportType === "DAILY_ATTENDANCE" || reportType === "ATTENDANCE_HISTORY" ? (
-              <CalendarCheck size={14} aria-hidden="true" />
-            ) : reportType === "PERIOD_COMPARISON" ? (
-              <TrendingUp size={14} aria-hidden="true" />
-            ) : (
-              <BarChart3 size={14} aria-hidden="true" />
-            )}
-            {rows.length} record{rows.length === 1 ? "" : "s"}
-          </span>
+          {generatedAt ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+              {reportType === "DAILY_ATTENDANCE" || reportType === "ATTENDANCE_HISTORY" ? (
+                <CalendarCheck size={14} aria-hidden="true" />
+              ) : reportType === "PERIOD_COMPARISON" ? (
+                <TrendingUp size={14} aria-hidden="true" />
+              ) : (
+                <BarChart3 size={14} aria-hidden="true" />
+              )}
+              {rows.length} record{rows.length === 1 ? "" : "s"}
+            </span>
+          ) : null}
         </div>
-        <WorkspaceDataTable
-          rows={rows}
-          columns={columns}
-          downloadName={`${page.slug}-${reportType.toLowerCase().replaceAll("_", "-")}`}
-          initialFilters={initialTableFilters}
-          onFiltersChange={persistTableFilters}
-          filters={[
-            ...(rows.some((row) => row.classSection)
-              ? ([{ key: "classSection", label: "Class / section" }] as const)
-              : []),
-            ...(rows.some((row) => row.subject)
-              ? ([
-                  {
-                    key: "subject",
-                    label: reportType === "EXCEPTION_REGISTER" ? "Issue" : "Subject",
-                  },
-                ] as const)
-              : []),
-            ...(rows.some((row) => row.faculty)
-              ? ([{ key: "faculty", label: "Faculty" }] as const)
-              : []),
-            ...(rows.some((row) => row.assessment)
-              ? ([{ key: "assessment", label: "Assessment / test" }] as const)
-              : []),
-            ...(rows.some((row) => row.category)
-              ? ([{ key: "category", label: "Category" }] as const)
-              : []),
-            ...(rows.some((row) => row.severity)
-              ? ([{ key: "severity", label: "Severity" }] as const)
-              : []),
-            ...(rows.some((row) => row.status)
-              ? ([{ key: "status", label: "Status" }] as const)
-              : []),
-          ]}
-        />
+        {generationError ? (
+          <div className="p-4 text-sm font-semibold text-rose-700" role="alert">
+            {generationError}
+          </div>
+        ) : generating ? (
+          <div className="p-8 text-center text-sm font-semibold text-slate-500" role="status">
+            Generating report...
+          </div>
+        ) : !generatedAt ? (
+          <div className="p-8 text-center">
+            <strong className="block text-sm text-slate-900">Report not generated</strong>
+            <p className="mt-1 text-xs font-medium text-slate-500">
+              The ERP will show report data only after you select Generate report.
+            </p>
+          </div>
+        ) : (
+          <WorkspaceDataTable
+            rows={rows}
+            columns={columns}
+            downloadName={`${page.slug}-${reportType.toLowerCase().replaceAll("_", "-")}`}
+            initialFilters={initialTableFilters}
+            onFiltersChange={persistTableFilters}
+            filters={[
+              ...(rows.some((row) => row.classSection)
+                ? ([{ key: "classSection", label: "Class / section" }] as const)
+                : []),
+              ...(rows.some((row) => row.subject)
+                ? ([
+                    {
+                      key: "subject",
+                      label: reportType === "EXCEPTION_REGISTER" ? "Issue" : "Subject",
+                    },
+                  ] as const)
+                : []),
+              ...(rows.some((row) => row.faculty)
+                ? ([{ key: "faculty", label: "Faculty" }] as const)
+                : []),
+              ...(rows.some((row) => row.assessment)
+                ? ([{ key: "assessment", label: "Assessment / test" }] as const)
+                : []),
+              ...(rows.some((row) => row.category)
+                ? ([{ key: "category", label: "Category" }] as const)
+                : []),
+              ...(rows.some((row) => row.severity)
+                ? ([{ key: "severity", label: "Severity" }] as const)
+                : []),
+              ...(rows.some((row) => row.status)
+                ? ([{ key: "status", label: "Status" }] as const)
+                : []),
+            ]}
+          />
+        )}
       </WorkspaceSurface>
     </div>
   );

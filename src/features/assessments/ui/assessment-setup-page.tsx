@@ -25,8 +25,10 @@ import {
 } from "../api/assessments.api";
 import type {
   AssessmentDefinition,
+  AssessmentDeliveryMode,
   AssessmentGradeBand,
   AssessmentRubricCriterion,
+  AssessmentKind,
   AssessmentScoringMode,
   SaveAssessmentDefinitionInput,
 } from "../model/assessment.types";
@@ -36,6 +38,7 @@ interface AssessmentForm {
   expectedVersion?: number;
   classId: string;
   name: string;
+  assessmentKind: AssessmentKind;
   assessmentDate: string;
   attendanceWindowStart: string;
   attendanceWindowEnd: string;
@@ -43,6 +46,7 @@ interface AssessmentForm {
   passMarks: string;
   weightage: string;
   decimalPlaces: string;
+  deliveryMode: AssessmentDeliveryMode;
   scoringMode: AssessmentScoringMode;
   commentsEnabled: boolean;
   moderationRequired: boolean;
@@ -107,6 +111,7 @@ const gradingPresets = {
 const emptyForm = (): AssessmentForm => ({
   classId: "",
   name: "",
+  assessmentKind: "INSTITUTION_TEST",
   assessmentDate: "",
   attendanceWindowStart: "",
   attendanceWindowEnd: "",
@@ -114,6 +119,7 @@ const emptyForm = (): AssessmentForm => ({
   passMarks: "",
   weightage: "100",
   decimalPlaces: "0",
+  deliveryMode: "OFFLINE",
   scoringMode: "MARKS",
   commentsEnabled: true,
   moderationRequired: true,
@@ -188,6 +194,7 @@ export function AssessmentSetupPage() {
       expectedVersion: item.version,
       classId: item.classId ?? "",
       name: item.name,
+      assessmentKind: item.assessmentKind,
       assessmentDate: item.assessmentDate,
       attendanceWindowStart: item.attendanceWindowStart,
       attendanceWindowEnd: item.attendanceWindowEnd,
@@ -195,6 +202,7 @@ export function AssessmentSetupPage() {
       passMarks: String(item.passMarks),
       weightage: String(item.weightage),
       decimalPlaces: String(item.decimalPlaces),
+      deliveryMode: item.deliveryMode,
       scoringMode: item.scoringMode,
       commentsEnabled: item.commentsEnabled,
       moderationRequired: item.moderationRequired,
@@ -231,6 +239,7 @@ export function AssessmentSetupPage() {
         academicYearId: selectedAcademicYear.id,
         ...(form.classId ? { classId: form.classId } : {}),
         name: form.name.trim(),
+        assessmentKind: form.assessmentKind,
         assessmentDate: form.assessmentDate,
         attendanceWindowStart: form.attendanceWindowStart,
         attendanceWindowEnd: form.attendanceWindowEnd,
@@ -238,6 +247,7 @@ export function AssessmentSetupPage() {
         passMarks: Number(form.passMarks || 0),
         weightage: Number(form.weightage || 100),
         decimalPlaces: Number(form.decimalPlaces),
+        deliveryMode: form.deliveryMode,
         scoringMode: form.scoringMode,
         commentsEnabled: form.commentsEnabled,
         moderationRequired: form.moderationRequired,
@@ -305,9 +315,10 @@ export function AssessmentSetupPage() {
     <div className="space-y-5">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-950">Test & Exam Setup</h1>
+          <h1 className="text-xl font-bold text-slate-950">Examination & Test Management</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Add tests, internal assignments and exams, then open them for teachers to enter marks.
+            Institution administrators schedule examinations and centrally managed tests here.
+            Teachers manage coursework from their assigned classes.
           </p>
           <p className="mt-1 text-xs font-semibold text-slate-600">
             {selectedCampus.name} · {selectedAcademicYear.name}
@@ -404,8 +415,10 @@ export function AssessmentSetupPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Test or exam</TableHead>
+                  <TableHead>Type</TableHead>
                   <TableHead>Class</TableHead>
                   <TableHead>Date</TableHead>
+                  <TableHead>Delivery</TableHead>
                   <TableHead>Total / pass marks</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead aria-label="Actions" />
@@ -418,11 +431,21 @@ export function AssessmentSetupPage() {
                       <strong className="text-slate-950">{item.name}</strong>
                     </TableCell>
                     <TableCell>
+                      {item.assessmentKind === "EXAMINATION" ? "Examination" : "Institution test"}
+                    </TableCell>
+                    <TableCell>
                       {item.classId
                         ? (classNames.get(item.classId) ?? "Unavailable class")
                         : "All classes"}
                     </TableCell>
                     <TableCell>{formatDate(item.assessmentDate)}</TableCell>
+                    <TableCell>
+                      {item.deliveryMode === "ONLINE"
+                        ? "Online"
+                        : item.deliveryMode === "EXTERNAL"
+                          ? "External"
+                          : "On-campus"}
+                    </TableCell>
                     <TableCell>
                       {item.maximumMarks} / {item.passMarks}
                     </TableCell>
@@ -540,6 +563,27 @@ export function AssessmentSetupPage() {
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="assessment-kind">Academic evaluation type</Label>
+              <select
+                id="assessment-kind"
+                value={form.assessmentKind}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    assessmentKind: event.target.value as AssessmentKind,
+                  }))
+                }
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="INSTITUTION_TEST">Institution test</option>
+                <option value="EXAMINATION">Examination</option>
+              </select>
+              <p className="text-xs text-slate-500">
+                Coursework, homework, projects and teacher-created class activities are managed in
+                the teacher workspace.
+              </p>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="assessment-name">Test or exam name</Label>
               <Input
                 id="assessment-name"
@@ -570,7 +614,29 @@ export function AssessmentSetupPage() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="assessment-date">Test date</Label>
+              <Label htmlFor="assessment-delivery-mode">Delivery mode</Label>
+              <select
+                id="assessment-delivery-mode"
+                value={form.deliveryMode}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    deliveryMode: event.target.value as AssessmentDeliveryMode,
+                  }))
+                }
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="OFFLINE">On-campus</option>
+                <option value="ONLINE">Online</option>
+                <option value="EXTERNAL">External examination</option>
+              </select>
+              <p className="text-xs text-slate-500">
+                On-campus is conducted at the institution, Online is attempted in the ERP, and
+                External tracks an examination conducted by a board, university, or other body.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="assessment-date">Scheduled date</Label>
               <Input
                 id="assessment-date"
                 required

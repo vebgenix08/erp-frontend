@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  ChartNoAxesCombined,
   FileSearch,
   FileText,
   GraduationCap,
@@ -109,13 +110,15 @@ function TenantWorkspace() {
     ["/admin/academics/class-setup", "Class Setup", CalendarRange],
   ] as const;
 
-  const examLinks = [["/admin/exams/setup", "Test & Exam Setup", ClipboardCheck]] as const;
+  const examLinks = [["/admin/exams/setup", "Examinations & Tests", ClipboardCheck]] as const;
 
   const administrationLinks = [
     ["/admin/setup/numbering", "Numbering", Hash],
     ["/admin/setup/templates", "Templates", FileText],
     ["/admin/setup/notifications", "Notifications", Bell],
   ] as const;
+
+  const reportLinks = [["/admin/reports", "Reports", ChartNoAxesCombined]] as const;
 
   const financeLinks = [
     ["/admin/finance/dashboard", "Finance Overview", BadgeIndianRupee],
@@ -168,6 +171,7 @@ function TenantWorkspace() {
       : []),
     ...accessLinks.map(([to, label]) => ({ category: "Access & Security", label, to })),
     ...administrationLinks.map(([to, label]) => ({ category: "Administration", label, to })),
+    ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
   ];
 
   const filteredSearch = cmdSearch.trim()
@@ -356,6 +360,11 @@ function TenantWorkspace() {
                   location.pathname.startsWith("/admin/setup/templates") ||
                   location.pathname.startsWith("/admin/setup/notifications")
                 }
+              />
+              <SidebarGroup
+                categoryLabel="Reports"
+                links={reportLinks}
+                defaultOpen={location.pathname.startsWith("/admin/reports")}
               />
 
               <SidebarGroup

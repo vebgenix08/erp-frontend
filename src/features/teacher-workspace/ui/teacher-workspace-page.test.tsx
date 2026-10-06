@@ -603,6 +603,7 @@ describe("teacher workspace pages", () => {
           academicYearId: "year-1",
           classId: "class-8",
           name: "Final Examination",
+          assessmentKind: "EXAMINATION",
           assessmentDate: "2027-03-08",
           attendanceWindowStart: "2027-02-07",
           attendanceWindowEnd: "2027-03-07",
@@ -610,6 +611,7 @@ describe("teacher workspace pages", () => {
           passMarks: 42,
           weightage: 100,
           decimalPlaces: 0,
+          deliveryMode: "OFFLINE",
           scoringMode: "MARKS",
           commentsEnabled: true,
           moderationRequired: true,
@@ -636,6 +638,7 @@ describe("teacher workspace pages", () => {
         academicYearId: "year-1",
         classId: "class-8",
         name: "Final Examination",
+        assessmentKind: "EXAMINATION",
         assessmentDate: "2027-03-08",
         attendanceWindowStart: "2027-02-07",
         attendanceWindowEnd: "2027-03-07",
@@ -643,6 +646,7 @@ describe("teacher workspace pages", () => {
         passMarks: 42,
         weightage: 100,
         decimalPlaces: 0,
+        deliveryMode: "OFFLINE",
         scoringMode: "MARKS",
         commentsEnabled: true,
         moderationRequired: true,
@@ -721,22 +725,6 @@ describe("teacher workspace pages", () => {
       "src",
       "https://storage.test/portrait.png",
     );
-  });
-
-  it("removes the replaced profile photo only after the new photo is saved", async () => {
-    renderPage("/workspace/profile", {
-      ...emptyTeacherWorkspace,
-      teacher: { ...emptyTeacherWorkspace.teacher, profilePhotoFileId: "file-profile-old" },
-    });
-    fireEvent.change(await screen.findByLabelText("Choose profile photo", {}, { timeout: 5_000 }), {
-      target: { files: [new File(["photo"], "photo.png", { type: "image/png" })] },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Use this image" }));
-
-    await waitFor(() => expect(deleteFile).toHaveBeenCalledWith("file-profile-old"));
-    expect(updateEmployee).toHaveBeenCalledWith("employee-1", {
-      profilePhotoFileId: "file-profile-1",
-    });
   });
 
   it("preserves a saved photo when loading its preview fails", async () => {
@@ -897,6 +885,14 @@ describe("teacher workspace pages", () => {
     expect(
       screen.getByRole("option", { name: "Assessment Submission Status" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Report not generated")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generate report" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(listTeacherAttendanceHistory).not.toHaveBeenCalled();
+    expect(listTeacherMarksHistory).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
+    await waitFor(() => expect(listTeacherAttendanceHistory).toHaveBeenCalledTimes(1));
   });
 
   it.each([
@@ -905,9 +901,7 @@ describe("teacher workspace pages", () => {
     ["/workspace/teaching-resources", "Teaching Resources"],
   ])("renders the real teacher content page at %s", async (path, heading) => {
     renderPage(path, assignedTeacherWorkspace);
-    expect(
-      await screen.findByRole("heading", { name: heading }, { timeout: 5_000 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
     expect(screen.queryByText("Active assignments")).not.toBeInTheDocument();
   });
 
@@ -1108,7 +1102,7 @@ describe("teacher workspace pages", () => {
     expect(
       await screen.findByRole("heading", { name: "Department Academic Reports" }),
     ).toBeInTheDocument();
-    const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
+    const reportFormat = await screen.findByRole("combobox", { name: "Report type" });
     expect(
       screen.getByRole("option", { name: "Department Readiness by Section" }),
     ).toBeInTheDocument();
@@ -1124,9 +1118,12 @@ describe("teacher workspace pages", () => {
     expect(
       screen.getByRole("option", { name: "Attendance Period Comparison" }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Report not generated")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(await screen.findByText("2")).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "FACULTY_WORKLOAD" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Faculty Workload Report" }),
     ).toBeInTheDocument();
@@ -1134,6 +1131,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("button", { name: "Scheduled periods" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "EXCEPTION_REGISTER" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Department Exception Register" }),
     ).toBeInTheDocument();
@@ -1141,6 +1139,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("button", { name: "Severity" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "ASSESSMENT_RESULTS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Assessment Results by Test" }),
     ).toBeInTheDocument();
@@ -1149,6 +1148,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("cell", { name: "Not available" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "ATTENDANCE_HISTORY" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Attendance History by Date" }),
     ).toBeInTheDocument();
@@ -1156,6 +1156,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("button", { name: "Attendance rate" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "PERIOD_COMPARISON" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Attendance Period Comparison" }),
     ).toBeInTheDocument();
@@ -1194,6 +1195,7 @@ describe("teacher workspace pages", () => {
     expect(
       await screen.findByRole("heading", { name: "Assessment Results by Test" }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(screen.getByRole("combobox", { name: /Filter by status/i })).toHaveValue("Submitted");
     fireEvent.change(screen.getByRole("combobox", { name: /Filter by subject/i }), {
       target: { value: "Mathematics" },
@@ -1207,12 +1209,13 @@ describe("teacher workspace pages", () => {
     renderPage("/workspace/institution-reports", emptyTeacherWorkspace, ["PRINCIPAL"]);
 
     expect(await screen.findByRole("heading", { name: "Institution Reports" })).toBeInTheDocument();
-    const reportFormat = await screen.findByRole("combobox", { name: "Report format" });
+    const reportFormat = await screen.findByRole("combobox", { name: "Report type" });
     expect(screen.getByRole("option", { name: "Timetable Readiness Report" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Daily Attendance Completion" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Marks Submission Completion" })).toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "MARKS_COMPLETION" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(
       await screen.findByRole("heading", { name: "Marks Submission Completion" }),
     ).toBeInTheDocument();

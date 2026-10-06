@@ -9,7 +9,7 @@ import type {
 const offeringFields =
   "id campusId campusName subjectName classId className sectionId sectionName subjectBatchId subjectBatchName";
 const assessmentFields =
-  "id campusId academicYearId classId name assessmentDate attendanceWindowStart attendanceWindowEnd maximumMarks passMarks weightage decimalPlaces scoringMode commentsEnabled moderationRequired gradeScale{code label minimumPercentage maximumPercentage gradePoint} rubricCriteria{id name description maximumMarks} sequence status version";
+  "id campusId academicYearId classId name assessmentKind assessmentDate attendanceWindowStart attendanceWindowEnd maximumMarks passMarks weightage decimalPlaces deliveryMode scoringMode commentsEnabled moderationRequired gradeScale{code label minimumPercentage maximumPercentage gradePoint} rubricCriteria{id name description maximumMarks} sequence status version";
 const studentFields =
   "studentId enrollmentId studentName registrationNumber rollNumber status marks percentage weightedScore gradeCode gradeLabel gradePoint passed comment rubricScores{criterionId score} attendanceAttended attendanceHeld attendancePercentage";
 const sheetFields =
@@ -20,6 +20,7 @@ export async function getTeacherMarksWorkspace(input: {
   campusId?: string;
   subjectOfferingId?: string;
   assessmentId?: string;
+  metadataOnly?: boolean;
 }) {
   const result = await graphqlClient<
     { teacherMarksWorkspace: TeacherMarksWorkspace },

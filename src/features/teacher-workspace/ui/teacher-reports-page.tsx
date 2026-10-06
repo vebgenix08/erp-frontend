@@ -27,6 +27,7 @@ import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
 import {
   WorkspaceDataTable,
+  WorkspaceButton,
   WorkspaceKpi,
   WorkspacePageHeader,
   WorkspaceStatus,
@@ -186,7 +187,6 @@ export function TeacherReportsPage() {
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [attendanceHistory, setAttendanceHistory] = useState<TeacherAttendanceHistoryItem[]>([]);
   const [marksHistory, setMarksHistory] = useState<TeacherMarksHistoryItem[]>([]);
-  const [marksHistoryLoaded, setMarksHistoryLoaded] = useState(false);
   const [reportType, setReportType] = useState<ReportType>("DAILY_ATTENDANCE");
   const [offeringId, setOfferingId] = useState("");
   const [assessmentId, setAssessmentId] = useState("");
@@ -194,12 +194,10 @@ export function TeacherReportsPage() {
   const [dateTo, setDateTo] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
 
   const load = useCallback(
-    async (
-      selection?: { offeringId?: string; assessmentId?: string },
-      includeAttendance = false,
-    ) => {
+    async (selection?: { offeringId?: string; assessmentId?: string }, metadataOnly = false) => {
       setLoading(true);
       setError(null);
       try {
@@ -209,61 +207,53 @@ export function TeacherReportsPage() {
             : {}),
           ...(selection?.offeringId ? { subjectOfferingId: selection.offeringId } : {}),
           ...(selection?.assessmentId ? { assessmentId: selection.assessmentId } : {}),
+          ...(metadataOnly ? { metadataOnly: true } : {}),
         };
-        const historyInput = operatingContext.academicYearId
-          ? { academicYearId: operatingContext.academicYearId }
-          : {};
-        const [marksWorkspace, attendance] = await Promise.all([
-          getTeacherMarksWorkspace(context),
-          includeAttendance
-            ? loadAll(listTeacherAttendanceHistory, historyInput)
-            : Promise.resolve(attendanceHistory),
-        ]);
+        const marksWorkspace = await getTeacherMarksWorkspace(context);
         setWorkspace(marksWorkspace);
         setOfferingId(selection?.offeringId ?? offeringId);
         setAssessmentId(marksWorkspace.selectedAssessment?.id ?? "");
-        setAttendanceHistory(attendance);
+        return true;
       } catch (value) {
         setError(value instanceof Error ? value.message : "Unable to load academic reports");
+        return false;
       } finally {
         setLoading(false);
       }
     },
-    [attendanceHistory, offeringId, operatingContext.academicYearId],
+    [offeringId, operatingContext.academicYearId],
   );
 
   useEffect(() => {
     setMarksHistory([]);
-    setMarksHistoryLoaded(false);
+    setGeneratedAt(null);
     void load(undefined, true);
-    // History is loaded once for the selected academic year; filters are applied locally.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [operatingContext.academicYearId]);
 
-  useEffect(() => {
-    if (reportType !== "SUBMISSION_STATUS" || marksHistoryLoaded) return;
-    let active = true;
+  const generateReport = useCallback(async () => {
     setLoading(true);
+    setError(null);
     const historyInput = operatingContext.academicYearId
       ? { academicYearId: operatingContext.academicYearId }
       : {};
-    void loadAll(listTeacherMarksHistory, historyInput)
-      .then((items) => {
-        if (!active) return;
-        setMarksHistory(items);
-        setMarksHistoryLoaded(true);
-      })
-      .catch((value) => {
-        if (active)
-          setError(value instanceof Error ? value.message : "Unable to load submission history");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [marksHistoryLoaded, operatingContext.academicYearId, reportType]);
+    try {
+      if (reportType === "DAILY_ATTENDANCE" || reportType === "MONTHLY_ATTENDANCE") {
+        setAttendanceHistory(await loadAll(listTeacherAttendanceHistory, historyInput));
+      } else if (reportType === "SUBMISSION_STATUS") {
+        setMarksHistory(await loadAll(listTeacherMarksHistory, historyInput));
+      } else {
+        const generated = await load({ offeringId, assessmentId });
+        if (!generated) return;
+      }
+      setGeneratedAt(new Date());
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to generate the report");
+      setGeneratedAt(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [assessmentId, load, offeringId, operatingContext.academicYearId, reportType]);
 
   const filteredAttendance = useMemo(
     () =>
@@ -416,7 +406,7 @@ export function TeacherReportsPage() {
     { key: "lastUpdated", label: "Last updated" },
   ];
 
-  if (loading && !workspace) return <LoadingState label="Loading academic reports" />;
+  if (loading && !workspace) return <LoadingState label="Loading report options" />;
   if (error && !workspace)
     return <ErrorState message={error} retry={() => void load(undefined, true)} />;
 
@@ -450,14 +440,15 @@ export function TeacherReportsPage() {
         <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4">
           <label>
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Report format
+              Report type
             </span>
             <select
-              aria-label="Report format"
+              aria-label="Report type"
               value={reportType}
               onChange={(event) => {
                 const next = event.target.value as ReportType;
                 setReportType(next);
+                setGeneratedAt(null);
                 if (
                   (next === "TEST_REGISTER" || next === "TEST_ANALYSIS") &&
                   !offeringId &&
@@ -485,7 +476,8 @@ export function TeacherReportsPage() {
               onChange={(event) => {
                 const value = event.target.value;
                 setOfferingId(value);
-                if (isTest) void load({ offeringId: value });
+                setGeneratedAt(null);
+                if (isTest) void load({ offeringId: value }, true);
               }}
               className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
             >
@@ -514,7 +506,10 @@ export function TeacherReportsPage() {
                   type="date"
                   value={dateFrom}
                   max={dateTo || undefined}
-                  onChange={(event) => setDateFrom(event.target.value)}
+                  onChange={(event) => {
+                    setDateFrom(event.target.value);
+                    setGeneratedAt(null);
+                  }}
                   className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
                 />
               </label>
@@ -527,7 +522,10 @@ export function TeacherReportsPage() {
                   type="date"
                   value={dateTo}
                   min={dateFrom || undefined}
-                  onChange={(event) => setDateTo(event.target.value)}
+                  onChange={(event) => {
+                    setDateTo(event.target.value);
+                    setGeneratedAt(null);
+                  }}
                   className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
                 />
               </label>
@@ -544,7 +542,7 @@ export function TeacherReportsPage() {
                 onChange={(event) => {
                   const value = event.target.value;
                   setAssessmentId(value);
-                  void load({ offeringId, assessmentId: value });
+                  setGeneratedAt(null);
                 }}
                 className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
               >
@@ -559,119 +557,137 @@ export function TeacherReportsPage() {
               </select>
             </label>
           ) : null}
+          <div className="flex items-end justify-end md:col-span-2 xl:col-span-4">
+            <WorkspaceButton
+              variant="primary"
+              icon={FileChartColumn}
+              disabled={loading || (isTest && (!offeringId || !assessmentId))}
+              onClick={() => void generateReport()}
+            >
+              {loading ? "Generating report..." : "Generate report"}
+            </WorkspaceButton>
+          </div>
         </div>
       </WorkspaceSurface>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {isAttendance ? (
-          <>
-            <WorkspaceKpi
-              label="Sessions"
-              value={filteredAttendance.length}
-              detail="Matching date range"
-              icon={CalendarDays}
-            />
-            <WorkspaceKpi
-              label="Student sessions"
-              value={attendanceStudents}
-              detail="Total attendance opportunities"
-              icon={Users}
-              tone="blue"
-            />
-            <WorkspaceKpi
-              label="Present"
-              value={attendancePresent}
-              detail="Recorded as present"
-              icon={CheckCircle2}
-              tone="green"
-            />
-            <WorkspaceKpi
-              label="Attendance"
-              value={percentage(attendancePresent, attendanceStudents)}
-              detail="Across matching sessions"
-              icon={BarChart3}
-              tone="amber"
-            />
-          </>
-        ) : isTest ? (
-          <>
-            <WorkspaceKpi
-              label="Students"
-              value={summary.students}
-              detail="Assessment roster"
-              icon={Users}
-            />
-            <WorkspaceKpi
-              label="Recorded"
-              value={summary.recorded}
-              detail="Marks recorded"
-              icon={ClipboardCheck}
-              tone="blue"
-            />
-            <WorkspaceKpi
-              label="Absent / pending"
-              value={`${summary.absent} / ${summary.pending}`}
-              detail="Requires review"
-              icon={FileChartColumn}
-              tone="amber"
-            />
-            <WorkspaceKpi
-              label="Average marks"
-              value={summary.averageMarks ?? "Not available"}
-              detail={
-                workspace?.selectedAssessment
-                  ? `Out of ${workspace.selectedAssessment.maximumMarks}`
-                  : "No assessment selected"
-              }
-              icon={BarChart3}
-              tone="rose"
-            />
-          </>
-        ) : (
-          <>
-            <WorkspaceKpi
-              label="Registers"
-              value={submissionRows.length}
-              detail="Assessment submissions"
-              icon={FileChartColumn}
-            />
-            <WorkspaceKpi
-              label="Submitted"
-              value={submissionRows.filter((row) => row.status === "Submitted").length}
-              detail="Completed registers"
-              icon={CheckCircle2}
-              tone="green"
-            />
-            <WorkspaceKpi
-              label="Draft"
-              value={submissionRows.filter((row) => row.status === "Draft").length}
-              detail="Still editable"
-              icon={ClipboardCheck}
-              tone="amber"
-            />
-            <WorkspaceKpi
-              label="Pending entries"
-              value={submissionRows.reduce((total, row) => total + row.pending, 0)}
-              detail="Student marks pending"
-              icon={Users}
-              tone="rose"
-            />
-          </>
-        )}
-      </div>
+      {generatedAt ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {isAttendance ? (
+            <>
+              <WorkspaceKpi
+                label="Sessions"
+                value={filteredAttendance.length}
+                detail="Matching date range"
+                icon={CalendarDays}
+              />
+              <WorkspaceKpi
+                label="Student sessions"
+                value={attendanceStudents}
+                detail="Total attendance opportunities"
+                icon={Users}
+                tone="blue"
+              />
+              <WorkspaceKpi
+                label="Present"
+                value={attendancePresent}
+                detail="Recorded as present"
+                icon={CheckCircle2}
+                tone="green"
+              />
+              <WorkspaceKpi
+                label="Attendance"
+                value={percentage(attendancePresent, attendanceStudents)}
+                detail="Across matching sessions"
+                icon={BarChart3}
+                tone="amber"
+              />
+            </>
+          ) : isTest ? (
+            <>
+              <WorkspaceKpi
+                label="Students"
+                value={summary.students}
+                detail="Assessment roster"
+                icon={Users}
+              />
+              <WorkspaceKpi
+                label="Recorded"
+                value={summary.recorded}
+                detail="Marks recorded"
+                icon={ClipboardCheck}
+                tone="blue"
+              />
+              <WorkspaceKpi
+                label="Absent / pending"
+                value={`${summary.absent} / ${summary.pending}`}
+                detail="Requires review"
+                icon={FileChartColumn}
+                tone="amber"
+              />
+              <WorkspaceKpi
+                label="Average marks"
+                value={summary.averageMarks ?? "Not available"}
+                detail={
+                  workspace?.selectedAssessment
+                    ? `Out of ${workspace.selectedAssessment.maximumMarks}`
+                    : "No assessment selected"
+                }
+                icon={BarChart3}
+                tone="rose"
+              />
+            </>
+          ) : (
+            <>
+              <WorkspaceKpi
+                label="Registers"
+                value={submissionRows.length}
+                detail="Assessment submissions"
+                icon={FileChartColumn}
+              />
+              <WorkspaceKpi
+                label="Submitted"
+                value={submissionRows.filter((row) => row.status === "Submitted").length}
+                detail="Completed registers"
+                icon={CheckCircle2}
+                tone="green"
+              />
+              <WorkspaceKpi
+                label="Draft"
+                value={submissionRows.filter((row) => row.status === "Draft").length}
+                detail="Still editable"
+                icon={ClipboardCheck}
+                tone="amber"
+              />
+              <WorkspaceKpi
+                label="Pending entries"
+                value={submissionRows.reduce((total, row) => total + row.pending, 0)}
+                detail="Student marks pending"
+                icon={Users}
+                tone="rose"
+              />
+            </>
+          )}
+        </div>
+      ) : null}
 
       <WorkspaceSurface>
         <div className="border-b border-slate-100 px-4 py-4">
           <h2 className="text-sm font-extrabold text-slate-950">{selectedReport.label}</h2>
           <p className="mt-1 text-xs font-medium text-slate-500">
-            {selectedReport.description} Generated for {operatingContext.academicYearName}.{" "}
-            {rowCount} record{rowCount === 1 ? "" : "s"}.
+            {generatedAt
+              ? `${selectedReport.description} Generated ${displayDateTime(generatedAt.toISOString())} for ${operatingContext.academicYearName}. ${rowCount} record${rowCount === 1 ? "" : "s"}.`
+              : "Choose the report inputs, then select Generate report to create the preview."}
           </p>
         </div>
         {error ? (
-          <ErrorState message={error} retry={() => void load(undefined, true)} />
+          <ErrorState message={error} retry={() => void generateReport()} />
         ) : loading ? (
-          <LoadingState label="Refreshing report" />
+          <LoadingState label="Generating report" />
+        ) : !generatedAt ? (
+          <EmptyState
+            title="Report not generated"
+            description="Select the required report type and filters, then generate the report."
+          />
         ) : isTest && !workspace?.selectedOffering ? (
           <EmptyState
             title="No teaching assignment"
