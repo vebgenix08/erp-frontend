@@ -112,7 +112,7 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen w-full bg-slate-50">
+    <main className="min-h-[100svh] w-full bg-white lg:flex lg:min-h-screen lg:bg-slate-50">
       <section
         className="relative hidden min-h-screen overflow-hidden lg:flex lg:w-[56%] lg:flex-col lg:justify-end"
         aria-label="Vebgenix education platform"
@@ -161,204 +161,234 @@ export function LoginPage() {
         </div>
       </section>
 
-      <section className="flex flex-1 items-center justify-center bg-white px-5 py-10 sm:px-10 lg:px-12">
-        <div className="w-full max-w-[460px]">
-          <div className="mb-10 flex items-center gap-3 lg:hidden">
-            <img
-              src="/brand/vebgenix-logo.svg"
-              alt="Vebgenix logo"
-              className="h-11 w-11 shrink-0 object-contain"
-            />
-            <div>
-              <span className="block text-xl font-bold text-slate-900">Vebgenix ERP</span>
-              <span className="text-sm text-slate-500">Education operations platform</span>
+      <section className="flex min-h-[100svh] min-w-0 flex-1 flex-col bg-white lg:min-h-screen lg:items-center lg:justify-center lg:px-12 lg:py-10">
+        <div className="relative h-[168px] shrink-0 overflow-hidden lg:hidden">
+          <img
+            src="/images/campus.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-slate-900/85 to-brand-950/70" />
+          <div className="relative flex h-full flex-col justify-between px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8">
+            <div className="flex items-center gap-3 text-white">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                <img
+                  src="/brand/vebgenix-logo.svg"
+                  alt="Vebgenix logo"
+                  className="h-8 w-8 object-contain"
+                />
+              </span>
+              <div>
+                <span className="block text-lg font-bold leading-tight">Vebgenix ERP</span>
+                <span className="text-xs font-medium text-slate-300">
+                  Education operations platform
+                </span>
+              </div>
             </div>
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-blue-100">
+              <ShieldCheck size={16} aria-hidden="true" /> Secure institutional access
+            </p>
           </div>
+        </div>
 
-          <div className="border-t-4 border-accent-600 bg-white pt-8">
-            <header className="mb-8">
-              <p className="mb-2 text-sm font-bold uppercase tracking-widest text-accent-700">
-                Secure sign in
-              </p>
-              <h2 className="text-3xl font-extrabold text-slate-900">
-                {challenge ? "Secure your account" : "Welcome back"}
-              </h2>
-              <p className="mt-2 text-base leading-relaxed text-slate-500">
-                {challenge
-                  ? "Create a permanent password to continue."
-                  : "Enter your institution account details to continue to your workspace."}
-              </p>
-            </header>
+        <div className="flex w-full min-w-0 flex-1 items-start justify-center px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-7 sm:px-10 lg:items-center lg:p-0">
+          <div className="w-full min-w-0 max-w-[460px]">
+            <div className="bg-white lg:border-t-4 lg:border-accent-600 lg:pt-8">
+              <header className="mb-6 lg:mb-8">
+                <p className="mb-1.5 text-xs font-bold uppercase tracking-[0.16em] text-accent-700 lg:mb-2 lg:text-sm lg:tracking-widest">
+                  Secure sign in
+                </p>
+                <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 lg:text-3xl lg:tracking-normal">
+                  {challenge ? "Secure your account" : "Welcome back"}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500 lg:text-base">
+                  {challenge
+                    ? "Create a permanent password to continue."
+                    : "Enter your institution account details to continue to your workspace."}
+                </p>
+              </header>
 
-            {/* Login form */}
-            {!challenge ? (
-              <Form {...loginForm}>
-                <form
-                  onSubmit={(e) => void loginForm.handleSubmit(handleLogin)(e)}
-                  className="space-y-6"
-                >
-                  <FormField
-                    control={loginForm.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email or login ID</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="text"
-                            placeholder="name@institution.com or TBL-S12345"
-                            autoComplete="username"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={loginForm.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <div className="relative">
+              {/* Login form */}
+              {!challenge ? (
+                <Form {...loginForm}>
+                  <form
+                    onSubmit={(e) => void loginForm.handleSubmit(handleLogin)(e)}
+                    className="space-y-5 lg:space-y-6"
+                  >
+                    <FormField
+                      control={loginForm.control}
+                      name="email"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Email or login ID</FormLabel>
+                          <FormControl>
                             <Input
-                              type={showPassword ? "text" : "password"}
-                              placeholder="Enter your password"
-                              autoComplete="current-password"
-                              className="pr-11"
+                              type="text"
+                              placeholder="name@institution.com or TBL-S12345"
+                              autoComplete="username"
+                              className="h-11 text-sm lg:h-9 lg:text-xs"
                               {...field}
                             />
-                            <button
-                              type="button"
-                              title={showPassword ? "Hide password" : "Show password"}
-                              aria-label={showPassword ? "Hide password" : "Show password"}
-                              onClick={() => setShowPassword((v) => !v)}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
-                            >
-                              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                            </button>
-                          </div>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={loginForm.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Password</FormLabel>
+                          <FormControl>
+                            <div className="relative">
+                              <Input
+                                type={showPassword ? "text" : "password"}
+                                placeholder="Enter your password"
+                                autoComplete="current-password"
+                                className="h-11 pr-11 text-sm lg:h-9 lg:text-xs"
+                                {...field}
+                              />
+                              <button
+                                type="button"
+                                title={showPassword ? "Hide password" : "Show password"}
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                onClick={() => setShowPassword((v) => !v)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                              >
+                                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                              </button>
+                            </div>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-                  <div className="flex justify-end">
-                    <Link
-                      className="text-sm font-semibold text-brand-700 hover:text-brand-800"
-                      to="/forgot-password"
-                    >
-                      Forgot password?
-                    </Link>
-                  </div>
-
-                  {(formError || error) && (
-                    <div
-                      role="alert"
-                      className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-                    >
-                      {formError || error}
+                    <div className="flex justify-end">
+                      <Link
+                        className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+                        to="/forgot-password"
+                      >
+                        Forgot password?
+                      </Link>
                     </div>
-                  )}
 
-                  <Button type="submit" className="h-11 w-full text-base" disabled={submitting}>
-                    {submitting ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" />
-                        Signing in...
-                      </>
-                    ) : (
-                      "Sign In"
+                    {(formError || error) && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                      >
+                        {formError || error}
+                      </div>
                     )}
-                  </Button>
-                </form>
-              </Form>
-            ) : (
-              /* New password form */
-              <Form {...newPasswordForm}>
-                <form
-                  onSubmit={(e) => void newPasswordForm.handleSubmit(handleNewPassword)(e)}
-                  className="space-y-6"
-                >
-                  <FormField
-                    control={newPasswordForm.control}
-                    name="newPassword"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>New password</FormLabel>
-                        <FormControl>
-                          <Input type="password" autoComplete="new-password" {...field} />
-                        </FormControl>
-                        <p className="text-xs text-slate-500 mt-1">
-                          12+ characters with uppercase, lowercase, and a number.
-                        </p>
-                        {newPassword && passwordRules.length > 0 && (
-                          <p className="text-xs text-red-600 font-medium">
-                            {passwordRules.join(" · ")}
-                          </p>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
 
-                  {/* Password strength indicators */}
-                  {newPassword && (
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {[
-                        { label: "12+ characters", ok: newPassword.length >= 12 },
-                        { label: "Uppercase", ok: /[A-Z]/.test(newPassword) },
-                        { label: "Lowercase", ok: /[a-z]/.test(newPassword) },
-                        { label: "Number", ok: /[0-9]/.test(newPassword) },
-                      ].map(({ label, ok }) => (
-                        <div
-                          key={label}
-                          className={cn(
-                            "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
-                            ok ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500",
-                          )}
-                        >
-                          <span>{ok ? "✓" : "○"}</span>
-                          {label}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {(formError || error) && (
-                    <div
-                      role="alert"
-                      className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                    <Button
+                      type="submit"
+                      className="h-12 w-full text-base lg:h-11"
+                      disabled={submitting}
                     >
-                      {formError || error}
-                    </div>
-                  )}
-
-                  <Button
-                    type="submit"
-                    className="h-11 w-full text-base"
-                    disabled={submitting || passwordRules.length > 0}
+                      {submitting ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          Signing in...
+                        </>
+                      ) : (
+                        "Sign In"
+                      )}
+                    </Button>
+                  </form>
+                </Form>
+              ) : (
+                /* New password form */
+                <Form {...newPasswordForm}>
+                  <form
+                    onSubmit={(e) => void newPasswordForm.handleSubmit(handleNewPassword)(e)}
+                    className="space-y-5 lg:space-y-6"
                   >
-                    {submitting ? (
-                      <>
-                        <Loader2 size={16} className="animate-spin" />
-                        Setting password...
-                      </>
-                    ) : (
-                      "Set password"
-                    )}
-                  </Button>
-                </form>
-              </Form>
-            )}
-          </div>
+                    <FormField
+                      control={newPasswordForm.control}
+                      name="newPassword"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>New password</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              autoComplete="new-password"
+                              className="h-11 text-sm lg:h-9 lg:text-xs"
+                              {...field}
+                            />
+                          </FormControl>
+                          <p className="text-xs text-slate-500 mt-1">
+                            12+ characters with uppercase, lowercase, and a number.
+                          </p>
+                          {newPassword && passwordRules.length > 0 && (
+                            <p className="text-xs text-red-600 font-medium">
+                              {passwordRules.join(" · ")}
+                            </p>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
 
-          <p className="mt-8 text-sm text-slate-500">
-            © {new Date().getFullYear()} Vebgenix. Authorized institutional access only.
-          </p>
+                    {/* Password strength indicators */}
+                    {newPassword && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[
+                          { label: "12+ characters", ok: newPassword.length >= 12 },
+                          { label: "Uppercase", ok: /[A-Z]/.test(newPassword) },
+                          { label: "Lowercase", ok: /[a-z]/.test(newPassword) },
+                          { label: "Number", ok: /[0-9]/.test(newPassword) },
+                        ].map(({ label, ok }) => (
+                          <div
+                            key={label}
+                            className={cn(
+                              "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+                              ok ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500",
+                            )}
+                          >
+                            <span>{ok ? "✓" : "○"}</span>
+                            {label}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {(formError || error) && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                      >
+                        {formError || error}
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      className="h-12 w-full text-base lg:h-11"
+                      disabled={submitting || passwordRules.length > 0}
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          Setting password...
+                        </>
+                      ) : (
+                        "Set password"
+                      )}
+                    </Button>
+                  </form>
+                </Form>
+              )}
+            </div>
+
+            <p className="mt-7 text-center text-xs leading-relaxed text-slate-500 lg:mt-8 lg:text-left lg:text-sm">
+              © {new Date().getFullYear()} Vebgenix. Authorized institutional access only.
+            </p>
+          </div>
         </div>
       </section>
     </main>
