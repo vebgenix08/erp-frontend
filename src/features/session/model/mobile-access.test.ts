@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { detectMobileDevice, isMobileRoleAllowed } from "./mobile-access";
+import {
+  detectMobileDevice,
+  isMobileRoleAllowed,
+  requiresTeachingAssignmentVerification,
+} from "./mobile-access";
 
 describe("mobile access policy", () => {
   it.each(["TEACHER", "teacher", "CLASS_TEACHER", "STUDENT", "PARENT"])(
@@ -21,6 +25,16 @@ describe("mobile access policy", () => {
     "LIBRARIAN",
     undefined,
   ])("blocks %s on mobile", (role) => expect(isMobileRoleAllowed(role)).toBe(false));
+
+  it.each(["PRINCIPAL", "VICE_PRINCIPAL", "DEAN", "HOD", "ACADEMIC_COORDINATOR", "ADMIN"])(
+    "verifies active teaching assignments for %s",
+    (role) => expect(requiresTeachingAssignmentVerification(role)).toBe(true),
+  );
+
+  it.each(["SUPER_ADMIN", "TEACHER", "CLASS_TEACHER", "STUDENT", "PARENT", undefined])(
+    "does not request assignment verification for %s",
+    (role) => expect(requiresTeachingAssignmentVerification(role)).toBe(false),
+  );
 
   it("recognizes phone and tablet browsers", () => {
     expect(

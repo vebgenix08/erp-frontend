@@ -19,15 +19,16 @@ export function MobileAccessBlocked() {
         </div>
 
         <p className="mt-5 text-sm leading-6 text-slate-300">
-          Administrative and staff operations are available on laptop and desktop devices. Mobile
-          access is provided only for teachers, students, and parents.
+          Administrative operations are available on laptop and desktop devices. Mobile access is
+          provided to teachers, students, parents, and staff members with an active teaching
+          assignment.
         </p>
 
         <div className="mt-5 flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
           <Smartphone aria-hidden="true" className="mt-0.5 shrink-0 text-slate-500" size={18} />
           <p className="text-xs leading-5 text-slate-400">
-            Sign in on a computer with the same account to continue. Your account and permissions
-            have not been changed.
+            No active class or subject assignment was found for this account. Sign in on a computer
+            to continue, or ask the institution administrator to verify the teaching allocation.
           </p>
         </div>
 

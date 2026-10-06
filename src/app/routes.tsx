@@ -341,7 +341,7 @@ export function AppRoutes() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/logout" element={<LogoutPage />} />
         </Route>
-        <Route element={<ProtectedRoutes />}>
+        <Route element={<ProtectedRoutes enforceMobileAccess />}>
           <Route path="/workspace-unavailable" element={<WorkspaceUnavailablePage />} />
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
