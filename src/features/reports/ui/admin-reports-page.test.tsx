@@ -109,9 +109,14 @@ describe("AdminReportsPage", () => {
     render(<AdminReportsPage />);
 
     await user.selectOptions(screen.getByLabelText("Report area"), "Examinations");
-    await user.selectOptions(screen.getByLabelText("Report type"), "examination_subject_paper_schedule");
+    await user.selectOptions(
+      screen.getByLabelText("Report type"),
+      "examination_subject_paper_schedule",
+    );
 
-    expect(screen.getByText("Exam papers and sessions are not configured yet.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Exam papers and sessions are not configured yet."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate report" })).toBeDisabled();
     expect(listAssessmentDefinitionPage).not.toHaveBeenCalled();
   });
