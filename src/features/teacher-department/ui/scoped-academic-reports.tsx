@@ -1,6 +1,5 @@
 import {
   BarChart3,
-  BookOpenCheck,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
@@ -48,7 +47,6 @@ interface ReportRow {
   requiredPeriods?: number;
   scheduledPeriods?: number;
   periodBalance?: string;
-  coverage?: string;
   timetable?: string;
   attendance?: string;
   marks?: string;
@@ -247,7 +245,6 @@ export function ScopedAcademicReports({
   const scopeLabel =
     [data.scope.programName, data.scope.campusName].filter(Boolean).join(" · ") ||
     data.scope.campusName;
-  const readyCoverage = data.coverage.filter((item) => item.status === "READY").length;
   const pendingMarks = data.completion.reduce((total, item) => total + item.marksPending, 0);
   const periodFrom = searchParams.get("from") ?? data.date;
   const periodTo = searchParams.get("to") ?? data.date;
@@ -554,21 +551,14 @@ export function ScopedAcademicReports({
       });
     }
     return data.completion.map((item) => {
-      const sectionCoverage = data.coverage.filter(
-        (coverage) =>
-          coverage.className === item.className && coverage.sectionName === item.sectionName,
-      );
-      const ready = sectionCoverage.filter((coverage) => coverage.status === "READY").length;
       const timetable = data.timetables.find((candidate) => candidate.sectionId === item.sectionId);
       const attention =
-        ready < sectionCoverage.length ||
         timetable?.status !== "PUBLISHED" ||
         item.attendanceStatus !== "SUBMITTED" ||
         item.marksPending > 0;
       return {
         id: item.sectionId,
         classSection: classSection(item.className, item.sectionName),
-        coverage: `${ready} / ${sectionCoverage.length} ready`,
         timetable: timetable ? titleCase(timetable.status) : "Not created",
         attendance: titleCase(item.attendanceStatus),
         marks: `${item.marksSubmitted} submitted · ${item.marksPending} pending`,
@@ -681,7 +671,6 @@ export function ScopedAcademicReports({
     }
     return [
       { key: "classSection", label: "Class / section" },
-      { key: "coverage", label: "Teaching coverage" },
       { key: "timetable", label: "Timetable" },
       { key: "attendance", label: "Attendance today" },
       { key: "marks", label: "Marks completion" },
@@ -917,16 +906,20 @@ export function ScopedAcademicReports({
             tone="blue"
           />
           <WorkspaceKpi
-            label="Teaching coverage"
-            value={`${readyCoverage} / ${data.summary.subjectOfferings}`}
-            detail={`${data.summary.unassignedOfferings} unassigned offerings`}
-            icon={BookOpenCheck}
-            tone={data.summary.unassignedOfferings ? "amber" : "green"}
+            label="Attendance pending"
+            value={data.summary.pendingAttendanceSections}
+            detail="Sections awaiting attendance submission"
+            icon={CalendarCheck}
+            tone={data.summary.pendingAttendanceSections ? "amber" : "green"}
           />
           <WorkspaceKpi
             label={page.id === "dept_reports" ? "Open exceptions" : "Pending marks"}
             value={page.id === "dept_reports" ? operationalExceptionCount : pendingMarks}
-            detail={`${data.summary.pendingAttendanceSections} sections pending attendance`}
+            detail={
+              page.id === "dept_reports"
+                ? "Items requiring department follow-up"
+                : "Subject registers awaiting marks"
+            }
             icon={page.id === "dept_reports" ? FileWarning : ClipboardCheck}
             tone={
               (page.id === "dept_reports" ? operationalExceptionCount : pendingMarks)

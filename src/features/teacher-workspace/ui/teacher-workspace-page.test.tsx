@@ -1211,6 +1211,7 @@ describe("teacher workspace pages", () => {
       screen.getByRole("option", { name: "Attendance Completion Report" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Marks Completion Report" })).toBeInTheDocument();
+    expect(screen.queryByText("Teaching coverage")).not.toBeInTheDocument();
 
     fireEvent.change(reportFormat, { target: { value: "MARKS_COMPLETION" } });
     fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
