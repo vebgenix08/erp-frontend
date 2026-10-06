@@ -3,6 +3,8 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { getSessionDashboardPath } from "../api/session.api";
 import { useSession } from "../model/session-provider";
 import { ErrorState } from "../../../shared/ui/page-state";
+import { isMobileRoleAllowed, useIsMobileDevice } from "../model/mobile-access";
+import { MobileAccessBlocked } from "./mobile-access-blocked";
 
 export function ProtectedRoutes({
   children,
@@ -13,6 +15,7 @@ export function ProtectedRoutes({
 }) {
   const { status, session, error, refreshSession } = useSession();
   const location = useLocation();
+  const isMobileDevice = useIsMobileDevice();
 
   if (status === "loading") {
     return (
@@ -41,6 +44,10 @@ export function ProtectedRoutes({
   }
 
   const role = session?.user.role?.trim().toUpperCase();
+  if (isMobileDevice && !isMobileRoleAllowed(role)) {
+    return <MobileAccessBlocked />;
+  }
+
   if (allowedRoles?.length && (!role || !allowedRoles.includes(role))) {
     return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
