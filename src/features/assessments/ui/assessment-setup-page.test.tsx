@@ -81,6 +81,7 @@ async function completeRequiredFields() {
 describe("AssessmentSetupPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     vi.mocked(listClasses).mockResolvedValue([
       { id: "class-1", name: "Class 8", status: "ACTIVE" },
     ] as never);
@@ -170,6 +171,39 @@ describe("AssessmentSetupPage", () => {
       ),
     );
     expect(await screen.findByText("Showing 26–26 of 26")).toBeInTheDocument();
+  });
+
+  it("applies examination filters on the server and clears them together", async () => {
+    const user = userEvent.setup();
+    render(<AssessmentSetupPage />);
+    await screen.findByRole("button", { name: "Create examination or test" });
+
+    await user.selectOptions(screen.getByLabelText("Examination or test type"), "EXAMINATION");
+    await user.selectOptions(screen.getByLabelText("Delivery mode"), "ONLINE");
+    fireEvent.change(screen.getByLabelText("Examination date from"), {
+      target: { value: "2026-10-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Examination date to"), {
+      target: { value: "2026-10-31" },
+    });
+
+    await waitFor(() =>
+      expect(listAssessmentDefinitionPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          assessmentKind: "EXAMINATION",
+          deliveryMode: "ONLINE",
+          dateFrom: "2026-10-01",
+          dateTo: "2026-10-31",
+          page: 1,
+        }),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Clear all filters" }));
+    expect(screen.getByLabelText("Examination or test type")).toHaveValue("ALL");
+    expect(screen.getByLabelText("Delivery mode")).toHaveValue("ALL");
+    expect(screen.getByLabelText("Examination date from")).toHaveValue("");
+    expect(screen.getByLabelText("Examination date to")).toHaveValue("");
   });
 
   it("deletes a draft after explicit confirmation", async () => {

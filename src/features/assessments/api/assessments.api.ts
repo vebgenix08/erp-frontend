@@ -2,6 +2,8 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type {
   AssessmentDefinition,
   AssessmentDefinitionStatus,
+  AssessmentDeliveryMode,
+  AssessmentKind,
   SaveAssessmentDefinitionInput,
 } from "../model/assessment.types";
 
@@ -41,6 +43,10 @@ export async function listAssessmentDefinitionPage(input: {
   campusId?: string;
   classId?: string;
   status?: AssessmentDefinitionStatus;
+  assessmentKind?: AssessmentKind;
+  deliveryMode?: AssessmentDeliveryMode;
+  dateFrom?: string;
+  dateTo?: string;
   search?: string;
   page: number;
   pageSize: number;

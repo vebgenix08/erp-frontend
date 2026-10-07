@@ -1,5 +1,13 @@
 import { CalendarClock, CheckCircle2, Edit3, LockKeyhole, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
 import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
@@ -130,31 +138,65 @@ const emptyForm = (): AssessmentForm => ({
 });
 
 const pageSize = 25;
+const assessmentFilterStorageKey = "assessment-setup:filters";
+const storedAssessmentFilters = () => {
+  try {
+    return JSON.parse(localStorage.getItem(assessmentFilterStorageKey) ?? "{}") as Record<
+      string,
+      string
+    >;
+  } catch {
+    return {};
+  }
+};
 
 export function AssessmentSetupPage() {
   const { selectedCampus, loading: campusLoading } = useSelectedCampus();
   const { selectedAcademicYear, loading: yearLoading } = useSelectedAcademicYear();
   const [items, setItems] = useState<AssessmentDefinition[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
-  const [status, setStatus] = useState<"ALL" | AssessmentDefinition["status"]>("ALL");
-  const [classFilter, setClassFilter] = useState("");
-  const [search, setSearch] = useState("");
+  const [initialFilters] = useState(storedAssessmentFilters);
+  const [status, setStatus] = useState<"ALL" | AssessmentDefinition["status"]>(() =>
+    ["DRAFT", "OPEN", "CLOSED"].includes(initialFilters.status ?? "")
+      ? (initialFilters.status as AssessmentDefinition["status"])
+      : "ALL",
+  );
+  const [classFilter, setClassFilter] = useState(initialFilters.classId ?? "");
+  const [kindFilter, setKindFilter] = useState<"ALL" | AssessmentKind>(() =>
+    initialFilters.assessmentKind === "EXAMINATION" ||
+    initialFilters.assessmentKind === "INSTITUTION_TEST"
+      ? initialFilters.assessmentKind
+      : "ALL",
+  );
+  const [deliveryFilter, setDeliveryFilter] = useState<"ALL" | AssessmentDeliveryMode>(() =>
+    ["ONLINE", "OFFLINE", "EXTERNAL"].includes(initialFilters.deliveryMode ?? "")
+      ? (initialFilters.deliveryMode as AssessmentDeliveryMode)
+      : "ALL",
+  );
+  const [dateFrom, setDateFrom] = useState(initialFilters.dateFrom ?? "");
+  const [dateTo, setDateTo] = useState(initialFilters.dateTo ?? "");
+  const [search, setSearch] = useState(initialFilters.search ?? "");
+  const deferredSearch = useDeferredValue(search.trim());
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [form, setForm] = useState<AssessmentForm>(emptyForm);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [initialized, setInitialized] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const loadRequest = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequest.current;
     if (!selectedCampus || !selectedAcademicYear) {
       setItems([]);
       setClasses([]);
       setLoading(false);
+      setInitialized(true);
       return;
     }
     setLoading(true);
@@ -166,28 +208,84 @@ export function AssessmentSetupPage() {
           campusId: selectedCampus.id,
           ...(classFilter ? { classId: classFilter } : {}),
           ...(status !== "ALL" ? { status } : {}),
-          ...(search.trim() ? { search: search.trim() } : {}),
+          ...(kindFilter !== "ALL" ? { assessmentKind: kindFilter } : {}),
+          ...(deliveryFilter !== "ALL" ? { deliveryMode: deliveryFilter } : {}),
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
+          ...(deferredSearch ? { search: deferredSearch } : {}),
           page,
           pageSize,
         }),
         listClasses(selectedCampus.id),
       ]);
-      setItems(definitionPage.items);
-      setTotal(definitionPage.total);
-      setTotalPages(definitionPage.totalPages);
-      setClasses(classRows.filter((item) => item.status === "ACTIVE"));
+      if (requestId === loadRequest.current) {
+        setItems(definitionPage.items);
+        setTotal(definitionPage.total);
+        setTotalPages(definitionPage.totalPages);
+        setClasses(classRows.filter((item) => item.status === "ACTIVE"));
+      }
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to load tests and exams");
+      if (requestId === loadRequest.current) {
+        setError(value instanceof Error ? value.message : "Unable to load tests and exams");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequest.current) {
+        setLoading(false);
+        setInitialized(true);
+      }
     }
-  }, [classFilter, page, search, selectedAcademicYear, selectedCampus, status]);
+  }, [
+    classFilter,
+    dateFrom,
+    dateTo,
+    deferredSearch,
+    deliveryFilter,
+    kindFilter,
+    page,
+    selectedAcademicYear,
+    selectedCampus,
+    status,
+  ]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    localStorage.setItem(
+      assessmentFilterStorageKey,
+      JSON.stringify({
+        search,
+        classId: classFilter,
+        status,
+        assessmentKind: kindFilter,
+        deliveryMode: deliveryFilter,
+        dateFrom,
+        dateTo,
+      }),
+    );
+  }, [classFilter, dateFrom, dateTo, deliveryFilter, kindFilter, search, status]);
+
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
+  const hasFilters = Boolean(
+    search ||
+      classFilter ||
+      status !== "ALL" ||
+      kindFilter !== "ALL" ||
+      deliveryFilter !== "ALL" ||
+      dateFrom ||
+      dateTo,
+  );
+  const clearFilters = () => {
+    setSearch("");
+    setClassFilter("");
+    setStatus("ALL");
+    setKindFilter("ALL");
+    setDeliveryFilter("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setPage(1);
+  };
   function edit(item: AssessmentDefinition) {
     setFormError(null);
     setForm({
@@ -266,6 +364,10 @@ export function AssessmentSetupPage() {
       );
       setClassFilter("");
       setStatus("ALL");
+      setKindFilter("ALL");
+      setDeliveryFilter("ALL");
+      setDateFrom("");
+      setDateTo("");
       setSearch(saved.name);
       setPage(1);
       setSuccess(`“${saved.name}” was saved as a draft and is shown below.`);
@@ -316,7 +418,7 @@ export function AssessmentSetupPage() {
     }
   }
 
-  if (campusLoading || yearLoading || loading)
+  if (campusLoading || yearLoading || (loading && !initialized))
     return <LoadingState label="Loading tests and exams" />;
   if (!selectedCampus || !selectedAcademicYear)
     return (
@@ -404,7 +506,7 @@ export function AssessmentSetupPage() {
       ) : null}
 
       <section className="rounded-lg border border-slate-200 bg-white">
-        <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-3">
+        <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-2 xl:grid-cols-4">
           <label>
             <span className="mb-1.5 block text-xs font-bold text-slate-600">
               Search examinations and tests
@@ -417,6 +519,39 @@ export function AssessmentSetupPage() {
               }}
               placeholder="Examination or test name"
             />
+          </label>
+          <label>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600">Record type</span>
+            <select
+              aria-label="Examination or test type"
+              value={kindFilter}
+              onChange={(event) => {
+                setKindFilter(event.target.value as typeof kindFilter);
+                setPage(1);
+              }}
+              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+            >
+              <option value="ALL">All examinations and tests</option>
+              <option value="EXAMINATION">Examinations</option>
+              <option value="INSTITUTION_TEST">Institution tests</option>
+            </select>
+          </label>
+          <label>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600">Delivery</span>
+            <select
+              aria-label="Delivery mode"
+              value={deliveryFilter}
+              onChange={(event) => {
+                setDeliveryFilter(event.target.value as typeof deliveryFilter);
+                setPage(1);
+              }}
+              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+            >
+              <option value="ALL">All delivery modes</option>
+              <option value="OFFLINE">On-campus</option>
+              <option value="ONLINE">Online</option>
+              <option value="EXTERNAL">External examination</option>
+            </select>
           </label>
           <label>
             <span className="mb-1.5 block text-xs font-bold text-slate-600">Class</span>
@@ -452,7 +587,52 @@ export function AssessmentSetupPage() {
               <option value="CLOSED">Closed</option>
             </select>
           </label>
+          <label>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600">Date from</span>
+            <Input
+              aria-label="Examination date from"
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(event) => {
+                setDateFrom(event.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <label>
+            <span className="mb-1.5 block text-xs font-bold text-slate-600">Date to</span>
+            <Input
+              aria-label="Examination date to"
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(event) => {
+                setDateTo(event.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <div className="flex items-end">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              disabled={!hasFilters}
+              onClick={clearFilters}
+            >
+              Clear all filters
+            </Button>
+          </div>
         </div>
+        {loading ? (
+          <div
+            className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600"
+            role="status"
+          >
+            Updating filtered results…
+          </div>
+        ) : null}
         {items.length ? (
           <div className="overflow-x-auto">
             <Table>

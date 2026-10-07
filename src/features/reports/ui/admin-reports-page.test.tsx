@@ -36,6 +36,7 @@ describe("AdminReportsPage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     vi.mocked(listClasses).mockResolvedValue([
       {
         id: "class-1",
@@ -105,6 +106,24 @@ describe("AdminReportsPage", () => {
     await waitFor(() => expect(listStudentPage).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
     expect(screen.getByText(/1 records/)).toBeInTheDocument();
+  });
+
+  it("filters generated report rows and resets all result filters", async () => {
+    const user = userEvent.setup();
+    render(<AdminReportsPage />);
+    await user.click(screen.getByRole("button", { name: "Generate report" }));
+    await screen.findByRole("cell", { name: "Ananya Rao" });
+
+    await user.type(screen.getByLabelText("Search report records"), "missing student");
+    expect(screen.getByText("No matching records")).toBeInTheDocument();
+    expect(screen.getByText(/0 of 1 records/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear all filters" }));
+    expect(screen.getByLabelText("Search report records")).toHaveValue("");
+    expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter by Status"), "ACTIVE");
+    expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
   });
 
   it("shows only reports that can currently be generated", async () => {

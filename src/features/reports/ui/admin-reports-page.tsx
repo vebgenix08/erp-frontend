@@ -1,5 +1,5 @@
 import { FileDown, FileSpreadsheet, Play } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   listClasses,
   listPrograms,
@@ -34,6 +34,7 @@ import {
   type ExportColumn,
 } from "../../../shared/lib/tabular-export";
 import { Button } from "../../../shared/ui/button";
+import { Input } from "../../../shared/ui/input";
 import { EmptyState } from "../../../shared/ui/page-state";
 import {
   Table,
@@ -69,6 +70,49 @@ const date = (value: unknown) => {
       );
 };
 
+const reportFilterKeys = new Set([
+  "status",
+  "class",
+  "classSection",
+  "section",
+  "type",
+  "category",
+  "campus",
+  "role",
+  "delivery",
+  "faculty",
+  "subject",
+  "assessment",
+  "severity",
+  "resolution",
+  "academicYear",
+]);
+const reportDateKey = /date|issued|submitted|joined|updated|start|end/i;
+const reportDateValue = (value: unknown) => {
+  if (!value || value === "Not available") return null;
+  const parsed = new Date(String(value));
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+};
+const adminReportPreferenceKey = "admin-report-centre:preferences";
+interface AdminReportPreferences {
+  category?: string;
+  reportId?: string;
+  search?: string;
+  filters?: Record<string, string>;
+  dateField?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+const storedAdminReportPreferences = (): AdminReportPreferences => {
+  try {
+    return JSON.parse(
+      localStorage.getItem(adminReportPreferenceKey) ?? "{}",
+    ) as AdminReportPreferences;
+  } catch {
+    return {};
+  }
+};
+
 async function allPages<T>(loader: (page: number) => Promise<{ items: T[]; totalPages: number }>) {
   const first = await loader(1);
   const rows = [...first.items];
@@ -79,17 +123,68 @@ async function allPages<T>(loader: (page: number) => Promise<{ items: T[]; total
 export function AdminReportsPage() {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
-  const [category, setCategory] = useState(adminReportCategories[0]!);
+  const [initialPreferences] = useState(storedAdminReportPreferences);
+  const [category, setCategory] = useState(() =>
+    adminReportCategories.includes(initialPreferences.category ?? "")
+      ? initialPreferences.category!
+      : adminReportCategories[0]!,
+  );
   const available = useMemo(
     () => adminReportCatalog.filter((item) => item.category === category),
     [category],
   );
-  const [reportId, setReportId] = useState(adminReportCatalog[0]!.id);
+  const [reportId, setReportId] = useState(() => {
+    const report = adminReportCatalog.find((item) => item.id === initialPreferences.reportId);
+    return report?.category === category
+      ? report.id
+      : adminReportCatalog.find((item) => item.category === category)!.id;
+  });
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resultSearch, setResultSearch] = useState(initialPreferences.search ?? "");
+  const [resultFilters, setResultFilters] = useState<Record<string, string>>(
+    initialPreferences.filters ?? {},
+  );
+  const [resultDateField, setResultDateField] = useState(initialPreferences.dateField ?? "");
+  const [resultDateFrom, setResultDateFrom] = useState(initialPreferences.dateFrom ?? "");
+  const [resultDateTo, setResultDateTo] = useState(initialPreferences.dateTo ?? "");
+  const [resultPage, setResultPage] = useState(1);
 
   const selected = adminReportCatalog.find((item) => item.id === reportId) ?? available[0]!;
+
+  useEffect(() => {
+    localStorage.setItem(
+      adminReportPreferenceKey,
+      JSON.stringify({
+        category,
+        reportId: selected.id,
+        search: resultSearch,
+        filters: resultFilters,
+        dateField: resultDateField,
+        dateFrom: resultDateFrom,
+        dateTo: resultDateTo,
+      } satisfies AdminReportPreferences),
+    );
+  }, [
+    category,
+    reportId,
+    resultDateField,
+    resultDateFrom,
+    resultDateTo,
+    resultFilters,
+    resultSearch,
+    selected.id,
+  ]);
+
+  const clearResultFilters = () => {
+    setResultSearch("");
+    setResultFilters({});
+    setResultDateField("");
+    setResultDateFrom("");
+    setResultDateTo("");
+    setResultPage(1);
+  };
 
   const generate = async () => {
     if (!selectedCampus || !selectedAcademicYear || !selected.available) return;
@@ -784,6 +879,67 @@ export function AdminReportsPage() {
       header: column.label,
       value: (row) => row[column.key] ?? "",
     })) ?? [];
+  const selectableFilters = useMemo(
+    () =>
+      generated?.columns
+        .filter((column) => reportFilterKeys.has(column.key))
+        .map((column) => ({
+          ...column,
+          options: [
+            ...new Set(
+              generated.rows
+                .map((row) => String(row[column.key] ?? ""))
+                .filter((value) => value && value !== "Not available"),
+            ),
+          ].sort((left, right) => left.localeCompare(right)),
+        }))
+        .filter((column) => column.options.length > 0) ?? [],
+    [generated],
+  );
+  const dateFilters = useMemo(
+    () =>
+      generated?.columns.filter(
+        (column) => reportDateKey.test(column.key) || reportDateKey.test(column.label),
+      ) ?? [],
+    [generated],
+  );
+  const activeDateField = resultDateField || dateFilters[0]?.key || "";
+  const filteredRows = useMemo(() => {
+    if (!generated) return [];
+    const term = resultSearch.trim().toLowerCase();
+    return generated.rows.filter((row) => {
+      if (
+        term &&
+        !generated.columns.some((column) =>
+          String(row[column.key] ?? "")
+            .toLowerCase()
+            .includes(term),
+        )
+      ) {
+        return false;
+      }
+      for (const [key, value] of Object.entries(resultFilters)) {
+        if (value && String(row[key] ?? "") !== value) return false;
+      }
+      if (activeDateField && (resultDateFrom || resultDateTo)) {
+        const value = reportDateValue(row[activeDateField]);
+        if (!value) return false;
+        if (resultDateFrom && value < resultDateFrom) return false;
+        if (resultDateTo && value > resultDateTo) return false;
+      }
+      return true;
+    });
+  }, [activeDateField, generated, resultDateFrom, resultDateTo, resultFilters, resultSearch]);
+  const resultPageSize = 25;
+  const resultTotalPages = Math.max(1, Math.ceil(filteredRows.length / resultPageSize));
+  const currentResultPage = Math.min(resultPage, resultTotalPages);
+  const visibleRows = filteredRows.slice(
+    (currentResultPage - 1) * resultPageSize,
+    currentResultPage * resultPageSize,
+  );
+  const hasResultFilters = Boolean(
+    resultSearch || Object.values(resultFilters).some(Boolean) || resultDateFrom || resultDateTo,
+  );
 
   return (
     <div className="space-y-5">
@@ -805,6 +961,7 @@ export function AdminReportsPage() {
                 setCategory(next);
                 setReportId(adminReportCatalog.find((item) => item.category === next)!.id);
                 setGenerated(null);
+                clearResultFilters();
               }}
               className="h-10 w-full rounded-md border border-slate-200 bg-white px-3"
             >
@@ -823,6 +980,7 @@ export function AdminReportsPage() {
               onChange={(event) => {
                 setReportId(event.target.value);
                 setGenerated(null);
+                clearResultFilters();
               }}
               className="h-10 w-full rounded-md border border-slate-200 bg-white px-3"
             >
@@ -866,8 +1024,8 @@ export function AdminReportsPage() {
             <div>
               <h2 className="font-bold text-slate-950">{generated.definition.label}</h2>
               <p className="text-xs text-slate-500">
-                Generated {generated.generatedAt.toLocaleString("en-IN")} · {generated.rows.length}{" "}
-                records
+                Generated {generated.generatedAt.toLocaleString("en-IN")} · {filteredRows.length} of{" "}
+                {generated.rows.length} records
               </p>
             </div>
             <div className="flex gap-2">
@@ -879,7 +1037,7 @@ export function AdminReportsPage() {
                     generated.definition.id,
                     generated.definition.label,
                     exportColumns,
-                    generated.rows,
+                    filteredRows,
                   )
                 }
               >
@@ -894,7 +1052,7 @@ export function AdminReportsPage() {
                     generated.definition.id,
                     generated.definition.label,
                     exportColumns,
-                    generated.rows,
+                    filteredRows,
                   )
                 }
               >
@@ -904,26 +1062,168 @@ export function AdminReportsPage() {
             </div>
           </div>
           {generated.rows.length ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {generated.columns.map((column) => (
-                      <TableHead key={column.key}>{column.label}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {generated.rows.map((row, index) => (
-                    <TableRow key={index}>
-                      {generated.columns.map((column) => (
-                        <TableCell key={column.key}>{row[column.key]}</TableCell>
+            <>
+              <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-2 xl:grid-cols-4">
+                <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                  Search records
+                  <Input
+                    aria-label="Search report records"
+                    value={resultSearch}
+                    placeholder="Search generated records"
+                    onChange={(event) => {
+                      setResultSearch(event.target.value);
+                      setResultPage(1);
+                    }}
+                  />
+                </label>
+                {selectableFilters.map((filter) => (
+                  <label key={filter.key} className="space-y-1.5 text-xs font-bold text-slate-600">
+                    {filter.label}
+                    <select
+                      aria-label={`Filter by ${filter.label}`}
+                      value={resultFilters[filter.key] ?? ""}
+                      onChange={(event) => {
+                        setResultFilters((current) => ({
+                          ...current,
+                          [filter.key]: event.target.value,
+                        }));
+                        setResultPage(1);
+                      }}
+                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                    >
+                      <option value="">All {filter.label.toLowerCase()}</option>
+                      {filter.options.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
                       ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                    </select>
+                  </label>
+                ))}
+                {dateFilters.length > 1 ? (
+                  <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                    Date field
+                    <select
+                      aria-label="Report date field"
+                      value={activeDateField}
+                      onChange={(event) => {
+                        setResultDateField(event.target.value);
+                        setResultPage(1);
+                      }}
+                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                    >
+                      {dateFilters.map((column) => (
+                        <option key={column.key} value={column.key}>
+                          {column.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {dateFilters.length ? (
+                  <>
+                    <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                      Date from
+                      <Input
+                        aria-label="Report date from"
+                        type="date"
+                        value={resultDateFrom}
+                        max={resultDateTo || undefined}
+                        onChange={(event) => {
+                          setResultDateFrom(event.target.value);
+                          setResultPage(1);
+                        }}
+                      />
+                    </label>
+                    <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                      Date to
+                      <Input
+                        aria-label="Report date to"
+                        type="date"
+                        value={resultDateTo}
+                        min={resultDateFrom || undefined}
+                        onChange={(event) => {
+                          setResultDateTo(event.target.value);
+                          setResultPage(1);
+                        }}
+                      />
+                    </label>
+                  </>
+                ) : null}
+                <div className="flex items-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={!hasResultFilters}
+                    onClick={clearResultFilters}
+                  >
+                    Clear all filters
+                  </Button>
+                </div>
+              </div>
+              {filteredRows.length ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        {generated.columns.map((column) => (
+                          <TableHead key={column.key}>{column.label}</TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleRows.map((row, index) => (
+                        <TableRow key={`${currentResultPage}-${index}`}>
+                          {generated.columns.map((column) => (
+                            <TableCell key={column.key}>{row[column.key]}</TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <EmptyState
+                  title="No matching records"
+                  description="No generated records match the selected filters."
+                />
+              )}
+              {filteredRows.length > resultPageSize ? (
+                <div className="flex flex-col gap-3 border-t border-slate-200 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+                  <span className="text-slate-600">
+                    Showing {(currentResultPage - 1) * resultPageSize + 1}–
+                    {Math.min(currentResultPage * resultPageSize, filteredRows.length)} of{" "}
+                    {filteredRows.length}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={currentResultPage === 1}
+                      onClick={() => setResultPage((current) => Math.max(1, current - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <strong>
+                      {currentResultPage} / {resultTotalPages}
+                    </strong>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={currentResultPage === resultTotalPages}
+                      onClick={() =>
+                        setResultPage((current) => Math.min(resultTotalPages, current + 1))
+                      }
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </>
           ) : (
             <EmptyState
               title="No records found"
