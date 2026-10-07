@@ -12,6 +12,10 @@ const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLay
 const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
 const LoginPage = lazyComponent(() => import("../pages/auth/login-page"), "LoginPage");
+const PrivacyPolicyPage = lazyComponent(
+  () => import("../pages/legal/privacy-policy-page"),
+  "PrivacyPolicyPage",
+);
 const TeacherWorkspaceLayout = lazyComponent(
   () => import("../features/teacher-workspace/ui/teacher-workspace-layout"),
   "TeacherWorkspaceLayout",
@@ -339,6 +343,7 @@ export function AppRoutes() {
         <Route element={<AuthLayout />}>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/select-tenant" element={<SelectTenantPage />} />
           <Route path="/tenant-not-found" element={<TenantNotFoundPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

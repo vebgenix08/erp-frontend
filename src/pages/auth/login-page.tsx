@@ -385,9 +385,15 @@ export function LoginPage() {
               )}
             </div>
 
-            <p className="mt-7 text-center text-xs leading-relaxed text-slate-500 lg:mt-8 lg:text-left lg:text-sm">
-              © {new Date().getFullYear()} Vebgenix. Authorized institutional access only.
-            </p>
+            <footer className="mt-7 text-center text-xs leading-relaxed text-slate-500 lg:mt-8 lg:text-left lg:text-sm">
+              <p>© {new Date().getFullYear()} Vebgenix. Authorized institutional access only.</p>
+              <Link
+                to="/privacy-policy"
+                className="mt-2 inline-flex font-semibold text-brand-700 underline-offset-4 hover:text-brand-800 hover:underline"
+              >
+                Privacy Policy
+              </Link>
+            </footer>
           </div>
         </div>
       </section>
