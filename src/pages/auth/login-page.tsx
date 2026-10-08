@@ -77,7 +77,7 @@ export function LoginPage() {
     try {
       const result = await signIn(values.email, values.password);
       if (result.type === "new-password-required") setChallenge(result);
-      else await establishSession(result.idToken);
+      else await establishSession(result);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Authentication failed");
     } finally {
@@ -90,8 +90,8 @@ export function LoginPage() {
     setSubmitting(true);
     setFormError(null);
     try {
-      const idToken = await completeNewPassword({ ...challenge, newPassword: values.newPassword });
-      await establishSession(idToken);
+      const tokens = await completeNewPassword({ ...challenge, newPassword: values.newPassword });
+      await establishSession(tokens);
     } catch (err) {
       if (
         err instanceof CognitoAuthError &&

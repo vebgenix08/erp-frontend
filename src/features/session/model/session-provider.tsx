@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { fetchSession } from "../api/session.api";
-import { storeCognitoIdToken, clearCognitoIdToken } from "../../../shared/auth/cognito-token";
+import { storeCognitoSessionTokens, clearCognitoIdToken } from "../../../shared/auth/cognito-token";
+import type { CognitoSessionTokens } from "../../../shared/auth/cognito-client";
 import type { SessionPayload, SessionStatus } from "./session.types";
 import { isSessionExpiredError, SESSION_EXPIRED_EVENT } from "../../../shared/auth/session-expiry";
 
@@ -18,7 +19,7 @@ interface SessionContextValue {
   session: SessionPayload | null;
   error: string | null;
   refreshSession: () => Promise<void>;
-  establishSession: (idToken: string) => Promise<void>;
+  establishSession: (tokens: CognitoSessionTokens) => Promise<void>;
   clearSession: () => void;
 }
 
@@ -57,8 +58,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const establishSession = useCallback(
-    async (idToken: string) => {
-      storeCognitoIdToken(idToken);
+    async (tokens: CognitoSessionTokens) => {
+      storeCognitoSessionTokens(tokens);
       await refreshSession();
     },
     [refreshSession],
