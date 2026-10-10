@@ -480,7 +480,7 @@ export function StaffDirectory() {
   if (error && !employees.length) return <ErrorState message={error} retry={() => void load()} />;
 
   return (
-    <section className="space-y-5 pb-12 font-sans text-slate-900">
+    <section className="min-w-0 max-w-full space-y-5 pb-12 font-sans text-slate-900">
       {/* Top Header */}
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -713,8 +713,8 @@ export function StaffDirectory() {
 
       {/* Main Employee Table */}
       {visible.length ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-          <div className="overflow-x-auto">
+        <div className="max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+          <div className="w-full overflow-x-auto overscroll-x-contain">
             <Table className="min-w-max">
               <TableHeader className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-xs">
                 <TableRow>

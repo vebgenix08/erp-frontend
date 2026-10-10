@@ -1,5 +1,9 @@
 import { httpClient } from "../../../shared/api/http-client";
-import type { SessionPayload, SessionTenantSnapshot } from "../model/session.types";
+import type {
+  SessionPayload,
+  SessionTenantSnapshot,
+  TenantCapabilityCode,
+} from "../model/session.types";
 import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
 import { graphqlClient } from "../../../shared/api/graphql-client";
 
@@ -67,15 +71,15 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     super_admin: "/platform/dashboard",
     tenant_admin: "/admin/dashboard",
     admin: "/admin/dashboard",
-    principal: "/teacher/dashboard",
-    dean: "/teacher/dashboard",
-    vice_principal: "/teacher/dashboard",
-    hod: "/teacher/dashboard",
-    academic_coordinator: "/teacher/dashboard",
+    principal: "/workspace/dashboard",
+    dean: "/workspace/dashboard",
+    vice_principal: "/workspace/dashboard",
+    hod: "/workspace/dashboard",
+    academic_coordinator: "/workspace/dashboard",
     accountant: "/accountant/dashboard",
     admission_officer: "/admissions/enquiries",
-    teacher: "/teacher/dashboard",
-    class_teacher: "/teacher/dashboard",
+    teacher: "/workspace/dashboard",
+    class_teacher: "/workspace/dashboard",
     student: "/workspace-unavailable",
     parent: "/workspace-unavailable",
     librarian: "/workspace-unavailable",
@@ -85,7 +89,30 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     hr_manager: "/workspace-unavailable",
   };
 
+  const requiredCapability: Partial<Record<string, TenantCapabilityCode>> = {
+    accountant: "FINANCE",
+    admission_officer: "ADMISSIONS",
+  };
+  const capability = requiredCapability[role];
+  if (capability && !isTenantCapabilityEnabled(session, capability)) {
+    return "/workspace-unavailable";
+  }
   return map[role] ?? "/workspace-unavailable";
+}
+
+export function isTenantCapabilityEnabled(
+  session: SessionPayload | null,
+  capability: TenantCapabilityCode,
+) {
+  return session?.capabilities?.[capability] !== false;
+}
+
+export function hasSessionPermission(session: SessionPayload | null, permission: string) {
+  const normalized = permission.trim().toLowerCase();
+  return (session?.user.permissions ?? []).some((value) => {
+    const candidate = value.trim().toLowerCase();
+    return candidate === "*" || candidate === normalized;
+  });
 }
 
 export function getSessionTenantLabel(tenant: SessionTenantSnapshot | null): string {

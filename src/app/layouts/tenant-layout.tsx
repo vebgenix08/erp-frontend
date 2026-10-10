@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  ChartNoAxesCombined,
   FileSearch,
   FileText,
   GraduationCap,
@@ -22,18 +23,20 @@ import {
   UserRoundCog,
   UsersRound,
   X,
+  CreditCard,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   NavLink,
+  Navigate,
   Outlet,
   useLocation,
   useNavigate,
   type NavLinkRenderProps,
 } from "react-router-dom";
 import {
-  fetchCurrentTenantSummary,
   getSessionTenantLabel,
+  isTenantCapabilityEnabled,
 } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
@@ -69,10 +72,11 @@ function TenantWorkspace() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdSearch, setCmdSearch] = useState("");
-  const [registryName, setRegistryName] = useState<string | null>(null);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
+  const financeEnabled = isTenantCapabilityEnabled(session, "FINANCE");
+  const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -91,19 +95,12 @@ function TenantWorkspace() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void fetchCurrentTenantSummary()
-      .then((summary) => {
-        if (active) setRegistryName(summary.name);
-      })
-      .catch(() => {
-        if (active) setRegistryName(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [session?.selectedTenant?.tenantId, session?.tenant?.tenantId]);
+  if (!financeEnabled && location.pathname.startsWith("/admin/finance")) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+  if (!admissionsEnabled && location.pathname.startsWith("/admin/admissions")) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
 
   const dashboardLink = ["/admin/dashboard", "Institution Health", LayoutDashboard] as const;
 
@@ -113,7 +110,7 @@ function TenantWorkspace() {
     ["/admin/academics/class-setup", "Class Setup", CalendarRange],
   ] as const;
 
-  const examLinks = [["/admin/exams/setup", "Test & Exam Setup", ClipboardCheck]] as const;
+  const examLinks = [["/admin/exams/setup", "Examinations & Tests", ClipboardCheck]] as const;
 
   const administrationLinks = [
     ["/admin/setup/numbering", "Numbering", Hash],
@@ -121,9 +118,12 @@ function TenantWorkspace() {
     ["/admin/setup/notifications", "Notifications", Bell],
   ] as const;
 
+  const reportLinks = [["/admin/reports", "Reports", ChartNoAxesCombined]] as const;
+
   const financeLinks = [
     ["/admin/finance/dashboard", "Finance Overview", BadgeIndianRupee],
     ["/admin/finance/setup", "Finance Setup", Settings2],
+    ["/admin/finance/online-payments", "Online Payments", CreditCard],
     ["/admin/finance/collections", "Fee Collections", BadgeIndianRupee],
     ["/admin/finance/general-charges", "Additional Fees", FileText],
     ["/admin/finance/outstanding", "Outstanding Fees", FileSearch],
@@ -157,16 +157,21 @@ function TenantWorkspace() {
   const allSearchItems = [
     ...setupLinks.map(([to, label]) => ({ category: "Academic Setup", label, to })),
     ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
-    ...financeLinks.map(([to, label]) => ({ category: "Finance", label, to })),
+    ...(financeEnabled
+      ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
+      : []),
     ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
     ...academicOperationsLinks.map(([to, label]) => ({
       category: "Academic Operations",
       label,
       to,
     })),
-    ...admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to })),
+    ...(admissionsEnabled
+      ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
+      : []),
     ...accessLinks.map(([to, label]) => ({ category: "Access & Security", label, to })),
     ...administrationLinks.map(([to, label]) => ({ category: "Administration", label, to })),
+    ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
   ];
 
   const filteredSearch = cmdSearch.trim()
@@ -176,16 +181,14 @@ function TenantWorkspace() {
     : allSearchItems;
 
   const tenantLabel =
-    institutionName ??
-    registryName ??
-    getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
+    institutionName ?? getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
 
   const userEmail = session?.user.email ?? "Admin";
   const userInitial = userEmail.slice(0, 1).toUpperCase();
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50">
         {/* MobileScrim */}
         {mobileOpen && (
           <button
@@ -281,7 +284,7 @@ function TenantWorkspace() {
           </div>
 
           {/* Navigation Items */}
-          <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3">
+          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-3 space-y-3">
             {/* Dashboard Link */}
             <div>
               <NavLink
@@ -302,11 +305,13 @@ function TenantWorkspace() {
 
             {/* Categorized ERP Nav Groups */}
             <div className="space-y-3.5">
-              <SidebarGroup
-                categoryLabel="Admissions"
-                links={admissionsLinks}
-                defaultOpen={location.pathname.startsWith("/admin/admissions")}
-              />
+              {admissionsEnabled ? (
+                <SidebarGroup
+                  categoryLabel="Admissions"
+                  links={admissionsLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/admissions")}
+                />
+              ) : null}
 
               <SidebarGroup
                 categoryLabel="Students & staff"
@@ -339,11 +344,13 @@ function TenantWorkspace() {
                 defaultOpen={location.pathname.startsWith("/admin/exams")}
               />
 
-              <SidebarGroup
-                categoryLabel="Finance"
-                links={financeLinks}
-                defaultOpen={location.pathname.startsWith("/admin/finance")}
-              />
+              {financeEnabled ? (
+                <SidebarGroup
+                  categoryLabel="Finance"
+                  links={financeLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/finance")}
+                />
+              ) : null}
 
               <SidebarGroup
                 categoryLabel="Administration"
@@ -353,6 +360,11 @@ function TenantWorkspace() {
                   location.pathname.startsWith("/admin/setup/templates") ||
                   location.pathname.startsWith("/admin/setup/notifications")
                 }
+              />
+              <SidebarGroup
+                categoryLabel="Reports"
+                links={reportLinks}
+                defaultOpen={location.pathname.startsWith("/admin/reports")}
               />
 
               <SidebarGroup
@@ -398,7 +410,7 @@ function TenantWorkspace() {
         </aside>
 
         {/* Main Content Workspace */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar Header with Backdrop Blur */}
           <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 z-20 gap-4">
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -463,7 +475,11 @@ function TenantWorkspace() {
           </header>
 
           {/* Content Area */}
-          <div className="flex-1 overflow-y-auto p-5 md:p-6">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5 md:p-6"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

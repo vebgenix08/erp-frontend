@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Cloud,
   Flag,
-  GraduationCap,
   Home,
   LayoutDashboard,
   LogOut,
@@ -43,7 +42,7 @@ export function PlatformLayout() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen w-full overflow-hidden bg-slate-100">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-100">
         {/* Mobile scrim */}
         {mobileOpen && (
           <button
@@ -63,9 +62,11 @@ export function PlatformLayout() {
         >
           {/* Brand */}
           <div className="flex items-center gap-3 border-b border-slate-800 bg-slate-950 px-5 py-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-accent-600 text-white font-bold">
-              <GraduationCap size={21} />
-            </span>
+            <img
+              src="/brand/vebgenix-logo.svg"
+              alt="Vebgenix logo"
+              className="h-10 w-10 shrink-0 object-contain"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-bold text-white leading-tight">Vebgenix ERP</p>
               <p className="mt-0.5 truncate text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -82,7 +83,7 @@ export function PlatformLayout() {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 space-y-1.5 overflow-y-auto p-3">
+          <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-y-contain p-3">
             <p className="mb-2 px-3 pt-2 text-[14px] font-semibold text-slate-300">
               Platform Controls
             </p>
@@ -141,7 +142,7 @@ export function PlatformLayout() {
         </aside>
 
         {/* Main */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar with Breadcrumbs */}
           <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-300 bg-white px-6 z-20">
             <div className="flex items-center gap-3 min-w-0">
@@ -181,7 +182,11 @@ export function PlatformLayout() {
           </header>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-5">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4 md:p-5"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

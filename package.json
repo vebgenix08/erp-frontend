@@ -63,7 +63,9 @@
     "typescript": "^5.5.4",
     "typescript-eslint": "^8.35.1",
     "vite": "6.4.3",
+    "vite-plugin-pwa": "2.0.0",
     "vitest": "^2.1.9",
+    "workbox-window": "7.4.1",
     "prettier": "3.3.3",
     "graphql": "16"
   }

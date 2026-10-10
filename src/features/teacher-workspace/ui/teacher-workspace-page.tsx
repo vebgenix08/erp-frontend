@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { lazyComponent } from "../../../shared/lib/lazy-component";
 import {
@@ -107,8 +107,19 @@ export function TeacherWorkspacePage() {
   const { capabilities, workspace, workspaceLoading, workspaceError, retryWorkspace } =
     useTeacherWorkspace();
   const { pageSlug } = useParams<{ pageSlug: string }>();
+  const location = useLocation();
   const resolvedPageSlug = pageSlug;
   const page = findTeacherPage(resolvedPageSlug);
+
+  if (location.pathname.startsWith("/teacher/")) {
+    return (
+      <Navigate
+        to={{ pathname: teacherPagePath(page), search: location.search }}
+        state={location.state}
+        replace
+      />
+    );
+  }
 
   if (!resolvedPageSlug || (page.slug !== resolvedPageSlug && page.id !== resolvedPageSlug)) {
     return <Navigate to={teacherPagePath(page)} replace />;
@@ -126,7 +137,7 @@ export function TeacherWorkspacePage() {
     );
   }
   if (!workspaceLoading && !workspaceUnavailable && !canAccessTeacherPage(page, capabilities)) {
-    return <Navigate to="/teacher/dashboard" replace />;
+    return <Navigate to="/workspace/dashboard" replace />;
   }
   if (page.id === "dashboard" && !workspaceUnavailable) {
     if (
@@ -134,13 +145,13 @@ export function TeacherWorkspacePage() {
       capabilities.roleCodes.has("VICE_PRINCIPAL") ||
       capabilities.roleCodes.has("DEAN")
     ) {
-      return <Navigate to="/teacher/institution-overview" replace />;
+      return <Navigate to="/workspace/institution-overview" replace />;
     }
     if (capabilities.responsibilityTypes.has("HOD")) {
-      return <Navigate to="/teacher/department-overview" replace />;
+      return <Navigate to="/workspace/department-overview" replace />;
     }
     if (capabilities.responsibilityTypes.has("PROGRAM_COORDINATOR")) {
-      return <Navigate to="/teacher/operations-overview" replace />;
+      return <Navigate to="/workspace/operations-overview" replace />;
     }
   }
   let content: ReactNode;

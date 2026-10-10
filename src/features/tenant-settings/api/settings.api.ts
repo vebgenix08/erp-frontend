@@ -42,7 +42,12 @@ export async function getInstitutionBranding() {
         logoUrl?: string;
         logoFileId?: string;
       } | null;
-    }>("query InstitutionBranding { institutionBranding { name shortName logoUrl logoFileId } }")
+    }>(
+      "query InstitutionBranding { institutionBranding { name shortName logoUrl logoFileId } }",
+      undefined,
+      undefined,
+      { cacheTimeMs: 45 * 60 * 1000 },
+    )
   ).institutionBranding;
 }
 export async function saveInstitutionProfile(input: InstitutionProfileInput) {
@@ -293,7 +298,7 @@ export async function saveNumberingPolicy(input: NumberingPolicyInput) {
   ).saveNumberingPolicy;
 }
 const notificationFields =
-  "id tenantId adminEmail replyToEmail emailEnabled smsEnabled timezone createdAt updatedAt events { event label audience email sms }";
+  "id tenantId adminEmail replyToEmail emailEnabled smsEnabled pushEnabled timezone createdAt updatedAt events { event label audience email sms push }";
 export async function getNotificationPolicy() {
   return (
     await graphqlClient<{ notificationPolicy: NotificationPolicy }>(
@@ -309,6 +314,7 @@ export async function saveNotificationPolicy(input: NotificationPolicyInput) {
       audience: event.audience,
       email: event.email,
       sms: event.sms,
+      push: event.push,
     })),
   };
   return (

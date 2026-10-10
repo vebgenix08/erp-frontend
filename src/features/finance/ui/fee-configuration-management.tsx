@@ -132,7 +132,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     try {
       const [config, campusClasses] = await Promise.all([
         getFeeConfiguration({ campusId, academicYearId }),
-        listClasses(campusId),
+        tab === "mappings" ? listClasses(campusId) : Promise.resolve([] as AcademicClass[]),
       ]);
       setData(config);
       setClasses(campusClasses.filter((item) => item.status === "ACTIVE"));
@@ -141,7 +141,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     } finally {
       setLoading(false);
     }
-  }, [academicYearId, campusId]);
+  }, [academicYearId, campusId, tab]);
 
   useEffect(() => {
     void load();

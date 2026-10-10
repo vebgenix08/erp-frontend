@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, CalendarClock, List, Table2 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DepartmentTimetableGrid } from "./department-timetable-grid";
 import { DepartmentOverview } from "./department-overview";
 import { ScopedAcademicReports } from "./scoped-academic-reports";
@@ -89,7 +89,17 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   const { workspace, workspaceLoading, workspaceError, operatingContext } = useTeacherWorkspace();
   const [data, setData] = useState<TeacherDepartmentWorkspace | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const responsibilityId = searchParams.get("scope") ?? "";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeState = location.state as {
+    scopeId?: string;
+    sectionId?: string;
+    facultyId?: string;
+    facultyTab?: FacultyDetailTab;
+  } | null;
+  const legacyScopeId = searchParams.get("scope") ?? "";
+  const legacySectionId = searchParams.get("section") ?? "";
+  const responsibilityId = routeState?.scopeId ?? legacyScopeId;
   const reportDate = searchParams.get("date") ?? today();
   const dateFrom = searchParams.get("from") ?? "";
   const dateTo = searchParams.get("to") ?? "";
@@ -98,29 +108,47 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
 
   // Selected Section for Timetable View
   const [selectedSectionId, setSelectedSectionId] = useState<string>("");
-  const selectedFacultyId = searchParams.get("faculty");
-  const requestedTab = searchParams.get("tab");
+  const selectedFacultyId = routeState?.facultyId ?? searchParams.get("faculty");
+  const requestedTab = routeState?.facultyTab ?? searchParams.get("tab");
   const facultyDetailTab: FacultyDetailTab = requestedTab === "WORKLOAD" ? requestedTab : "PROFILE";
   const updateFacultyLocation = (
     facultyId: string | null,
     tab: FacultyDetailTab = "PROFILE",
     replace = false,
   ) => {
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (facultyId) {
-          next.set("faculty", facultyId);
-          next.set("tab", tab);
-        } else {
-          next.delete("faculty");
-          next.delete("tab");
-        }
-        return next;
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      {
+        replace,
+        state: {
+          ...routeState,
+          facultyId: facultyId ?? undefined,
+          facultyTab: facultyId ? tab : undefined,
+        },
       },
-      { replace },
     );
   };
+  useEffect(() => {
+    if (!legacyScopeId && !legacySectionId && !searchParams.get("faculty")) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("scope");
+    next.delete("section");
+    next.delete("faculty");
+    next.delete("tab");
+    navigate(
+      { pathname: location.pathname, search: next.toString() },
+      {
+        replace: true,
+        state: {
+          ...routeState,
+          ...(legacyScopeId ? { scopeId: legacyScopeId } : {}),
+          ...(legacySectionId ? { sectionId: legacySectionId } : {}),
+          ...(searchParams.get("faculty") ? { facultyId: searchParams.get("faculty")! } : {}),
+          ...(searchParams.get("tab") ? { facultyTab: searchParams.get("tab") } : {}),
+        },
+      },
+    );
+  }, [legacyScopeId, legacySectionId, location.pathname, navigate, routeState, searchParams]);
   useEffect(() => {
     if (
       selectedFacultyId &&
@@ -754,7 +782,7 @@ function FacultyDetailsWorkspace({
       teacherId: faculty.employeeId,
       academicYearId,
       viewMode: "PUBLISHED",
-      weekStartDate: new Date().toISOString(),
+      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
     })
       .then((result) => {
         if (active) setWorkload(result);

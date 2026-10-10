@@ -102,8 +102,9 @@ const getStatusVariant = (status: EnquiryStatus) => {
 
 export function EnquiryWorkspace() {
   const [query, setQuery] = useSearchParams();
-  const { selectedCampus } = useSelectedCampus();
-  const { selectedAcademicYear } = useSelectedAcademicYear();
+  const { selectedCampus, loading: campusLoading } = useSelectedCampus();
+  const { selectedAcademicYear, loading: academicYearLoading } = useSelectedAcademicYear();
+  const loadSequence = useRef(0);
   const operatingContextRef = useRef(
     `${selectedCampus?.id ?? ""}:${selectedAcademicYear?.id ?? ""}`,
   );
@@ -114,6 +115,7 @@ export function EnquiryWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const search = query.get("search") ?? "";
   const [draftSearch, setDraftSearch] = useState(search);
   const rawStatus = query.get("status") ?? "";
@@ -130,13 +132,23 @@ export function EnquiryWorkspace() {
   const [form, setForm] = useState(emptyForm);
 
   const load = async () => {
+    const sequence = ++loadSequence.current;
+    if (campusLoading || academicYearLoading) return;
+    if (!selectedCampus || !selectedAcademicYear) {
+      setItems([]);
+      setClasses([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
+    setLoadFailed(false);
     try {
-      const [enquiries, templates, academicClasses] = await Promise.all([
+      const [enquiries, academicClasses] = await Promise.all([
         listEnquiryPage({
-          ...(selectedCampus ? { campusId: selectedCampus.id } : {}),
-          ...(selectedAcademicYear ? { academicYearId: selectedAcademicYear.id } : {}),
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
           ...(academicTargetId ? { academicTargetId } : {}),
           ...(status ? { status } : {}),
           ...(source ? { source } : {}),
@@ -146,24 +158,44 @@ export function EnquiryWorkspace() {
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),
-        listTenantTemplates(),
-        selectedCampus ? listClasses(selectedCampus.id) : Promise.resolve([]),
+        listClasses(selectedCampus.id),
       ]);
+      if (sequence !== loadSequence.current) return;
       setItems(enquiries.items);
       setTotal(enquiries.total);
       setClasses(academicClasses.filter((item) => item.status === "ACTIVE"));
-      setTemplate(
+    } catch (value) {
+      if (sequence !== loadSequence.current) return;
+      setLoadFailed(true);
+      setError(value instanceof Error ? value.message : "Unable to load enquiries");
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
+    }
+  };
+
+  const startCreate = async () => {
+    if (!selectedCampus || !selectedAcademicYear) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const templates = await listTenantTemplates();
+      const published =
         templates
           .filter((item) => item.status === "PUBLISHED" && item.layout === "ENQUIRY_FORM")
           .sort(
             (left, right) =>
               (right.publishedVersion ?? right.version) - (left.publishedVersion ?? left.version),
-          )[0] ?? null,
-      );
+          )[0] ?? null;
+      setTemplate(published);
+      if (!published) {
+        setError("Publish an admission form template under Setup → Templates first.");
+        return;
+      }
+      setOpen(true);
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to load enquiries");
+      setError(value instanceof Error ? value.message : "Unable to prepare a new enquiry");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
@@ -179,6 +211,8 @@ export function EnquiryWorkspace() {
     search,
     page,
     pageSize,
+    campusLoading,
+    academicYearLoading,
     selectedCampus?.id,
     selectedAcademicYear?.id,
   ]);
@@ -283,7 +317,7 @@ export function EnquiryWorkspace() {
   };
 
   if (loading) return <LoadingState label="Loading enquiries" />;
-  if (error && !items.length && !template)
+  if (error && !items.length && loadFailed)
     return <ErrorState message={error} retry={() => void load()} />;
 
   const newCount = items.filter((i) => i.status === "NEW").length;
@@ -303,8 +337,8 @@ export function EnquiryWorkspace() {
         </div>
         <Button
           size="sm"
-          disabled={!template || !selectedCampus || !selectedAcademicYear}
-          onClick={() => setOpen(true)}
+          disabled={busy || !selectedCampus || !selectedAcademicYear}
+          onClick={() => void startCreate()}
           className="h-9 px-4 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
         >
           <Plus className="h-4 w-4 mr-1.5" />
@@ -318,15 +352,6 @@ export function EnquiryWorkspace() {
           className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 shadow-xs"
         >
           {error}
-        </div>
-      )}
-
-      {!template && (
-        <div
-          role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-800 shadow-xs"
-        >
-          Publish an admission form template under Setup → Templates before capturing new enquiries.
         </div>
       )}
 

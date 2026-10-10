@@ -49,6 +49,32 @@ const unitDefaults: Record<AcademicUnitType, CampusAcademicUnitInput> = {
     name: "Degree College",
     curriculumOrAffiliationId: "BENGALURU_UNIVERSITY",
   },
+  DIPLOMA: {
+    type: "DIPLOMA",
+    name: "Diploma College",
+    curriculumOrAffiliationId: "STATE_TECHNICAL_BOARD",
+  },
+  OTHER: {
+    type: "OTHER",
+    name: "Other Academic Unit",
+    curriculumOrAffiliationId: "INDEPENDENT",
+  },
+};
+
+const academicUnitLabels: Record<AcademicUnitType, string> = {
+  SCHOOL: "school board",
+  PU: "PU unit",
+  DEGREE: "degree unit",
+  DIPLOMA: "diploma unit",
+  OTHER: "other unit",
+};
+
+const academicUnitNameLabels: Record<AcademicUnitType, string> = {
+  SCHOOL: "School name",
+  PU: "PU unit name",
+  DEGREE: "Degree unit name",
+  DIPLOMA: "Diploma unit name",
+  OTHER: "Academic unit name",
 };
 
 export function CampusesManagement() {
@@ -366,24 +392,21 @@ export function CampusesManagement() {
                     : "Education offered at this campus"}
                 </legend>
                 <div className="flex flex-wrap gap-2">
-                  {(["SCHOOL", "PU", "DEGREE"] as AcademicUnitType[]).map((type) => (
-                    <Button
-                      key={type}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setUnitDrafts((current) => [...current, { ...unitDefaults[type] }])
-                      }
-                    >
-                      <Plus size={13} />{" "}
-                      {type === "SCHOOL"
-                        ? "Add school board"
-                        : type === "PU"
-                          ? "Add PU unit"
-                          : "Add degree unit"}
-                    </Button>
-                  ))}
+                  {(["SCHOOL", "PU", "DEGREE", "DIPLOMA", "OTHER"] as AcademicUnitType[]).map(
+                    (type) => (
+                      <Button
+                        key={type}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setUnitDrafts((current) => [...current, { ...unitDefaults[type] }])
+                        }
+                      >
+                        <Plus size={13} /> Add {academicUnitLabels[type]}
+                      </Button>
+                    ),
+                  )}
                 </div>
               </div>
               {unitDrafts.map((unit, index) => (
@@ -392,13 +415,7 @@ export function CampusesManagement() {
                   className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
                   <div className="space-y-1.5">
-                    <Label>
-                      {unit.type === "SCHOOL"
-                        ? "School name"
-                        : unit.type === "PU"
-                          ? "PU unit name"
-                          : "Degree unit name"}
-                    </Label>
+                    <Label>{academicUnitNameLabels[unit.type]}</Label>
                     <Input
                       value={unit.name}
                       onChange={(event) =>
@@ -413,7 +430,9 @@ export function CampusesManagement() {
                   </div>
                   <div className="space-y-1.5">
                     <Label>
-                      {unit.type === "DEGREE" ? "University / affiliation" : "Board / curriculum"}
+                      {["DEGREE", "DIPLOMA"].includes(unit.type)
+                        ? "University / affiliation"
+                        : "Board / curriculum"}
                     </Label>
                     <select
                       value={unit.curriculumOrAffiliationId}
@@ -442,6 +461,18 @@ export function CampusesManagement() {
                         <>
                           <option value="BENGALURU_UNIVERSITY">Bengaluru University</option>
                           <option value="AUTONOMOUS">Autonomous</option>
+                        </>
+                      )}
+                      {unit.type === "DIPLOMA" && (
+                        <>
+                          <option value="STATE_TECHNICAL_BOARD">State Technical Board</option>
+                          <option value="AUTONOMOUS">Autonomous</option>
+                        </>
+                      )}
+                      {unit.type === "OTHER" && (
+                        <>
+                          <option value="INDEPENDENT">Independent</option>
+                          <option value="OTHER">Other affiliation</option>
                         </>
                       )}
                     </select>

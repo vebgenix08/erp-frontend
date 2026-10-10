@@ -9,6 +9,9 @@ import type {
   FinanceReceipt,
   FinanceReceiptTemplate,
   PaymentMethod,
+  RazorpayCheckoutOrder,
+  RazorpayGatewayConfig,
+  RazorpayPaymentAttempt,
 } from "../model/finance-operations.types";
 
 const orderFields =
@@ -27,6 +30,7 @@ export async function listFeeOrders(filter: {
   sectionId?: string;
   status?: FeeOrder["status"];
   sourceType?: FeeOrder["sourceType"];
+  sourceId?: string;
   payableOnly?: boolean;
   search?: string;
   limit?: number;
@@ -84,6 +88,11 @@ export async function listFinancePaymentPage(filter: Parameters<typeof listFinan
     >(
       `query FinancePaymentPage($filter: PaymentFilter) { financePaymentPage(filter:$filter) { items { ${paymentFields} } total limit offset } }`,
       { filter },
+      undefined,
+      {
+        cacheKey: `finance-payment-page:${JSON.stringify(filter)}`,
+        cacheTimeMs: 30_000,
+      },
     )
   ).financePaymentPage;
 }
@@ -105,6 +114,116 @@ export async function collectFinancePayment(input: {
       { input },
     )
   ).collectFinancePayment;
+}
+export async function getRazorpayGatewayConfig() {
+  return (
+    await graphqlClient<{ razorpayGatewayConfig: RazorpayGatewayConfig }>(
+      `query RazorpayGatewayConfig { razorpayGatewayConfig { enabled mode keyIdLast4 credentialsConfigured webhookPath updatedBy updatedAt } }`,
+    )
+  ).razorpayGatewayConfig;
+}
+export async function saveRazorpayGatewayConfig(input: {
+  enabled: boolean;
+  mode: RazorpayGatewayConfig["mode"];
+  keyId?: string;
+  keySecret?: string;
+  webhookSecret?: string;
+}) {
+  return (
+    await graphqlClient<
+      { saveRazorpayGatewayConfig: RazorpayGatewayConfig },
+      { input: typeof input }
+    >(
+      `mutation SaveRazorpayGatewayConfig($input: SaveRazorpayGatewayConfigInput!) { saveRazorpayGatewayConfig(input:$input) { enabled mode keyIdLast4 credentialsConfigured webhookPath updatedBy updatedAt } }`,
+      { input },
+    )
+  ).saveRazorpayGatewayConfig;
+}
+export async function testRazorpayGatewayConnection() {
+  return (
+    await graphqlClient<{ testRazorpayGatewayConnection: { ok: boolean; checkedAt: string } }>(
+      `mutation TestRazorpayGatewayConnection { testRazorpayGatewayConnection { ok checkedAt } }`,
+    )
+  ).testRazorpayGatewayConnection;
+}
+export async function createRazorpayOrder(input: {
+  studentId: string;
+  allocations: Array<{
+    feeOrderId: string;
+    amountMinor: number;
+    chargeAllocations?: Array<{ chargeId: string; amountMinor: number }>;
+  }>;
+  note?: string;
+  idempotencyKey: string;
+}) {
+  return (
+    await graphqlClient<{ createRazorpayOrder: RazorpayCheckoutOrder }, { input: typeof input }>(
+      `mutation CreateRazorpayOrder($input: CreateRazorpayOrderInput!) { createRazorpayOrder(input:$input) { id gatewayOrderId keyId amountMinor currency studentName description status } }`,
+      { input },
+    )
+  ).createRazorpayOrder;
+}
+export async function verifyRazorpayPayment(input: {
+  gatewayOrderId: string;
+  gatewayPaymentId: string;
+  signature: string;
+}) {
+  return (
+    await graphqlClient<{ verifyRazorpayPayment: FinancePayment }, { input: typeof input }>(
+      `mutation VerifyRazorpayPayment($input: VerifyRazorpayPaymentInput!) { verifyRazorpayPayment(input:$input) { ${paymentFields} } }`,
+      { input },
+    )
+  ).verifyRazorpayPayment;
+}
+const razorpayAttemptFields =
+  "id internalOrderId gatewayOrderId gatewayPaymentId studentId studentName campusId academicYearId amountMinor currency status source paymentMethod errorCode errorDescription errorSource errorStep errorReason actorId occurredAt";
+export async function listRazorpayPaymentAttempts(limit = 50) {
+  return (
+    await graphqlClient<{ razorpayPaymentAttempts: RazorpayPaymentAttempt[] }, { limit: number }>(
+      `query RazorpayPaymentAttempts($limit:Int) { razorpayPaymentAttempts(limit:$limit) { ${razorpayAttemptFields} } }`,
+      { limit },
+    )
+  ).razorpayPaymentAttempts;
+}
+export async function listRazorpayPaymentAttemptPage(limit = 25, offset = 0) {
+  return (
+    await graphqlClient<
+      {
+        razorpayPaymentAttemptPage: {
+          items: RazorpayPaymentAttempt[];
+          total: number;
+          limit: number;
+          offset: number;
+        };
+      },
+      { limit: number; offset: number }
+    >(
+      `query RazorpayPaymentAttemptPage($limit:Int,$offset:Int) { razorpayPaymentAttemptPage(limit:$limit,offset:$offset) { items { ${razorpayAttemptFields} } total limit offset } }`,
+      { limit, offset },
+    )
+  ).razorpayPaymentAttemptPage;
+}
+export async function recordRazorpayCheckoutOutcome(input: {
+  gatewayOrderId: string;
+  clientAttemptId: string;
+  status: "FAILED" | "CANCELLED";
+  gatewayPaymentId?: string;
+  paymentMethod?: string;
+  errorCode?: string;
+  errorDescription?: string;
+  errorSource?: string;
+  errorStep?: string;
+  errorReason?: string;
+}) {
+  return (
+    await graphqlClient<
+      { recordRazorpayCheckoutOutcome: RazorpayPaymentAttempt },
+      { input: typeof input }
+    >(
+      `mutation RecordRazorpayCheckoutOutcome($input:RecordRazorpayCheckoutOutcomeInput!) { recordRazorpayCheckoutOutcome(input:$input) { ${razorpayAttemptFields} } }`,
+      { input },
+    )
+  ).recordRazorpayCheckoutOutcome;
 }
 export async function getFinanceReceipt(paymentId: string) {
   return (

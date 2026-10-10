@@ -130,10 +130,22 @@ select option {
   font-weight: 500;
 }
 
-/* Compact Scrollbars */
+/* Scroll regions stay usable with a mouse, trackpad, touch, and keyboard. */
+.app-scroll-region {
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-scroll-region:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: -2px;
+}
+
+/* Keep scrollbars visible enough to drag without making them visually heavy. */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {

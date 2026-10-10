@@ -41,6 +41,11 @@ export async function getFeeConfiguration(
     >(
       `query FeeConfiguration($scope: FeeConfigurationScopeInput!) { feeConfiguration(scope:$scope) { ${allFields} } }`,
       { scope },
+      undefined,
+      {
+        cacheKey: `fee-configuration:${scope.campusId}:${scope.academicYearId}`,
+        cacheTimeMs: 60_000,
+      },
     )
   ).feeConfiguration;
 }

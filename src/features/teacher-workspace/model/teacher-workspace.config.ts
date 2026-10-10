@@ -315,7 +315,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         UsersRound,
         "workflow",
         "section",
-        responsibilityAccess("CLASS_TEACHER", "SECTION_INCHARGE"),
+        responsibilityAccess("CLASS_TEACHER"),
       ),
       page(
         "mentoring",
@@ -639,6 +639,6 @@ export function findTeacherNavigationGroup(page: TeacherPageDefinition) {
   );
 }
 
-export const defaultTeacherPath = () => "/teacher/dashboard";
+export const defaultTeacherPath = () => "/workspace/dashboard";
 
-export const teacherPagePath = (page: TeacherPageDefinition) => `/teacher/${page.slug}`;
+export const teacherPagePath = (page: TeacherPageDefinition) => `/workspace/${page.slug}`;

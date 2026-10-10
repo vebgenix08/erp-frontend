@@ -63,6 +63,66 @@ export async function getStudent(id: string) {
     )
   ).student;
 }
+export interface PortalAccount {
+  id: string;
+  userId: string;
+  accountType: "STUDENT" | "PARENT";
+  loginId: string;
+  email?: string;
+  displayName: string;
+  studentIds: string[];
+  status: "INVITED" | "ACTIVE" | "DISABLED";
+  createdAt: string;
+  updatedAt: string;
+  passwordResetAt?: string;
+}
+export interface StudentPortalAccess {
+  studentAccount?: PortalAccount | null;
+  parentAccount?: PortalAccount | null;
+}
+const portalAccountFields =
+  "id userId accountType loginId email displayName studentIds status createdAt updatedAt passwordResetAt";
+export async function getStudentPortalAccess(id: string) {
+  return (
+    await graphqlClient<{ studentPortalAccess: StudentPortalAccess }, { id: string }>(
+      `query StudentPortalAccess($id:ID!){studentPortalAccess(id:$id){studentAccount{${portalAccountFields}} parentAccount{${portalAccountFields}}}}`,
+      { id },
+    )
+  ).studentPortalAccess;
+}
+export async function provisionPortalAccount(input: {
+  studentId: string;
+  accountType: "STUDENT" | "PARENT";
+  email?: string;
+  displayName?: string;
+}) {
+  return (
+    await graphqlClient<
+      {
+        provisionPortalAccount: {
+          account: PortalAccount;
+          temporaryPassword?: string | null;
+          created: boolean;
+        };
+      },
+      { input: typeof input }
+    >(
+      `mutation ProvisionPortalAccount($input:ProvisionPortalAccountInput!){provisionPortalAccount(input:$input){account{${portalAccountFields}} temporaryPassword created}}`,
+      { input },
+    )
+  ).provisionPortalAccount;
+}
+export async function resetPortalPassword(id: string) {
+  return (
+    await graphqlClient<
+      { resetPortalPassword: { account: PortalAccount; temporaryPassword: string } },
+      { id: string }
+    >(
+      `mutation ResetPortalPassword($id:ID!){resetPortalPassword(id:$id){account{${portalAccountFields}} temporaryPassword}}`,
+      { id },
+    )
+  ).resetPortalPassword;
+}
 export interface UpdateStudentInput {
   name: string;
   dateOfBirth: string | null;

@@ -65,6 +65,47 @@ export interface GeneralCharge {
   updatedAt: string;
 }
 export type PaymentMethod = "CASH" | "CARD" | "UPI" | "BANK_TRANSFER" | "CHEQUE" | "ONLINE";
+export interface RazorpayGatewayConfig {
+  enabled: boolean;
+  mode: "TEST" | "LIVE";
+  keyIdLast4?: string;
+  credentialsConfigured: boolean;
+  webhookPath: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+export interface RazorpayCheckoutOrder {
+  id: string;
+  gatewayOrderId: string;
+  keyId: string;
+  amountMinor: number;
+  currency: "INR";
+  studentName: string;
+  description: string;
+  status: "CREATED" | "PAID" | "FAILED";
+}
+export interface RazorpayPaymentAttempt {
+  id: string;
+  internalOrderId: string;
+  gatewayOrderId: string;
+  gatewayPaymentId?: string;
+  studentId: string;
+  studentName: string;
+  campusId: string;
+  academicYearId: string;
+  amountMinor: number;
+  currency: "INR";
+  status: "ORDER_CREATED" | "FAILED" | "CANCELLED" | "CAPTURED";
+  source: "ORDER" | "CHECKOUT" | "VERIFICATION" | "WEBHOOK" | "RECONCILIATION";
+  paymentMethod?: string;
+  errorCode?: string;
+  errorDescription?: string;
+  errorSource?: string;
+  errorStep?: string;
+  errorReason?: string;
+  actorId: string;
+  occurredAt: string;
+}
 export type FinancePaymentStatus = "SUCCESS" | "PARTIALLY_REFUNDED" | "VOIDED" | "REFUNDED";
 export interface PaymentChargeAllocation {
   chargeId: string;

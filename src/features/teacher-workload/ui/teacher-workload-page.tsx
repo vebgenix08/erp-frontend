@@ -852,20 +852,24 @@ export function TeacherWorkloadPage({
             </p>
           </div>
           <div className="divide-y divide-slate-100">
-            {workspace.responsibilities.length ? (
-              workspace.responsibilities.map((item) => (
-                <div key={item.id} className="px-4 py-3 text-xs">
-                  <p className="font-bold">{label(item.responsibilityType)}</p>
-                  <p className="mt-1 text-slate-600">
-                    {[item.className, item.sectionName].filter(Boolean).join(" / ") ||
-                      "Institution responsibility"}
-                  </p>
-                  <p className="mt-1 text-slate-500">{item.campusName}</p>
-                </div>
-              ))
+            {workspace.responsibilities.some(
+              (item) => item.responsibilityType !== "SECTION_INCHARGE",
+            ) ? (
+              workspace.responsibilities
+                .filter((item) => item.responsibilityType !== "SECTION_INCHARGE")
+                .map((item) => (
+                  <div key={item.id} className="px-4 py-3 text-xs">
+                    <p className="font-bold">{label(item.responsibilityType)}</p>
+                    <p className="mt-1 text-slate-600">
+                      {[item.className, item.sectionName].filter(Boolean).join(" / ") ||
+                        "Institution responsibility"}
+                    </p>
+                    <p className="mt-1 text-slate-500">{item.campusName}</p>
+                  </div>
+                ))
             ) : (
               <p className="px-4 py-8 text-center text-xs text-slate-500">
-                No Class Teacher or Section Incharge responsibility assigned.
+                No additional academic responsibility assigned.
               </p>
             )}
           </div>

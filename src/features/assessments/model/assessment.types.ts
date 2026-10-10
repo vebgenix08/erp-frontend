@@ -1,5 +1,7 @@
 export type AssessmentDefinitionStatus = "DRAFT" | "OPEN" | "CLOSED";
 export type AssessmentScoringMode = "MARKS" | "RUBRIC";
+export type AssessmentDeliveryMode = "ONLINE" | "OFFLINE" | "EXTERNAL";
+export type AssessmentKind = "EXAMINATION" | "INSTITUTION_TEST";
 
 export interface AssessmentGradeBand {
   code: string;
@@ -22,6 +24,7 @@ export interface AssessmentDefinition {
   academicYearId: string;
   classId?: string;
   name: string;
+  assessmentKind: AssessmentKind;
   assessmentDate: string;
   attendanceWindowStart: string;
   attendanceWindowEnd: string;
@@ -29,6 +32,7 @@ export interface AssessmentDefinition {
   passMarks: number;
   weightage: number;
   decimalPlaces: number;
+  deliveryMode: AssessmentDeliveryMode;
   scoringMode: AssessmentScoringMode;
   commentsEnabled: boolean;
   moderationRequired: boolean;
@@ -49,6 +53,7 @@ export interface SaveAssessmentDefinitionInput {
   academicYearId: string;
   classId?: string;
   name: string;
+  assessmentKind?: AssessmentKind;
   assessmentDate: string;
   attendanceWindowStart: string;
   attendanceWindowEnd: string;
@@ -56,6 +61,7 @@ export interface SaveAssessmentDefinitionInput {
   passMarks?: number;
   weightage?: number;
   decimalPlaces?: number;
+  deliveryMode?: AssessmentDeliveryMode;
   scoringMode?: AssessmentScoringMode;
   commentsEnabled?: boolean;
   moderationRequired?: boolean;

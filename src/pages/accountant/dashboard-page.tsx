@@ -1,7 +1,5 @@
+import { FinanceDashboard } from "../../features/finance/ui/finance-dashboard";
+
 export function AccountantDashboardPage() {
-  return (
-    <main>
-      <h1>Accountant Dashboard</h1>
-    </main>
-  );
+  return <FinanceDashboard basePath="/accountant" showFeeSetup={false} />;
 }

@@ -51,15 +51,7 @@ import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { cn } from "../../../shared/ui/utils";
 import { EditEmployeeDialog } from "./edit-employee-dialog";
 import { TeacherWorkloadPage } from "../../teacher-workload/ui/teacher-workload-page";
-
-type ProfileTab =
-  | "SUMMARY"
-  | "ACADEMICS"
-  | "WORKLOAD"
-  | "MENTORING"
-  | "DOCUMENTS"
-  | "ACCESS"
-  | "TIMELINE";
+import { isTeachingProfileTab, profileTabsFor, type ProfileTab } from "../model/staff-profile-tabs";
 
 const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "SUMMARY", label: "Summary", icon: UserRound },
@@ -101,19 +93,81 @@ export function EmployeeProfile() {
   const [fieldLabels, setFieldLabels] = useState<Record<string, string>>({});
   const [profilePhotoKey, setProfilePhotoKey] = useState<string | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
+  const [academicDetailsLoaded, setAcademicDetailsLoaded] = useState(false);
+  const [accessHistoryLoaded, setAccessHistoryLoaded] = useState(false);
+
+  const loadAcademicDetails = async (value: Employee) => {
+    const [assignmentRows, responsibilities, curricula, catalogue] = await Promise.all([
+      listOfferingAssignments({ employeeId: value.id }),
+      listAcademicResponsibilities({ employeeId: value.id }),
+      listCurriculumSubjects(),
+      listSubjectCatalogue(),
+    ]);
+    const campusResults = await Promise.all(
+      value.campusIds.map(async (campusId) => {
+        const [programs, classes, sections, offerings] = await Promise.all([
+          listPrograms(campusId),
+          listClasses(campusId),
+          listSections(campusId),
+          listSubjectOfferings({ campusId }),
+        ]);
+        return { campusId, offerings, records: [...programs, ...classes, ...sections] };
+      }),
+    );
+    const offeringMap = new Map(
+      campusResults.flatMap((result) =>
+        result.offerings.map((offering) => [
+          offering.id,
+          { ...offering, campusId: result.campusId },
+        ]),
+      ),
+    );
+    const curriculumMap = new Map(curricula.map((item) => [item.id, item]));
+    const subjectMap = new Map(catalogue.map((item) => [item.id, item.name]));
+    const recordLabels = Object.fromEntries(
+      campusResults.flatMap((result) => result.records.map((record) => [record.id, record.name])),
+    );
+    setAssignments([
+      ...assignmentRows.map((assignment) => {
+        const offering = offeringMap.get(assignment.subjectOfferingId);
+        const curriculum = curriculumMap.get(offering?.curriculumSubjectId ?? "");
+        return {
+          id: assignment.id,
+          title: subjectMap.get(curriculum?.subjectCatalogueId ?? "") ?? "Subject teacher",
+          detail: `${assignment.assignmentRole.replaceAll("_", " ")} · ${
+            offering?.requiredPeriodsPerWeek ?? 0
+          } periods/week`,
+          campusId: offering?.campusId ?? value.campusIds[0] ?? "",
+          status: assignment.status,
+          role: assignment.assignmentRole,
+        };
+      }),
+      ...responsibilities.map((item) => ({
+        id: item.id,
+        title: item.responsibilityType.replaceAll("_", " "),
+        detail:
+          [recordLabels[item.academicLevelId ?? ""], recordLabels[item.sectionId ?? ""]]
+            .filter(Boolean)
+            .join(" · ") || "Academic responsibility",
+        campusId: item.campusId,
+        status: item.status,
+        role: item.responsibilityType,
+      })),
+    ]);
+    setAcademicDetailsLoaded(true);
+  };
 
   const load = async () => {
     if (!employeeId) return;
     setLoading(true);
     try {
-      const [value, history, providerEvents] = await Promise.all([
-        getEmployee(employeeId),
-        listEmployeeInviteAttempts(employeeId),
-        listEmployeeInviteDeliveryEvents(employeeId),
-      ]);
+      const value = await getEmployee(employeeId);
       setEmployee(value);
-      setAttempts(history);
-      setDeliveryEvents(providerEvents);
+      setAttempts([]);
+      setDeliveryEvents([]);
+      setAssignments([]);
+      setAcademicDetailsLoaded(false);
+      setAccessHistoryLoaded(false);
       if (value.templateId) {
         const templates = await listTenantTemplates();
         const template = templates.find((item) => item.id === value.templateId);
@@ -141,63 +195,6 @@ export function EmployeeProfile() {
         setProfilePhotoKey(null);
         setProfilePhotoUrl(null);
       }
-      const [assignmentRows, responsibilities, curricula, catalogue] = await Promise.all([
-        listOfferingAssignments({ employeeId: value.id }),
-        listAcademicResponsibilities({ employeeId: value.id }),
-        listCurriculumSubjects(),
-        listSubjectCatalogue(),
-      ]);
-      const campusResults = await Promise.all(
-        value.campusIds.map(async (campusId) => {
-          const [programs, classes, sections, offerings] = await Promise.all([
-            listPrograms(campusId),
-            listClasses(campusId),
-            listSections(campusId),
-            listSubjectOfferings({ campusId }),
-          ]);
-          return { campusId, offerings, records: [...programs, ...classes, ...sections] };
-        }),
-      );
-      const offeringMap = new Map(
-        campusResults.flatMap((result) =>
-          result.offerings.map((offering) => [
-            offering.id,
-            { ...offering, campusId: result.campusId },
-          ]),
-        ),
-      );
-      const curriculumMap = new Map(curricula.map((item) => [item.id, item]));
-      const subjectMap = new Map(catalogue.map((item) => [item.id, item.name]));
-      const recordLabels = Object.fromEntries(
-        campusResults.flatMap((result) => result.records.map((record) => [record.id, record.name])),
-      );
-      setAssignments([
-        ...assignmentRows.map((assignment) => {
-          const offering = offeringMap.get(assignment.subjectOfferingId);
-          const curriculum = curriculumMap.get(offering?.curriculumSubjectId ?? "");
-          return {
-            id: assignment.id,
-            title: subjectMap.get(curriculum?.subjectCatalogueId ?? "") ?? "Subject teacher",
-            detail: `${assignment.assignmentRole.replaceAll("_", " ")} · ${
-              offering?.requiredPeriodsPerWeek ?? 0
-            } periods/week`,
-            campusId: offering?.campusId ?? value.campusIds[0] ?? "",
-            status: assignment.status,
-            role: assignment.assignmentRole,
-          };
-        }),
-        ...responsibilities.map((item) => ({
-          id: item.id,
-          title: item.responsibilityType.replaceAll("_", " "),
-          detail:
-            [recordLabels[item.academicLevelId ?? ""], recordLabels[item.sectionId ?? ""]]
-              .filter(Boolean)
-              .join(" · ") || "Academic responsibility",
-          campusId: item.campusId,
-          status: item.status,
-          role: item.responsibilityType,
-        })),
-      ]);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load employee");
     } finally {
@@ -209,6 +206,37 @@ export function EmployeeProfile() {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employeeId]);
+
+  useEffect(() => {
+    if (!employee) return;
+    if (employee.staffCategory !== "TEACHING" && isTeachingProfileTab(tab)) {
+      setTab("SUMMARY");
+      return;
+    }
+    if (
+      employee.staffCategory === "TEACHING" &&
+      (tab === "ACADEMICS" || tab === "MENTORING") &&
+      !academicDetailsLoaded
+    ) {
+      void loadAcademicDetails(employee).catch((value) =>
+        setError(value instanceof Error ? value.message : "Unable to load academic assignments"),
+      );
+    }
+    if (tab === "ACCESS" && !accessHistoryLoaded) {
+      void Promise.all([
+        listEmployeeInviteAttempts(employee.id),
+        listEmployeeInviteDeliveryEvents(employee.id),
+      ])
+        .then(([history, providerEvents]) => {
+          setAttempts(history);
+          setDeliveryEvents(providerEvents);
+          setAccessHistoryLoaded(true);
+        })
+        .catch((value) =>
+          setError(value instanceof Error ? value.message : "Unable to load access history"),
+        );
+    }
+  }, [accessHistoryLoaded, academicDetailsLoaded, employee, tab]);
 
   if (loading) return <LoadingState label="Loading employee profile" />;
   if (error && !employee) return <ErrorState message={error} retry={() => void load()} />;
@@ -279,7 +307,7 @@ export function EmployeeProfile() {
   };
 
   return (
-    <section className="space-y-6 pb-12 font-sans text-slate-900">
+    <section className="min-w-0 max-w-full space-y-6 pb-12 font-sans text-slate-900">
       {/* Top Breadcrumb Link */}
       <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
         <Link to="/admin/staff" className="hover:text-blue-600 transition-colors">
@@ -410,9 +438,9 @@ export function EmployeeProfile() {
       )}
 
       {/* Modern Horizontal Sub-Tabs Bar (Matching Student Profile) */}
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
+      <nav className="flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
         {tabConfig
-          .filter((item) => item.key !== "WORKLOAD" || employee.staffCategory === "TEACHING")
+          .filter((item) => profileTabsFor(employee.staffCategory).includes(item.key))
           .map((t) => {
             const isActive = tab === t.key;
             const Icon = t.icon;
@@ -838,10 +866,16 @@ export function EmployeeProfile() {
                   <span className="text-slate-500 font-medium">Employment</span>
                   <span className="font-bold text-slate-900">{label(employee.employmentType)}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 font-medium">Assignments</span>
-                  <span className="font-bold text-blue-600">{assignments.length} assigned</span>
-                </div>
+                {employee.staffCategory === "TEACHING" && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500 font-medium">Assignments</span>
+                    <span className="font-bold text-blue-600">
+                      {academicDetailsLoaded
+                        ? `${assignments.length} assigned`
+                        : "Open academic details"}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <Separator />

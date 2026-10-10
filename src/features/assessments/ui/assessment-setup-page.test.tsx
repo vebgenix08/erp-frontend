@@ -2,7 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
-import { listAssessmentDefinitions, saveAssessmentDefinition } from "../api/assessments.api";
+import {
+  deleteAssessmentDefinition,
+  listAssessmentDefinitionPage,
+  saveAssessmentDefinition,
+} from "../api/assessments.api";
 import type { AssessmentDefinition } from "../model/assessment.types";
 import { AssessmentSetupPage } from "./assessment-setup-page";
 
@@ -11,7 +15,8 @@ vi.mock("../../academic-structure/api/academic-structure.api", () => ({
 }));
 
 vi.mock("../api/assessments.api", () => ({
-  listAssessmentDefinitions: vi.fn(),
+  deleteAssessmentDefinition: vi.fn(),
+  listAssessmentDefinitionPage: vi.fn(),
   saveAssessmentDefinition: vi.fn(),
   setAssessmentDefinitionStatus: vi.fn(),
 }));
@@ -38,6 +43,7 @@ const savedAssessment: AssessmentDefinition = {
   academicYearId: "year-1",
   classId: "class-1",
   name: "Unit Test 3",
+  assessmentKind: "INSTITUTION_TEST",
   assessmentDate: "2026-11-15",
   attendanceWindowStart: "2026-10-01",
   attendanceWindowEnd: "2026-11-14",
@@ -45,6 +51,7 @@ const savedAssessment: AssessmentDefinition = {
   passMarks: 9,
   weightage: 100,
   decimalPlaces: 0,
+  deliveryMode: "OFFLINE",
   scoringMode: "MARKS",
   commentsEnabled: true,
   moderationRequired: true,
@@ -57,13 +64,13 @@ const savedAssessment: AssessmentDefinition = {
 
 async function completeRequiredFields() {
   const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(dialog.getByLabelText("Test or exam name"), {
+  fireEvent.change(dialog.getByLabelText("Examination or test name"), {
     target: { value: savedAssessment.name },
   });
   fireEvent.change(dialog.getByLabelText("Class"), {
     target: { value: "class-1" },
   });
-  fireEvent.change(dialog.getByLabelText("Test date"), {
+  fireEvent.change(dialog.getByLabelText("Scheduled date"), {
     target: { value: savedAssessment.assessmentDate },
   });
   fireEvent.change(dialog.getByLabelText("List position"), { target: { value: "3" } });
@@ -74,10 +81,17 @@ async function completeRequiredFields() {
 describe("AssessmentSetupPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     vi.mocked(listClasses).mockResolvedValue([
       { id: "class-1", name: "Class 8", status: "ACTIVE" },
     ] as never);
-    vi.mocked(listAssessmentDefinitions).mockResolvedValue([]);
+    vi.mocked(listAssessmentDefinitionPage).mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 25,
+      total: 0,
+      totalPages: 1,
+    });
   });
 
   afterEach(cleanup);
@@ -85,20 +99,30 @@ describe("AssessmentSetupPage", () => {
   it("shows a newly saved draft immediately and clears filters that could hide it", async () => {
     const user = userEvent.setup();
     vi.mocked(saveAssessmentDefinition).mockResolvedValue(savedAssessment);
-    vi.mocked(listAssessmentDefinitions)
-      .mockResolvedValueOnce([])
-      .mockResolvedValue([savedAssessment]);
+    vi.mocked(listAssessmentDefinitionPage)
+      .mockResolvedValueOnce({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 1 })
+      .mockResolvedValue({
+        items: [savedAssessment],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+        totalPages: 1,
+      });
 
     render(<AssessmentSetupPage />);
-    await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
+    await user.click(await screen.findByRole("button", { name: "Create examination or test" }));
     await completeRequiredFields();
     await user.click(screen.getByRole("button", { name: "Save draft" }));
 
+    expect(vi.mocked(saveAssessmentDefinition)).toHaveBeenCalledWith(
+      expect.objectContaining({ assessmentKind: "INSTITUTION_TEST", deliveryMode: "OFFLINE" }),
+    );
+
     expect(await screen.findByText(/Unit Test 3.*saved as a draft/i)).toBeInTheDocument();
-    expect(screen.getByLabelText("Search tests and exams")).toHaveValue("Unit Test 3");
+    expect(screen.getByLabelText("Search examinations and tests")).toHaveValue("Unit Test 3");
     const table = screen.getByRole("table");
     expect(within(table).getByText("Unit Test 3")).toBeInTheDocument();
-    expect(within(table).getByText("DRAFT")).toBeInTheDocument();
+    expect(within(table).getByText("Draft setup")).toBeInTheDocument();
   });
 
   it("keeps save errors visible inside the open assessment form", async () => {
@@ -108,7 +132,7 @@ describe("AssessmentSetupPage", () => {
     );
 
     render(<AssessmentSetupPage />);
-    await user.click(await screen.findByRole("button", { name: "Add test or exam" }));
+    await user.click(await screen.findByRole("button", { name: "Create examination or test" }));
     await completeRequiredFields();
     await user.click(screen.getByRole("button", { name: "Save draft" }));
 
@@ -117,6 +141,95 @@ describe("AssessmentSetupPage", () => {
         "Assessment dates overlap an existing test",
       ),
     );
-    expect(screen.getByRole("heading", { name: "Add test or exam" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Create examination or test" })).toBeInTheDocument();
+  });
+
+  it("requests the next assessment page from the server", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listAssessmentDefinitionPage)
+      .mockResolvedValueOnce({
+        items: [savedAssessment],
+        page: 1,
+        pageSize: 25,
+        total: 26,
+        totalPages: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [],
+        page: 2,
+        pageSize: 25,
+        total: 26,
+        totalPages: 2,
+      });
+
+    render(<AssessmentSetupPage />);
+    expect(await screen.findByText("Showing 1–25 of 26")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(vi.mocked(listAssessmentDefinitionPage)).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 25 }),
+      ),
+    );
+    expect(await screen.findByText("Showing 26–26 of 26")).toBeInTheDocument();
+  });
+
+  it("applies examination filters on the server and clears them together", async () => {
+    const user = userEvent.setup();
+    render(<AssessmentSetupPage />);
+    await screen.findByRole("button", { name: "Create examination or test" });
+
+    await user.selectOptions(screen.getByLabelText("Examination or test type"), "EXAMINATION");
+    await user.selectOptions(screen.getByLabelText("Delivery mode"), "ONLINE");
+    fireEvent.change(screen.getByLabelText("Examination date from"), {
+      target: { value: "2026-10-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Examination date to"), {
+      target: { value: "2026-10-31" },
+    });
+
+    await waitFor(() =>
+      expect(listAssessmentDefinitionPage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          assessmentKind: "EXAMINATION",
+          deliveryMode: "ONLINE",
+          dateFrom: "2026-10-01",
+          dateTo: "2026-10-31",
+          page: 1,
+        }),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Clear all filters" }));
+    expect(screen.getByLabelText("Examination or test type")).toHaveValue("ALL");
+    expect(screen.getByLabelText("Delivery mode")).toHaveValue("ALL");
+    expect(screen.getByLabelText("Examination date from")).toHaveValue("");
+    expect(screen.getByLabelText("Examination date to")).toHaveValue("");
+  });
+
+  it("deletes a draft after explicit confirmation", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(deleteAssessmentDefinition).mockResolvedValue(true);
+    vi.mocked(listAssessmentDefinitionPage)
+      .mockResolvedValueOnce({
+        items: [savedAssessment],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+        totalPages: 1,
+      })
+      .mockResolvedValue({ items: [], page: 1, pageSize: 25, total: 0, totalPages: 1 });
+
+    render(<AssessmentSetupPage />);
+    await user.click(await screen.findByRole("button", { name: "Delete Unit Test 3" }));
+
+    expect(window.confirm).toHaveBeenCalledWith(
+      "Delete the draft “Unit Test 3”? This cannot be undone.",
+    );
+    expect(deleteAssessmentDefinition).toHaveBeenCalledWith({
+      id: savedAssessment.id,
+      expectedVersion: savedAssessment.version,
+    });
+    expect(await screen.findByText("“Unit Test 3” was deleted.")).toBeInTheDocument();
   });
 });

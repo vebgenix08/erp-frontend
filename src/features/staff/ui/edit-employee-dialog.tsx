@@ -21,7 +21,7 @@ import type {
   StaffType,
   UpdateEmployeeInput,
 } from "../model/staff.types";
-import { uploadFile } from "../../storage/api/files.api";
+import { deleteFile, uploadFile } from "../../storage/api/files.api";
 import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
 import { ImageEditorDialog } from "../../../shared/ui/image-editor-dialog";
 
@@ -206,7 +206,15 @@ export function EditEmployeeDialog({ employee, campuses, disabled, onUpdated }: 
         joiningDate: new Date(`${form.joiningDate}T00:00:00.000Z`).toISOString(),
         ...(uploadedFileId ? { profilePhotoFileId: uploadedFileId } : {}),
       };
-      onUpdated(await updateEmployee(employee.id, input));
+      const updated = await updateEmployee(employee.id, input);
+      onUpdated(updated);
+      if (
+        uploadedFileId &&
+        employee.profilePhotoFileId &&
+        employee.profilePhotoFileId !== uploadedFileId
+      ) {
+        await deleteFile(employee.profilePhotoFileId).catch(() => undefined);
+      }
       setOpen(false);
     } catch (value) {
       // A lost save response does not prove the employee update failed.

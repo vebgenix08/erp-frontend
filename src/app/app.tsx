@@ -4,6 +4,8 @@ import { AppProviders } from "./providers";
 import { AppRoutes } from "./routes";
 import { AppErrorBoundary } from "../shared/ui/app-error-boundary";
 import { UnsavedChangesProvider } from "../shared/navigation/unsaved-changes";
+import { PwaStatus } from "../shared/pwa/pwa-status";
+import { PushNotificationPrompt } from "../shared/pwa/push-notification-prompt";
 
 function RouteErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -18,6 +20,8 @@ export function App() {
   return (
     <AppProviders>
       <RouterProvider router={router} />
+      <PwaStatus />
+      <PushNotificationPrompt />
     </AppProviders>
   );
 }

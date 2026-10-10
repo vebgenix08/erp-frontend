@@ -12,7 +12,8 @@ import type {
   UserRoleAssignment,
 } from "../model/access.types";
 
-const userFields = "id email name status createdAt updatedAt deactivatedAt";
+const userFields =
+  "id email loginId principalType principalId name status createdAt updatedAt deactivatedAt";
 const roleFields = "id code name description isSystemRole isActive createdAt updatedAt";
 const assignmentFields =
   "id userId roleId isActive createdAt updatedAt scope { scopeType campusIds programIds classIds sectionIds }";
@@ -67,7 +68,7 @@ export async function listIdentityAssignmentPage(filter: IdentityAssignmentPageF
 export async function getIdentityAccess() {
   return (
     await graphqlClient<{ identityAccess: IdentityAccessSnapshot }>(
-      `query IdentityAccess { identityAccess { permissions { code domain resource action label } assignments { ${assignmentFields} } rolePermissions { id roleId permission } } }`,
+      `query IdentityAccess { identityAccess { permissions { code domain resource action label } assignments { ${assignmentFields} } rolePermissions { id roleId permission } recommendedRolePermissions { roleCode permissions } } }`,
     )
   ).identityAccess;
 }

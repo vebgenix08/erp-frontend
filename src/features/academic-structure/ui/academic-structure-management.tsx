@@ -176,7 +176,7 @@ export function AcademicStructureManagement() {
     return (
       <EmptyState
         title="Configure an academic unit first"
-        description="Add a school, PU college or degree college unit under the selected campus."
+        description="Add a school, PU, degree, diploma, or other academic unit under the selected campus."
       />
     );
   }

@@ -1,5 +1,6 @@
 import {
   BadgeIndianRupee,
+  BookOpenCheck,
   ClipboardCheck,
   FileSearch,
   FileText,
@@ -8,12 +9,18 @@ import {
   LogOut,
   Menu,
   RefreshCw,
+  School,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
-import { getSessionDashboardPath } from "../../features/session/api/session.api";
+import {
+  getSessionDashboardPath,
+  hasSessionPermission,
+  isTenantCapabilityEnabled,
+} from "../../features/session/api/session.api";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
@@ -25,7 +32,26 @@ import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 
-const portalDefinitions = {
+type PortalLink = readonly [to: string, label: string, icon: LucideIcon];
+type PortalDefinition = {
+  label: string;
+  color: string;
+  accentOpen: string;
+  accentFallback: string;
+  links: readonly PortalLink[];
+};
+
+const portalLinkPermissions: Readonly<Record<string, readonly string[]>> = {
+  "/accountant/dashboard": ["finance.dashboard.read"],
+  "/accountant/collections": ["finance.fee-order.read", "finance.payment.collect"],
+  "/accountant/outstanding": ["finance.fee-order.read"],
+  "/accountant/receipts": ["finance.payment.read", "finance.receipt.read"],
+  "/accountant/reconciliation": ["finance.reconciliation.manage"],
+  "/admissions/enquiries": ["admissions.enquiry.read"],
+  "/admissions/applications": ["admissions.application.read"],
+};
+
+const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> = {
   accountant: {
     label: "Accountant",
     color: "bg-violet-600",
@@ -49,7 +75,36 @@ const portalDefinitions = {
       ["/admissions/applications", "Applications", ClipboardCheck],
     ],
   },
-} as const;
+};
+
+const accountantAdmissionsLinks = [
+  ["/accountant/admissions/enquiries", "Admission Enquiries", FileSearch],
+  ["/accountant/admissions/applications", "Student Applications", ClipboardCheck],
+] as const;
+
+const accountantAcademicLinks = [
+  {
+    to: "/accountant/academics/setup",
+    label: "Academic Structure",
+    icon: School,
+    capability: "ACADEMICS" as const,
+    permissions: ["academics.structure.manage"],
+  },
+  {
+    to: "/accountant/academics/classes",
+    label: "Classes & Sections",
+    icon: GraduationCap,
+    capability: "ACADEMICS" as const,
+    permissions: ["academics.classes.create", "academics.classes.update"],
+  },
+  {
+    to: "/accountant/exams/setup",
+    label: "Tests & Exams",
+    icon: BookOpenCheck,
+    capability: "EXAMS_RESULTS" as const,
+    permissions: ["academics.assessment.manage"],
+  },
+] as const;
 
 export function RoleLayout() {
   return (
@@ -79,11 +134,78 @@ function RoleWorkspace() {
   if (session?.user.role?.trim().toUpperCase() !== requiredRole[prefix]) {
     return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
-  const active = portal.links.find(([to]) => location.pathname.startsWith(to));
+  const requiredCapability = prefix === "accountant" ? "FINANCE" : "ADMISSIONS";
+  if (!isTenantCapabilityEnabled(session, requiredCapability)) {
+    return <Navigate to="/workspace-unavailable" replace />;
+  }
+  const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
+  const portalLinks = portal.links.filter(([to]) =>
+    (portalLinkPermissions[to] ?? []).every((permission) =>
+      hasSessionPermission(session, permission),
+    ),
+  );
+  const admissionsLinks = accountantAdmissionsLinks.filter(([to]) =>
+    hasSessionPermission(
+      session,
+      to.endsWith("/enquiries") ? "admissions.enquiry.read" : "admissions.application.read",
+    ),
+  );
+  const academicLinks = accountantAcademicLinks
+    .filter(
+      (link) =>
+        isTenantCapabilityEnabled(session, link.capability) &&
+        link.permissions.some((permission) => hasSessionPermission(session, permission)),
+    )
+    .map(({ to, label, icon }) => [to, label, icon] as const);
+  const isAccountantAdmissionsRoute =
+    prefix === "accountant" && location.pathname.startsWith("/accountant/admissions/");
+  if (isAccountantAdmissionsRoute) {
+    const permission = location.pathname.includes("/enquiries")
+      ? "admissions.enquiry.read"
+      : "admissions.application.read";
+    if (!admissionsEnabled || !hasSessionPermission(session, permission)) {
+      return <Navigate to="/accountant/dashboard" replace />;
+    }
+  }
+  const accountantAcademicRoute =
+    prefix === "accountant" &&
+    accountantAcademicLinks.find((link) => location.pathname.startsWith(link.to));
+  if (
+    accountantAcademicRoute &&
+    (!isTenantCapabilityEnabled(session, accountantAcademicRoute.capability) ||
+      !accountantAcademicRoute.permissions.some((permission) =>
+        hasSessionPermission(session, permission),
+      ))
+  ) {
+    return <Navigate to="/accountant/dashboard" replace />;
+  }
+  const navigationGroups: Array<{ label: string; links: readonly PortalLink[] }> = [
+    {
+      label: prefix === "accountant" ? "Finance operations" : "Admissions",
+      links: portalLinks,
+    },
+    ...(prefix === "accountant" && admissionsEnabled && admissionsLinks.length
+      ? [{ label: "Admissions", links: admissionsLinks }]
+      : []),
+    ...(prefix === "accountant" && academicLinks.length
+      ? [{ label: "Academic administration", links: academicLinks }]
+      : []),
+  ];
+  const requestedPortalLink = portal.links.find(([to]) => location.pathname.startsWith(to));
+  if (requestedPortalLink && !portalLinks.some(([to]) => to === requestedPortalLink[0])) {
+    const firstAllowedPath = navigationGroups.flatMap((group) => group.links)[0]?.[0];
+    return <Navigate to={firstAllowedPath ?? "/workspace-unavailable"} replace />;
+  }
+  if (prefix === "admissions" && !navigationGroups.some((group) => group.links.length)) {
+    return <Navigate to="/workspace-unavailable" replace />;
+  }
+  const active = navigationGroups
+    .flatMap((group) => group.links)
+    .find(([to]) => location.pathname.startsWith(to));
 
   return (
     <TooltipProvider>
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50">
         {/* Mobile scrim */}
         {mobileOpen && (
           <button
@@ -96,13 +218,13 @@ function RoleWorkspace() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200 bg-white shadow-sm transition-transform duration-300",
+            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-[#0f172a] text-slate-200 shadow-xl transition-transform duration-200",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-[#0b1329]/50 px-4 py-3.5">
             <span
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded text-white shadow-sm",
@@ -120,13 +242,18 @@ function RoleWorkspace() {
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-bold text-slate-900">
+              <p className="truncate text-sm font-bold leading-tight text-white">
                 {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
               </p>
-              <p className="truncate text-sm text-slate-500">{portal.label} workspace</p>
+              <p className="truncate text-xs font-medium text-slate-400">
+                {portal.label} workspace
+              </p>
             </div>
             <button
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 md:hidden"
+              className={cn(
+                "rounded-md p-1 md:hidden",
+                "text-slate-400 hover:bg-slate-800 hover:text-white",
+              )}
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
             >
@@ -135,31 +262,38 @@ function RoleWorkspace() {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto p-3.5">
-            <div className="space-y-0.5">
-              {portal.links.map(([to, label, Icon]) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }: NavLinkRenderProps) =>
-                    cn(
-                      "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                      isActive
-                        ? cn(portal.accentOpen, "font-semibold")
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
-                    )
-                  }
-                >
-                  <Icon size={19} className="shrink-0" />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
+          <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-3 py-4">
+            {navigationGroups.map((group) => (
+              <div key={group.label}>
+                <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
+                  {group.label}
+                </p>
+                <div className="space-y-1">
+                  {group.links.map(([to, label, Icon]) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      className={({ isActive }: NavLinkRenderProps) =>
+                        cn(
+                          "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                          isActive
+                            ? "bg-brand-600 font-semibold text-white shadow-sm"
+                            : "text-slate-300 hover:bg-slate-800/80 hover:text-white",
+                        )
+                      }
+                    >
+                      <Icon size={17} className="shrink-0" />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            ))}
           </nav>
 
           {/* User section */}
-          <div className="border-t border-slate-100 p-3">
-            <div className="flex items-center gap-2 rounded-md px-2 py-2">
+          <div className="border-t border-slate-800 bg-[#0b1329]/40 p-3">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-2">
               <Avatar className="h-8 w-8 shrink-0">
                 {memberPhoto ? (
                   <AvatarImage
@@ -172,12 +306,17 @@ function RoleWorkspace() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-slate-900">{portal.label}</p>
-                <p className="truncate text-xs text-slate-500">{session?.user.email}</p>
+                <p className="truncate text-xs font-semibold text-white">{portal.label}</p>
+                <p className="truncate text-xs text-slate-400">{session?.user.email}</p>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button asChild variant="ghost" size="icon-sm">
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn("text-slate-400 hover:bg-slate-800 hover:text-white")}
+                  >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={15} />
                     </a>
@@ -190,7 +329,7 @@ function RoleWorkspace() {
         </aside>
 
         {/* Main */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar */}
           <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm">
             <button
@@ -223,7 +362,11 @@ function RoleWorkspace() {
           </header>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-5">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

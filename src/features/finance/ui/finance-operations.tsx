@@ -21,10 +21,14 @@ import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-ac
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import {
   collectFinancePayment,
+  createRazorpayOrder,
   createFinancePaymentAdjustment,
   getFinanceReceipt,
+  getRazorpayGatewayConfig,
   listFeeOrderPage,
   listFinancePaymentPage,
+  verifyRazorpayPayment,
+  recordRazorpayCheckoutOutcome,
 } from "../api/finance-operations.api";
 import type {
   FeeOrder,
@@ -32,8 +36,11 @@ import type {
   FinancePaymentAdjustment,
   FinanceReceipt,
   PaymentMethod,
+  RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
+import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
+import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
@@ -122,6 +129,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       ? value
       : "";
   });
+  const [sourceId, setSourceId] = useState(
+    () => new URLSearchParams(window.location.search).get("sourceId") ?? "",
+  );
   const [receiptStatus, setReceiptStatus] = useState<FinancePayment["status"] | "">("");
   const [receiptMethod, setReceiptMethod] = useState<PaymentMethod | "">("");
   const [paidFrom, setPaidFrom] = useState("");
@@ -145,12 +155,15 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   const [selected, setSelected] = useState<FeeOrder | null>(null);
   const [amount, setAmount] = useState("");
+  const [amountNotice, setAmountNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [reference, setReference] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
   const [adjustAllocation, setAdjustAllocation] = useState(false);
   const [manualAllocation, setManualAllocation] = useState<Record<string, string>>({});
   const [collectionRequestId, setCollectionRequestId] = useState("");
+  const [razorpayConfig, setRazorpayConfig] = useState<RazorpayGatewayConfig | null>(null);
+  const [razorpayCheckoutOpen, setRazorpayCheckoutOpen] = useState(false);
 
   const [receipt, setReceipt] = useState<FinanceReceipt | null>(null);
   const [receiptCopies, setReceiptCopies] = useState<ReceiptCopyMode>("student");
@@ -188,6 +201,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           ...(classId ? { classId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
           ...(sourceType ? { sourceType } : {}),
+          ...(sourceId ? { sourceId } : {}),
           ...(!orderStatus ? { payableOnly: true } : {}),
           ...(search ? { search } : {}),
           limit: pageSize,
@@ -206,6 +220,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     mode,
     orderStatus,
     sourceType,
+    sourceId,
     page,
     pageSize,
     paidFrom,
@@ -220,6 +235,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void getRazorpayGatewayConfig()
+      .then(setRazorpayConfig)
+      .catch(() => setRazorpayConfig(null));
+  }, []);
 
   useEffect(() => {
     if (!selectedCampus) {
@@ -239,6 +260,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     mode,
     orderStatus,
     sourceType,
+    sourceId,
     paidFrom,
     paidTo,
     receiptMethod,
@@ -277,6 +299,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         ...(classId ? { classId } : {}),
         ...(orderStatus ? { status: orderStatus } : {}),
         ...(sourceType ? { sourceType } : {}),
+        ...(sourceId ? { sourceId } : {}),
         ...(!orderStatus ? { payableOnly: true } : {}),
         ...(search ? { search } : {}),
         limit: 100,
@@ -375,6 +398,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setManualAllocation({});
     setCollectionRequestId(crypto.randomUUID());
     setError(null);
+    setAmountNotice(null);
     setAmount((order.balanceMinor / 100).toFixed(2));
   }
 
@@ -382,8 +406,18 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     event.preventDefault();
     if (!selected) return;
     const minor = Math.round(Number(amount) * 100);
-    if (!Number.isSafeInteger(minor) || minor <= 0 || minor > selected.balanceMinor) {
-      setError(`Enter an amount between ${money(1)} and ${money(selected.balanceMinor)}`);
+    if (
+      !isPaymentAmountAllowed(
+        amount,
+        selected.balanceMinor,
+        selected.collectionPolicy === "FULL_ONLY",
+      )
+    ) {
+      setAmountNotice(
+        selected.collectionPolicy === "FULL_ONLY"
+          ? `This fee order requires the full outstanding balance of ${money(selected.balanceMinor)}.`
+          : `Enter an amount between ${money(1)} and ${money(selected.balanceMinor)}.`,
+      );
       return;
     }
     const chargeAllocations = adjustAllocation
@@ -413,20 +447,69 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setBusy(true);
     setError(null);
     try {
-      const payload = await collectFinancePayment({
-        studentId: selected.studentId,
-        method,
-        reference: reference.trim(),
-        note: paymentNote.trim(),
-        allocations: [
-          {
-            feeOrderId: selected.id,
-            amountMinor: minor,
-            ...(chargeAllocations ? { chargeAllocations } : {}),
-          },
-        ],
-        idempotencyKey: collectionRequestId,
-      });
+      const allocations = [
+        {
+          feeOrderId: selected.id,
+          amountMinor: minor,
+          ...(chargeAllocations ? { chargeAllocations } : {}),
+        },
+      ];
+      const payload =
+        method === "ONLINE"
+          ? await (async () => {
+              const order = await createRazorpayOrder({
+                studentId: selected.studentId,
+                allocations,
+                note: paymentNote.trim(),
+                idempotencyKey: collectionRequestId,
+              });
+              let response;
+              try {
+                setRazorpayCheckoutOpen(true);
+                response = await openRazorpayCheckout(
+                  order,
+                  `${selected.orderNumber} · ${selected.structureName}`,
+                );
+              } catch (checkoutError) {
+                if (checkoutError instanceof RazorpayCheckoutError) {
+                  const details = checkoutError.details;
+                  try {
+                    await recordRazorpayCheckoutOutcome({
+                      gatewayOrderId: order.gatewayOrderId,
+                      clientAttemptId: crypto.randomUUID(),
+                      status: details.status,
+                      errorDescription: checkoutError.message,
+                      ...(details.gatewayPaymentId
+                        ? { gatewayPaymentId: details.gatewayPaymentId }
+                        : {}),
+                      ...(details.errorCode ? { errorCode: details.errorCode } : {}),
+                      ...(details.errorSource ? { errorSource: details.errorSource } : {}),
+                      ...(details.errorStep ? { errorStep: details.errorStep } : {}),
+                      ...(details.errorReason ? { errorReason: details.errorReason } : {}),
+                    });
+                  } catch {
+                    // Webhook failure tracking remains authoritative when client reporting is unavailable.
+                  }
+                  // A terminal gateway result cannot be retried with the same order. Give the next
+                  // checkout submission a fresh idempotency key while keeping the form open.
+                  setCollectionRequestId(crypto.randomUUID());
+                }
+                throw checkoutError;
+              }
+              return verifyRazorpayPayment({
+                gatewayOrderId: response.razorpay_order_id,
+                gatewayPaymentId: response.razorpay_payment_id,
+                signature: response.razorpay_signature,
+              });
+            })()
+          : await collectFinancePayment({
+              studentId: selected.studentId,
+              method,
+              reference: reference.trim(),
+              note: paymentNote.trim(),
+              allocations,
+              idempotencyKey: collectionRequestId,
+            });
       setSelected(null);
       setCollectionRequestId("");
       await load();
@@ -436,6 +519,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         value instanceof Error ? value.message : "Payment collection could not be completed",
       );
     } finally {
+      setRazorpayCheckoutOpen(false);
       setBusy(false);
     }
   }
@@ -498,6 +582,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     false;
 
   const parsedCollectionMinor = Math.round(Number(amount || "0") * 100);
+  const collectionAmountAllowed = selected
+    ? isPaymentAmountAllowed(
+        amount,
+        selected.balanceMinor,
+        selected.collectionPolicy === "FULL_ONLY",
+      )
+    : false;
   const automaticAllocationPreview = useMemo(() => {
     if (!selected || !Number.isSafeInteger(parsedCollectionMinor)) return [];
     let remaining = Math.max(0, parsedCollectionMinor);
@@ -558,6 +649,25 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <p className="mt-1 text-sm text-slate-500">
             {selectedCampus.name} · {selectedAcademicYear.name}
           </p>
+          {mode === "collections" && sourceId ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-accent-700 underline"
+              onClick={() => {
+                setSourceId("");
+                const params = new URLSearchParams(window.location.search);
+                params.delete("sourceId");
+                const query = params.toString();
+                window.history.replaceState(
+                  {},
+                  "",
+                  `${window.location.pathname}${query ? `?${query}` : ""}`,
+                );
+              }}
+            >
+              Showing one additional fee assignment · Clear
+            </button>
+          ) : null}
         </div>
         {mode !== "receipts" && (
           <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
@@ -800,7 +910,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
       {/* Collect Payment Modal */}
       <Modal
-        open={Boolean(selected)}
+        open={Boolean(selected) && !razorpayCheckoutOpen}
         title="Collect payment"
         {...(selected
           ? {
@@ -811,6 +921,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           if (!busy) {
             setSelected(null);
             setCollectionRequestId("");
+            setAmountNotice(null);
           }
         }}
       >
@@ -845,11 +956,33 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 inputMode="decimal"
                 type="text"
                 value={amount}
-                onChange={(event) =>
-                  /^\d*(\.\d{0,2})?$/.test(event.target.value) && setAmount(event.target.value)
-                }
+                aria-invalid={!collectionAmountAllowed}
+                aria-describedby="col-amount-help"
+                onChange={(event) => {
+                  if (!selected) return;
+                  const constrained = constrainPaymentAmountInput(
+                    event.target.value,
+                    selected.balanceMinor,
+                  );
+                  if (!constrained) return;
+                  setAmount(constrained.value);
+                  setAmountNotice(
+                    constrained.capped
+                      ? `Amount capped at the outstanding balance of ${money(selected.balanceMinor)}.`
+                      : null,
+                  );
+                }}
                 placeholder="0.00"
               />
+              <p
+                id="col-amount-help"
+                className={`text-xs ${amountNotice || !collectionAmountAllowed ? "text-red-700" : "text-slate-500"}`}
+              >
+                {amountNotice ??
+                  (selected?.collectionPolicy === "FULL_ONLY"
+                    ? `Full payment required: ${money(selected.balanceMinor)}`
+                    : `Maximum: ${money(selected?.balanceMinor ?? 0)}`)}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-method">Payment method</Label>
@@ -864,7 +997,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 <option value="CARD">Card</option>
                 <option value="BANK_TRANSFER">Bank transfer</option>
                 <option value="CHEQUE">Cheque</option>
-                <option value="ONLINE">Online</option>
+                <option value="ONLINE" disabled={!razorpayConfig?.enabled}>
+                  {razorpayConfig?.enabled ? "Online · Razorpay" : "Online · setup required"}
+                </option>
               </select>
             </div>
             <div className="space-y-1.5">
@@ -877,18 +1012,25 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 readOnly
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="col-ref">
-                {method === "CASH" ? "Reference (optional)" : "Transaction reference"}
-              </Label>
-              <Input
-                id="col-ref"
-                required={method !== "CASH"}
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                placeholder="Transaction or cheque reference"
-              />
-            </div>
+            {method !== "ONLINE" ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="col-ref">
+                  {method === "CASH" ? "Reference (optional)" : "Transaction reference (optional)"}
+                </Label>
+                <Input
+                  id="col-ref"
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  placeholder="Transaction or cheque reference"
+                />
+                <p className="text-xs text-slate-500">Add a reference when one is available.</p>
+              </div>
+            ) : (
+              <div className="sm:col-span-2 border-l-4 border-brand-500 bg-brand-50 px-4 py-3 text-xs text-brand-900">
+                Razorpay Checkout will open after you review the allocation. The receipt is created
+                only after payment verification.
+              </div>
+            )}
             <div className="space-y-1.5 sm:col-span-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="col-note">Note (optional)</Label>
@@ -997,12 +1139,16 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <div className="flex justify-end">
             <Button
               disabled={
-                busy ||
-                (method !== "CASH" && !reference.trim()) ||
-                previewAllocatedMinor !== parsedCollectionMinor
+                busy || !collectionAmountAllowed || previewAllocatedMinor !== parsedCollectionMinor
               }
             >
-              {busy ? "Collecting..." : "Collect & generate receipt"}
+              {busy
+                ? method === "ONLINE"
+                  ? "Waiting for Razorpay..."
+                  : "Collecting..."
+                : method === "ONLINE"
+                  ? "Open Razorpay Checkout"
+                  : "Collect & generate receipt"}
             </Button>
           </div>
         </form>

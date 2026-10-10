@@ -1,7 +1,5 @@
+import { FinanceOperations } from "../../features/finance/ui/finance-operations";
+
 export function AccountantCollectionsPage() {
-  return (
-    <main>
-      <h1>Collections</h1>
-    </main>
-  );
+  return <FinanceOperations mode="collections" />;
 }

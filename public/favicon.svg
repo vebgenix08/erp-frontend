@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 50 320 300" role="img" aria-labelledby="title desc">
+<title id="title">Vebgenix logo</title>
+<desc id="desc">Flat blue, cyan, orange and yellow Vebgenix symbol on a transparent background.</desc>
+<defs>
+  <linearGradient id="g-blue" x1="0" y1="112" x2="0" y2="280" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#0194FE"/>
+    <stop offset="1" stop-color="#0068FA"/>
+  </linearGradient>
+  <linearGradient id="g-cyan-small" x1="0" y1="112" x2="0" y2="199" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#07C9FE"/>
+    <stop offset="1" stop-color="#02A0FE"/>
+  </linearGradient>
+  <linearGradient id="g-orange" x1="0" y1="112" x2="0" y2="241" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#FDD201"/>
+    <stop offset="1" stop-color="#FE5E01"/>
+  </linearGradient>
+  <linearGradient id="g-cyan-main" x1="0" y1="113" x2="0" y2="324" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#11E3FF"/>
+    <stop offset="1" stop-color="#0061F7"/>
+  </linearGradient>
+  <radialGradient id="g-dot" cx="35%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#FFA90A"/>
+    <stop offset="1" stop-color="#FC7902"/>
+  </radialGradient>
+</defs>
+
+<polygon points="171,113 287,280 302,253 209,113" fill="url(#g-blue)"/>
+<polygon points="222,113 257,171 279,199 294,173 256,113" fill="url(#g-cyan-small)"/>
+<polygon points="382,112 348,114 288,213 306,241" fill="url(#g-orange)"/>
+<polygon points="436,113 397,114 293,294 314,324" fill="url(#g-cyan-main)"/>
+<circle cx="431" cy="89" r="19" fill="url(#g-dot)"/>
+</svg>

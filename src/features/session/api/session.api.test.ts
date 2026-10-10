@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchSession,
   getSessionDashboardPath,
+  hasSessionPermission,
   logoutSession,
   selectSessionTenant,
 } from "./session.api";
@@ -61,6 +62,74 @@ describe("session API authentication", () => {
       authenticatedAt: new Date().toISOString(),
     } as SessionPayload;
 
-    expect(getSessionDashboardPath(session)).toBe("/teacher/dashboard");
+    expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
+  });
+
+  it.each(["STUDENT", "PARENT"])(
+    "keeps %s on the unavailable workspace until portal release",
+    (role) => {
+      const session = {
+        user: {
+          id: "user-1",
+          role,
+          roles: [],
+          scopes: [],
+          permissions: [],
+          source: "jwt-claims",
+        },
+        tenant: null,
+        selectedTenant: null,
+        authenticatedAt: new Date().toISOString(),
+      } as SessionPayload;
+
+      expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+    },
+  );
+
+  it.each([
+    ["ACCOUNTANT", "FINANCE"],
+    ["ADMISSION_OFFICER", "ADMISSIONS"],
+  ] as const)("blocks %s when its tenant capability is disabled", (role, capability) => {
+    const session = {
+      user: {
+        id: "user-1",
+        role,
+        roles: [],
+        scopes: [],
+        permissions: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { [capability]: false },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+  });
+
+  it("matches only explicitly granted permissions or the global wildcard", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "ACCOUNTANT",
+        roles: [],
+        scopes: [],
+        permissions: ["admissions.enquiry.read"],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(hasSessionPermission(session, "ADMISSIONS.ENQUIRY.READ")).toBe(true);
+    expect(hasSessionPermission(session, "admissions.application.read")).toBe(false);
+    expect(
+      hasSessionPermission(
+        { ...session, user: { ...session.user, permissions: ["*"] } },
+        "admissions.application.read",
+      ),
+    ).toBe(true);
   });
 });

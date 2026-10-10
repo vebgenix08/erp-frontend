@@ -38,7 +38,11 @@ const label = (value: string) =>
     .replaceAll("_", " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-export function ApplicationDetail() {
+export function ApplicationDetail({
+  backPath = "/admin/admissions/applications",
+}: {
+  backPath?: string;
+}) {
   const { applicationId = "" } = useParams();
   const [record, setRecord] = useState<AdmissionApplication | null>(null);
   const [academicLabels, setAcademicLabels] = useState({
@@ -156,7 +160,7 @@ export function ApplicationDetail() {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3 min-w-0">
           <Button asChild variant="outline" size="sm" className="h-8 text-xs font-semibold">
-            <Link to="/admin/admissions/applications">
+            <Link to={backPath}>
               <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to Applications
             </Link>
           </Button>

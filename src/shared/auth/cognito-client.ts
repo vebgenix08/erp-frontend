@@ -2,6 +2,7 @@ import { env } from "../config/env";
 
 interface CognitoAuthenticationResult {
   IdToken?: string;
+  RefreshToken?: string;
 }
 
 interface CognitoResponse {
@@ -33,8 +34,20 @@ export function validateNewPassword(password: string): string[] {
 }
 
 export type SignInResult =
-  | { type: "authenticated"; idToken: string }
+  | { type: "authenticated"; idToken: string; refreshToken?: string }
   | { type: "new-password-required"; session: string; username: string };
+
+export interface CognitoSessionTokens {
+  idToken: string;
+  refreshToken?: string;
+}
+
+export function normalizeCognitoUsername(value: string) {
+  const trimmed = value.trim();
+  return trimmed.includes("@")
+    ? trimmed.toLowerCase()
+    : `${trimmed.toLowerCase()}@login.vebgenix.internal`;
+}
 
 async function cognitoRequest(
   target: string,
@@ -61,7 +74,7 @@ async function cognitoRequest(
 }
 
 export async function signIn(username: string, password: string): Promise<SignInResult> {
-  const normalizedUsername = username.trim().toLowerCase();
+  const normalizedUsername = normalizeCognitoUsername(username);
   const payload = await cognitoRequest("InitiateAuth", {
     AuthFlow: "USER_PASSWORD_AUTH",
     ClientId: env.cognitoClientId,
@@ -78,14 +91,20 @@ export async function signIn(username: string, password: string): Promise<SignIn
   const idToken = payload.AuthenticationResult?.IdToken;
   if (!idToken)
     throw new Error(`Unsupported Cognito challenge: ${payload.ChallengeName ?? "unknown"}`);
-  return { type: "authenticated", idToken };
+  return {
+    type: "authenticated",
+    idToken,
+    ...(payload.AuthenticationResult?.RefreshToken
+      ? { refreshToken: payload.AuthenticationResult.RefreshToken }
+      : {}),
+  };
 }
 
 export async function completeNewPassword(input: {
   username: string;
   newPassword: string;
   session: string;
-}): Promise<string> {
+}): Promise<CognitoSessionTokens> {
   const validationErrors = validateNewPassword(input.newPassword);
   if (validationErrors.length)
     throw new CognitoAuthError(validationErrors.join(". "), "PasswordPolicyError");
@@ -95,7 +114,34 @@ export async function completeNewPassword(input: {
     Session: input.session,
     ChallengeResponses: { USERNAME: input.username, NEW_PASSWORD: input.newPassword },
   });
-  const idToken = payload.AuthenticationResult?.IdToken;
+  const authenticationResult = payload.AuthenticationResult;
+  const idToken = authenticationResult?.IdToken;
   if (!idToken) throw new Error("Cognito did not return an ID token after password change");
-  return idToken;
+  return {
+    idToken,
+    ...(authenticationResult.RefreshToken
+      ? { refreshToken: authenticationResult.RefreshToken }
+      : {}),
+  };
+}
+
+export async function refreshCognitoSession(refreshToken: string): Promise<CognitoSessionTokens> {
+  const payload = await cognitoRequest("InitiateAuth", {
+    AuthFlow: "REFRESH_TOKEN_AUTH",
+    ClientId: env.cognitoClientId,
+    AuthParameters: { REFRESH_TOKEN: refreshToken },
+  });
+  const authenticationResult = payload.AuthenticationResult;
+  if (!authenticationResult?.IdToken) {
+    throw new CognitoAuthError(
+      "Cognito did not return an ID token during session refresh",
+      "RefreshError",
+    );
+  }
+  return {
+    idToken: authenticationResult.IdToken,
+    ...(authenticationResult.RefreshToken
+      ? { refreshToken: authenticationResult.RefreshToken }
+      : {}),
+  };
 }

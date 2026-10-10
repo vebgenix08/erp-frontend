@@ -49,16 +49,12 @@ export function TeacherSectionWorkspacePage() {
   const scopedResponsibilities = useMemo(() => {
     const eligible =
       workspace?.responsibilities.filter(
-        (item) =>
-          ["CLASS_TEACHER", "SECTION_INCHARGE"].includes(item.responsibilityType) && item.sectionId,
+        (item) => item.responsibilityType === "CLASS_TEACHER" && item.sectionId,
       ) ?? [];
     const inCampus = operatingContext.campusId
       ? eligible.filter((item) => item.campusId === operatingContext.campusId)
       : eligible;
-    return (inCampus.length ? inCampus : eligible).sort((left, right) => {
-      const priority = (value: string) => (value === "CLASS_TEACHER" ? 0 : 1);
-      return priority(left.responsibilityType) - priority(right.responsibilityType);
-    });
+    return inCampus.length ? inCampus : eligible;
   }, [operatingContext.campusId, workspace?.responsibilities]);
   const scopedSectionIds = useMemo(
     () => new Set(scopedResponsibilities.map((item) => item.sectionId).filter(Boolean)),

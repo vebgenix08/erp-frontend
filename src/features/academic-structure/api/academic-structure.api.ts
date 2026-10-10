@@ -28,6 +28,8 @@ export async function listClasses(campusId: string) {
     await graphqlClient<{ academicClasses: AcademicClass[] }, { filter: { campusId: string } }>(
       `query AcademicClasses($filter: AcademicClassFilter) { academicClasses(filter: $filter) { ${classFields} } }`,
       filterQuery(campusId),
+      undefined,
+      { cacheKey: `academic-classes:${campusId}`, cacheTimeMs: 60_000 },
     )
   ).academicClasses;
 }

@@ -11,6 +11,10 @@ const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), 
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
 const LoginPage = lazyComponent(() => import("../pages/auth/login-page"), "LoginPage");
+const PrivacyPolicyPage = lazyComponent(
+  () => import("../pages/legal/privacy-policy-page"),
+  "PrivacyPolicyPage",
+);
 const TeacherWorkspaceLayout = lazyComponent(
   () => import("../features/teacher-workspace/ui/teacher-workspace-layout"),
   "TeacherWorkspaceLayout",
@@ -19,7 +23,6 @@ const WorkspaceUnavailablePage = lazyComponent(
   () => import("../pages/workspace-unavailable-page"),
   "WorkspaceUnavailablePage",
 );
-
 const SelectTenantPage = lazyComponent(
   () => import("../pages/auth/select-tenant-page"),
   "SelectTenantPage",
@@ -101,6 +104,10 @@ const AdminAssessmentSetupPage = lazyComponent(
   () => import("../pages/admin/assessment-setup-page"),
   "AdminAssessmentSetupPage",
 );
+const AdminReportsPage = lazyComponent(
+  () => import("../pages/admin/reports-page"),
+  "AdminReportsPage",
+);
 const AdminTemplatesPage = lazyComponent(
   () => import("../pages/admin/templates-page"),
   "AdminTemplatesPage",
@@ -135,6 +142,10 @@ const AdminFinanceSetupPage = lazyComponent(
 const AdminFinanceDashboardPage = lazyComponent(
   () => import("../pages/admin/finance-dashboard-page"),
   "AdminFinanceDashboardPage",
+);
+const AdminOnlinePaymentSettingsPage = lazyComponent(
+  () => import("../pages/admin/online-payment-settings-page"),
+  "AdminOnlinePaymentSettingsPage",
 );
 const AdminFeeHeadsPage = lazyComponent(
   () => import("../pages/admin/fee-heads-page"),
@@ -228,6 +239,18 @@ const AccountantReconciliationPage = lazyComponent(
   () => import("../pages/accountant/reconciliation-page"),
   "AccountantReconciliationPage",
 );
+const AccountantAdmissionsEnquiriesPage = lazyComponent(
+  () => import("../pages/accountant/admissions-enquiries-page"),
+  "AccountantAdmissionsEnquiriesPage",
+);
+const AccountantAdmissionsApplicationsPage = lazyComponent(
+  () => import("../pages/accountant/admissions-applications-page"),
+  "AccountantAdmissionsApplicationsPage",
+);
+const AccountantAdmissionApplicationDetailPage = lazyComponent(
+  () => import("../pages/accountant/admission-application-detail-page"),
+  "AccountantAdmissionApplicationDetailPage",
+);
 const AdmissionsEnquiriesPage = lazyComponent(
   () => import("../pages/admissions/enquiries-page"),
   "AdmissionsEnquiriesPage",
@@ -235,6 +258,10 @@ const AdmissionsEnquiriesPage = lazyComponent(
 const AdmissionsApplicationsPage = lazyComponent(
   () => import("../pages/admissions/applications-page"),
   "AdmissionsApplicationsPage",
+);
+const AdmissionsApplicationDetailPage = lazyComponent(
+  () => import("../pages/admissions/application-detail-page"),
+  "AdmissionsApplicationDetailPage",
 );
 const TeacherWorkspaceRoutePage = lazyComponent(
   () => import("../pages/teacher/workspace-page"),
@@ -258,13 +285,14 @@ export function AppRoutes() {
         <Route element={<AuthLayout />}>
           <Route path="/" element={<Navigate to="/login" replace />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/select-tenant" element={<SelectTenantPage />} />
           <Route path="/tenant-not-found" element={<TenantNotFoundPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/logout" element={<LogoutPage />} />
         </Route>
-        <Route element={<ProtectedRoutes />}>
+        <Route element={<ProtectedRoutes enforceMobileAccess />}>
           <Route path="/workspace-unavailable" element={<WorkspaceUnavailablePage />} />
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
@@ -298,6 +326,7 @@ export function AppRoutes() {
               />
               <Route path="/admin/academics/class-setup" element={<AdminClassSetupPage />} />
               <Route path="/admin/exams/setup" element={<AdminAssessmentSetupPage />} />
+              <Route path="/admin/reports" element={<AdminReportsPage />} />
               <Route
                 path="/admin/academics/assessments"
                 element={<Navigate to="/admin/exams/setup" replace />}
@@ -311,6 +340,10 @@ export function AppRoutes() {
               <Route path="/admin/access" element={<Navigate to="/admin/access/users" replace />} />
               <Route path="/admin/finance/setup" element={<AdminFinanceSetupPage />} />
               <Route path="/admin/finance/dashboard" element={<AdminFinanceDashboardPage />} />
+              <Route
+                path="/admin/finance/online-payments"
+                element={<AdminOnlinePaymentSettingsPage />}
+              />
               <Route
                 path="/admin/finance"
                 element={<Navigate to="/admin/finance/dashboard" replace />}
@@ -358,7 +391,9 @@ export function AppRoutes() {
             </Route>
           </Route>
           <Route element={<TeacherWorkspaceLayout />}>
-            <Route path="/teacher" element={<Navigate to="/teacher/dashboard" replace />} />
+            <Route path="/workspace" element={<Navigate to="/workspace/dashboard" replace />} />
+            <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
+            <Route path="/teacher" element={<Navigate to="/workspace/dashboard" replace />} />
             <Route path="/teacher/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
           </Route>
           <Route element={<RoleLayout />}>
@@ -368,11 +403,30 @@ export function AppRoutes() {
             <Route path="/accountant/receipts" element={<AccountantReceiptsPage />} />
             <Route path="/accountant/reconciliation" element={<AccountantReconciliationPage />} />
             <Route
+              path="/accountant/admissions/enquiries"
+              element={<AccountantAdmissionsEnquiriesPage />}
+            />
+            <Route
+              path="/accountant/admissions/applications"
+              element={<AccountantAdmissionsApplicationsPage />}
+            />
+            <Route
+              path="/accountant/admissions/applications/:applicationId"
+              element={<AccountantAdmissionApplicationDetailPage />}
+            />
+            <Route path="/accountant/academics/setup" element={<AdminAcademicStructurePage />} />
+            <Route path="/accountant/academics/classes" element={<AdminClassSetupPage />} />
+            <Route path="/accountant/exams/setup" element={<AdminAssessmentSetupPage />} />
+            <Route
               path="/admissions/dashboard"
               element={<Navigate to="/admissions/enquiries" replace />}
             />
             <Route path="/admissions/enquiries" element={<AdmissionsEnquiriesPage />} />
             <Route path="/admissions/applications" element={<AdmissionsApplicationsPage />} />
+            <Route
+              path="/admissions/applications/:applicationId"
+              element={<AdmissionsApplicationDetailPage />}
+            />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

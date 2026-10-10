@@ -11,6 +11,7 @@ import {
   Eye,
   FileText,
   GraduationCap,
+  KeyRound,
   MoreHorizontal,
   NotebookPen,
   Pencil,
@@ -18,8 +19,9 @@ import {
   Trash2,
   Upload,
   UserRound,
+  UserPlus,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
@@ -44,12 +46,16 @@ import {
   createCampusTransfer,
   createStudentNote,
   getStudent,
+  getStudentPortalAccess,
   listCampusTransfers,
   listStudentNotes,
+  provisionPortalAccount,
+  resetPortalPassword,
   updateStudent,
   updateStudentNote,
   type CampusTransfer,
   type StudentNote,
+  type StudentPortalAccess,
   type UpdateStudentInput,
 } from "../api/students.api";
 import type { Student } from "../model/student.types";
@@ -82,6 +88,10 @@ import {
 import { Separator } from "../../../shared/ui/separator";
 import { cn } from "../../../shared/ui/utils";
 import { downloadReceiptPdf, printReceiptPdf } from "../../finance/lib/receipt-document";
+import {
+  constrainPaymentAmountInput,
+  isPaymentAmountAllowed,
+} from "../../finance/lib/payment-amount";
 import {
   downloadStudentDocument,
   listStudentDocuments,
@@ -138,6 +148,15 @@ export function StudentProfile() {
   const [tab, setTab] = useState<Tab>("summary");
   const [academicSubTab, setAcademicSubTab] = useState<"SUBJECTS" | "HISTORY" | "DOCS">("SUBJECTS");
   const [student, setStudent] = useState<Student | null>(null);
+  const [portalAccess, setPortalAccess] = useState<StudentPortalAccess | null>(null);
+  const [portalAction, setPortalAction] = useState<"STUDENT" | "PARENT" | null>(null);
+  const [portalEmail, setPortalEmail] = useState("");
+  const [provisioningPortal, setProvisioningPortal] = useState(false);
+  const [issuedCredentials, setIssuedCredentials] = useState<{
+    loginId: string;
+    temporaryPassword: string;
+    label: string;
+  } | null>(null);
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -152,6 +171,7 @@ export function StudentProfile() {
   const [issuedDocuments, setIssuedDocuments] = useState<StudentDocument[]>([]);
   const [notes, setNotes] = useState<StudentNote[]>([]);
   const [campusTransfers, setCampusTransfers] = useState<CampusTransfer[]>([]);
+  const loadedResources = useRef(new Set<string>());
   const [noteBody, setNoteBody] = useState("");
   const [editingNoteId, setEditingNoteId] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -173,6 +193,7 @@ export function StudentProfile() {
   const [savingEnrollment, setSavingEnrollment] = useState(false);
   const [collectingOrder, setCollectingOrder] = useState<FeeOrder | null>(null);
   const [collectionAmount, setCollectionAmount] = useState("");
+  const [collectionAmountNotice, setCollectionAmountNotice] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("UPI");
   const [paymentReference, setPaymentReference] = useState("");
   const [collectionRequestId, setCollectionRequestId] = useState("");
@@ -196,52 +217,32 @@ export function StudentProfile() {
       setLoading(true);
       setError(null);
       const record = await getStudent(studentId);
-      const [
-        programsData,
-        classesData,
-        sectionsData,
-        feeOrders,
-        financePayments,
-        storedFiles,
-        issuedDocumentRows,
-        campusRows,
-        noteRows,
-        transferRows,
-      ] = await Promise.all([
-        listPrograms(record.enrollment.campusId),
-        listClasses(record.enrollment.campusId),
-        listSections(record.enrollment.campusId),
-        listFeeOrders({
-          studentId: record.id,
-          campusId: record.enrollment.campusId,
-          academicYearId: record.enrollment.academicYearId,
-        }),
-        listFinancePayments({
-          studentId: record.id,
-          campusId: record.enrollment.campusId,
-          academicYearId: record.enrollment.academicYearId,
-        }),
-        listFiles({
-          scopeType: "STUDENT",
-          scopeId: record.id,
-          status: "AVAILABLE",
-        }),
-        listStudentDocuments({ studentId: record.id }),
-        listCampuses(),
-        listStudentNotes(record.id),
-        listCampusTransfers(record.id),
-      ]);
+      const [programsData, classesData, sectionsData, feeOrders, campusRows, access] =
+        await Promise.all([
+          listPrograms(record.enrollment.campusId),
+          listClasses(record.enrollment.campusId),
+          listSections(record.enrollment.campusId),
+          listFeeOrders({
+            studentId: record.id,
+            campusId: record.enrollment.campusId,
+            academicYearId: record.enrollment.academicYearId,
+          }),
+          listCampuses(),
+          getStudentPortalAccess(record.id),
+        ]);
+      loadedResources.current.clear();
       setStudent(record);
       setOrders(feeOrders);
-      setPayments(financePayments);
-      setDocuments(storedFiles);
-      setIssuedDocuments(issuedDocumentRows);
+      setPayments([]);
+      setDocuments([]);
+      setIssuedDocuments([]);
       setClasses(classesData);
       setSections(sectionsData);
       setPrograms(programsData);
       setCampuses(campusRows);
-      setNotes(noteRows);
-      setCampusTransfers(transferRows);
+      setNotes([]);
+      setCampusTransfers([]);
+      setPortalAccess(access);
       setLabels({
         program: programsData.find((item) => item.id === record.enrollment.programId)?.name ?? "—",
         academicClass:
@@ -282,6 +283,61 @@ export function StudentProfile() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!student || tab === "summary") return;
+    let active = true;
+    const required = new Set<string>();
+    if (tab === "finance" || tab === "timeline") required.add("payments");
+    if (tab === "documents" || tab === "timeline") required.add("files");
+    if (
+      tab === "documents" ||
+      tab === "timeline" ||
+      (tab === "academic" && academicSubTab === "DOCS")
+    ) {
+      required.add("issuedDocuments");
+    }
+    if (tab === "notes" || tab === "timeline") required.add("notes");
+    if (tab === "academic" || tab === "timeline") required.add("transfers");
+    const missing = [...required].filter((key) => !loadedResources.current.has(key));
+    if (!missing.length) return;
+
+    const requests = missing.map(async (key) => {
+      if (key === "payments") {
+        const rows = await listFinancePayments({
+          studentId: student.id,
+          campusId: student.enrollment.campusId,
+          academicYearId: student.enrollment.academicYearId,
+        });
+        if (active) setPayments(rows);
+      } else if (key === "files") {
+        const rows = await listFiles({
+          scopeType: "STUDENT",
+          scopeId: student.id,
+          status: "AVAILABLE",
+        });
+        if (active) setDocuments(rows);
+      } else if (key === "issuedDocuments") {
+        const rows = await listStudentDocuments({ studentId: student.id });
+        if (active) setIssuedDocuments(rows);
+      } else if (key === "notes") {
+        const rows = await listStudentNotes(student.id);
+        if (active) setNotes(rows);
+      } else if (key === "transfers") {
+        const rows = await listCampusTransfers(student.id);
+        if (active) setCampusTransfers(rows);
+      }
+      if (active) loadedResources.current.add(key);
+    });
+
+    void Promise.all(requests).catch((value) => {
+      if (active)
+        setError(value instanceof Error ? value.message : "Unable to load student tab details");
+    });
+    return () => {
+      active = false;
+    };
+  }, [academicSubTab, student, tab]);
+
   const totals = useMemo(
     () =>
       orders.reduce(
@@ -312,21 +368,24 @@ export function StudentProfile() {
     setPaymentReference("");
     setCollectionRequestId(crypto.randomUUID());
     setError(null);
+    setCollectionAmountNotice(null);
   }
 
   async function collectStudentFee() {
     if (!student || !collectingOrder) return;
     const amountMinor = Math.round(Number(collectionAmount) * 100);
     if (
-      !Number.isSafeInteger(amountMinor) ||
-      amountMinor <= 0 ||
-      amountMinor > collectingOrder.balanceMinor
+      !isPaymentAmountAllowed(
+        collectionAmount,
+        collectingOrder.balanceMinor,
+        collectingOrder.collectionPolicy === "FULL_ONLY",
+      )
     ) {
-      setError(`Enter an amount up to ${money(collectingOrder.balanceMinor)}`);
-      return;
-    }
-    if (paymentMethod !== "CASH" && !paymentReference.trim()) {
-      setError("Enter the payment transaction reference");
+      setCollectionAmountNotice(
+        collectingOrder.collectionPolicy === "FULL_ONLY"
+          ? `This fee order requires the full outstanding balance of ${money(collectingOrder.balanceMinor)}.`
+          : `Enter an amount up to ${money(collectingOrder.balanceMinor)}.`,
+      );
       return;
     }
     try {
@@ -408,6 +467,62 @@ export function StudentProfile() {
       setError(value instanceof Error ? value.message : "Unable to update student details");
     } finally {
       setSavingStudent(false);
+    }
+  }
+
+  async function createPortalLogin() {
+    if (!student || !portalAction) return;
+    try {
+      setProvisioningPortal(true);
+      setError(null);
+      const result = await provisionPortalAccount({
+        studentId: student.id,
+        accountType: portalAction,
+        ...(portalAction === "PARENT" && portalEmail.trim() ? { email: portalEmail.trim() } : {}),
+        ...(portalAction === "PARENT" ? { displayName: student.guardian.name } : {}),
+      });
+      setPortalAccess((current) => ({
+        ...current,
+        ...(portalAction === "STUDENT"
+          ? { studentAccount: result.account }
+          : { parentAccount: result.account }),
+      }));
+      setPortalAction(null);
+      setPortalEmail("");
+      if (result.temporaryPassword) {
+        setIssuedCredentials({
+          loginId: result.account.loginId,
+          temporaryPassword: result.temporaryPassword,
+          label: result.account.displayName,
+        });
+      }
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to create portal login");
+    } finally {
+      setProvisioningPortal(false);
+    }
+  }
+
+  async function resetLoginPassword(accountId: string) {
+    try {
+      setProvisioningPortal(true);
+      setError(null);
+      const result = await resetPortalPassword(accountId);
+      setPortalAccess((current) => ({
+        ...current,
+        ...(result.account.accountType === "STUDENT"
+          ? { studentAccount: result.account }
+          : { parentAccount: result.account }),
+      }));
+      setIssuedCredentials({
+        loginId: result.account.loginId,
+        temporaryPassword: result.temporaryPassword,
+        label: result.account.displayName,
+      });
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to reset portal password");
+    } finally {
+      setProvisioningPortal(false);
     }
   }
 
@@ -901,6 +1016,71 @@ export function StudentProfile() {
                   <FileText size={14} className="text-brand-600" /> Open Documents
                 </button>
               </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <div>
+                <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                  Portal access
+                </h3>
+                <p className="mt-1 text-[11px] leading-4 text-slate-500">
+                  Login creation is available only after class and section are confirmed.
+                </p>
+              </div>
+              {(["STUDENT", "PARENT"] as const).map((accountType) => {
+                const account =
+                  accountType === "STUDENT"
+                    ? portalAccess?.studentAccount
+                    : portalAccess?.parentAccount;
+                return (
+                  <div key={accountType} className="rounded-lg border border-slate-200 p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-extrabold uppercase text-slate-400">
+                          {accountType === "STUDENT" ? "Student login" : "Parent login"}
+                        </span>
+                        <strong className="mt-1 block truncate font-mono text-slate-900">
+                          {account?.loginId ?? "Not created"}
+                        </strong>
+                        {account?.email && (
+                          <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                            {account.email}
+                          </span>
+                        )}
+                      </div>
+                      {account && <Badge variant="secondary">{account.status}</Badge>}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      {account ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={provisioningPortal}
+                          onClick={() => void resetLoginPassword(account.id)}
+                          className="h-8 w-full text-[11px] font-bold"
+                        >
+                          <KeyRound size={13} /> Reset password
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!student.enrollment.classId || !student.enrollment.sectionId}
+                          onClick={() => {
+                            setPortalEmail(accountType === "STUDENT" ? (student.email ?? "") : "");
+                            setPortalAction(accountType);
+                          }}
+                          className="h-8 w-full text-[11px] font-bold"
+                        >
+                          <UserPlus size={13} /> Create login
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Important Dates Box */}
@@ -1924,6 +2104,7 @@ export function StudentProfile() {
           if (!collecting) {
             setCollectingOrder(null);
             setCollectionRequestId("");
+            setCollectionAmountNotice(null);
           }
         }}
       >
@@ -1955,12 +2136,40 @@ export function StudentProfile() {
                 type="text"
                 inputMode="decimal"
                 value={collectionAmount}
+                aria-invalid={
+                  !isPaymentAmountAllowed(
+                    collectionAmount,
+                    collectingOrder?.balanceMinor ?? 0,
+                    collectingOrder?.collectionPolicy === "FULL_ONLY",
+                  )
+                }
+                aria-describedby="student-collection-amount-help"
                 onChange={(e) => {
-                  if (/^\d*(\.\d{0,2})?$/.test(e.target.value)) setCollectionAmount(e.target.value);
+                  if (!collectingOrder) return;
+                  const constrained = constrainPaymentAmountInput(
+                    e.target.value,
+                    collectingOrder.balanceMinor,
+                  );
+                  if (!constrained) return;
+                  setCollectionAmount(constrained.value);
+                  setCollectionAmountNotice(
+                    constrained.capped
+                      ? `Amount capped at the outstanding balance of ${money(collectingOrder.balanceMinor)}.`
+                      : null,
+                  );
                 }}
                 placeholder="0.00"
                 className="h-8.5 text-xs font-bold"
               />
+              <p
+                id="student-collection-amount-help"
+                className={`text-[11px] ${collectionAmountNotice ? "text-red-700" : "text-slate-500"}`}
+              >
+                {collectionAmountNotice ??
+                  (collectingOrder?.collectionPolicy === "FULL_ONLY"
+                    ? `Full payment required: ${money(collectingOrder.balanceMinor)}`
+                    : `Maximum: ${money(collectingOrder?.balanceMinor ?? 0)}`)}
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-method" className="font-bold text-slate-800">
@@ -1982,16 +2191,18 @@ export function StudentProfile() {
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="col-ref" className="font-bold text-slate-800">
-                {paymentMethod === "CASH" ? "Reference (Optional)" : "Transaction Reference"}
+                {paymentMethod === "CASH"
+                  ? "Reference (Optional)"
+                  : "Transaction Reference (Optional)"}
               </Label>
               <Input
                 id="col-ref"
-                required={paymentMethod !== "CASH"}
                 value={paymentReference}
                 onChange={(e) => setPaymentReference(e.target.value)}
                 placeholder="Transaction or cheque reference"
                 className="h-8.5 text-xs font-medium"
               />
+              <p className="text-[11px] text-slate-500">Add a reference when one is available.</p>
             </div>
           </div>
 
@@ -2004,6 +2215,7 @@ export function StudentProfile() {
               onClick={() => {
                 setCollectingOrder(null);
                 setCollectionRequestId("");
+                setCollectionAmountNotice(null);
               }}
               disabled={collecting}
               className="h-8 text-xs font-bold"
@@ -2011,7 +2223,14 @@ export function StudentProfile() {
               Cancel
             </Button>
             <Button
-              disabled={collecting || (paymentMethod !== "CASH" && !paymentReference.trim())}
+              disabled={
+                collecting ||
+                !isPaymentAmountAllowed(
+                  collectionAmount,
+                  collectingOrder?.balanceMinor ?? 0,
+                  collectingOrder?.collectionPolicy === "FULL_ONLY",
+                )
+              }
               size="sm"
               variant="brand"
               className="h-8 text-xs font-bold"
@@ -2020,6 +2239,103 @@ export function StudentProfile() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(portalAction)}
+        title={`Create ${portalAction === "PARENT" ? "parent" : "student"} login`}
+        description="A short institution login ID and one-time password will be generated. The user must set a new password at first sign-in."
+        onClose={() => {
+          if (!provisioningPortal) setPortalAction(null);
+        }}
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void createPortalLogin();
+          }}
+          className="space-y-4"
+        >
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <strong className="block text-slate-900">
+              {portalAction === "PARENT" ? student.guardian.name : student.name}
+            </strong>
+            <span>
+              {labels.academicClass} · {labels.section}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="portal-email">Contact email (optional)</Label>
+            <Input
+              id="portal-email"
+              type="email"
+              value={portalEmail}
+              onChange={(event) => setPortalEmail(event.target.value)}
+              placeholder="student@example.com"
+            />
+            <p className="text-[11px] leading-4 text-slate-500">
+              Login uses the generated short ID. Keep this empty for students or guardians who do
+              not have an email address.
+            </p>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPortalAction(null)}
+              disabled={provisioningPortal}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="brand" disabled={provisioningPortal}>
+              {provisioningPortal ? "Creating..." : "Create login"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(issuedCredentials)}
+        title="Temporary login credentials"
+        description="Copy these credentials now. The temporary password is not stored and cannot be shown again."
+        onClose={() => setIssuedCredentials(null)}
+      >
+        {issuedCredentials && (
+          <div className="space-y-4 text-sm">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-900">
+              Give these credentials only to {issuedCredentials.label}. A password change is
+              required at first sign-in.
+            </div>
+            <dl className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <div>
+                <dt className="text-[10px] font-bold uppercase text-slate-400">Login ID</dt>
+                <dd className="mt-1 select-all font-mono font-bold text-slate-950">
+                  {issuedCredentials.loginId}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-bold uppercase text-slate-400">
+                  Temporary password
+                </dt>
+                <dd className="mt-1 select-all font-mono font-bold text-slate-950">
+                  {issuedCredentials.temporaryPassword}
+                </dd>
+              </div>
+            </dl>
+            <Button
+              type="button"
+              variant="brand"
+              className="w-full"
+              onClick={() =>
+                void navigator.clipboard.writeText(
+                  `Login ID: ${issuedCredentials.loginId}\nTemporary password: ${issuedCredentials.temporaryPassword}`,
+                )
+              }
+            >
+              Copy credentials
+            </Button>
+          </div>
+        )}
       </Modal>
 
       {/* Change Enrollment Assignment Modal */}

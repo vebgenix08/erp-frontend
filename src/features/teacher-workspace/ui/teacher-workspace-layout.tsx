@@ -117,13 +117,15 @@ function TeacherWorkspaceShell() {
   }, []);
 
   useEffect(() => {
+    if (yearLoading) return;
+
     let active = true;
     setWorkspaceLoading(true);
     setWorkspaceError(null);
     void getTeacherWorkloadWorkspace({
       ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
       viewMode: "PUBLISHED",
-      weekStartDate: new Date().toISOString(),
+      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
     })
       .then((value) => {
         if (active) setWorkspace(value);
@@ -141,7 +143,7 @@ function TeacherWorkspaceShell() {
     return () => {
       active = false;
     };
-  }, [selectedAcademicYear?.id, workspaceRevision]);
+  }, [selectedAcademicYear?.id, workspaceRevision, yearLoading]);
 
   const scopedCampuses = workspace
     ? workspace.campusBreakdown
@@ -162,7 +164,7 @@ function TeacherWorkspaceShell() {
   }, [selectedWorkspaceCampus, workspaceCampusId]);
 
   if (!workspaceLoading && workspace && !canAccessTeacherPage(page, capabilities)) {
-    return <Navigate to="/teacher/dashboard" replace />;
+    return <Navigate to="/workspace/dashboard" replace />;
   }
   const defaultDashboard = getSessionDashboardPath(session);
   const missingTeacher = /active teacher|not linked to an active teaching employee/i.test(
@@ -259,7 +261,7 @@ function TeacherWorkspaceShell() {
         },
       }}
     >
-      <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-900">
+      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900">
         {mobileOpen ? (
           <button
             aria-label="Close navigation"
@@ -282,7 +284,7 @@ function TeacherWorkspaceShell() {
                   autoFocus
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search Teacher workspace pages..."
+                  placeholder={`Search ${accessLabel} workspace pages...`}
                   className="min-w-0 flex-1 border-0 text-sm font-semibold outline-none"
                 />
                 <button
@@ -345,7 +347,7 @@ function TeacherWorkspaceShell() {
                   {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
                 </strong>
                 <span className="block truncate text-xs font-medium text-slate-400">
-                  Teacher Workspace
+                  {accessLabel}
                 </span>
               </div>
             ) : null}
@@ -367,8 +369,8 @@ function TeacherWorkspaceShell() {
 
           {/* Navigation Items (Clean Grouping with Dashboard under Overview) */}
           <nav
-            aria-label="Teacher workspace navigation"
-            className="flex-1 overflow-y-auto px-3 py-4 space-y-5"
+            aria-label={`${accessLabel} workspace navigation`}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
           >
             {visibleNavigation.map((group) => (
               <div key={group.label}>
@@ -451,7 +453,7 @@ function TeacherWorkspaceShell() {
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar */}
           <header className="flex min-h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 lg:px-6 shadow-2xs">
             {/* Left Title / Breadcrumbs */}
@@ -505,10 +507,10 @@ function TeacherWorkspaceShell() {
                     disabled={yearLoading || (!academicYears.length && !workspace)}
                     value={selectedAcademicYear?.id ?? workspace?.academicYear.id ?? ""}
                     onValueChange={(val) => selectAcademicYear(val)}
-                    className="min-w-[130px] max-w-[180px]"
+                    className="min-w-[100px] max-w-[120px]"
                     options={
                       academicYears.length
-                        ? academicYears.map((year) => ({ label: year.name, value: year.id }))
+                        ? academicYears.map((year) => ({ label: year.code, value: year.id }))
                         : workspace
                           ? [
                               {
@@ -524,7 +526,7 @@ function TeacherWorkspaceShell() {
 
               {/* Quick Search Button */}
               <button
-                aria-label="Search Teacher workspace"
+                aria-label={`Search ${accessLabel} workspace`}
                 onClick={() => setSearchOpen(true)}
                 className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors sm:flex"
               >
@@ -565,7 +567,11 @@ function TeacherWorkspaceShell() {
           </header>
 
           {/* Page Content Body */}
-          <div className="flex-1 overflow-y-auto">
+          <div
+            aria-label="Page content"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain"
+            tabIndex={0}
+          >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>

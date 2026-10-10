@@ -3,13 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { logoutSession } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import { LoadingState } from "../../shared/ui/page-state";
+import { unregisterCurrentPushSubscription } from "../../shared/pwa/push-notifications";
 
 export function LogoutPage() {
   const { clearSession } = useSession();
   const navigate = useNavigate();
   useEffect(() => {
     let active = true;
-    void logoutSession()
+    void unregisterCurrentPushSubscription()
+      .catch(() => undefined)
+      .then(() => logoutSession())
       .catch(() => ({ success: false }))
       .finally(() => {
         if (!active) return;

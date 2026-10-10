@@ -69,29 +69,15 @@ export function GeneralChargeManagement() {
     setLoading(true);
     setError(null);
     try {
-      const [history, config, classRows, sectionRows, studentRows] = await Promise.all([
+      const [history, config] = await Promise.all([
         listGeneralCharges({
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
         }),
         getFeeConfiguration(selectedCampus.id, selectedAcademicYear.id),
-        listClasses(selectedCampus.id),
-        listSections(selectedCampus.id),
-        listStudentPage({
-          campusId: selectedCampus.id,
-          academicYearId: selectedAcademicYear.id,
-          status: "ACTIVE",
-          page: 1,
-          pageSize: 100,
-          sortBy: "name",
-          sortDirection: "ASC",
-        }),
       ]);
       setCharges(history);
       setHeads(config.feeHeads.filter((item) => item.status === "ACTIVE"));
-      setClasses(classRows.filter((item) => item.status === "ACTIVE"));
-      setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
-      setStudents(studentRows.items);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load general charges");
     } finally {
@@ -147,7 +133,22 @@ export function GeneralChargeManagement() {
       .map((item) => ({ id: item.id, label: item.name, detail: item.registrationNumber }));
   }, [classes, search, sections, students, targetType]);
 
-  function startCreate() {
+  async function startCreate() {
+    if (!selectedCampus) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const [classRows, sectionRows] = await Promise.all([
+        listClasses(selectedCampus.id),
+        listSections(selectedCampus.id),
+      ]);
+      setClasses(classRows.filter((item) => item.status === "ACTIVE"));
+      setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to prepare additional fee setup");
+      setSaving(false);
+      return;
+    }
     setName("");
     setNote("");
     setFeeHeadId(heads[0]?.id ?? "");
@@ -159,6 +160,7 @@ export function GeneralChargeManagement() {
     setRequestId(crypto.randomUUID());
     setError(null);
     setOpen(true);
+    setSaving(false);
   }
 
   function toggle(id: string) {
@@ -235,7 +237,13 @@ export function GeneralChargeManagement() {
             fee heads.
           </p>
         </div>
-        <Button size="sm" variant="brand" onClick={startCreate} className="h-8 text-xs font-bold">
+        <Button
+          size="sm"
+          variant="brand"
+          disabled={saving}
+          onClick={() => void startCreate()}
+          className="h-8 text-xs font-bold"
+        >
           <Plus size={14} /> Assign additional fee
         </Button>
       </header>
@@ -311,7 +319,9 @@ export function GeneralChargeManagement() {
                       </Button>
                     ) : (
                       <Button asChild variant="outline" size="sm">
-                        <Link to="/admin/finance/collections?sourceType=GENERAL">
+                        <Link
+                          to={`/admin/finance/collections?sourceType=GENERAL&sourceId=${encodeURIComponent(charge.id)}`}
+                        >
                           <ExternalLink size={14} /> Collect
                         </Link>
                       </Button>

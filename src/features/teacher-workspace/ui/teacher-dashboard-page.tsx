@@ -55,8 +55,7 @@ function responsibilityLabel(value: string) {
     .join(" ");
 }
 
-const classWorkspacePath = (subjectOfferingId: string) =>
-  `/teacher/class-workspace?offering=${encodeURIComponent(subjectOfferingId)}`;
+const classWorkspacePath = "/workspace/class-workspace";
 
 export function TeacherDashboardPage() {
   const {
@@ -71,7 +70,7 @@ export function TeacherDashboardPage() {
   const visiblePages = visibleNavigation.flatMap((group) => group.pages);
   const pagePath = (id: string) => {
     const page = visiblePages.find((item) => item.id === id);
-    return page ? `/teacher/${page.slug}` : undefined;
+    return page ? `/workspace/${page.slug}` : undefined;
   };
   const campusId = operatingContext.campusId;
   const todayIndex = new Date().getDay();
@@ -126,7 +125,8 @@ export function TeacherDashboardPage() {
     (item) => !item.campusId || !campusId || item.campusId === campusId,
   );
   const responsibilities = workspace.responsibilities.filter(
-    (item) => !campusId || item.campusId === campusId,
+    (item) =>
+      item.responsibilityType !== "SECTION_INCHARGE" && (!campusId || item.campusId === campusId),
   );
   const todayEntries = timetableEntries
     .filter((item) => item.dayOfWeek === today)
@@ -134,7 +134,7 @@ export function TeacherDashboardPage() {
   const substitutionsToday = todayEntries.filter((item) => item.state === "SUBSTITUTION").length;
   const openAttention = visibleIssues.length + incompleteAssignments.length;
   const responsibilityPath = (type: string) => {
-    if (["CLASS_TEACHER", "SECTION_INCHARGE"].includes(type)) return pagePath("section_workspace");
+    if (type === "CLASS_TEACHER") return pagePath("section_workspace");
     if (type === "MENTOR") return pagePath("mentoring");
     return undefined;
   };
@@ -296,7 +296,11 @@ export function TeacherDashboardPage() {
               {schedule.entries.map((item) => (
                 <button
                   key={item.id}
-                  onClick={() => navigate(classWorkspacePath(item.subjectOfferingId))}
+                  onClick={() =>
+                    navigate(classWorkspacePath, {
+                      state: { offeringId: item.subjectOfferingId },
+                    })
+                  }
                   className="grid w-full gap-3 px-4 py-4 text-left transition-colors hover:bg-blue-50/50 sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:items-center"
                 >
                   <span>
@@ -389,7 +393,11 @@ export function TeacherDashboardPage() {
                   assignments.slice(0, 8).map((item) => (
                     <tr
                       key={item.id}
-                      onClick={() => navigate(classWorkspacePath(item.subjectOfferingId))}
+                      onClick={() =>
+                        navigate(classWorkspacePath, {
+                          state: { offeringId: item.subjectOfferingId },
+                        })
+                      }
                       className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-blue-50/50"
                     >
                       <td className="px-4 py-3 text-xs font-bold text-slate-900">
