@@ -319,7 +319,9 @@ export function GeneralChargeManagement() {
                       </Button>
                     ) : (
                       <Button asChild variant="outline" size="sm">
-                        <Link to="/admin/finance/collections?sourceType=GENERAL">
+                        <Link
+                          to={`/admin/finance/collections?sourceType=GENERAL&sourceId=${encodeURIComponent(charge.id)}`}
+                        >
                           <ExternalLink size={14} /> Collect
                         </Link>
                       </Button>

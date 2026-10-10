@@ -129,6 +129,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       ? value
       : "";
   });
+  const [sourceId, setSourceId] = useState(
+    () => new URLSearchParams(window.location.search).get("sourceId") ?? "",
+  );
   const [receiptStatus, setReceiptStatus] = useState<FinancePayment["status"] | "">("");
   const [receiptMethod, setReceiptMethod] = useState<PaymentMethod | "">("");
   const [paidFrom, setPaidFrom] = useState("");
@@ -198,6 +201,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           ...(classId ? { classId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
           ...(sourceType ? { sourceType } : {}),
+          ...(sourceId ? { sourceId } : {}),
           ...(!orderStatus ? { payableOnly: true } : {}),
           ...(search ? { search } : {}),
           limit: pageSize,
@@ -216,6 +220,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     mode,
     orderStatus,
     sourceType,
+    sourceId,
     page,
     pageSize,
     paidFrom,
@@ -255,6 +260,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     mode,
     orderStatus,
     sourceType,
+    sourceId,
     paidFrom,
     paidTo,
     receiptMethod,
@@ -293,6 +299,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         ...(classId ? { classId } : {}),
         ...(orderStatus ? { status: orderStatus } : {}),
         ...(sourceType ? { sourceType } : {}),
+        ...(sourceId ? { sourceId } : {}),
         ...(!orderStatus ? { payableOnly: true } : {}),
         ...(search ? { search } : {}),
         limit: 100,
@@ -642,6 +649,25 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <p className="mt-1 text-sm text-slate-500">
             {selectedCampus.name} · {selectedAcademicYear.name}
           </p>
+          {mode === "collections" && sourceId ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-accent-700 underline"
+              onClick={() => {
+                setSourceId("");
+                const params = new URLSearchParams(window.location.search);
+                params.delete("sourceId");
+                const query = params.toString();
+                window.history.replaceState(
+                  {},
+                  "",
+                  `${window.location.pathname}${query ? `?${query}` : ""}`,
+                );
+              }}
+            >
+              Showing one additional fee assignment · Clear
+            </button>
+          ) : null}
         </div>
         {mode !== "receipts" && (
           <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
