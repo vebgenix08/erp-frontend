@@ -9,7 +9,6 @@ const ProtectedRoutes = lazyComponent(
 const AuthLayout = lazyComponent(() => import("./layouts/auth-layout"), "AuthLayout");
 const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), "PlatformLayout");
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
-const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
 const LoginPage = lazyComponent(() => import("../pages/auth/login-page"), "LoginPage");
 const PrivacyPolicyPage = lazyComponent(
@@ -273,63 +272,6 @@ const NotFoundPage = lazyComponent(
   "NotFoundPage",
 );
 
-// Student Portal Pages
-const StudentDashboardPage = lazyComponent(
-  () => import("../pages/student/dashboard-page"),
-  "StudentDashboardPage",
-);
-const StudentTimetablePage = lazyComponent(
-  () => import("../pages/student/timetable-page"),
-  "StudentTimetablePage",
-);
-const StudentAttendancePage = lazyComponent(
-  () => import("../pages/student/attendance-page"),
-  "StudentAttendancePage",
-);
-const StudentResultsPage = lazyComponent(
-  () => import("../pages/student/results-page"),
-  "StudentResultsPage",
-);
-const StudentFeesPage = lazyComponent(
-  () => import("../pages/student/fees-page"),
-  "StudentFeesPage",
-);
-const StudentLearningPage = lazyComponent(
-  () => import("../pages/student/learning-page"),
-  "StudentLearningPage",
-);
-const StudentProfilePage = lazyComponent(
-  () => import("../pages/student/profile-page"),
-  "StudentProfilePage",
-);
-
-// Parent Portal Pages
-const ParentDashboardPage = lazyComponent(
-  () => import("../pages/parent/dashboard-page"),
-  "ParentDashboardPage",
-);
-const ParentChildrenPage = lazyComponent(
-  () => import("../pages/parent/children-page"),
-  "ParentChildrenPage",
-);
-const ParentAttendancePage = lazyComponent(
-  () => import("../pages/parent/attendance-page"),
-  "ParentAttendancePage",
-);
-const ParentResultsPage = lazyComponent(
-  () => import("../pages/parent/results-page"),
-  "ParentResultsPage",
-);
-const ParentFeesPage = lazyComponent(() => import("../pages/parent/fees-page"), "ParentFeesPage");
-const ParentNoticesPage = lazyComponent(
-  () => import("../pages/parent/notices-page"),
-  "ParentNoticesPage",
-);
-const ParentProfilePage = lazyComponent(
-  () => import("../pages/parent/profile-page"),
-  "ParentProfilePage",
-);
-
 export function AppRoutes() {
   return (
     <Suspense
@@ -485,32 +427,6 @@ export function AppRoutes() {
               path="/admissions/applications/:applicationId"
               element={<AdmissionsApplicationDetailPage />}
             />
-          </Route>
-          {/* Student Portal Routes */}
-          <Route element={<ProtectedRoutes allowedRoles={["STUDENT"]} />}>
-            <Route element={<PortalLayout />}>
-              <Route path="/student/dashboard" element={<StudentDashboardPage />} />
-              <Route path="/student/timetable" element={<StudentTimetablePage />} />
-              <Route path="/student/attendance" element={<StudentAttendancePage />} />
-              <Route path="/student/results" element={<StudentResultsPage />} />
-              <Route path="/student/fees" element={<StudentFeesPage />} />
-              <Route path="/student/learning" element={<StudentLearningPage />} />
-              <Route path="/student/profile" element={<StudentProfilePage />} />
-              <Route path="/student" element={<Navigate to="/student/dashboard" replace />} />
-            </Route>
-          </Route>
-          {/* Parent Portal Routes */}
-          <Route element={<ProtectedRoutes allowedRoles={["PARENT"]} />}>
-            <Route element={<PortalLayout />}>
-              <Route path="/parent/dashboard" element={<ParentDashboardPage />} />
-              <Route path="/parent/children" element={<ParentChildrenPage />} />
-              <Route path="/parent/attendance" element={<ParentAttendancePage />} />
-              <Route path="/parent/results" element={<ParentResultsPage />} />
-              <Route path="/parent/fees" element={<ParentFeesPage />} />
-              <Route path="/parent/notices" element={<ParentNoticesPage />} />
-              <Route path="/parent/profile" element={<ParentProfilePage />} />
-              <Route path="/parent" element={<Navigate to="/parent/dashboard" replace />} />
-            </Route>
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

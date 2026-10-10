@@ -65,6 +65,27 @@ describe("session API authentication", () => {
     expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
   });
 
+  it.each(["STUDENT", "PARENT"])(
+    "keeps %s on the unavailable workspace until portal release",
+    (role) => {
+      const session = {
+        user: {
+          id: "user-1",
+          role,
+          roles: [],
+          scopes: [],
+          permissions: [],
+          source: "jwt-claims",
+        },
+        tenant: null,
+        selectedTenant: null,
+        authenticatedAt: new Date().toISOString(),
+      } as SessionPayload;
+
+      expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+    },
+  );
+
   it.each([
     ["ACCOUNTANT", "FINANCE"],
     ["ADMISSION_OFFICER", "ADMISSIONS"],
