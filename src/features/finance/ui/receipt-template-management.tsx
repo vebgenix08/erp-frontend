@@ -148,6 +148,7 @@ export function ReceiptTemplateManagement() {
       },
       footerNote: content.footerText,
       signatureLabel: content.signatureLabel,
+      accentColor: content.accentColor,
     }),
     [content],
   );
