@@ -53,19 +53,23 @@ const receipt: FeeReceiptData = {
 };
 
 describe("fee receipt preview", () => {
-  it("uses the institution logo and the updated two-copy receipt fields", () => {
+  it("uses the supplied HTML layout and keeps a single copy half-sheet sized", () => {
     render(<DualFeeReceiptView data={receipt} />);
 
-    expect(screen.getByRole("img", { name: "Vebgenix Academy logo" })).toHaveAttribute(
-      "src",
-      receipt.institution.logoUrl,
-    );
-    expect(screen.getByText("Date of Birth")).toBeInTheDocument();
-    expect(screen.queryByText("Fee Order No.")).not.toBeInTheDocument();
+    const preview = screen.getByTitle("student fee receipt template preview");
+    const studentDocument = preview.getAttribute("srcdoc") ?? "";
+    expect(studentDocument).toContain(".sheet.is-single > .copy");
+    expect(studentDocument).toContain("--accent: #1e293b");
+    expect(studentDocument).toContain("background: #334155");
+    expect(studentDocument).toContain(receipt.institution.logoUrl);
+    expect(studentDocument).toContain("Date of Birth");
+    expect(studentDocument).not.toContain("Fee Order No.");
 
     fireEvent.click(screen.getByRole("button", { name: "Both Copies · A4 Landscape" }));
-    expect(screen.getByText("STUDENT COPY")).toBeInTheDocument();
-    expect(screen.getByText("OFFICE COPY")).toBeInTheDocument();
-    expect(screen.getAllByText("Payment Details")).toHaveLength(2);
+    const bothDocument =
+      screen.getByTitle("Two-copy fee receipt template preview").getAttribute("srcdoc") ?? "";
+    expect(bothDocument).toContain('renderCopy("Student Copy", "student")');
+    expect(bothDocument).toContain('renderCopy("Office Copy", "office")');
+    expect(bothDocument).toContain('<div class="cut" aria-hidden="true"></div>');
   });
 });

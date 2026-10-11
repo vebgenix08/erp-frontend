@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fee Receipt — A4 Landscape (Student + Office copy)</title>
+    <!--
+      DESIGN REFERENCE ONLY — not wired into the app.
+      A4 landscape (297 x 210 mm), both copies side by side on ONE page.
+      Open in a browser and Ctrl+P -> paper "A4", layout "Landscape",
+      margins "None", "Background graphics" ON.
+
+      Everything is driven by the `receiptData` object near the bottom of the
+      file; its shape mirrors FeeReceiptData in
+      frontend/src/features/finance/ui/fee-receipt-document.tsx
+    -->
+    <style>
+      /* ---------- print page ---------- */
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+
+      :root {
+        --accent: #1e293b; /* professional slate (default) */
+        --accent-pale: #f1f5f9; /* zebra + total row fill        */
+        --ink: #0f172a; /* primary text                  */
+        --ink-soft: #64748b; /* labels, captions              */
+        --line: #94a3b8; /* crisp unified table + card borders          */
+        --line-soft: #e2e8f0; /* inner hairlines               */
+        --danger: #b42318; /* receipt no. + balance due     */
+        --font: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: #eef1f5;
+        font-family: var(--font);
+        color: var(--ink);
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      /* screen-only helper bar */
+      .toolbar {
+        max-width: 297mm;
+        margin: 14px auto 6px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 12px;
+        color: #475569;
+      }
+      .toolbar button {
+        font: inherit;
+        font-weight: 700;
+        padding: 6px 14px;
+        border-radius: 6px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: #fff;
+        cursor: pointer;
+        transition: opacity 0.15s;
+      }
+      .toolbar button:hover {
+        opacity: 0.9;
+      }
+
+      /* ---------- the sheet ---------- */
+      .sheet {
+        width: 297mm;
+        height: 210mm;
+        padding: 5mm;
+        margin: 0 auto 18px;
+        background: #fff;
+        display: flex;
+        align-items: stretch;
+        gap: 6mm;
+        box-shadow: 0 10px 30px rgb(15 23 42 / 18%);
+      }
+
+      /* dashed cut guide between the two copies */
+      .cut {
+        position: relative;
+        width: 0;
+        border-left: 0.5pt dashed #94a3b8;
+      }
+      .cut::before {
+        content: "\2704"; /* scissors */
+        position: absolute;
+        top: -1.5mm;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 8pt;
+        color: #94a3b8;
+        background: #fff;
+        padding: 0 0.6mm;
+      }
+
+      /* ---------- one copy ---------- */
+      .sheet.is-single > .copy {
+        flex: 0 0 calc((100% - 6mm) / 2);
+      }
+
+      .copy {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 4mm;
+        border: 0.9pt solid var(--line);
+        border-radius: 1.6mm;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* keep real content above the watermark */
+      .copy > *:not(.watermark):not(.copy-badge) {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* copy badge (top-right corner chip) */
+      .copy-badge {
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        right: 0;
+        padding: 1mm 3mm 1.2mm;
+        border-bottom-left-radius: 1.6mm;
+        background: var(--accent);
+        color: #fff;
+        font-size: 6pt;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .copy--office .copy-badge {
+        background: #334155;
+      }
+
+      /* ---------- watermarks (small crest + copy wordmark) ---------- */
+      .watermark {
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2mm;
+        pointer-events: none;
+      }
+      .watermark .wm-logo {
+        width: 30mm; /* small, per request */
+        height: 30mm;
+        object-fit: contain;
+        opacity: 0.07;
+      }
+      .watermark .wm-text {
+        font-size: 16pt;
+        font-weight: 800;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: rgb(15 23 42 / 7%);
+        transform: rotate(-18deg);
+        white-space: nowrap;
+      }
+
+      /* ---------- brand header ---------- */
+      .brand {
+        display: grid;
+        grid-template-columns: 19mm 1fr 19mm; /* mirrored spacer keeps text optically centred */
+        align-items: center;
+        gap: 2.5mm;
+        padding-bottom: 2.5mm;
+        border-bottom: 1pt solid var(--accent);
+      }
+      .brand-logo {
+        width: 19mm;
+        height: 19mm;
+        object-fit: contain;
+      }
+      .brand-text {
+        text-align: center;
+        min-width: 0;
+      }
+      .brand-trust {
+        font-size: 6pt;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .brand-name {
+        margin-top: 0.8mm;
+        font-size: 14pt;
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.015em;
+        color: var(--ink);
+        text-wrap: balance;
+      }
+      .brand-campus {
+        margin-top: 0.8mm;
+        font-size: 7pt;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .brand-address {
+        margin-top: 0.8mm;
+        font-size: 6.2pt;
+        color: #475569;
+      }
+      .brand-contact {
+        margin-top: 0.5mm;
+        font-size: 6.2pt;
+        color: #475569;
+      }
+      .brand-contact span + span::before {
+        content: "\2022";
+        margin: 0 1.4mm;
+        color: #94a3b8;
+      }
+      .brand-affiliation {
+        margin-top: 0.8mm;
+        font-size: 5.6pt;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+
+      /* ---------- document title ---------- */
+      .doc-title {
+        display: flex;
+        align-items: center;
+        gap: 3mm;
+        margin: 2.5mm 0 2mm;
+      }
+      .doc-title::before,
+      .doc-title::after {
+        content: "";
+        flex: 1;
+        border-top: 0.5pt solid var(--line);
+      }
+      .doc-title span {
+        font-size: 10pt;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      /* ---------- shared table shell ----------
+         ONE border system for every table on the sheet:
+           outer frame  0.75pt
+           inner lines  0.5pt  <- 0.5pt is the floor. 0.4pt is 0.53px at 96dpi,
+                                  which Chrome rounds to 0 on some edges, so the
+                                  old hairlines dropped out unevenly.
+           one colour (--line) everywhere, so meta / fees / pay read as one grid. */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+        border: 0.75pt solid var(--line);
+      }
+      .section-bar {
+        margin-top: 2.5mm;
+        padding: 1.2mm 2.2mm;
+        background: var(--accent);
+        color: #fff;
+        font-size: 6.2pt;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        border: 0.75pt solid var(--accent);
+        border-bottom: none;
+        border-radius: 0.8mm 0.8mm 0 0;
+      }
+      .section-bar.is-muted {
+        background: #475569;
+        border-color: #475569;
+      }
+      /* A table under a section bar connects with no double border or gap */
+      .section-bar + table {
+        border-top: 0.75pt solid var(--accent);
+      }
+      .section-bar.is-muted + table {
+        border-top: 0.75pt solid #475569;
+      }
+
+      /* ---------- student / receipt meta ---------- */
+      .meta td {
+        height: 5.8mm;
+        padding: 0 2mm;
+        border: 0.5pt solid var(--line);
+        font-size: 6.7pt;
+        vertical-align: middle;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .meta .lbl {
+        width: 27mm;
+        background: #f8fafc;
+        color: var(--ink-soft);
+        font-weight: 600;
+      }
+      .meta .val {
+        font-weight: 700;
+      }
+      .meta .val.is-accent {
+        color: var(--danger);
+      }
+
+      .fees {
+        border: 0.75pt solid var(--line);
+      }
+      .fees th,
+      .fees td {
+        height: 6mm;
+        padding: 0 1.6mm;
+        border: 0.5pt solid var(--line);
+        font-size: 6.6pt;
+        vertical-align: middle;
+        overflow: hidden;
+      }
+      .fees thead th {
+        height: 6.4mm;
+        background: #f1f5f9;
+        color: #0f172a;
+        border: 0.5pt solid var(--line);
+        border-top: 0.75pt solid var(--line);
+        border-bottom: 0.9pt solid var(--line);
+        font-size: 5.9pt;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: normal;
+      }
+      .fees tbody td {
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .fees tbody tr:nth-child(even) td {
+        background: #f8fafc;
+      }
+      .fees .c-sl {
+        width: 9mm;
+        text-align: center;
+      }
+      .fees .c-head {
+        width: 47mm;
+        font-weight: 700;
+      }
+      .fees .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .fees .c-paidnow {
+        font-weight: 800;
+      }
+      .fees .is-empty td {
+        color: #cbd5e1;
+      }
+      .fees tfoot td {
+        height: 6.4mm;
+        background: var(--accent-pale);
+        border: 0.5pt solid var(--line);
+        border-top: 1pt solid var(--accent); /* distinct accent rule above total row */
+        font-size: 6.8pt;
+        font-weight: 800;
+        color: var(--accent);
+      }
+
+      /* ---------- totals strip (4 cells) ----------
+         Consistent border system: outer border and inner dividers share --line,
+         ensuring the horizontal divider line is continuous across all 4 cells. */
+      .totals {
+        margin-top: 2.5mm;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 0.75pt solid var(--line);
+        border-radius: 1mm;
+        overflow: hidden;
+        background: #fff;
+      }
+      .totals > div {
+        text-align: center;
+        border-left: 0.5pt solid var(--line);
+      }
+      .totals > div:first-child {
+        border-left: 0;
+      }
+      .totals dt {
+        padding: 1.2mm 1mm;
+        border-bottom: 0.5pt solid var(--line);
+        background: #f1f5f9;
+        font-size: 6.3pt;
+        font-weight: 800;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #334155;
+      }
+      .totals dd {
+        padding: 2mm 1mm;
+        font-size: 11.5pt;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .totals .cell-paidnow dt {
+        background: var(--accent-pale);
+        border-bottom: 0.5pt solid var(--line);
+        color: var(--accent);
+      }
+      .totals .cell-paidnow dd {
+        background: var(--accent-pale);
+        color: var(--accent);
+      }
+      .totals .cell-balance dd {
+        color: var(--danger);
+      }
+
+      /* ---------- amount in words ---------- */
+      .words {
+        margin-top: 2mm;
+        padding: 1.7mm 2mm;
+        border: 0.5pt solid var(--line);
+        border-left: 1.4pt solid var(--accent);
+        border-radius: 0.8mm;
+        background: #fcfdfe;
+        font-size: 6.8pt;
+        font-style: italic;
+      }
+      .words strong {
+        margin-right: 1.5mm;
+        font-size: 5.8pt;
+        font-style: normal;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+
+      /* ---------- payment details ---------- */
+      .pay td {
+        padding: 1.1mm 2mm;
+        border: 0.5pt solid var(--line);
+        font-size: 6.6pt;
+        vertical-align: top;
+        overflow: hidden;
+      }
+      .pay .k {
+        display: block;
+        font-size: 5.4pt;
+        font-weight: 700;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+      .pay .v {
+        display: block;
+        margin-top: 0.5mm;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .pay .v.wrap {
+        white-space: normal;
+        font-weight: 600;
+      }
+
+      /* ---------- footer ---------- */
+      .foot {
+        margin-top: auto;
+        padding-top: 4mm;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 4mm;
+      }
+      .foot-note {
+        max-width: 74mm;
+        font-size: 5.8pt;
+        line-height: 1.35;
+        color: var(--ink-soft);
+      }
+      .foot-sign {
+        width: 40mm;
+        padding-top: 1.2mm;
+        border-top: 0.6pt solid var(--ink-soft);
+        text-align: center;
+        font-size: 6.4pt;
+        font-weight: 700;
+      }
+
+      @media print {
+        body {
+          background: #fff;
+        }
+        .toolbar {
+          display: none;
+        }
+        .sheet {
+          margin: 0;
+          box-shadow: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <button type="button" onclick="window.print()">Print / Save as PDF</button>
+      <span>A4 &middot; Landscape &middot; Margins: None &middot; Background graphics: ON</span>
+    </div>
+
+    <div class="sheet" id="sheet"></div>
+
+    <script>
+      /* =========================================================
+         DATA CONTRACT — mirrors FeeReceiptData
+         ========================================================= */
+      const receiptData = __FEE_RECEIPT_DATA__;
+      const copyMode = "__FEE_COPY_MODE__";
+
+      /* ---------- helpers ---------- */
+      const inr = (value) =>
+        Number(value ?? 0).toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      const dash = (value) => (value === undefined || value === null || value === "" ? "-" : value);
+      const sumOf = (key) => receiptData.feeItems.reduce((total, row) => total + row[key], 0);
+
+      const PLACEHOLDER_CREST = `data:image/svg+xml;utf8,${encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="47" fill="#1e293b"/>
+          <circle cx="50" cy="50" r="40" fill="none" stroke="#f0c14b" stroke-width="3"/>
+          <text x="50" y="45" text-anchor="middle" font-family="Georgia,serif" font-size="30"
+                font-weight="bold" fill="#f0c14b">WE</text>
+          <text x="50" y="68" text-anchor="middle" font-family="Arial" font-size="11"
+                letter-spacing="2" fill="#ffffff">WISDOM</text>
+        </svg>`)}`;
+
+      /* ---------- one copy ---------- */
+      function renderCopy(label, variant) {
+        const inst = receiptData.institution;
+        const head = receiptData.receipt;
+        const student = receiptData.student;
+        const pay = receiptData.payment;
+        const total = receiptData.summary;
+        const logo = inst.logoUrl || PLACEHOLDER_CREST;
+
+        const rows = receiptData.feeItems
+          .map(
+            (row, index) => `
+            <tr>
+              <td class="c-sl">${row.slNo ?? index + 1}</td>
+              <td class="c-head" title="${row.feeHead}">${row.feeHead}</td>
+              <td class="num">${inr(row.totalAmount)}</td>
+              <td class="num">${inr(row.previousPaid)}</td>
+              <td class="num c-paidnow">${inr(row.paidNow)}</td>
+              <td class="num">${inr(row.balance)}</td>
+            </tr>`,
+          )
+          .join("");
+
+        return `
+        <section class="copy ${variant === "office" ? "copy--office" : ""}">
+          <span class="copy-badge">${label}</span>
+
+          <!-- watermark: small crest + copy wordmark -->
+          <div class="watermark" aria-hidden="true">
+            <img class="wm-logo" src="${logo}" alt="" />
+            <span class="wm-text">${label}</span>
+          </div>
+
+          <!-- ============ brand header ============ -->
+          <header class="brand">
+            <img class="brand-logo" src="${logo}" alt="${inst.name} logo" />
+            <div class="brand-text">
+              <p class="brand-trust">${inst.trust}</p>
+              <h1 class="brand-name">${inst.name}</h1>
+              <p class="brand-campus">${dash(inst.campusName)}</p>
+              <p class="brand-address">${inst.address}</p>
+              <p class="brand-contact">
+                <span>Ph: ${inst.phone}</span><span>${inst.email}</span><span>${inst.website}</span>
+              </p>
+              <p class="brand-affiliation">${inst.affiliation}</p>
+            </div>
+            <span aria-hidden="true"></span>
+          </header>
+
+          <div class="doc-title"><span>${head.titleBanner || "Fee Receipt"}</span></div>
+
+          <!-- ============ student + receipt meta ============ -->
+          <table class="meta">
+            <tbody>
+              <tr>
+                <td class="lbl">Student Name</td><td class="val">${dash(student.name)}</td>
+                <td class="lbl">Receipt No.</td>
+                <td class="val is-accent">${dash(head.number)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Date of Birth</td><td class="val">${dash(student.dateOfBirth)}</td>
+                <td class="lbl">Payment Date</td><td class="val">${dash(head.date)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Admission No.</td>
+                <td class="val">${dash(student.admissionNumber)}</td>
+                <td class="lbl">Collected By</td><td class="val">${dash(head.collectedBy)}</td>
+              </tr>
+              <tr>
+                <td class="lbl">Class / Section</td>
+                <td class="val">${dash(student.className)} &ndash; ${dash(student.sectionName)}</td>
+                <td class="lbl">Academic Year</td><td class="val">${dash(student.academicYear)}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- ============ fee details ============ -->
+          <div class="section-bar">Fee Particulars</div>
+          <table class="fees">
+            <thead>
+              <tr>
+                <th class="c-sl">Sl.</th>
+                <th class="c-head">Fee Head</th>
+                <th class="num">Total Amount</th>
+                <th class="num">Previous Paid</th>
+                <th class="num">Paid Now</th>
+                <th class="num">Balance</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+            <tfoot>
+              <tr>
+                <td class="c-sl"></td>
+                <td class="c-head">Total</td>
+                <td class="num">${inr(sumOf("totalAmount"))}</td>
+                <td class="num">${inr(sumOf("previousPaid"))}</td>
+                <td class="num">${inr(sumOf("paidNow"))}</td>
+                <td class="num">${inr(sumOf("balance"))}</td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <!-- ============ totals strip (4 cells, from summary) ============ -->
+          <dl class="totals">
+            <div>
+              <dt>Total Fee</dt>
+              <dd>&#8377; ${inr(total.totalOrderAmount)}</dd>
+            </div>
+            <div>
+              <dt>Total Paid (Before)</dt>
+              <dd>&#8377; ${inr(total.totalPaidBefore)}</dd>
+            </div>
+            <div class="cell-paidnow">
+              <dt>Paid (Now)</dt>
+              <dd>&#8377; ${inr(total.paidNow)}</dd>
+            </div>
+            <div class="cell-balance">
+              <dt>Balance</dt>
+              <dd>&#8377; ${inr(total.balanceAmount)}</dd>
+            </div>
+          </dl>
+
+          <p class="words"><strong>Amount in Words :</strong>${total.amountInWords}</p>
+
+          <!-- ============ payment details ============ -->
+          <div class="section-bar is-muted">Payment Details</div>
+          <table class="pay">
+            <tbody>
+              <tr>
+                <td><span class="k">Mode</span><span class="v">${dash(head.mode)}</span></td>
+                <td>
+                  <span class="k">Bank / UPI</span><span class="v">${dash(pay.bankOrUpi)}</span>
+                </td>
+                <td><span class="k">Date</span><span class="v">${dash(head.date)}</span></td>
+              </tr>
+              <tr>
+                <td>
+                  <span class="k">Paid Amount</span>
+                  <span class="v">&#8377; ${inr(pay.paidAmount)}</span>
+                </td>
+                <td>
+                  <span class="k">Received By</span><span class="v">${dash(pay.receivedBy)}</span>
+                </td>
+                <td>
+                  <span class="k">Reference / UTR</span>
+                  <span class="v">${dash(head.reference)}</span>
+                </td>
+              </tr>
+              <tr>
+                <td colspan="3">
+                  <span class="k">Note</span><span class="v wrap">${dash(pay.note)}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- ============ footer ============ -->
+          <footer class="foot">
+            <p class="foot-note">${receiptData.footerNote}</p>
+            <p class="foot-sign">${receiptData.signatureLabel}</p>
+          </footer>
+        </section>`;
+      }
+
+      const sheet = document.getElementById("sheet");
+      if (copyMode === "STUDENT" || copyMode === "OFFICE") {
+        sheet.classList.add("is-single");
+        sheet.innerHTML = renderCopy(
+          copyMode === "STUDENT" ? "Student Copy" : "Office Copy",
+          copyMode.toLowerCase(),
+        );
+      } else {
+        sheet.innerHTML = [
+          renderCopy("Student Copy", "student"),
+          '<div class="cut" aria-hidden="true"></div>',
+          renderCopy("Office Copy", "office"),
+        ].join("");
+      }
+    </script>
+  </body>
+</html>
