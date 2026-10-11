@@ -148,7 +148,7 @@ export function SingleReceiptCopy({
             ],
           ].map((row, rowIndex) => (
             <tr key={rowIndex}>
-              {row.map(([label, value], cellIndex) => (
+              {row.map(([label, value]) => (
                 <Fragment key={label}>
                   <td className="w-[18%] border border-slate-300 bg-slate-50 px-2 py-1 font-semibold text-slate-600">
                     {label}
