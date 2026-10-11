@@ -6,6 +6,7 @@ import {
 } from "../api/finance-operations.api";
 import type { FinanceReceiptTemplate } from "../model/finance-operations.types";
 import { getInstitutionProfile } from "../../tenant-settings/api/settings.api";
+import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { DualFeeReceiptView, type FeeReceiptData } from "./fee-receipt-document";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -27,6 +28,7 @@ export interface ExtendedReceiptContent {
   footerText: string;
   signatureLabel: string;
   accentColor: string;
+  logoUrl: string;
 }
 
 export function ReceiptTemplateManagement() {
@@ -43,6 +45,7 @@ export function ReceiptTemplateManagement() {
     footerText: "Note: This is a computer generated receipt and does not require any signature.",
     signatureLabel: "Authorized Signatory",
     accentColor: "#2563eb",
+    logoUrl: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -55,7 +58,11 @@ export function ReceiptTemplateManagement() {
     setLoading(true);
     setError(null);
     void Promise.all([getFinanceReceiptTemplate(), getInstitutionProfile()])
-      .then(([template, institution]) => {
+      .then(async ([template, institution]) => {
+        if (!active) return;
+        const logoUrl = institution?.logoFileId
+          ? await getFileDownloadUrl(institution.logoFileId)
+          : (institution?.logoUrl ?? "");
         if (!active) return;
         setContent({
           title: template.title,
@@ -69,6 +76,7 @@ export function ReceiptTemplateManagement() {
           footerText: template.footerText ?? "",
           signatureLabel: template.signatureLabel,
           accentColor: template.accentColor,
+          logoUrl,
         });
       })
       .catch((value) => {
@@ -95,6 +103,7 @@ export function ReceiptTemplateManagement() {
         email: content.email,
         website: content.website,
         affiliation: content.affiliation,
+        logoUrl: content.logoUrl,
       },
       receipt: {
         titleBanner: content.title || "RECEIPT",
@@ -106,6 +115,7 @@ export function ReceiptTemplateManagement() {
       },
       student: {
         name: "{{student.name}}",
+        dateOfBirth: "{{student.dateOfBirth}}",
         admissionNumber: "{{student.admissionNumber}}",
         registrationNumber: "{{student.registrationNumber}}",
         className: "{{student.className}}",
@@ -130,6 +140,11 @@ export function ReceiptTemplateManagement() {
         paidNow: 0,
         balanceAmount: 0,
         amountInWords: "{{payment.amountInWords}}",
+      },
+      payment: {
+        bankOrUpi: "{{payment.method}}",
+        receivedBy: "{{payment.collectedBy}}",
+        note: "{{payment.note}}",
       },
       footerNote: content.footerText,
       signatureLabel: content.signatureLabel,
