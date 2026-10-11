@@ -130,16 +130,34 @@ export function SingleReceiptCopy({
       <table className="w-full table-fixed border-collapse border border-slate-300 text-[8px]">
         <tbody>
           {[
-            [["Student Name", data.student.name], ["Receipt No.", data.receipt.number]],
-            [["Date of Birth", data.student.dateOfBirth || "-"], ["Payment Date", data.receipt.date]],
-            [["Admission No.", data.student.admissionNumber], ["Collected By", data.receipt.collectedBy]],
-            [["Class / Section", `${data.student.className} – ${data.student.sectionName}`], ["Academic Year", data.student.academicYear]],
+            [
+              ["Student Name", data.student.name],
+              ["Receipt No.", data.receipt.number],
+            ],
+            [
+              ["Date of Birth", data.student.dateOfBirth || "-"],
+              ["Payment Date", data.receipt.date],
+            ],
+            [
+              ["Admission No.", data.student.admissionNumber],
+              ["Collected By", data.receipt.collectedBy],
+            ],
+            [
+              ["Class / Section", `${data.student.className} – ${data.student.sectionName}`],
+              ["Academic Year", data.student.academicYear],
+            ],
           ].map((row, rowIndex) => (
             <tr key={rowIndex}>
               {row.map(([label, value], cellIndex) => (
                 <Fragment key={label}>
-                  <td className="w-[18%] border border-slate-300 bg-slate-50 px-2 py-1 font-semibold text-slate-600">{label}</td>
-                  <td className={`w-[32%] border border-slate-300 px-2 py-1 font-bold text-slate-900 ${label === "Receipt No." ? "text-rose-700" : ""}`}>{value || "-"}</td>
+                  <td className="w-[18%] border border-slate-300 bg-slate-50 px-2 py-1 font-semibold text-slate-600">
+                    {label}
+                  </td>
+                  <td
+                    className={`w-[32%] border border-slate-300 px-2 py-1 font-bold text-slate-900 ${label === "Receipt No." ? "text-rose-700" : ""}`}
+                  >
+                    {value || "-"}
+                  </td>
                 </Fragment>
               ))}
             </tr>
@@ -193,10 +211,18 @@ export function SingleReceiptCopy({
             <tr className="bg-slate-50 font-extrabold text-slate-800">
               <td className="border border-slate-300 px-1 py-1" />
               <td className="border border-slate-300 px-1.5 py-1">Total</td>
-              <td className="border border-slate-300 px-1.5 py-1 text-right">{fmt(data.feeItems.reduce((sum, item) => sum + item.totalAmount, 0))}</td>
-              <td className="border border-slate-300 px-1.5 py-1 text-right">{fmt(data.feeItems.reduce((sum, item) => sum + item.previousPaid, 0))}</td>
-              <td className="border border-slate-300 px-1.5 py-1 text-right">{fmt(data.feeItems.reduce((sum, item) => sum + item.paidNow, 0))}</td>
-              <td className="border border-slate-300 px-1.5 py-1 text-right">{fmt(data.feeItems.reduce((sum, item) => sum + item.balance, 0))}</td>
+              <td className="border border-slate-300 px-1.5 py-1 text-right">
+                {fmt(data.feeItems.reduce((sum, item) => sum + item.totalAmount, 0))}
+              </td>
+              <td className="border border-slate-300 px-1.5 py-1 text-right">
+                {fmt(data.feeItems.reduce((sum, item) => sum + item.previousPaid, 0))}
+              </td>
+              <td className="border border-slate-300 px-1.5 py-1 text-right">
+                {fmt(data.feeItems.reduce((sum, item) => sum + item.paidNow, 0))}
+              </td>
+              <td className="border border-slate-300 px-1.5 py-1 text-right">
+                {fmt(data.feeItems.reduce((sum, item) => sum + item.balance, 0))}
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -210,15 +236,27 @@ export function SingleReceiptCopy({
           ["Paid (Now)", data.summary.paidNow],
           ["Balance", data.summary.balanceAmount],
         ].map(([label, amount], index) => (
-          <div key={label} className={`border-l first:border-l-0 border-slate-300 ${index === 2 ? "bg-slate-50" : ""}`}>
-            <dt className="border-b border-slate-300 bg-slate-100 px-1 py-1 text-[6px] font-extrabold uppercase tracking-wide text-slate-700">{label}</dt>
-            <dd className={`whitespace-nowrap px-1 py-2 text-[9px] font-extrabold ${index === 3 ? "text-red-700" : "text-slate-900"}`}>₹ {fmt(Number(amount))}</dd>
+          <div
+            key={label}
+            className={`border-l first:border-l-0 border-slate-300 ${index === 2 ? "bg-slate-50" : ""}`}
+          >
+            <dt className="border-b border-slate-300 bg-slate-100 px-1 py-1 text-[6px] font-extrabold uppercase tracking-wide text-slate-700">
+              {label}
+            </dt>
+            <dd
+              className={`whitespace-nowrap px-1 py-2 text-[9px] font-extrabold ${index === 3 ? "text-red-700" : "text-slate-900"}`}
+            >
+              ₹ {fmt(Number(amount))}
+            </dd>
           </div>
         ))}
       </dl>
 
       <p className="border border-l-2 border-slate-300 border-l-slate-700 bg-slate-50 px-2 py-1 text-[7px] italic">
-        <strong className="mr-1 not-italic uppercase tracking-wide text-slate-600">Amount in words</strong>{data.summary.amountInWords}
+        <strong className="mr-1 not-italic uppercase tracking-wide text-slate-600">
+          Amount in words
+        </strong>
+        {data.summary.amountInWords}
       </p>
 
       <div className="space-y-1">
@@ -244,7 +282,9 @@ export function SingleReceiptCopy({
             </div>
           ))}
         </div>
-        {data.payment?.note ? <p className="border border-slate-300 px-2 py-1 text-[7px]">Note: {data.payment.note}</p> : null}
+        {data.payment?.note ? (
+          <p className="border border-slate-300 px-2 py-1 text-[7px]">Note: {data.payment.note}</p>
+        ) : null}
       </div>
 
       {/* Footer */}
