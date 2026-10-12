@@ -50,6 +50,7 @@ const receipt: FeeReceiptData = {
     balanceAmount: 500,
     amountInWords: "Five Hundred Rupees Only",
   },
+  accentColor: "#176b55",
 };
 
 describe("fee receipt preview", () => {
@@ -60,6 +61,7 @@ describe("fee receipt preview", () => {
     const studentDocument = preview.getAttribute("srcdoc") ?? "";
     expect(studentDocument).toContain(".sheet.is-single > .copy");
     expect(studentDocument).toContain("--accent: #1e293b");
+    expect(studentDocument).not.toContain("--accent: #176b55");
     expect(studentDocument).toContain("background: #334155");
     expect(studentDocument).toContain(receipt.institution.logoUrl);
     expect(studentDocument).toContain("Date of Birth");

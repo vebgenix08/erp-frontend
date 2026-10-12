@@ -82,11 +82,7 @@ export function buildReceiptDocument(data: FeeReceiptData, mode: CopyMode) {
       data.footerNote || "This is a computer-generated receipt and does not require a signature.",
     signatureLabel: data.signatureLabel || "Authorized Signatory",
   });
-  const accentColor = /^#[0-9a-f]{6}$/i.test(data.accentColor ?? "")
-    ? data.accentColor!
-    : "#1e293b";
   return receiptTemplate
-    .replace("--accent: #1e293b;", `--accent: ${accentColor};`)
     .replace("__FEE_RECEIPT_DATA__", JSON.stringify(payload).replace(/</g, "\\u003c"))
     .replace("__FEE_COPY_MODE__", mode);
 }
