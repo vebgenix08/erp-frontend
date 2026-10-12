@@ -6,6 +6,7 @@ import {
 } from "../api/finance-operations.api";
 import type { FinanceReceiptTemplate } from "../model/finance-operations.types";
 import { getInstitutionProfile } from "../../tenant-settings/api/settings.api";
+import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { DualFeeReceiptView, type FeeReceiptData } from "./fee-receipt-document";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -14,6 +15,8 @@ import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { Badge } from "../../../shared/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
+
+const RECEIPT_ACCENT = "#1e293b";
 
 export interface ExtendedReceiptContent {
   title: string;
@@ -27,6 +30,7 @@ export interface ExtendedReceiptContent {
   footerText: string;
   signatureLabel: string;
   accentColor: string;
+  logoUrl: string;
 }
 
 export function ReceiptTemplateManagement() {
@@ -42,7 +46,8 @@ export function ReceiptTemplateManagement() {
     affiliation: "",
     footerText: "Note: This is a computer generated receipt and does not require any signature.",
     signatureLabel: "Authorized Signatory",
-    accentColor: "#2563eb",
+    accentColor: RECEIPT_ACCENT,
+    logoUrl: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -55,7 +60,11 @@ export function ReceiptTemplateManagement() {
     setLoading(true);
     setError(null);
     void Promise.all([getFinanceReceiptTemplate(), getInstitutionProfile()])
-      .then(([template, institution]) => {
+      .then(async ([template, institution]) => {
+        if (!active) return;
+        const logoUrl = institution?.logoFileId
+          ? await getFileDownloadUrl(institution.logoFileId)
+          : (institution?.logoUrl ?? "");
         if (!active) return;
         setContent({
           title: template.title,
@@ -68,7 +77,8 @@ export function ReceiptTemplateManagement() {
           affiliation: template.headerText ?? "",
           footerText: template.footerText ?? "",
           signatureLabel: template.signatureLabel,
-          accentColor: template.accentColor,
+          accentColor: RECEIPT_ACCENT,
+          logoUrl,
         });
       })
       .catch((value) => {
@@ -95,6 +105,7 @@ export function ReceiptTemplateManagement() {
         email: content.email,
         website: content.website,
         affiliation: content.affiliation,
+        logoUrl: content.logoUrl,
       },
       receipt: {
         titleBanner: content.title || "RECEIPT",
@@ -106,6 +117,7 @@ export function ReceiptTemplateManagement() {
       },
       student: {
         name: "{{student.name}}",
+        dateOfBirth: "{{student.dateOfBirth}}",
         admissionNumber: "{{student.admissionNumber}}",
         registrationNumber: "{{student.registrationNumber}}",
         className: "{{student.className}}",
@@ -131,8 +143,14 @@ export function ReceiptTemplateManagement() {
         balanceAmount: 0,
         amountInWords: "{{payment.amountInWords}}",
       },
+      payment: {
+        bankOrUpi: "{{payment.method}}",
+        receivedBy: "{{payment.collectedBy}}",
+        note: "{{payment.note}}",
+      },
       footerNote: content.footerText,
       signatureLabel: content.signatureLabel,
+      accentColor: content.accentColor,
     }),
     [content],
   );
@@ -151,7 +169,7 @@ export function ReceiptTemplateManagement() {
         footerText: content.footerText,
         signatureLabel: content.signatureLabel,
         paperSize: "A4",
-        accentColor: content.accentColor,
+        accentColor: RECEIPT_ACCENT,
         showInstitutionLogo: true,
         showInstitutionAddress: true,
         showPaymentMethod: true,
@@ -163,7 +181,7 @@ export function ReceiptTemplateManagement() {
         affiliation: saved.headerText ?? "",
         footerText: saved.footerText ?? "",
         signatureLabel: saved.signatureLabel,
-        accentColor: saved.accentColor,
+        accentColor: RECEIPT_ACCENT,
       }));
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);

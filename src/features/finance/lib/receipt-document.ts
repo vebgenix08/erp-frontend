@@ -1,58 +1,83 @@
-import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
-import { env } from "../../../shared/config/env";
-import type { FinanceReceipt } from "../model/finance-operations.types";
+import { buildReceiptDocument, type FeeReceiptData } from "./fee-receipt-template";
+import type { FinanceReceipt, FinanceReceiptTemplateData } from "../model/finance-operations.types";
 
 export type ReceiptCopyMode = "student" | "both";
 
-async function receiptBlob(paymentId: string, copies: ReceiptCopyMode): Promise<Blob> {
-  const token = await getCognitoIdToken();
-  if (!token) throw new Error("Your session has expired. Sign in again.");
-
-  const response = await fetch(
-    `${env.apiBaseUrl.replace(/\/$/, "")}/v1/payments/${encodeURIComponent(paymentId)}/receipt.pdf?copies=${copies}`,
-    { headers: { authorization: `Bearer ${token}` } },
-  );
-  if (!response.ok) {
-    const error = (await response.json().catch(() => null)) as {
-      message?: string;
-    } | null;
-    throw new Error(error?.message ?? "Receipt document could not be generated");
+function getReceiptTemplateData(receipt: FinanceReceipt): FeeReceiptData {
+  const value = receipt.templateData;
+  const data = (typeof value === "string" ? JSON.parse(value) : value) as
+    | FinanceReceiptTemplateData
+    | undefined;
+  if (!data?.institution || !data.receipt || !data.student || !data.summary) {
+    throw new Error("This receipt does not include its saved print template data.");
   }
-  return response.blob();
+  return data as FeeReceiptData;
+}
+
+function prepareReceiptFrame(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
+  const frame = document.createElement("iframe");
+  frame.title = `Receipt ${receipt.receiptNumber}`;
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.position = "fixed";
+  frame.style.width = "1200px";
+  frame.style.height = "900px";
+  frame.style.left = "-2000px";
+  frame.style.top = "0";
+  frame.style.border = "0";
+  frame.srcdoc = buildReceiptDocument(
+    getReceiptTemplateData(receipt),
+    copies === "both" ? "BOTH" : "STUDENT",
+  );
+  return frame;
 }
 
 export async function downloadReceiptPdf(
   receipt: FinanceReceipt,
   copies: ReceiptCopyMode = "student",
 ) {
-  const url = URL.createObjectURL(await receiptBlob(receipt.paymentId, copies));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = receipt.fileName;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  const frame = prepareReceiptFrame(receipt, copies);
+  const ready = new Promise<HTMLIFrameElement>((resolve, reject) => {
+    frame.addEventListener("load", () => resolve(frame), { once: true });
+    frame.addEventListener("error", () => reject(new Error("Receipt preview could not load.")), {
+      once: true,
+    });
+  });
+  document.body.append(frame);
+
+  try {
+    const loadedFrame = await ready;
+    await loadedFrame.contentDocument?.fonts.ready;
+    const receiptSheet = loadedFrame.contentDocument?.querySelector<HTMLElement>("#sheet");
+    if (!receiptSheet) throw new Error("Receipt template did not render.");
+
+    const { jsPDF } = await import("jspdf");
+    const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    await new Promise<void>((resolve, reject) => {
+      try {
+        void pdf.html(receiptSheet, {
+          x: 0,
+          y: 0,
+          width: 297,
+          windowWidth: 1122,
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+          callback: () => resolve(),
+        });
+      } catch (error) {
+        reject(error);
+      }
+    });
+    pdf.save(receipt.fileName);
+  } finally {
+    frame.remove();
+  }
 }
 
 export async function printReceiptPdf(
   receipt: FinanceReceipt,
   copies: ReceiptCopyMode = "student",
 ) {
-  const url = URL.createObjectURL(await receiptBlob(receipt.paymentId, copies));
-  const frame = document.createElement("iframe");
-  frame.title = `Print receipt ${receipt.receiptNumber}`;
-  frame.setAttribute("aria-hidden", "true");
-  frame.style.position = "fixed";
-  frame.style.width = "1px";
-  frame.style.height = "1px";
-  frame.style.right = "0";
-  frame.style.bottom = "0";
-  frame.style.border = "0";
-  frame.style.opacity = "0";
-
-  const cleanup = () => {
-    frame.remove();
-    URL.revokeObjectURL(url);
-  };
+  const frame = prepareReceiptFrame(receipt, copies);
+  const cleanup = () => frame.remove();
   frame.addEventListener(
     "load",
     () => {
@@ -68,6 +93,6 @@ export async function printReceiptPdf(
     },
     { once: true },
   );
-  frame.src = url;
+  frame.addEventListener("error", cleanup, { once: true });
   document.body.append(frame);
 }

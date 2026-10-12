@@ -159,7 +159,59 @@ export interface FinanceReceipt {
   collectedBy: string;
   fileName: string;
   documentHtml: string;
+  templateData: string | FinanceReceiptTemplateData;
   paperSize: FinanceReceiptTemplate["paperSize"];
+}
+export interface FinanceReceiptTemplateData {
+  institution: {
+    trust?: string;
+    name: string;
+    campusName: string;
+    address: string;
+    phone: string;
+    email: string;
+    website: string;
+    affiliation: string;
+    logoUrl?: string;
+  };
+  receipt: {
+    titleBanner?: string;
+    number: string;
+    date: string;
+    mode: string;
+    reference: string;
+    collectedBy: string;
+  };
+  student: {
+    name: string;
+    dateOfBirth?: string;
+    admissionNumber: string;
+    registrationNumber: string;
+    className: string;
+    sectionName: string;
+    academicYear: string;
+    campusName: string;
+  };
+  payment?: { bankOrUpi?: string; receivedBy?: string; note?: string };
+  feeItems: Array<{
+    slNo: number;
+    feeHead: string;
+    feeOrderNo: string;
+    totalAmount: number;
+    previousPaid: number;
+    paidNow: number;
+    balance: number;
+  }>;
+  summary: {
+    totalOrderAmount: number;
+    totalPaidBefore: number;
+    paidNow: number;
+    balanceAmount: number;
+    amountInWords: string;
+  };
+  footerNote?: string;
+  signatureLabel?: string;
+  accentColor?: string;
 }
 export interface FinanceReceiptTemplate {
   id: string;

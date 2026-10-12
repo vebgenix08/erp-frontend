@@ -1,0 +1,68 @@
+import { fireEvent } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { FinanceReceipt } from "../model/finance-operations.types";
+import { printReceiptPdf } from "./receipt-document";
+
+const receipt = {
+  receiptNumber: "RCP-001",
+  fileName: "RCP-001.pdf",
+  templateData: {
+    institution: {
+      name: "Example Institute",
+      campusName: "Main Campus",
+      address: "Sample Road",
+      phone: "0800000000",
+      email: "accounts@example.edu",
+      website: "",
+      affiliation: "",
+    },
+    receipt: {
+      titleBanner: "Collection Receipt",
+      number: "RCP-001",
+      date: "11 Oct 2026",
+      mode: "UPI",
+      reference: "UTR-1",
+      collectedBy: "Finance Officer",
+    },
+    student: {
+      name: "Aarav Sharma",
+      admissionNumber: "ADM-001",
+      registrationNumber: "REG-001",
+      className: "Grade 5",
+      sectionName: "A",
+      academicYear: "2026-27",
+      campusName: "Main Campus",
+    },
+    feeItems: [],
+    summary: {
+      totalOrderAmount: 1000,
+      totalPaidBefore: 0,
+      paidNow: 500,
+      balanceAmount: 500,
+      amountInWords: "Five Hundred Rupees Only",
+    },
+    accentColor: "#1e293b",
+  },
+} as unknown as FinanceReceipt;
+
+describe("issued receipt print flow", () => {
+  it("prints the saved receipt through the same HTML template as template setup", async () => {
+    await printReceiptPdf(receipt);
+    const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Receipt RCP-001"]');
+    expect(frame).not.toBeNull();
+    expect(frame?.srcdoc).toContain("--accent: #1e293b");
+    expect(frame?.srcdoc).toContain("Collection Receipt");
+    expect(frame?.srcdoc).toContain("Aarav Sharma");
+    expect(frame?.srcdoc).not.toContain("__FEE_RECEIPT_DATA__");
+
+    const print = vi.fn();
+    Object.defineProperties(frame?.contentWindow, {
+      print: { value: print },
+      focus: { value: vi.fn() },
+    });
+    fireEvent.load(frame!);
+    expect(print).toHaveBeenCalledOnce();
+    frame?.contentWindow?.dispatchEvent(new Event("afterprint"));
+    expect(frame?.isConnected).toBe(false);
+  });
+});
