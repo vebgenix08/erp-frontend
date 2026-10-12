@@ -41,6 +41,7 @@ import type {
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
+import { paymentDateToIso, todayForPaymentInput } from "../lib/payment-date";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
@@ -157,6 +158,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [amount, setAmount] = useState("");
   const [amountNotice, setAmountNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
+  const [paymentDate, setPaymentDate] = useState(() => todayForPaymentInput());
   const [reference, setReference] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
   const [adjustAllocation, setAdjustAllocation] = useState(false);
@@ -393,6 +395,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   function beginCollection(order: FeeOrder) {
     setSelected(order);
     setReference("");
+    setPaymentDate(todayForPaymentInput());
     setPaymentNote("");
     setAdjustAllocation(false);
     setManualAllocation({});
@@ -505,6 +508,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           : await collectFinancePayment({
               studentId: selected.studentId,
               method,
+              paidAt: paymentDateToIso(paymentDate),
               reference: reference.trim(),
               note: paymentNote.trim(),
               allocations,
@@ -1003,13 +1007,15 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label>Payment date</Label>
+              <Label htmlFor="col-payment-date">Payment date</Label>
               <Input
-                type="text"
-                value={new Intl.DateTimeFormat("en-IN", {
-                  dateStyle: "medium",
-                }).format(new Date())}
-                readOnly
+                id="col-payment-date"
+                type="date"
+                required
+                value={paymentDate}
+                onChange={(event) => setPaymentDate(event.target.value)}
+                disabled={method === "ONLINE"}
+                max={todayForPaymentInput()}
               />
             </div>
             {method !== "ONLINE" ? (

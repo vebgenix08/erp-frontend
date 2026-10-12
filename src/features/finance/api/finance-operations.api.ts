@@ -99,6 +99,7 @@ export async function listFinancePaymentPage(filter: Parameters<typeof listFinan
 export async function collectFinancePayment(input: {
   studentId: string;
   method: PaymentMethod;
+  paidAt?: string;
   reference?: string;
   note?: string;
   allocations: Array<{
