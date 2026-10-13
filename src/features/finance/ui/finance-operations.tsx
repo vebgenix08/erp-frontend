@@ -3,6 +3,7 @@ import {
   Columns3,
   FileText,
   FileSpreadsheet,
+  History,
   RotateCcw,
   Search,
   WalletCards,
@@ -61,25 +62,13 @@ import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 
 type Mode = "collections" | "outstanding" | "receipts";
-type OrderColumnId =
-  | "student"
-  | "class"
-  | "order"
-  | "structure"
-  | "policy"
-  | "total"
-  | "paid"
-  | "balance"
-  | "status";
+type OrderColumnId = "student" | "class" | "total" | "paid" | "balance" | "status";
 type ReceiptColumnId = "receipt" | "student" | "paid" | "reversed" | "method" | "status" | "date";
 type FinanceColumnId = OrderColumnId | ReceiptColumnId;
 
 const orderColumns: Array<{ id: OrderColumnId; label: string }> = [
   { id: "student", label: "Student" },
   { id: "class", label: "Class" },
-  { id: "order", label: "Fee order" },
-  { id: "structure", label: "Structure" },
-  { id: "policy", label: "Collection policy" },
   { id: "total", label: "Total" },
   { id: "paid", label: "Paid" },
   { id: "balance", label: "Balance" },
@@ -152,6 +141,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
 
   const [selected, setSelected] = useState<FeeOrder | null>(null);
+  const [historyStudent, setHistoryStudent] = useState<FeeOrder | null>(null);
+  const [historyPayments, setHistoryPayments] = useState<FinancePayment[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [amountNotice, setAmountNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
@@ -336,24 +330,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             width: 15,
           },
           {
-            id: "order",
-            header: "Fee Order",
-            value: (row: FeeOrder) => row.orderNumber,
-            width: 20,
-          },
-          {
-            id: "structure",
-            header: "Structure",
-            value: (row: FeeOrder) => row.structureName,
-            width: 26,
-          },
-          {
-            id: "policy",
-            header: "Collection Policy",
-            value: (row: FeeOrder) => row.collectionPolicy.replaceAll("_", " "),
-            width: 18,
-          },
-          {
             id: "total",
             header: "Total",
             value: (row: FeeOrder) => row.totalMinor / 100,
@@ -400,6 +376,34 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setError(null);
     setAmountNotice(null);
     setAmount((order.balanceMinor / 100).toFixed(2));
+  }
+
+  async function openPaymentHistory(order: FeeOrder) {
+    setHistoryStudent(order);
+    setHistoryPayments([]);
+    setHistoryTotal(0);
+    setHistoryError(null);
+    setHistoryLoading(true);
+    try {
+      const result = await listFinancePaymentPage(
+        {
+          campusId: order.campusId,
+          academicYearId: order.academicYearId,
+          studentId: order.studentId,
+          limit: 5,
+          offset: 0,
+        },
+        { cacheTimeMs: 0 },
+      );
+      setHistoryPayments(result.items);
+      setHistoryTotal(result.total);
+    } catch (value) {
+      setHistoryError(
+        value instanceof Error ? value.message : "Payment history could not be loaded",
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
   }
 
   async function collect(event: FormEvent) {
@@ -894,6 +898,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           setSelected={setSelectedOrders}
           visibleColumns={visibleColumnIds}
           {...(mode === "collections" ? { collect: beginCollection } : {})}
+          {...(mode === "collections" ? { viewHistory: openPaymentHistory } : {})}
         />
       )}
       {!loading && !error ? (
@@ -940,12 +945,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <span className="block text-xs text-slate-500">Balance</span>
               <strong className="text-slate-900">{money(selected?.balanceMinor ?? 0)}</strong>
             </div>
-            <p className="col-span-3 text-xs text-slate-500">
-              {selected?.orderNumber} · {selected?.structureName} ·{" "}
-              {selected?.collectionPolicy === "FULL_ONLY"
-                ? "Full balance collection required"
-                : "Partial payment allowed"}
-            </p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1220,6 +1219,58 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         )}
       </Modal>
 
+      <Modal
+        open={Boolean(historyStudent)}
+        title="Payment history"
+        {...(historyStudent
+          ? { description: `${historyStudent.studentName} · recent payments` }
+          : {})}
+        className="sm:max-w-lg"
+        onClose={() => setHistoryStudent(null)}
+      >
+        {historyLoading ? (
+          <p className="py-5 text-center text-sm text-slate-500">Loading payment history…</p>
+        ) : historyError ? (
+          <div
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            {historyError}
+          </div>
+        ) : historyPayments.length ? (
+          <div className="space-y-2">
+            {historyPayments.map((payment) => (
+              <div
+                key={payment.id}
+                className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-800">
+                    {payment.receiptNumber}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {date(payment.paidAt)} · {payment.method.replaceAll("_", " ")} ·{" "}
+                    {payment.status.replaceAll("_", " ")}
+                  </p>
+                </div>
+                <strong className="shrink-0 text-sm text-slate-900">
+                  {money(payment.amountMinor)}
+                </strong>
+              </div>
+            ))}
+            {historyTotal > historyPayments.length ? (
+              <p className="pt-1 text-center text-xs text-slate-500">
+                Showing the 5 most recent of {historyTotal} payments.
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <p className="py-5 text-center text-sm text-slate-500">
+            No payments recorded for this student in this academic year.
+          </p>
+        )}
+      </Modal>
+
       {/* Adjustments Modal */}
       <Modal
         open={Boolean(reviewPayment)}
@@ -1339,6 +1390,7 @@ function OrderTable({
   setSelected,
   visibleColumns,
   collect,
+  viewHistory,
 }: {
   orders: FeeOrder[];
   classes: Map<string, string>;
@@ -1347,6 +1399,7 @@ function OrderTable({
   setSelected: (orders: Map<string, FeeOrder>) => void;
   visibleColumns: ReadonlySet<FinanceColumnId>;
   collect?: (order: FeeOrder) => void;
+  viewHistory?: (order: FeeOrder) => void;
 }) {
   if (!orders.length)
     return (
@@ -1378,9 +1431,6 @@ function OrderTable({
             </TableHead>
             {visibleColumns.has("student") && <TableHead>Student</TableHead>}
             {visibleColumns.has("class") && <TableHead>Class</TableHead>}
-            {visibleColumns.has("order") && <TableHead>Fee order</TableHead>}
-            {visibleColumns.has("structure") && <TableHead>Structure</TableHead>}
-            {visibleColumns.has("policy") && <TableHead>Collection policy</TableHead>}
             {visibleColumns.has("total") && <TableHead>Total</TableHead>}
             {visibleColumns.has("paid") && <TableHead>Paid</TableHead>}
             {visibleColumns.has("balance") && <TableHead>Balance</TableHead>}
@@ -1421,24 +1471,6 @@ function OrderTable({
                     {classes.get(order.classId) ?? "—"}
                   </TableCell>
                 )}
-                {visibleColumns.has("order") && (
-                  <TableCell className="text-slate-500 font-mono text-xs">
-                    {order.orderNumber}
-                  </TableCell>
-                )}
-                {visibleColumns.has("structure") && (
-                  <TableCell>
-                    <span className="block text-sm text-slate-800">{order.structureName}</span>
-                    <span className="block text-[11px] text-slate-400">{order.scheduleName}</span>
-                  </TableCell>
-                )}
-                {visibleColumns.has("policy") && (
-                  <TableCell>
-                    <span className="block text-sm text-slate-800">
-                      {order.collectionPolicy === "FULL_ONLY" ? "Full balance" : "Partial allowed"}
-                    </span>
-                  </TableCell>
-                )}
                 {visibleColumns.has("total") && (
                   <TableCell className="text-slate-650 text-sm">
                     {money(order.totalMinor)}
@@ -1469,15 +1501,29 @@ function OrderTable({
                 )}
                 {collect ? (
                   <TableCell onClick={(event) => event.stopPropagation()}>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => collect(order)}
-                      className="h-8 px-2.5 text-xs"
-                    >
-                      <Banknote size={13} />
-                      Collect
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      {viewHistory ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Payment history for ${order.studentName}`}
+                          onClick={() => viewHistory(order)}
+                          className="h-8 px-2 text-xs"
+                        >
+                          <History size={13} />
+                          History
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => collect(order)}
+                        className="h-8 px-2.5 text-xs"
+                      >
+                        <Banknote size={13} />
+                        Collect
+                      </Button>
+                    </div>
                   </TableCell>
                 ) : null}
               </TableRow>
