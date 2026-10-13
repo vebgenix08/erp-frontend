@@ -73,7 +73,10 @@ export async function listFinancePayments(filter: {
     )
   ).financePayments;
 }
-export async function listFinancePaymentPage(filter: Parameters<typeof listFinancePayments>[0]) {
+export async function listFinancePaymentPage(
+  filter: Parameters<typeof listFinancePayments>[0],
+  options: { cacheTimeMs?: number } = {},
+) {
   return (
     await graphqlClient<
       {
@@ -91,7 +94,7 @@ export async function listFinancePaymentPage(filter: Parameters<typeof listFinan
       undefined,
       {
         cacheKey: `finance-payment-page:${JSON.stringify(filter)}`,
-        cacheTimeMs: 30_000,
+        cacheTimeMs: options.cacheTimeMs ?? 30_000,
       },
     )
   ).financePaymentPage;
