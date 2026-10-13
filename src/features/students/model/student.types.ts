@@ -21,7 +21,7 @@ export interface Student {
   phone: string;
   email?: string;
   address?: string;
-  guardian: { name: string; phone?: string; relation?: string };
+  guardian: { name?: string; phone?: string; relation?: string };
   status: "ACTIVE" | "INACTIVE" | "GRADUATED" | "TRANSFERRED";
   createdAt: string;
   updatedAt: string;

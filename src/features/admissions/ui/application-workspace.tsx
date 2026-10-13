@@ -748,7 +748,9 @@ export function ApplicationWorkspace({
 
                   <TableCell className="py-3 text-xs">
                     <p className="font-semibold text-slate-800">{item.phone}</p>
-                    <p className="text-[11px] text-slate-400">Parent: {item.parentName}</p>
+                    <p className="text-[11px] text-slate-400">
+                      Parent: {item.parentName || "Not provided"}
+                    </p>
                   </TableCell>
 
                   <TableCell className="py-3 text-xs">
