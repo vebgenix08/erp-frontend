@@ -17,9 +17,14 @@ import {
   confirmApplication,
   getApplication,
   rejectApplication,
+  updateApplication,
 } from "../api/applications.api";
 import type { AdmissionApplication, ApplicationStatus } from "../model/application.types";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
+import type {
+  AcademicClass,
+  Section,
+} from "../../academic-structure/model/academic-structure.types";
 import { getStudentByAdmissionApplicationId } from "../../students/api/students.api";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
@@ -49,6 +54,10 @@ export function ApplicationDetail({
     academicClass: "Not assigned",
     section: "Not assigned",
   });
+  const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [placementClassId, setPlacementClassId] = useState("");
+  const [placementSectionId, setPlacementSectionId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -64,14 +73,19 @@ export function ApplicationDetail({
       const effectiveCampusId = admittedStudent?.enrollment.campusId ?? data.campusId;
       const effectiveClassId = admittedStudent?.enrollment.classId ?? data.academicTargetId;
       const effectiveSectionId = admittedStudent?.enrollment.sectionId ?? data.sectionId;
-      const [classes, sections] = await Promise.all([
+      const [classRows, sectionRows] = await Promise.all([
         listClasses(effectiveCampusId),
         listSections(effectiveCampusId),
       ]);
+      setClasses(classRows);
+      setSections(sectionRows);
+      setPlacementClassId(effectiveClassId);
+      setPlacementSectionId(effectiveSectionId ?? "");
       setRecord(data);
       setAcademicLabels({
-        academicClass: classes.find((item) => item.id === effectiveClassId)?.name ?? "Not assigned",
-        section: sections.find((item) => item.id === effectiveSectionId)?.name ?? "Not assigned",
+        academicClass:
+          classRows.find((item) => item.id === effectiveClassId)?.name ?? "Not assigned",
+        section: sectionRows.find((item) => item.id === effectiveSectionId)?.name ?? "Not assigned",
       });
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load application details");
@@ -108,6 +122,23 @@ export function ApplicationDetail({
     }
   };
 
+  const handleSavePlacement = async () => {
+    if (!record || !placementClassId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateApplication(record.id, {
+        academicTargetId: placementClassId,
+        sectionId: placementSectionId,
+      });
+      await load();
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Failed to save class placement");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleReject = async () => {
     if (!record) return;
     setBusy(true);
@@ -123,6 +154,13 @@ export function ApplicationDetail({
 
   if (error) return <ErrorState message={error} retry={load} />;
   if (!record) return <LoadingState label="Loading admission application details..." />;
+
+  const canEditPlacement = !["CONFIRMED", "REJECTED", "CANCELLED"].includes(record.status);
+  const availableSections = sections.filter(
+    (section) => section.classId === placementClassId && section.status === "ACTIVE",
+  );
+  const placementChanged =
+    placementClassId !== record.academicTargetId || placementSectionId !== (record.sectionId ?? "");
 
   const getStatusBadge = (status: ApplicationStatus) => {
     switch (status) {
@@ -201,7 +239,7 @@ export function ApplicationDetail({
           {(record.status === "APPROVED" || record.status === "SUBMITTED") && (
             <Button
               size="sm"
-              disabled={busy}
+              disabled={busy || !record.academicTargetId.trim()}
               onClick={handleConfirm}
               className="h-8 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
             >
@@ -246,16 +284,65 @@ export function ApplicationDetail({
                 <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                   Target Academic Class
                 </dt>
-                <dd className="mt-1 font-extrabold text-blue-700 text-sm">
-                  {academicLabels.academicClass}
-                </dd>
+                {canEditPlacement ? (
+                  <select
+                    aria-label="Application class"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-800"
+                    value={placementClassId}
+                    onChange={(event) => {
+                      setPlacementClassId(event.target.value);
+                      setPlacementSectionId("");
+                    }}
+                  >
+                    <option value="">Select class</option>
+                    {classes
+                      .filter((item) => item.status === "ACTIVE")
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <dd className="mt-1 font-extrabold text-blue-700 text-sm">
+                    {academicLabels.academicClass}
+                  </dd>
+                )}
               </div>
 
               <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">
                 <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                   Allocated Section
                 </dt>
-                <dd className="mt-1 font-bold text-slate-800">{academicLabels.section}</dd>
+                {canEditPlacement ? (
+                  <select
+                    aria-label="Application section"
+                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-800 disabled:bg-slate-100"
+                    value={placementSectionId}
+                    disabled={!placementClassId}
+                    onChange={(event) => setPlacementSectionId(event.target.value)}
+                  >
+                    <option value="">No section selected</option>
+                    {availableSections.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <dd className="mt-1 font-bold text-slate-800">{academicLabels.section}</dd>
+                )}
+                {canEditPlacement && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 h-8 text-xs"
+                    disabled={busy || !placementClassId || !placementChanged}
+                    onClick={handleSavePlacement}
+                  >
+                    Save class placement
+                  </Button>
+                )}
               </div>
 
               <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">
