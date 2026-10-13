@@ -380,7 +380,9 @@ export function ApplicationDetail({
                 <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                   Parent / Guardian Name
                 </dt>
-                <dd className="mt-1 font-extrabold text-slate-900">{record.parentName}</dd>
+                <dd className="mt-1 font-extrabold text-slate-900">
+                  {record.parentName || "Not provided"}
+                </dd>
               </div>
 
               <div className="rounded-lg bg-slate-50 p-3 border border-slate-100">

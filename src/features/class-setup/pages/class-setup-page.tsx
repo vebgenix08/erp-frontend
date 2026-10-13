@@ -249,7 +249,7 @@ export function ClassSetupPage() {
     (item) =>
       item.name.toLowerCase().includes(studentSearch.toLowerCase()) ||
       (item.enrollment.rollNumber ?? "").includes(studentSearch) ||
-      item.guardian.name.toLowerCase().includes(studentSearch.toLowerCase()),
+      (item.guardian.name ?? "").toLowerCase().includes(studentSearch.toLowerCase()),
   );
 
   const handleOpenEditCell = (dayKey: DayKey, periodRow: PeriodRow) => {
@@ -1199,7 +1199,9 @@ export function ClassSetupPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-slate-800 text-xs">{st.guardian.name}</div>
+                      <div className="font-semibold text-slate-800 text-xs">
+                        {st.guardian.name || "Not provided"}
+                      </div>
                       <div className="text-[10px] text-slate-400 font-medium">
                         {st.guardian.phone ?? st.phone}
                       </div>
