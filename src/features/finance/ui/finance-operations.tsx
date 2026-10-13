@@ -39,6 +39,7 @@ import type {
   RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
+import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
 import { paymentDateToIso, todayForPaymentInput } from "../lib/payment-date";
@@ -97,11 +98,7 @@ const receiptColumns: Array<{ id: ReceiptColumnId; label: string }> = [
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
-const date = (value: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+const date = formatFinanceDate;
 
 export function FinanceOperations({ mode }: { mode: Mode }) {
   return <FinanceOperationsContent key={mode} mode={mode} />;
