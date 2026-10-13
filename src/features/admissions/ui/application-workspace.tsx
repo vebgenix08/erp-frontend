@@ -805,7 +805,12 @@ export function ApplicationWorkspace({
                       {item.status === "APPROVED" && !confirmedOnly && (
                         <Button
                           size="sm"
-                          disabled={busy}
+                          disabled={busy || !item.academicTargetId?.trim()}
+                          title={
+                            item.academicTargetId?.trim()
+                              ? "Confirm admission"
+                              : "Assign a class in the application before confirming admission"
+                          }
                           onClick={() => void reviewForConfirmation(item)}
                           className="h-8 px-2.5 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
                         >
@@ -1039,7 +1044,7 @@ export function ApplicationWorkspace({
               <Button
                 type="button"
                 size="sm"
-                disabled={busy}
+                disabled={busy || !confirmation.academicTargetId?.trim()}
                 onClick={() => void confirm()}
                 className="h-9 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
               >
