@@ -64,8 +64,8 @@ export async function logoutSession(): Promise<{ success: boolean }> {
 }
 
 export function getSessionDashboardPath(session: SessionPayload | null): string {
-  const role = session?.user.role?.toLowerCase();
-  if (!role) return "/login";
+  const primaryRole = session?.user.role?.trim().toLowerCase();
+  if (!primaryRole) return "/login";
 
   const map: Record<string, string> = {
     super_admin: "/platform/dashboard",
@@ -93,11 +93,34 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     accountant: "FINANCE",
     admission_officer: "ADMISSIONS",
   };
-  const capability = requiredCapability[role];
-  if (capability && !isTenantCapabilityEnabled(session, capability)) {
-    return "/workspace-unavailable";
+  const assignedRoles = (session?.user.roles ?? []).map((role) => role.code.trim().toLowerCase());
+  const roleCandidates = [
+    ...(assignedRoles.includes("accountant") ? ["accountant"] : []),
+    primaryRole,
+    ...assignedRoles,
+  ].filter((role, index, all) => role && all.indexOf(role) === index);
+  for (const role of roleCandidates) {
+    const path = map[role];
+    if (!path || path === "/workspace-unavailable") continue;
+    const capability = requiredCapability[role];
+    if (capability && !isTenantCapabilityEnabled(session, capability)) continue;
+    if (
+      role === "admission_officer" &&
+      !hasSessionPermission(session, "admissions.enquiry.read") &&
+      !hasSessionPermission(session, "admissions.application.read")
+    ) {
+      continue;
+    }
+    if (
+      role === "accountant" &&
+      !hasSessionPermission(session, "finance.dashboard.read") &&
+      !hasSessionPermission(session, "finance.fee-order.read")
+    ) {
+      continue;
+    }
+    return path;
   }
-  return map[role] ?? "/workspace-unavailable";
+  return "/workspace-unavailable";
 }
 
 export function isTenantCapabilityEnabled(

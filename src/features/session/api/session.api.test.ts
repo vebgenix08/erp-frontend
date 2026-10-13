@@ -65,6 +65,32 @@ describe("session API authentication", () => {
     expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
   });
 
+  it("selects Accountant when it is assigned alongside Admission Officer", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "ADMISSION_OFFICER",
+        roles: [
+          { code: "ADMISSION_OFFICER", name: "Admission Officer" },
+          { code: "ACCOUNTANT", name: "Accountant" },
+        ],
+        scopes: [],
+        permissions: [
+          "finance.dashboard.read",
+          "finance.fee-order.read",
+          "admissions.enquiry.read",
+        ],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { FINANCE: true, ADMISSIONS: true },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/accountant/dashboard");
+  });
+
   it.each(["STUDENT", "PARENT"])(
     "keeps %s on the unavailable workspace until portal release",
     (role) => {

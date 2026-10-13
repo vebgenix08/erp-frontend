@@ -60,6 +60,7 @@ function renderAccountant(path = "/accountant/dashboard") {
         <Route element={<RoleLayout />}>
           <Route path="/accountant/dashboard" element={<div>Finance dashboard</div>} />
           <Route path="/accountant/collections" element={<div>Collections workspace</div>} />
+          <Route path="/accountant/students" element={<div>Student directory workspace</div>} />
           <Route path="/accountant/admissions/enquiries" element={<div>Enquiry workspace</div>} />
           <Route path="/accountant/academics/setup" element={<div>Academic setup</div>} />
         </Route>
@@ -111,6 +112,28 @@ describe("accountant role layout", () => {
     renderAccountant();
 
     expect(screen.getByRole("complementary")).toHaveClass("bg-[#0f172a]");
+    expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
+  });
+
+  it("provides Accountant access to the student directory with read permission", () => {
+    currentSession = accountantSession(["finance.dashboard.read", "academics.student.read"]);
+    renderAccountant("/accountant/students");
+
+    expect(screen.getByRole("link", { name: "Student Directory" })).toBeInTheDocument();
+    expect(screen.getByText("Student directory workspace")).toBeInTheDocument();
+  });
+
+  it("accepts an assigned Accountant role when it is not the session primary role", () => {
+    currentSession = {
+      ...accountantSession(),
+      user: {
+        ...accountantSession().user,
+        role: "ADMISSION_OFFICER",
+        roles: [{ code: "ACCOUNTANT", name: "Accountant" }],
+      },
+    };
+    renderAccountant();
+
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
   });
 
