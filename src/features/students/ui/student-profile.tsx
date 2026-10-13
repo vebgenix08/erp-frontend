@@ -447,7 +447,7 @@ export function StudentProfile() {
       phone: student.phone,
       email: student.email ?? null,
       address: student.address ?? null,
-      guardianName: student.guardian.name,
+      guardianName: student.guardian.name ?? "",
       guardianPhone: student.guardian.phone ?? null,
       guardianRelation: student.guardian.relation ?? null,
     });
@@ -479,7 +479,9 @@ export function StudentProfile() {
         studentId: student.id,
         accountType: portalAction,
         ...(portalAction === "PARENT" && portalEmail.trim() ? { email: portalEmail.trim() } : {}),
-        ...(portalAction === "PARENT" ? { displayName: student.guardian.name } : {}),
+        ...(portalAction === "PARENT" && student.guardian.name
+          ? { displayName: student.guardian.name }
+          : {}),
       });
       setPortalAccess((current) => ({
         ...current,
@@ -2258,7 +2260,9 @@ export function StudentProfile() {
         >
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
             <strong className="block text-slate-900">
-              {portalAction === "PARENT" ? student.guardian.name : student.name}
+              {portalAction === "PARENT"
+                ? student.guardian.name || "Parent/Guardian"
+                : student.name}
             </strong>
             <span>
               {labels.academicClass} · {labels.section}

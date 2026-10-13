@@ -502,7 +502,7 @@ type AdmissionApplication {
   phone: String!
   email: AWSEmail
   address: String
-  parentName: String!
+  parentName: String
   parentPhone: String
   parentRelation: String
   templateId: ID!
@@ -4110,7 +4110,7 @@ enum EnrollmentStatus {
   CANCELLED
 }
 type StudentGuardian {
-  name: String!
+  name: String
   phone: String
   relation: String
 }
