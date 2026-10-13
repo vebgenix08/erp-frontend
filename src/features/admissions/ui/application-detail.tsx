@@ -122,18 +122,21 @@ export function ApplicationDetail({
     }
   };
 
-  const handleSavePlacement = async () => {
-    if (!record || !placementClassId) return;
+  const handlePlacementChange = async (classId: string, sectionId: string) => {
+    if (!record || !classId) return;
+    setPlacementClassId(classId);
+    setPlacementSectionId(sectionId);
     setBusy(true);
     setError(null);
     try {
       await updateApplication(record.id, {
-        academicTargetId: placementClassId,
-        sectionId: placementSectionId,
+        academicTargetId: classId,
+        sectionId,
       });
       await load();
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Failed to save class placement");
+      await load();
+      setError(value instanceof Error ? value.message : "Failed to update class placement");
     } finally {
       setBusy(false);
     }
@@ -159,9 +162,6 @@ export function ApplicationDetail({
   const availableSections = sections.filter(
     (section) => section.classId === placementClassId && section.status === "ACTIVE",
   );
-  const placementChanged =
-    placementClassId !== record.academicTargetId || placementSectionId !== (record.sectionId ?? "");
-
   const getStatusBadge = (status: ApplicationStatus) => {
     switch (status) {
       case "DRAFT":
@@ -174,7 +174,7 @@ export function ApplicationDetail({
         );
       case "APPROVED":
         return (
-          <Badge variant="brand" className="bg-purple-600">
+          <Badge variant="success" className="bg-emerald-600">
             Approved
           </Badge>
         );
@@ -289,10 +289,8 @@ export function ApplicationDetail({
                     aria-label="Application class"
                     className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-800"
                     value={placementClassId}
-                    onChange={(event) => {
-                      setPlacementClassId(event.target.value);
-                      setPlacementSectionId("");
-                    }}
+                    disabled={busy}
+                    onChange={(event) => void handlePlacementChange(event.target.value, "")}
                   >
                     <option value="">Select class</option>
                     {classes
@@ -319,8 +317,10 @@ export function ApplicationDetail({
                     aria-label="Application section"
                     className="mt-1 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm font-bold text-slate-800 disabled:bg-slate-100"
                     value={placementSectionId}
-                    disabled={!placementClassId}
-                    onChange={(event) => setPlacementSectionId(event.target.value)}
+                    disabled={!placementClassId || busy}
+                    onChange={(event) =>
+                      void handlePlacementChange(placementClassId, event.target.value)
+                    }
                   >
                     <option value="">No section selected</option>
                     {availableSections.map((item) => (
@@ -333,15 +333,9 @@ export function ApplicationDetail({
                   <dd className="mt-1 font-bold text-slate-800">{academicLabels.section}</dd>
                 )}
                 {canEditPlacement && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-2 h-8 text-xs"
-                    disabled={busy || !placementClassId || !placementChanged}
-                    onClick={handleSavePlacement}
-                  >
-                    Save class placement
-                  </Button>
+                  <p className="mt-2 text-[11px] text-slate-500">
+                    Class and section changes save automatically.
+                  </p>
                 )}
               </div>
 
