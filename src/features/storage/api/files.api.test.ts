@@ -4,10 +4,12 @@ import { resetRequestSession } from "../../../shared/api/request-coordinator";
 
 describe("file upload integrity", () => {
   beforeEach(() => {
-    sessionStorage.setItem("erp.cognito.idToken", "test-token");
+    localStorage.clear();
+    localStorage.setItem("erp.cognito.idToken", "test-token");
   });
   afterEach(() => {
     resetRequestSession();
+    localStorage.clear();
     sessionStorage.clear();
     vi.unstubAllGlobals();
   });

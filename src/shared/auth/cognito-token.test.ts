@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { refreshCognitoSession } = vi.hoisted(() => ({ refreshCognitoSession: vi.fn() }));
+vi.mock("./cognito-client", () => ({ refreshCognitoSession }));
+
+import {
+  COGNITO_ID_TOKEN_STORAGE_KEY,
+  clearCognitoIdToken,
+  getCognitoIdToken,
+  storeCognitoSessionTokens,
+} from "./cognito-token";
+
+function tokenExpiresAt(exp: number): string {
+  const payload = btoa(JSON.stringify({ exp })).replaceAll("+", "-").replaceAll("/", "_");
+  return `header.${payload}.signature`;
+}
+
+describe("Cognito token persistence", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    refreshCognitoSession.mockReset();
+  });
+
+  it("persists the login token pair in storage shared by tabs", () => {
+    storeCognitoSessionTokens({ idToken: "id-token", refreshToken: "refresh-token" });
+
+    expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBe("id-token");
+    expect(localStorage.getItem("erp.cognito.refreshToken")).toBe("refresh-token");
+  });
+
+  it("migrates an existing tab session into shared storage", async () => {
+    const legacyIdToken = tokenExpiresAt(Math.floor((Date.now() + 10 * 60_000) / 1000));
+    sessionStorage.setItem(COGNITO_ID_TOKEN_STORAGE_KEY, legacyIdToken);
+    sessionStorage.setItem("erp.cognito.refreshToken", "legacy-refresh-token");
+
+    await expect(getCognitoIdToken()).resolves.toBe(legacyIdToken);
+    expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBe(legacyIdToken);
+    expect(localStorage.getItem("erp.cognito.refreshToken")).toBe("legacy-refresh-token");
+    expect(sessionStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBeNull();
+  });
+
+  it("uses the stored refresh token when the ID token is near expiry", async () => {
+    const freshToken = "refreshed-id-token";
+    storeCognitoSessionTokens({
+      idToken: tokenExpiresAt(Math.floor((Date.now() + 30_000) / 1000)),
+      refreshToken: "refresh-token",
+    });
+    refreshCognitoSession.mockResolvedValue({ idToken: freshToken });
+
+    await expect(getCognitoIdToken()).resolves.toBe(freshToken);
+    expect(refreshCognitoSession).toHaveBeenCalledWith("refresh-token");
+    expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBe(freshToken);
+    expect(localStorage.getItem("erp.cognito.refreshToken")).toBe("refresh-token");
+  });
+
+  it("clears both shared tokens on logout", () => {
+    storeCognitoSessionTokens({ idToken: "id-token", refreshToken: "refresh-token" });
+    clearCognitoIdToken();
+
+    expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem("erp.cognito.refreshToken")).toBeNull();
+  });
+});

@@ -15,6 +15,7 @@ function createToken(payload: Record<string, unknown>): string {
 }
 
 afterEach(() => {
+  localStorage.clear();
   sessionStorage.clear();
   vi.restoreAllMocks();
 });

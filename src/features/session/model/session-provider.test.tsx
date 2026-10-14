@@ -22,6 +22,7 @@ describe("session provider recovery", () => {
   beforeEach(() => {
     fetchSession.mockReset();
     getSessionDashboardPath.mockReset();
+    localStorage.clear();
     sessionStorage.clear();
   });
 
@@ -64,6 +65,66 @@ describe("session provider recovery", () => {
     await waitFor(() => expect(result.current.status).toBe("authenticated"));
 
     act(() => window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT)));
+
+    expect(result.current.status).toBe("anonymous");
+    expect(result.current.session).toBeNull();
+  });
+
+  it("refreshes session state when another tab signs in", async () => {
+    const session = {
+      user: {
+        id: "user-from-other-tab",
+        roles: [],
+        permissions: [],
+        scopes: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } satisfies SessionPayload;
+    fetchSession.mockResolvedValue(session);
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+    fetchSession.mockClear();
+    fetchSession.mockResolvedValue(session);
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "erp.cognito.idToken",
+          newValue: "token-from-other-tab",
+          oldValue: null,
+          storageArea: localStorage,
+        }),
+      );
+    });
+
+    await waitFor(() => expect(fetchSession).toHaveBeenCalled());
+    expect(result.current.session?.user.id).toBe("user-from-other-tab");
+  });
+
+  it("clears this tab's session when another tab signs out", async () => {
+    const session = {
+      user: { id: "user-1", roles: [], permissions: [], scopes: [], source: "jwt-claims" },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } satisfies SessionPayload;
+    fetchSession.mockResolvedValueOnce(session);
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("authenticated"));
+
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: "erp.cognito.idToken",
+          newValue: null,
+          oldValue: "id-token",
+          storageArea: localStorage,
+        }),
+      );
+    });
 
     expect(result.current.status).toBe("anonymous");
     expect(result.current.session).toBeNull();

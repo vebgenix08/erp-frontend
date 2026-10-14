@@ -9,7 +9,11 @@ import {
   type ReactNode,
 } from "react";
 import { fetchSession } from "../api/session.api";
-import { storeCognitoSessionTokens, clearCognitoIdToken } from "../../../shared/auth/cognito-token";
+import {
+  storeCognitoSessionTokens,
+  clearCognitoIdToken,
+  subscribeToCognitoSessionChanges,
+} from "../../../shared/auth/cognito-token";
 import type { CognitoSessionTokens } from "../../../shared/auth/cognito-client";
 import type { SessionPayload, SessionStatus } from "./session.types";
 import { isSessionExpiredError, SESSION_EXPIRED_EVENT } from "../../../shared/auth/session-expiry";
@@ -81,6 +85,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     window.addEventListener(SESSION_EXPIRED_EVENT, clearSession);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, clearSession);
   }, [clearSession]);
+
+  useEffect(
+    () =>
+      subscribeToCognitoSessionChanges((authenticated) => {
+        if (authenticated) void refreshSession();
+        else clearSession();
+      }),
+    [clearSession, refreshSession],
+  );
 
   const value = useMemo<SessionContextValue>(
     () => ({
