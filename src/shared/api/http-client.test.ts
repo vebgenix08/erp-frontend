@@ -6,6 +6,8 @@ import { resetRequestSession } from "./request-coordinator";
 describe("httpClient", () => {
   afterEach(() => {
     resetRequestSession();
+    localStorage.clear();
+    sessionStorage.clear();
     vi.unstubAllGlobals();
   });
 
@@ -54,7 +56,7 @@ describe("httpClient", () => {
   });
 
   it("expires the local session after an unauthorized API response", async () => {
-    sessionStorage.setItem("erp.cognito.idToken", "expired-token");
+    localStorage.setItem("erp.cognito.idToken", "expired-token");
     const expired = vi.fn();
     window.addEventListener(SESSION_EXPIRED_EVENT, expired);
     vi.stubGlobal(
@@ -70,13 +72,13 @@ describe("httpClient", () => {
     );
 
     await expect(httpClient("/protected")).rejects.toMatchObject({ status: 401 });
-    expect(sessionStorage.getItem("erp.cognito.idToken")).toBeNull();
+    expect(localStorage.getItem("erp.cognito.idToken")).toBeNull();
     expect(expired).toHaveBeenCalledOnce();
     window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
   });
 
   it("preserves the session when the API denies a permitted authenticated action", async () => {
-    sessionStorage.setItem("erp.cognito.idToken", "valid-token");
+    localStorage.setItem("erp.cognito.idToken", "valid-token");
     const expired = vi.fn();
     window.addEventListener(SESSION_EXPIRED_EVENT, expired);
     vi.stubGlobal(
@@ -92,7 +94,7 @@ describe("httpClient", () => {
     );
 
     await expect(httpClient("/protected-action")).rejects.toMatchObject({ status: 403 });
-    expect(sessionStorage.getItem("erp.cognito.idToken")).toBe("valid-token");
+    expect(localStorage.getItem("erp.cognito.idToken")).toBe("valid-token");
     expect(expired).not.toHaveBeenCalled();
     window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
   });

@@ -63,6 +63,7 @@ export async function listFinancePayments(filter: {
   paidFrom?: string;
   paidTo?: string;
   search?: string;
+  hasReference?: boolean;
   limit?: number;
   offset?: number;
 }) {

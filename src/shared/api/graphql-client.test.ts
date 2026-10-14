@@ -38,11 +38,14 @@ describe("graphql client reliability", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
   beforeEach(() => {
-    sessionStorage.setItem("erp.cognito.idToken", token);
+    localStorage.clear();
+    sessionStorage.clear();
+    localStorage.setItem("erp.cognito.idToken", token);
     invalidateRequestCache();
   });
 
   afterEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
     vi.unstubAllGlobals();
     vi.useRealTimers();
@@ -197,7 +200,7 @@ describe("graphql client reliability", () => {
       undefined,
       options,
     );
-    sessionStorage.setItem("erp.cognito.idToken", "different.header.signature");
+    localStorage.setItem("erp.cognito.idToken", "different.header.signature");
     await graphqlClient<{ viewer: string }>(
       "query Viewer { viewer }",
       undefined,
@@ -227,7 +230,7 @@ describe("graphql client reliability", () => {
       code: "SESSION_EXPIRED",
       status: 401,
     });
-    expect(sessionStorage.getItem("erp.cognito.idToken")).toBeNull();
+    expect(localStorage.getItem("erp.cognito.idToken")).toBeNull();
     expect(expired).toHaveBeenCalledOnce();
     window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
   });

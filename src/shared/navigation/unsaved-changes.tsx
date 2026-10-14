@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -22,18 +23,27 @@ import {
 interface UnsavedChangesContextValue {
   register: (key: string, dirty: boolean) => void;
   requestDiscard: (action: () => void) => void;
+  runWithoutPrompt: (action: () => void) => void;
 }
 
 const UnsavedChangesContext = createContext<UnsavedChangesContextValue>({
   register: () => undefined,
   requestDiscard: (action) => action(),
+  runWithoutPrompt: (action) => action(),
 });
 
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [dirtyKeys, setDirtyKeys] = useState<Set<string>>(() => new Set());
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const bypassNextNavigation = useRef(false);
   const hasUnsavedChanges = dirtyKeys.size > 0;
-  const blocker = useBlocker(hasUnsavedChanges);
+  const blocker = useBlocker(() => {
+    if (bypassNextNavigation.current) {
+      bypassNextNavigation.current = false;
+      return false;
+    }
+    return hasUnsavedChanges;
+  });
 
   const register = useCallback((key: string, dirty: boolean) => {
     setDirtyKeys((current) => {
@@ -50,6 +60,11 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     setPendingAction(() => action);
   }, []);
 
+  const runWithoutPrompt = useCallback((action: () => void) => {
+    bypassNextNavigation.current = true;
+    action();
+  }, []);
+
   useBeforeUnload(
     useCallback(
       (event) => {
@@ -61,7 +76,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     ),
   );
 
-  const context = useMemo(() => ({ register, requestDiscard }), [register, requestDiscard]);
+  const context = useMemo(
+    () => ({ register, requestDiscard, runWithoutPrompt }),
+    [register, requestDiscard, runWithoutPrompt],
+  );
   const confirmationOpen = blocker.state === "blocked" || pendingAction !== null;
 
   const stay = () => {
@@ -117,6 +135,7 @@ export function useUnsavedChanges(key: string, dirty: boolean) {
   }, [context, dirty, key]);
 
   return {
+    runWithoutPrompt: context.runWithoutPrompt,
     requestDiscard: useCallback(
       (action: () => void) => {
         if (dirty) context.requestDiscard(action);

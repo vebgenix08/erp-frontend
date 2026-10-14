@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -47,10 +47,12 @@ type NewPasswordForm = z.infer<typeof newPasswordSchema>;
 export function LoginPage() {
   const { session, status, error, establishSession } = useSession();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [challenge, setChallenge] = useState<{ session: string; username: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const loginForm = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -90,8 +92,11 @@ export function LoginPage() {
     setSubmitting(true);
     setFormError(null);
     try {
-      const tokens = await completeNewPassword({ ...challenge, newPassword: values.newPassword });
-      await establishSession(tokens);
+      await completeNewPassword({ ...challenge, newPassword: values.newPassword });
+      setChallenge(null);
+      newPasswordForm.reset();
+      loginForm.setValue("password", "");
+      navigate("/login?passwordSetup=success", { replace: true });
     } catch (err) {
       if (
         err instanceof CognitoAuthError &&
@@ -207,6 +212,15 @@ export function LoginPage() {
                     ? "Create a permanent password to continue."
                     : "Enter your institution account details to continue to your workspace."}
                 </p>
+                {searchParams.get("passwordSetup") === "success" && !challenge && (
+                  <div
+                    role="status"
+                    className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+                  >
+                    Password set successfully. Sign in with your new password to open your
+                    workspace.
+                  </div>
+                )}
               </header>
 
               {/* Login form */}
@@ -314,12 +328,23 @@ export function LoginPage() {
                         <FormItem>
                           <FormLabel>New password</FormLabel>
                           <FormControl>
-                            <Input
-                              type="password"
-                              autoComplete="new-password"
-                              className="h-11 text-sm lg:h-9 lg:text-xs"
-                              {...field}
-                            />
+                            <div className="relative">
+                              <Input
+                                type={showNewPassword ? "text" : "password"}
+                                autoComplete="new-password"
+                                className="h-11 pr-11 text-sm lg:h-9 lg:text-xs"
+                                {...field}
+                              />
+                              <button
+                                type="button"
+                                title={showNewPassword ? "Hide password" : "Show password"}
+                                aria-label={showNewPassword ? "Hide password" : "Show password"}
+                                onClick={() => setShowNewPassword((value) => !value)}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-600"
+                              >
+                                {showNewPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                              </button>
+                            </div>
                           </FormControl>
                           <p className="text-xs text-slate-500 mt-1">
                             12+ characters with uppercase, lowercase, and a number.
