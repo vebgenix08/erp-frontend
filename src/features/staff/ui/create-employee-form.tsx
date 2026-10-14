@@ -42,8 +42,6 @@ export function CreateEmployeeForm() {
   const [template, setTemplate] = useState<TenantTemplate | null>(null);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
-  const [completed, setCompleted] = useState(false);
-  const [createdEmployeeId, setCreatedEmployeeId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     fullName: "",
@@ -61,25 +59,19 @@ export function CreateEmployeeForm() {
     roleIds: [] as string[],
     scopeType: "CAMPUS" as "TENANT" | "CAMPUS",
   });
-  const hasDraft =
-    !completed &&
-    (Boolean(
-      form.fullName.trim() ||
-        form.email.trim() ||
-        form.phone.trim() ||
-        form.designation.trim() ||
-        form.department.trim(),
-    ) ||
+  const hasDraft = Boolean(
+    form.fullName.trim() ||
+      form.email.trim() ||
+      form.phone.trim() ||
+      form.designation.trim() ||
+      form.department.trim() ||
       form.staffType !== "TEACHER" ||
       form.employmentType !== "FULL_TIME" ||
       form.loginEnabled ||
       form.roleIds.length > 0 ||
-      Object.keys(customFields).length > 0);
-  useUnsavedChanges("create-employee", hasDraft);
-
-  useEffect(() => {
-    if (createdEmployeeId) navigate(`/admin/staff/${createdEmployeeId}`);
-  }, [createdEmployeeId, navigate]);
+      Object.keys(customFields).length > 0,
+  );
+  const { runWithoutPrompt } = useUnsavedChanges("create-employee", hasDraft);
 
   useEffect(() => {
     void Promise.all([listIdentityRoles(), listTenantTemplates()])
@@ -186,8 +178,7 @@ export function CreateEmployeeForm() {
         ...(designation ? { designation } : {}),
         ...(department ? { department } : {}),
       });
-      setCompleted(true);
-      setCreatedEmployeeId(saved.id);
+      runWithoutPrompt(() => navigate(`/admin/staff/${saved.id}`, { replace: true }));
     } catch (value) {
       // Preserve files after a save attempt: the server may have saved them even if its response was lost.
       if (!saveAttempted)

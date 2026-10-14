@@ -57,6 +57,22 @@ describe("unsaved changes guard", () => {
     expect(router.state.location.pathname).toBe("/next");
   });
 
+  it("allows a successful save to navigate without a discard prompt", async () => {
+    function SavedPage() {
+      const { runWithoutPrompt } = useUnsavedChanges("saved-form", true);
+      return (
+        <button onClick={() => runWithoutPrompt(() => router.navigate("/next"))}>
+          Save and open created record
+        </button>
+      );
+    }
+    const router = renderRouter(<SavedPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Save and open created record" }));
+
+    expect(await screen.findByRole("heading", { name: "Next page" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("registers the browser refresh and close warning only while dirty", () => {
     const addEventListener = vi.spyOn(window, "addEventListener");
     renderRouter();
