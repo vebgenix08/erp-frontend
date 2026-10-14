@@ -57,6 +57,8 @@ export function FinanceDashboard({
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const [data, setData] = useState<Summary | null>(null);
   const [recentPayments, setRecentPayments] = useState<FinancePayment[]>([]);
+  const [todayPayments, setTodayPayments] = useState<FinancePayment[]>([]);
+  const [todayPaymentTotal, setTodayPaymentTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -70,6 +72,8 @@ export function FinanceDashboard({
     }
     setLoading(true);
     setError(null);
+    const today = new Date();
+    const todayDate = today.toISOString().slice(0, 10);
     void Promise.all([
       getFinanceDashboard(selectedCampus.id, selectedAcademicYear.id),
       listFinancePaymentPage({
@@ -78,11 +82,24 @@ export function FinanceDashboard({
         limit: 6,
         offset: 0,
       }),
+      listFinancePaymentPage(
+        {
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
+          paidFrom: todayDate,
+          paidTo: todayDate,
+          limit: 8,
+          offset: 0,
+        },
+        { cacheTimeMs: 0 },
+      ),
     ])
-      .then(([summaryRes, paymentsRes]) => {
+      .then(([summaryRes, paymentsRes, todayPaymentsRes]) => {
         if (active) {
           setData(summaryRes);
           setRecentPayments(paymentsRes.items);
+          setTodayPayments(todayPaymentsRes.items);
+          setTodayPaymentTotal(todayPaymentsRes.total);
         }
       })
       .catch((value) => {
@@ -243,6 +260,65 @@ export function FinanceDashboard({
             <span>Today's Receipts</span>
             <span className="font-bold text-sky-600">Collected</span>
           </div>
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Today’s Collection</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Receipts recorded today for this campus</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold text-slate-600">
+              {todayPaymentTotal} receipt{todayPaymentTotal === 1 ? "" : "s"} today
+            </span>
+            <Button size="sm" variant="outline" onClick={() => navigate(`${basePath}/collections`)}>
+              View all collections <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Receipt</TableHead>
+                <TableHead>Student</TableHead>
+                <TableHead>Time</TableHead>
+                <TableHead>Payment method</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {todayPayments.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-7 text-center text-sm text-slate-500">
+                    No receipts have been recorded today.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                todayPayments.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell className="font-medium">{payment.receiptNumber}</TableCell>
+                    <TableCell>{payment.studentName}</TableCell>
+                    <TableCell>
+                      {new Intl.DateTimeFormat("en-IN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      }).format(new Date(payment.paidAt))}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{payment.method.replaceAll("_", " ")}</Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-semibold">
+                      {money(payment.amountMinor)}
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </div>
       </div>
 
