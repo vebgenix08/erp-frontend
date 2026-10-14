@@ -62,7 +62,15 @@ import { ServerPagination } from "../../../shared/ui/server-pagination";
 
 type Mode = "collections" | "outstanding" | "receipts";
 type OrderColumnId = "student" | "class" | "total" | "paid" | "balance" | "status";
-type ReceiptColumnId = "receipt" | "student" | "paid" | "reversed" | "method" | "status" | "date";
+type ReceiptColumnId =
+  | "receipt"
+  | "student"
+  | "paid"
+  | "reversed"
+  | "method"
+  | "status"
+  | "date"
+  | "reference";
 type FinanceColumnId = OrderColumnId | ReceiptColumnId;
 
 const orderColumns: Array<{ id: OrderColumnId; label: string }> = [
@@ -81,6 +89,7 @@ const receiptColumns: Array<{ id: ReceiptColumnId; label: string }> = [
   { id: "method", label: "Method" },
   { id: "status", label: "Status" },
   { id: "date", label: "Date" },
+  { id: "reference", label: "Note / Reference" },
 ];
 
 const money = (minor: number) =>
@@ -126,22 +135,41 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [receiptMethod, setReceiptMethod] = useState<PaymentMethod | "">("");
   const [paidFrom, setPaidFrom] = useState("");
   const [paidTo, setPaidTo] = useState("");
+  const [collectionTab, setCollectionTab] = useState<"collect" | "references">("collect");
+  const viewingReferences = mode === "collections" && collectionTab === "references";
+  const viewingReceipts = mode === "receipts" || viewingReferences;
 
   const [selectedOrders, setSelectedOrders] = useState<Map<string, FeeOrder>>(new Map());
   const [exportScope, setExportScope] = useState<"FILTERED" | "SELECTED">("FILTERED");
   const [exporting, setExporting] = useState(false);
-  const financeColumns = mode === "receipts" ? receiptColumns : orderColumns;
-  const financeColumnPreferenceKey = `vebgenix.finance.${mode}.columns.v2`;
+  const financeColumns = viewingReceipts ? receiptColumns : orderColumns;
+  const financeColumnPreferenceKey = `vebgenix.finance.${viewingReferences ? "receipts" : mode}.columns.v2`;
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [selectedColumnIds, setSelectedColumnIds] = useState<FinanceColumnId[]>(() =>
     loadColumnPreference(
       financeColumnPreferenceKey,
       financeColumns.map((column) => column.id),
       financeColumns.map((column) => column.id),
-      mode === "receipts" ? ["receipt", "student"] : ["student", "class"],
+      viewingReceipts ? ["receipt", "student", "reference"] : ["student", "class"],
     ),
   );
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
+
+  function switchCollectionTab(tab: "collect" | "references") {
+    const key = `vebgenix.finance.${tab === "references" ? "receipts" : "collections"}.columns.v2`;
+    const columns = tab === "references" ? receiptColumns : orderColumns;
+    setSelectedColumnIds(
+      loadColumnPreference(
+        key,
+        columns.map((column) => column.id),
+        columns.map((column) => column.id),
+        tab === "references" ? ["receipt", "student", "reference"] : ["student", "class"],
+      ),
+    );
+    setCollectionTab(tab);
+    setColumnsOpen(false);
+    setPage(1);
+  }
 
   const [selected, setSelected] = useState<FeeOrder | null>(null);
   const [historyStudent, setHistoryStudent] = useState<FeeOrder | null>(null);
@@ -176,10 +204,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setLoading(true);
     setError(null);
     try {
-      if (mode === "receipts") {
+      if (mode === "receipts" || viewingReferences) {
         const result = await listFinancePaymentPage({
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
+          ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
           ...(receiptStatus ? { status: receiptStatus } : {}),
           ...(receiptMethod ? { method: receiptMethod } : {}),
@@ -214,6 +243,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [
     classId,
     mode,
+    viewingReferences,
     orderStatus,
     sourceType,
     sourceId,
@@ -657,6 +687,32 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <p className="mt-1 text-sm text-slate-500">
             {selectedCampus.name} · {selectedAcademicYear.name}
           </p>
+          {mode === "collections" ? (
+            <div
+              className="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
+              role="tablist"
+              aria-label="Fee collection views"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!viewingReferences}
+                onClick={() => switchCollectionTab("collect")}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${!viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+              >
+                Collect fees
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewingReferences}
+                onClick={() => switchCollectionTab("references")}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+              >
+                References
+              </button>
+            </div>
+          ) : null}
           {mode === "collections" && sourceId ? (
             <button
               type="button"
@@ -677,13 +733,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             </button>
           ) : null}
         </div>
-        {mode !== "receipts" && (
+        {mode !== "receipts" && !viewingReferences && (
           <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
             <WalletCards size={14} className="text-slate-400" />
             <span>{money(totalOutstanding)} outstanding on this page</span>
           </div>
         )}
-        {mode === "receipts" && (
+        {viewingReceipts && (
           <>
             <select
               aria-label="Filter payment method"
@@ -742,14 +798,16 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={
-              mode === "receipts"
-                ? "Search receipt or student"
+              viewingReceipts
+                ? viewingReferences
+                  ? "Search receipt, student or note"
+                  : "Search receipt or student"
                 : "Search student, registration or order"
             }
             className="pl-9"
           />
         </div>
-        {mode !== "receipts" && (
+        {!viewingReceipts && (
           <>
             <select
               aria-label="Filter class"
@@ -790,7 +848,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         <Button size="sm" onClick={() => void load()}>
           Search
         </Button>
-        {mode !== "receipts" && (
+        {!viewingReceipts && (
           <>
             <select
               aria-label="Export selection"
@@ -882,15 +940,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       {error ? (
         <ErrorState message={error} retry={() => void load()} />
       ) : loading ? (
-        <LoadingState
-          label={mode === "receipts" ? "Loading receipts" : "Loading student fee orders"}
-        />
-      ) : mode === "receipts" ? (
+        <LoadingState label={viewingReceipts ? "Loading receipts" : "Loading student fee orders"} />
+      ) : viewingReceipts ? (
         <ReceiptTable
           payments={payments}
           visibleColumns={visibleColumnIds}
           openReceipt={openReceipt}
           reviewPayment={beginReview}
+          referencesOnly={viewingReferences}
         />
       ) : (
         <OrderTable
@@ -1255,10 +1312,29 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                     {date(payment.paidAt)} · {payment.method.replaceAll("_", " ")} ·{" "}
                     {payment.status.replaceAll("_", " ")}
                   </p>
+                  {payment.reference || payment.note ? (
+                    <p className="mt-1 line-clamp-2 text-xs text-slate-600">
+                      {payment.reference && payment.note
+                        ? `${payment.reference} · ${payment.note}`
+                        : payment.reference || payment.note}
+                    </p>
+                  ) : null}
                 </div>
-                <strong className="shrink-0 text-sm text-slate-900">
-                  {money(payment.amountMinor)}
-                </strong>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <strong className="text-sm text-slate-900">{money(payment.amountMinor)}</strong>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => {
+                      setHistoryStudent(null);
+                      void openReceipt(payment.id);
+                    }}
+                  >
+                    <FileText size={13} /> Generate receipt
+                  </Button>
+                </div>
               </div>
             ))}
             {historyTotal > historyPayments.length ? (
@@ -1543,17 +1619,23 @@ function ReceiptTable({
   openReceipt,
   reviewPayment,
   visibleColumns,
+  referencesOnly = false,
 }: {
   payments: FinancePayment[];
   openReceipt: (id: string) => void;
   reviewPayment: (payment: FinancePayment) => void;
   visibleColumns: ReadonlySet<FinanceColumnId>;
+  referencesOnly?: boolean;
 }) {
   if (!payments.length)
     return (
       <EmptyState
-        title="No receipts found"
-        description="Successful backend-generated receipts appear here."
+        title={referencesOnly ? "No receipt references found" : "No receipts found"}
+        description={
+          referencesOnly
+            ? "Payments with a note or transaction reference will appear here."
+            : "Successful backend-generated receipts appear here."
+        }
       />
     );
 
@@ -1569,6 +1651,7 @@ function ReceiptTable({
             {visibleColumns.has("method") && <TableHead>Method</TableHead>}
             {visibleColumns.has("status") && <TableHead>Status</TableHead>}
             {visibleColumns.has("date") && <TableHead>Date</TableHead>}
+            {visibleColumns.has("reference") && <TableHead>Note / Reference</TableHead>}
             <TableHead>Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -1607,6 +1690,13 @@ function ReceiptTable({
               )}
               {visibleColumns.has("date") && (
                 <TableCell className="text-slate-500 text-xs">{date(payment.paidAt)}</TableCell>
+              )}
+              {visibleColumns.has("reference") && (
+                <TableCell className="max-w-[260px] whitespace-normal text-xs text-slate-650">
+                  {payment.reference && payment.note
+                    ? `${payment.reference} · ${payment.note}`
+                    : payment.reference || payment.note || "—"}
+                </TableCell>
               )}
               <TableCell>
                 <div className="flex items-center gap-1.5">
