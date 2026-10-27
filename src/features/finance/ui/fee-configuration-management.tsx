@@ -3,6 +3,7 @@ import {
   ArrowUp,
   CalendarClock,
   CheckCircle2,
+  Copy,
   Layers3,
   Pencil,
   Plus,
@@ -12,6 +13,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
+import { listStudentPage } from "../../students/api/students.api";
 import type {
   AcademicClass,
   Section,
@@ -26,6 +28,7 @@ import {
   createFeeSchedule,
   createFeeStructure,
   getFeeConfiguration,
+  setFeeConfigurationStatus,
   updateFeeHead,
 } from "../api/fee-configuration.api";
 import type {
@@ -33,7 +36,9 @@ import type {
   FeeConfiguration,
   FeeHead,
   FeeHeadCategory,
+  FeeSchedule,
   FeeSchedulePattern,
+  FeeStructure,
 } from "../model/fee-configuration.types";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -92,6 +97,7 @@ interface FeeConfigurationManagementProps {
 export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementProps) {
   const { selectedCampus, loading: campusLoading, error: campusError } = useSelectedCampus();
   const {
+    academicYears,
     selectedAcademicYear,
     loading: yearLoading,
     error: yearError,
@@ -104,7 +110,18 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
   const [error, setError] = useState<string | null>(null);
 
   const [open, setOpen] = useState(false);
+  const [yearCopyOpen, setYearCopyOpen] = useState(false);
+  const [sourceYearId, setSourceYearId] = useState("");
+  const [sourceConfiguration, setSourceConfiguration] = useState<FeeConfiguration>(empty);
+  const [sourceClasses, setSourceClasses] = useState<AcademicClass[]>([]);
+  const [sourceSections, setSourceSections] = useState<Section[]>([]);
+  const [sourceStructuresLoading, setSourceStructuresLoading] = useState(false);
+  const [sourceStructuresError, setSourceStructuresError] = useState<string | null>(null);
   const [editingHeadId, setEditingHeadId] = useState<string | null>(null);
+  const [duplicatingStructureName, setDuplicatingStructureName] = useState<string | null>(null);
+  const [copyingYearSetup, setCopyingYearSetup] = useState(false);
+  const [copySchedules, setCopySchedules] = useState<FeeSchedule[]>([]);
+  const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<FeeHeadCategory>("TUITION");
   const [description, setDescription] = useState("");
@@ -124,6 +141,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
 
   const campusId = selectedCampus?.id;
   const academicYearId = selectedAcademicYear?.id;
+  const sourceAcademicYears = academicYears.filter((year) => year.id !== academicYearId);
 
   const load = useCallback(async () => {
     if (!campusId || !academicYearId) return;
@@ -160,6 +178,46 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       .catch(() => setSections([]));
   }, [campusId, classId]);
 
+  useEffect(() => {
+    if (!yearCopyOpen || !campusId || !sourceYearId || sourceYearId === academicYearId) {
+      setSourceConfiguration(empty);
+      return;
+    }
+    let cancelled = false;
+    setSourceStructuresLoading(true);
+    setSourceStructuresError(null);
+    Promise.all([
+      getFeeConfiguration({ campusId, academicYearId: sourceYearId }),
+      listClasses(campusId),
+      listSections(campusId),
+    ])
+      .then(([configuration, sourceClassRecords, sourceSectionRecords]) => {
+        if (!cancelled) {
+          setSourceConfiguration(configuration);
+          setSourceClasses(sourceClassRecords.filter((item) => item.status === "ACTIVE"));
+          setSourceSections(sourceSectionRecords.filter((item) => item.status === "ACTIVE"));
+        }
+      })
+      .catch((value) => {
+        if (!cancelled) {
+          setSourceConfiguration(empty);
+          setSourceStructuresError(
+            value instanceof Error ? value.message : "Unable to load fee setup for that year",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setSourceStructuresLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [academicYearId, campusId, sourceYearId, yearCopyOpen]);
+
+  const sourceStructures = sourceConfiguration.structures.filter(
+    (item) => item.status === "ACTIVE",
+  );
+
   const activeHeads = useMemo(
     () => data.feeHeads.filter((item) => item.status === "ACTIVE"),
     [data.feeHeads],
@@ -188,8 +246,30 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     };
   }, [data, classes, sections]);
 
+  function yearCopyDetails(structure: FeeStructure) {
+    const mappings = sourceConfiguration.mappings.filter(
+      (item) => item.status === "ACTIVE" && item.structureId === structure.id,
+    );
+    const scheduleIds = new Set(mappings.map((item) => item.scheduleId));
+    const schedules = sourceConfiguration.schedules.filter(
+      (item) => item.status === "ACTIVE" && scheduleIds.has(item.id),
+    );
+    const scheduleIdsFound = new Set(schedules.map((item) => item.id));
+    const activeHeadIds = new Set(activeHeads.map((item) => item.id));
+    const issues: string[] = [];
+
+    if (structure.components.some((component) => !activeHeadIds.has(component.feeHeadId)))
+      issues.push("One or more fee heads in this structure are no longer active.");
+    if (scheduleIdsFound.size !== scheduleIds.size)
+      issues.push("One or more collection schedules used by this structure are unavailable.");
+    return { mappings, schedules, issues };
+  }
+
   function begin() {
     setEditingHeadId(null);
+    setDuplicatingStructureName(null);
+    setCopyingYearSetup(false);
+    setCopySchedules([]);
     setName("");
     setDescription("");
     setRefundable(false);
@@ -205,6 +285,26 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     setScheduleId(activeSchedules[0]?.id ?? "");
     setClassId(classes[0]?.id ?? "");
     setSectionId("");
+    setOpen(true);
+  }
+
+  function beginStructureDuplicate(
+    structure: FeeStructure,
+    yearSetup?: { schedules: FeeSchedule[] },
+  ) {
+    setEditingHeadId(null);
+    setDuplicatingStructureName(structure.name);
+    setCopyingYearSetup(Boolean(yearSetup));
+    setCopySchedules(yearSetup?.schedules ?? []);
+    setName(`Copy of ${structure.name}`);
+    setError(null);
+    setComponents(
+      structure.components.map((component, index) => ({
+        id: `copy_${index + 1}`,
+        feeHeadId: component.feeHeadId,
+        amount: (component.amountMinor / 100).toFixed(2),
+      })),
+    );
     setOpen(true);
   }
 
@@ -244,8 +344,11 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
         });
       }
       if (tab === "structures") {
+        if (!name.trim()) throw new Error("Enter a name for the fee structure");
         if (components.some((item) => !item.feeHeadId || !item.amount))
           throw new Error("Choose a fee head and amount for every component");
+        if (new Set(components.map((item) => item.feeHeadId)).size !== components.length)
+          throw new Error("Choose each fee head only once in a structure");
         await createFeeStructure({
           campusId,
           academicYearId,
@@ -256,10 +359,63 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
             allocationPriority: components.findIndex((component) => component.id === item.id) + 1,
           })),
         });
+        if (copyingYearSetup) {
+          const copiedSchedules = new Map<string, string>();
+          try {
+            for (const sourceSchedule of copySchedules) {
+              const baseName = sourceSchedule.name.replace(/^copy of\s+/i, "").trim();
+              const copiedName =
+                sourceSchedule.pattern === "ANNUAL"
+                  ? `Annual Fee Schedule ${selectedAcademicYear.name}`
+                  : `${baseName} ${selectedAcademicYear.name}`;
+              const existingCopy = data.schedules.find(
+                (schedule) =>
+                  schedule.status === "ACTIVE" &&
+                  schedule.name === copiedName &&
+                  schedule.pattern === sourceSchedule.pattern &&
+                  schedule.collectionPolicy === sourceSchedule.collectionPolicy,
+              );
+              const copiedSchedule =
+                existingCopy ??
+                (await createFeeSchedule({
+                  campusId,
+                  academicYearId,
+                  name: copiedName,
+                  pattern: sourceSchedule.pattern,
+                  collectionPolicy: sourceSchedule.collectionPolicy,
+                }));
+              copiedSchedules.set(sourceSchedule.id, copiedSchedule.id);
+            }
+          } catch (value) {
+            const errorMessage =
+              value instanceof Error ? value.message : "Unable to copy every collection schedule";
+            const createdScheduleCount = copiedSchedules.size;
+            await load();
+            setError(
+              `The fee structure and ${createdScheduleCount} of ${copySchedules.length} collection schedules were copied. Class assignments were not created. The remaining steps failed: ${errorMessage}`,
+            );
+            setBusy(false);
+            return;
+          }
+        }
       }
       if (tab === "mappings") {
         if (!structureId || !scheduleId || !classId)
           throw new Error("Structure, schedule, and class are required");
+        const promotedStudents = await listStudentPage({
+          campusId,
+          academicYearId,
+          classId,
+          ...(sectionId ? { sectionId } : {}),
+          page: 1,
+          pageSize: 1,
+          sortBy: "name",
+          sortDirection: "ASC",
+        });
+        if (!promotedStudents.total)
+          throw new Error(
+            "No students are enrolled in this class for the selected academic year. Promote students first, then assign its fee schedule.",
+          );
         await createFeeMapping({
           campusId,
           academicYearId,
@@ -277,6 +433,23 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       setError(value instanceof Error ? value.message : "Unable to save finance configuration");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function changeStatus(
+    entity: "schedule" | "mapping",
+    id: string,
+    status: "ACTIVE" | "INACTIVE",
+  ) {
+    setStatusBusyId(id);
+    setError(null);
+    try {
+      await setFeeConfigurationStatus({ entity, id, status });
+      await load();
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to update finance setup status");
+    } finally {
+      setStatusBusyId(null);
     }
   }
 
@@ -326,6 +499,21 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {tab === "structures" && sourceAcademicYears.length > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSourceYearId(sourceAcademicYears[0]!.id);
+                setSourceStructuresError(null);
+                setYearCopyOpen(true);
+              }}
+              className="h-8 text-xs font-bold"
+            >
+              <Copy size={14} />
+              Copy full setup from another year
+            </Button>
+          )}
           <Button
             size="sm"
             variant="brand"
@@ -414,7 +602,10 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
                 <TableHead>Reference code</TableHead>
                 <TableHead>Details & breakdown</TableHead>
                 <TableHead className="text-right">Status</TableHead>
-                {tab === "heads" && <TableHead className="text-right">Action</TableHead>}
+                {(tab === "heads" ||
+                  tab === "structures" ||
+                  tab === "schedules" ||
+                  tab === "mappings") && <TableHead className="text-right">Action</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -458,6 +649,47 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
                       )}
                     </TableCell>
                   )}
+                  {tab === "structures" && (
+                    <TableCell className="text-right">
+                      {"components" in row && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => beginStructureDuplicate(row)}
+                          aria-label={`Duplicate ${row.name}`}
+                          title={`Create a separate copy of ${row.name}`}
+                        >
+                          <Copy size={14} />
+                          Duplicate
+                        </Button>
+                      )}
+                    </TableCell>
+                  )}
+                  {(tab === "schedules" || tab === "mappings") && (
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={statusBusyId === row.id}
+                        onClick={() =>
+                          void changeStatus(
+                            tab === "schedules" ? "schedule" : "mapping",
+                            row.id,
+                            row.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
+                          )
+                        }
+                        aria-label={`${row.status === "ACTIVE" ? "Deactivate" : "Activate"} ${"name" in row ? row.name : "class mapping"}`}
+                      >
+                        {statusBusyId === row.id
+                          ? "Updating…"
+                          : row.status === "ACTIVE"
+                            ? "Deactivate"
+                            : "Activate"}
+                      </Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -473,11 +705,30 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       {/* Modal Dialog */}
       <Modal
         open={open}
-        title={`${editingHeadId ? "Edit" : "Add"} ${tab === "heads" ? "fee head" : tab === "schedules" ? "fee schedule" : tab === "structures" ? "fee structure" : "class mapping"}`}
-        description="Reference codes are generated automatically by backend."
-        onClose={() => !busy && setOpen(false)}
+        title={`${editingHeadId ? "Edit" : duplicatingStructureName ? "Duplicate" : "Add"} ${tab === "heads" ? "fee head" : tab === "schedules" ? "fee schedule" : tab === "structures" ? "fee structure" : "class mapping"}`}
+        description={
+          copyingYearSetup
+            ? `Copying ${duplicatingStructureName} into ${selectedAcademicYear.name}, with ${copySchedules.length} collection schedule${copySchedules.length === 1 ? "" : "s"}. Class fee assignment is intentionally left pending until students are promoted into this academic year. Review amounts before saving. Payment history is not copied.`
+            : duplicatingStructureName
+              ? `Editing a separate copy of ${duplicatingStructureName}. The original structure will not change.`
+              : "Reference codes are generated automatically by backend."
+        }
+        onClose={() => {
+          if (!busy) {
+            setOpen(false);
+            setDuplicatingStructureName(null);
+          }
+        }}
       >
         <form onSubmit={(e) => void submit(e)} className="space-y-3">
+          {error ? (
+            <div
+              role="alert"
+              className="rounded border border-amber-200 bg-amber-50 p-2 text-sm text-amber-800"
+            >
+              {error}
+            </div>
+          ) : null}
           {tab === "heads" && (
             <div className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -790,7 +1041,10 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                setDuplicatingStructureName(null);
+              }}
               disabled={busy}
               className="h-8 text-xs"
             >
@@ -803,11 +1057,125 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
               disabled={busy}
               className="h-8 text-xs font-bold"
             >
-              {busy ? "Saving..." : "Save configuration"}
+              {busy
+                ? "Saving..."
+                : copyingYearSetup
+                  ? "Copy fee structure and schedule"
+                  : duplicatingStructureName
+                    ? "Save copied structure"
+                    : "Save configuration"}
             </Button>
           </div>
         </form>
       </Modal>
+
+      {tab === "structures" && (
+        <Modal
+          open={yearCopyOpen}
+          title="Copy fee setup from another year"
+          description={`Choose a source structure to copy its fee amounts and collection schedule into ${selectedAcademicYear.name}. Class fee assignments must wait until students are promoted. Existing payment history is never copied.`}
+          onClose={() => !busy && setYearCopyOpen(false)}
+        >
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="copy-source-year">Source academic year</Label>
+              <select
+                id="copy-source-year"
+                value={sourceYearId}
+                onChange={(event) => setSourceYearId(event.target.value)}
+                className="flex h-9 w-full rounded border border-slate-200 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-brand-600"
+              >
+                {sourceAcademicYears.map((year) => (
+                  <option key={year.id} value={year.id}>
+                    {year.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {sourceStructuresError && (
+              <div
+                role="alert"
+                className="rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700"
+              >
+                {sourceStructuresError}
+              </div>
+            )}
+            {sourceStructuresLoading ? (
+              <LoadingState label="Loading source fee structures" />
+            ) : sourceStructures.length ? (
+              <ul className="divide-y divide-slate-200 rounded border border-slate-200">
+                {sourceStructures.map((structure) => {
+                  const details = yearCopyDetails(structure);
+                  const classNames = new Map(sourceClasses.map((item) => [item.id, item.name]));
+                  const sectionNames = new Map(sourceSections.map((item) => [item.id, item.name]));
+                  return (
+                    <li key={structure.id} className="space-y-2 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {structure.name}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {structure.components.length} fee heads ·{" "}
+                            {money(structure.totalAmountMinor)}
+                            {` · ${details.schedules.length} schedule${details.schedules.length === 1 ? "" : "s"}`}
+                            {` · ${details.mappings.length} source class mapping${details.mappings.length === 1 ? "" : "s"} (not copied)`}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={details.issues.length > 0}
+                          onClick={() => {
+                            setYearCopyOpen(false);
+                            beginStructureDuplicate(structure, {
+                              schedules: details.schedules,
+                            });
+                          }}
+                        >
+                          <Copy size={14} />
+                          Copy fee structure and schedule
+                        </Button>
+                      </div>
+                      {details.issues.length ? (
+                        <p className="text-xs text-amber-700">{details.issues.join(" ")}</p>
+                      ) : (
+                        <ul className="space-y-1 text-xs text-slate-600">
+                          {details.mappings.map((mapping) => (
+                            <li key={mapping.id}>
+                              {classNames.get(mapping.target.classId) ?? "Unavailable class"}
+                              {mapping.target.sectionId
+                                ? ` · ${sectionNames.get(mapping.target.sectionId) ?? "Unavailable section"}`
+                                : " · All sections"}
+                              {` · ${details.schedules.find((schedule) => schedule.id === mapping.scheduleId)?.name ?? "Unavailable schedule"}`}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : !sourceStructuresError ? (
+              <EmptyState
+                title="No active fee structures in this year"
+                description="Choose another academic year or create an active fee structure and class setup first."
+              />
+            ) : null}
+            <div className="flex justify-end border-t border-slate-200 pt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setYearCopyOpen(false)}
+              >
+                Close
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }
