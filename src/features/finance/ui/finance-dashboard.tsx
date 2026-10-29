@@ -30,6 +30,8 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import { Badge } from "../../../shared/ui/badge";
+import { formatAppDate } from "../../../shared/lib/date-format";
+import { todayForPaymentInput } from "../lib/payment-date";
 
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", {
@@ -38,12 +40,7 @@ const money = (minor: number) =>
     maximumFractionDigits: 0,
   }).format(minor / 100);
 
-const dateStr = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(
-        new Date(value),
-      )
-    : "—";
+const dateStr = formatAppDate;
 
 export function FinanceDashboard({
   basePath = "/admin/finance",
@@ -72,8 +69,7 @@ export function FinanceDashboard({
     }
     setLoading(true);
     setError(null);
-    const today = new Date();
-    const todayDate = today.toISOString().slice(0, 10);
+    const todayDate = todayForPaymentInput();
     void Promise.all([
       getFinanceDashboard(selectedCampus.id, selectedAcademicYear.id),
       listFinancePaymentPage({
@@ -284,7 +280,7 @@ export function FinanceDashboard({
               <TableRow>
                 <TableHead>Receipt</TableHead>
                 <TableHead>Student</TableHead>
-                <TableHead>Time</TableHead>
+                <TableHead>Payment date</TableHead>
                 <TableHead>Payment method</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
               </TableRow>
@@ -301,13 +297,7 @@ export function FinanceDashboard({
                   <TableRow key={payment.id}>
                     <TableCell className="font-medium">{payment.receiptNumber}</TableCell>
                     <TableCell>{payment.studentName}</TableCell>
-                    <TableCell>
-                      {new Intl.DateTimeFormat("en-IN", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        hour12: true,
-                      }).format(new Date(payment.paidAt))}
-                    </TableCell>
+                    <TableCell>{dateStr(payment.paidAt)}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{payment.method.replaceAll("_", " ")}</Badge>
                     </TableCell>

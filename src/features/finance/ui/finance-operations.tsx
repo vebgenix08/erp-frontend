@@ -17,6 +17,7 @@ import {
   exportRowsToPdf,
   type ExportColumn,
 } from "../../../shared/lib/tabular-export";
+import { formatAppDate } from "../../../shared/lib/date-format";
 import { loadColumnPreference, saveColumnPreference } from "../../../shared/lib/column-preferences";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -95,11 +96,7 @@ const receiptColumns: Array<{ id: ReceiptColumnId; label: string }> = [
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
-const date = (value: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
+const date = formatAppDate;
 
 export function FinanceOperations({ mode }: { mode: Mode }) {
   return <FinanceOperationsContent key={mode} mode={mode} />;
