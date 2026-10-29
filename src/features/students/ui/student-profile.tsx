@@ -60,6 +60,7 @@ import {
 } from "../api/students.api";
 import type { Student } from "../model/student.types";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { formatAppDate } from "../../../shared/lib/date-format";
 import {
   deleteFile,
   getFileDownloadUrl,
@@ -126,12 +127,7 @@ const studentDocumentTypes = [
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
-const dateStr = (value?: string) =>
-  value
-    ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(
-        new Date(value),
-      )
-    : "—";
+const dateStr = formatAppDate;
 
 function openPrintableReceipt(receipt: FinanceReceipt) {
   printReceiptPdf(receipt);
