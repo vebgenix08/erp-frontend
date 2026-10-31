@@ -60,12 +60,7 @@ export default defineConfig(({ command, mode }) => {
           cleanupOutdatedCaches: true,
           navigateFallback: "/index.html",
           globPatterns: ["**/*.{js,css,html,ico,jpg,jpeg,png,svg,webp,woff2}"],
-          globIgnores: [
-            "**/exceljs*.js",
-            "**/jspdf*.js",
-            "**/html2canvas*.js",
-            "**/purify*.js",
-          ],
+          globIgnores: ["**/exceljs*.js", "**/jspdf*.js", "**/html2canvas*.js", "**/purify*.js"],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
