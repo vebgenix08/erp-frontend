@@ -59,13 +59,12 @@ export default defineConfig(({ command, mode }) => {
           importScripts: ["push-notifications.js"],
           cleanupOutdatedCaches: true,
           navigateFallback: "/index.html",
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff2}"],
+          globPatterns: ["**/*.{js,css,html,ico,jpg,jpeg,png,svg,webp,woff2}"],
           globIgnores: [
             "**/exceljs*.js",
             "**/jspdf*.js",
             "**/html2canvas*.js",
             "**/purify*.js",
-            "images/campus.jpg",
           ],
           runtimeCaching: [
             {

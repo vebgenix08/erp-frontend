@@ -119,13 +119,16 @@ export function LoginPage() {
   return (
     <main className="min-h-[100svh] w-full bg-white lg:flex lg:min-h-screen lg:bg-slate-50">
       <section
-        className="relative hidden min-h-screen overflow-hidden lg:flex lg:w-[56%] lg:flex-col lg:justify-end"
+        className="relative hidden min-h-screen overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 lg:flex lg:w-[56%] lg:flex-col lg:justify-end"
         aria-label="Vebgenix education platform"
       >
         <img
           src="/images/campus.jpg"
           alt="Students walking through an educational campus"
           className="absolute inset-0 h-full w-full object-cover"
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
         />
         <div className="absolute inset-0 bg-slate-950/65" />
         <div className="relative z-10 flex h-full flex-col justify-between p-10 xl:p-14">
@@ -167,12 +170,15 @@ export function LoginPage() {
       </section>
 
       <section className="flex min-h-[100svh] min-w-0 flex-1 flex-col bg-white lg:min-h-screen lg:items-center lg:justify-center lg:px-12 lg:py-10">
-        <div className="relative h-[168px] shrink-0 overflow-hidden lg:hidden">
+        <div className="relative h-[168px] shrink-0 overflow-hidden bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 lg:hidden">
           <img
             src="/images/campus.jpg"
             alt=""
             aria-hidden="true"
             className="absolute inset-0 h-full w-full object-cover object-center"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
           />
           <div className="absolute inset-0 bg-gradient-to-br from-slate-950/95 via-slate-900/85 to-brand-950/70" />
           <div className="relative flex h-full flex-col justify-between px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8">
