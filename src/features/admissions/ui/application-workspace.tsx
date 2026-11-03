@@ -25,7 +25,7 @@ import type { TenantTemplate } from "../../tenant-settings/model/settings.types"
 import { TemplateFields } from "../../tenant-settings/ui/template-fields";
 import { Modal } from "../../../shared/ui/modal";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
-import { listEnquiries } from "../api/enquiries.api";
+import { listEnquiryPage } from "../api/enquiries.api";
 import type { Enquiry } from "../model/enquiry.types";
 import {
   approveApplication,
@@ -58,6 +58,7 @@ import {
 import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 import { getStudentByAdmissionApplicationId } from "../../students/api/students.api";
+import { deleteFile, uploadFile } from "../../storage/api/files.api";
 
 const statuses: ApplicationStatus[] = [
   "DRAFT",
@@ -138,6 +139,10 @@ export function ApplicationWorkspace({
   );
   const [items, setItems] = useState<AdmissionApplication[]>([]);
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [enquirySearch, setEnquirySearch] = useState("");
+  const [enquirySearchBusy, setEnquirySearchBusy] = useState(false);
+  const selectedCampusId = selectedCampus?.id;
+  const selectedAcademicYearId = selectedAcademicYear?.id;
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [template, setTemplate] = useState<TenantTemplate | null>(null);
@@ -181,7 +186,26 @@ export function ApplicationWorkspace({
     try {
       setResolvingStudentId(application.id);
       setError(null);
-      const student = await getStudentByAdmissionApplicationId(application.id);
+      let student: Awaited<ReturnType<typeof getStudentByAdmissionApplicationId>> | undefined;
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        try {
+          student = await getStudentByAdmissionApplicationId(application.id);
+          break;
+        } catch (value) {
+          lastError = value;
+          if (!(value instanceof Error) || !value.message.includes("student was not created"))
+            throw value;
+          if (attempt < 7)
+            await new Promise((resolve) => window.setTimeout(resolve, 700 + attempt * 400));
+        }
+      }
+      if (!student) {
+        throw new Error(
+          "Admission is confirmed, but the student record is still being created. Refresh this page and try again shortly.",
+          { cause: lastError },
+        );
+      }
       navigate(`${studentBasePath}/${student.id}`, {
         state: { from: `${location.pathname}${location.search}` },
       });
@@ -251,7 +275,7 @@ export function ApplicationWorkspace({
     setBusy(true);
     setError(null);
     try {
-      const [leads, templates] = await Promise.all([listEnquiries(), listTenantTemplates()]);
+      const templates = await listTenantTemplates();
       const published =
         templates
           .filter((item) => item.status === "PUBLISHED" && item.layout === "APPLICATION_FORM")
@@ -259,7 +283,8 @@ export function ApplicationWorkspace({
             (left, right) =>
               (right.publishedVersion ?? right.version) - (left.publishedVersion ?? left.version),
           )[0] ?? null;
-      setEnquiries(leads.filter((item) => item.status !== "CLOSED"));
+      setEnquiries([]);
+      setEnquirySearch("");
       setTemplate(published);
       if (!published) {
         setError("Publish an admission form template under Setup → Templates first.");
@@ -272,6 +297,38 @@ export function ApplicationWorkspace({
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!open || !selectedCampusId || !selectedAcademicYearId || !enquirySearch.trim()) {
+      setEnquiries([]);
+      return;
+    }
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      setEnquirySearchBusy(true);
+      try {
+        const result = await listEnquiryPage({
+          campusId: selectedCampusId,
+          academicYearId: selectedAcademicYearId,
+          ...(enquirySearch.trim() ? { search: enquirySearch.trim() } : {}),
+          limit: 20,
+          offset: 0,
+        });
+        if (current)
+          setEnquiries(
+            result.items.filter((item) => item.status !== "CLOSED" && item.status !== "CONVERTED"),
+          );
+      } catch {
+        if (current) setEnquiries([]);
+      } finally {
+        if (current) setEnquirySearchBusy(false);
+      }
+    }, 250);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [open, enquirySearch, selectedCampusId, selectedAcademicYearId]);
 
   useEffect(() => {
     void load();
@@ -338,12 +395,12 @@ export function ApplicationWorkspace({
       phone: enquiry?.phone ?? current.phone,
       academicTargetId: enquiry?.academicTargetId ?? current.academicTargetId,
     }));
-    setCustomFields((current) => ({
-      ...current,
+    setCustomFields({
+      ...(enquiry?.customFields ?? {}),
       ...(enquiry?.email ? { student_email: enquiry.email } : {}),
       ...(enquiry?.dateOfBirth ? { date_of_birth: enquiry.dateOfBirth.slice(0, 10) } : {}),
       ...(enquiry?.gender ? { gender: enquiry.gender } : {}),
-    }));
+    });
   };
 
   const create = async (event: FormEvent) => {
@@ -354,6 +411,8 @@ export function ApplicationWorkspace({
     }
     setBusy(true);
     setError(null);
+    const uploadedFileIds: string[] = [];
+    let createdApplication: AdmissionApplication | undefined;
     try {
       const emailValue = customFields.student_email ?? customFields.email,
         dobValue = customFields.date_of_birth ?? customFields.dateOfBirth,
@@ -361,7 +420,21 @@ export function ApplicationWorkspace({
         addressValue = customFields.address,
         parentPhoneValue = customFields.parent_phone ?? customFields.parentPhone,
         parentRelationValue = customFields.parent_relation ?? customFields.parentRelation;
-      const saved = await createApplication({
+      const documents: { fileId: string; documentType: string; fileName: string }[] = [];
+      const preparedCustomFields = { ...customFields };
+      for (const [key, value] of Object.entries(customFields)) {
+        if (!(value instanceof File)) continue;
+        const stored = await uploadFile({
+          file: value,
+          scopeType: "CAMPUS",
+          scopeId: selectedCampus.id,
+          metadata: { category: "admission_application", fieldKey: key },
+        });
+        uploadedFileIds.push(stored.id);
+        documents.push({ fileId: stored.id, documentType: key, fileName: stored.fileName });
+        preparedCustomFields[key] = { fileId: stored.id, fileName: stored.fileName };
+      }
+      const savedDraft = await createApplication({
         ...(form.enquiryId ? { enquiryId: form.enquiryId } : {}),
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
@@ -391,8 +464,24 @@ export function ApplicationWorkspace({
           : {}),
         templateId: template.id,
         templateVersion: template.publishedVersion ?? template.version,
-        customFields,
+        customFields: preparedCustomFields,
+        documents,
       });
+      createdApplication = savedDraft;
+      let saved: AdmissionApplication;
+      try {
+        saved = await submitApplication(savedDraft.id);
+      } catch (value) {
+        setItems((current) => (page === 1 ? [savedDraft, ...current].slice(0, pageSize) : current));
+        setTotal((current) => current + 1);
+        setOpen(false);
+        setForm(empty);
+        setCustomFields({});
+        setError(
+          `Application saved as a draft, but could not be submitted: ${value instanceof Error ? value.message : "try again from the application list"}`,
+        );
+        return;
+      }
       setItems((current) => (page === 1 ? [saved, ...current].slice(0, pageSize) : current));
       setTotal((current) => current + 1);
       updateQuery({ page: 1 }, false);
@@ -400,6 +489,9 @@ export function ApplicationWorkspace({
       setCustomFields({});
       setOpen(false);
     } catch (value) {
+      if (!createdApplication && uploadedFileIds.length) {
+        await Promise.allSettled(uploadedFileIds.map((id) => deleteFile(id)));
+      }
       setError(value instanceof Error ? value.message : "Unable to create application");
     } finally {
       setBusy(false);
@@ -858,25 +950,43 @@ export function ApplicationWorkspace({
         onClose={() => setOpen(false)}
       >
         <form onSubmit={(e) => void create(e)} className="space-y-4 font-sans text-xs">
-          {enquiries.length > 0 && (
+          {
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-slate-700">
                 Link to Enquiry (Optional)
               </Label>
-              <select
-                value={form.enquiryId}
-                onChange={(e) => selectEnquiry(e.target.value)}
-                className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                <option value="">Select from prospective enquiries</option>
-                {enquiries.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.studentName} • Parent: {item.parentName} ({item.phone})
-                  </option>
-                ))}
-              </select>
+              <Input
+                aria-label="Search enquiries to link"
+                placeholder="Search by student name or contact number"
+                value={enquirySearch}
+                onChange={(event) => setEnquirySearch(event.target.value)}
+              />
+              {!enquirySearch.trim() && (
+                <p className="text-[11px] text-slate-500">
+                  Enter a student name or contact number to find an enquiry.
+                </p>
+              )}
+              {enquirySearchBusy ? <p className="text-[11px] text-slate-500">Searching…</p> : null}
+              {enquiries.length > 0 && (
+                <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200">
+                  {enquiries.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectEnquiry(item.id)}
+                      className={`block w-full border-b border-slate-100 px-3 py-2 text-left last:border-0 hover:bg-blue-50 ${form.enquiryId === item.id ? "bg-blue-50" : ""}`}
+                    >
+                      <span className="font-semibold">{item.studentName}</span>
+                      <span className="ml-2 text-slate-500">{item.phone}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {form.enquiryId && (
+                <p className="text-[11px] text-emerald-700">Enquiry linked and details filled.</p>
+              )}
             </div>
-          )}
+          }
 
           {template && (
             <div className="pt-1">
@@ -995,7 +1105,7 @@ export function ApplicationWorkspace({
               disabled={busy}
               className="h-9 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
             >
-              Create Application
+              Create & Submit Application
             </Button>
           </div>
         </form>

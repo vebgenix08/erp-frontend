@@ -169,8 +169,8 @@ function TenantWorkspace() {
     ...(admissionsEnabled
       ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
       : []),
-    ...accessLinks.map(([to, label]) => ({ category: "Access & Security", label, to })),
-    ...administrationLinks.map(([to, label]) => ({ category: "Administration", label, to })),
+    ...accessLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+    ...administrationLinks.map(([to, label]) => ({ category: "Settings", label, to })),
     ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
   ];
 
@@ -353,24 +353,19 @@ function TenantWorkspace() {
               ) : null}
 
               <SidebarGroup
-                categoryLabel="Administration"
-                links={administrationLinks}
+                categoryLabel="Settings"
+                links={[...administrationLinks, ...accessLinks]}
                 defaultOpen={
                   location.pathname.startsWith("/admin/setup/numbering") ||
                   location.pathname.startsWith("/admin/setup/templates") ||
-                  location.pathname.startsWith("/admin/setup/notifications")
+                  location.pathname.startsWith("/admin/setup/notifications") ||
+                  location.pathname.startsWith("/admin/access")
                 }
               />
               <SidebarGroup
                 categoryLabel="Reports"
                 links={reportLinks}
                 defaultOpen={location.pathname.startsWith("/admin/reports")}
-              />
-
-              <SidebarGroup
-                categoryLabel="Users & access"
-                links={accessLinks}
-                defaultOpen={location.pathname.startsWith("/admin/access")}
               />
             </div>
           </nav>
@@ -424,9 +419,7 @@ function TenantWorkspace() {
 
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-500 truncate">{tenantLabel}</p>
-                <p className="text-base font-bold text-slate-900 truncate">
-                  Enterprise Administration
-                </p>
+                <p className="text-base font-bold text-slate-900 truncate">Institution Workspace</p>
               </div>
             </div>
 

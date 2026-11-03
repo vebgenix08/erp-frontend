@@ -10,7 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
 import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
@@ -21,6 +21,7 @@ import { TemplateFields } from "../../tenant-settings/ui/template-fields";
 import { Modal } from "../../../shared/ui/modal";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { closeEnquiry, createEnquiry, listEnquiryPage, updateEnquiry } from "../api/enquiries.api";
+import { createApplication, submitApplication } from "../api/applications.api";
 import type { Enquiry, EnquiryStatus } from "../model/enquiry.types";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -101,6 +102,7 @@ const getStatusVariant = (status: EnquiryStatus) => {
 };
 
 export function EnquiryWorkspace() {
+  const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const { selectedCampus, loading: campusLoading } = useSelectedCampus();
   const { selectedAcademicYear, loading: academicYearLoading } = useSelectedAcademicYear();
@@ -311,6 +313,81 @@ export function EnquiryWorkspace() {
       setItems((current) => current.map((value) => (value.id === saved.id ? saved : value)));
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to update enquiry");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const convertToApplication = async (item: Enquiry) => {
+    if (!selectedCampus || !selectedAcademicYear) return;
+    if (!item.academicTargetId) {
+      setError(`Assign a class to ${item.studentName} in the enquiry before converting it.`);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const applicationTemplate = (await listTenantTemplates())
+        .filter((value) => value.status === "PUBLISHED" && value.layout === "APPLICATION_FORM")
+        .sort(
+          (left, right) =>
+            (right.publishedVersion ?? right.version) - (left.publishedVersion ?? left.version),
+        )[0];
+      if (!applicationTemplate) {
+        throw new Error(
+          "Publish an application form under Settings → Templates before converting an enquiry.",
+        );
+      }
+      const rawCustomFields = item.customFields;
+      const transferredFields =
+        typeof rawCustomFields === "string"
+          ? (() => {
+              try {
+                const parsed: unknown = JSON.parse(rawCustomFields);
+                return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+                  ? (parsed as Record<string, unknown>)
+                  : {};
+              } catch {
+                return {};
+              }
+            })()
+          : (rawCustomFields ?? {});
+      const dateValue =
+        item.dateOfBirth ?? transferredFields.date_of_birth ?? transferredFields.dateOfBirth;
+      const genderValue = item.gender ?? transferredFields.gender;
+      const emailValue = item.email ?? transferredFields.student_email ?? transferredFields.email;
+      const created = await createApplication({
+        enquiryId: item.id,
+        campusId: item.campusId ?? selectedCampus.id,
+        academicYearId: item.academicYearId ?? selectedAcademicYear.id,
+        academicTargetId: item.academicTargetId,
+        studentName: item.studentName,
+        ...(item.parentName ? { parentName: item.parentName } : {}),
+        phone: item.phone,
+        ...(typeof emailValue === "string" && emailValue.trim()
+          ? { email: emailValue.trim() }
+          : {}),
+        ...(typeof dateValue === "string" && dateValue
+          ? { dateOfBirth: new Date(`${dateValue.slice(0, 10)}T00:00:00.000Z`).toISOString() }
+          : {}),
+        ...(typeof genderValue === "string" &&
+        ["MALE", "FEMALE", "OTHER"].includes(genderValue.toUpperCase())
+          ? { gender: genderValue.toUpperCase() as "MALE" | "FEMALE" | "OTHER" }
+          : {}),
+        templateId: applicationTemplate.id,
+        templateVersion: applicationTemplate.publishedVersion ?? applicationTemplate.version,
+        customFields: transferredFields,
+      });
+      const submitted = await submitApplication(created.id);
+      const converted = await updateEnquiry(item.id, { status: "CONVERTED" });
+      setItems((current) =>
+        current.map((value) => (value.id === converted.id ? converted : value)),
+      );
+      navigate(`/admin/admissions/applications/${submitted.id}`);
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Unable to convert enquiry into an application",
+      );
     } finally {
       setBusy(false);
     }
@@ -586,7 +663,7 @@ export function EnquiryWorkspace() {
                           variant="outline"
                           size="sm"
                           disabled={busy}
-                          onClick={() => void changeStatus(item, "CONVERTED")}
+                          onClick={() => void convertToApplication(item)}
                           className="h-8 px-2.5 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
