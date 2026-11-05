@@ -11,7 +11,7 @@
     "deploy:dev": "pnpm build && node tools/deploy/frontend-deploy.mjs dev",
     "deploy:prod": "pnpm build && node tools/deploy/frontend-deploy.mjs prod",
     "test": "vitest run",
-    "format:check": "prettier --check .",
+    "format:check": "node tools/check-format.mjs",
     "ci": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm audit --prod --audit-level high",
     "smoke:dev": "node tools/smoke/frontend.mjs dev",
     "smoke:prod": "node tools/smoke/frontend.mjs prod"
