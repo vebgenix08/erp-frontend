@@ -18,6 +18,7 @@ import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-ac
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { listStudentPage, listStudents, type StudentPage } from "../api/students.api";
 import type { Student } from "../model/student.types";
+import { studentDetailPath } from "../model/student-routes";
 import {
   directoryPageNumbers,
   normalizeStudentSort,
@@ -765,13 +766,13 @@ export function StudentDirectory() {
                     role="link"
                     tabIndex={0}
                     onClick={() =>
-                      navigate(`/admin/students/${student.id}`, {
+                      navigate(studentDetailPath(location.pathname, student.id), {
                         state: { from: `${location.pathname}${location.search}` },
                       })
                     }
                     onKeyDown={(event) => {
                       if (event.key === "Enter" || event.key === " ") {
-                        navigate(`/admin/students/${student.id}`, {
+                        navigate(studentDetailPath(location.pathname, student.id), {
                           state: { from: `${location.pathname}${location.search}` },
                         });
                       }
@@ -798,7 +799,7 @@ export function StudentDirectory() {
                         variant="outline"
                         title="View student profile"
                         onClick={() =>
-                          navigate(`/admin/students/${student.id}`, {
+                          navigate(studentDetailPath(location.pathname, student.id), {
                             state: { from: `${location.pathname}${location.search}` },
                           })
                         }

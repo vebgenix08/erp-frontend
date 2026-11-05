@@ -60,7 +60,6 @@ import {
 } from "../api/students.api";
 import type { Student } from "../model/student.types";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
-import { formatAppDate } from "../../../shared/lib/date-format";
 import {
   deleteFile,
   getFileDownloadUrl,
@@ -89,6 +88,7 @@ import {
 import { Separator } from "../../../shared/ui/separator";
 import { cn } from "../../../shared/ui/utils";
 import { downloadReceiptPdf, printReceiptPdf } from "../../finance/lib/receipt-document";
+import { studentDirectoryPath } from "../model/student-routes";
 import {
   constrainPaymentAmountInput,
   isPaymentAmountAllowed,
@@ -127,14 +127,19 @@ const studentDocumentTypes = [
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
-const dateStr = formatAppDate;
+const dateStr = (value?: string) =>
+  value
+    ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(
+        new Date(value),
+      )
+    : "—";
 
 function openPrintableReceipt(receipt: FinanceReceipt) {
   printReceiptPdf(receipt);
 }
 
 function downloadReceipt(receipt: FinanceReceipt) {
-  downloadReceiptPdf(receipt);
+  return downloadReceiptPdf(receipt);
 }
 
 export function StudentProfile() {
@@ -351,7 +356,7 @@ export function StudentProfile() {
     try {
       const receipt = await getFinanceReceipt(paymentId);
       if (action === "print") openPrintableReceipt(receipt);
-      else downloadReceipt(receipt);
+      else await downloadReceipt(receipt);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to create receipt");
     }
@@ -668,7 +673,8 @@ export function StudentProfile() {
     { label: "Open documents", icon: FileText, action: () => setTab("documents") },
     { label: "Open internal notes", icon: NotebookPen, action: () => setTab("notes") },
   ];
-  const returnTo = (location.state as { from?: string } | null)?.from ?? "/admin/students";
+  const directoryPath = studentDirectoryPath(location.pathname);
+  const returnTo = (location.state as { from?: string } | null)?.from ?? directoryPath;
 
   return (
     <section className="space-y-5 pb-12">
@@ -683,7 +689,7 @@ export function StudentProfile() {
           <ArrowLeft size={14} /> Back
         </Button>
         <div className="flex min-w-0 items-center gap-2 text-slate-500 font-medium">
-          <Link to="/admin/students" className="hover:text-slate-900 transition-colors">
+          <Link to={directoryPath} className="hover:text-slate-900 transition-colors">
             Students
           </Link>
           <span>›</span>

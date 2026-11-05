@@ -1,7 +1,15 @@
 import { fireEvent } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { FinanceReceipt } from "../model/finance-operations.types";
-import { printReceiptPdf } from "./receipt-document";
+import { downloadReceiptPdf, printReceiptPdf } from "./receipt-document";
+
+const { pdfHtml, pdfSave } = vi.hoisted(() => ({ pdfHtml: vi.fn(), pdfSave: vi.fn() }));
+vi.mock("jspdf", () => ({
+  jsPDF: class {
+    html = pdfHtml;
+    save = pdfSave;
+  },
+}));
 
 const receipt = {
   receiptNumber: "RCP-001",
@@ -63,6 +71,27 @@ describe("issued receipt print flow", () => {
     fireEvent.load(frame!);
     expect(print).toHaveBeenCalledOnce();
     frame?.contentWindow?.dispatchEvent(new Event("afterprint"));
+    expect(frame?.isConnected).toBe(false);
+  });
+
+  it("waits for PDF rendering, downloads the saved receipt, and removes its frame", async () => {
+    pdfHtml.mockResolvedValueOnce(undefined);
+    const task = downloadReceiptPdf(receipt);
+    const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Receipt RCP-001"]');
+    expect(frame).not.toBeNull();
+    Object.defineProperty(frame, "contentDocument", {
+      configurable: true,
+      value: {
+        fonts: { ready: Promise.resolve() },
+        querySelector: () => document.createElement("div"),
+      },
+    });
+    fireEvent.load(frame!);
+
+    await task;
+
+    expect(pdfHtml).toHaveBeenCalledOnce();
+    expect(pdfSave).toHaveBeenCalledWith("RCP-001.pdf");
     expect(frame?.isConnected).toBe(false);
   });
 });
