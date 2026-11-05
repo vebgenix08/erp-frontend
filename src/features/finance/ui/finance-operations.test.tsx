@@ -109,7 +109,9 @@ describe("fee collection fee-order visibility", () => {
     expect(within(paidRow as HTMLElement).getByText("Paid in full")).toBeTruthy();
     expect(within(paidRow as HTMLElement).queryByRole("button", { name: "Collect" })).toBeNull();
     expect(
-      within(paidRow as HTMLElement).getByRole("button", { name: "Payment history for Paid Student" }),
+      within(paidRow as HTMLElement).getByRole("button", {
+        name: "Payment history for Paid Student",
+      }),
     ).toBeTruthy();
 
     await waitFor(() => expect(financeApi.listFeeOrderPage).toHaveBeenCalled());

@@ -1630,7 +1630,9 @@ function OrderTable({
                           Collect
                         </Button>
                       ) : order.status === "PAID" ? (
-                        <span className="px-2 text-xs font-medium text-emerald-700">Paid in full</span>
+                        <span className="px-2 text-xs font-medium text-emerald-700">
+                          Paid in full
+                        </span>
                       ) : null}
                     </div>
                   </TableCell>
