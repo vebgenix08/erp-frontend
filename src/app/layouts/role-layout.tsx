@@ -10,6 +10,7 @@ import {
   Menu,
   RefreshCw,
   School,
+  UsersRound,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -47,6 +48,7 @@ const portalLinkPermissions: Readonly<Record<string, readonly string[]>> = {
   "/accountant/outstanding": ["finance.fee-order.read"],
   "/accountant/receipts": ["finance.payment.read", "finance.receipt.read"],
   "/accountant/reconciliation": ["finance.reconciliation.manage"],
+  "/accountant/students": ["academics.student.read"],
   "/admissions/enquiries": ["admissions.enquiry.read"],
   "/admissions/applications": ["admissions.application.read"],
 };
@@ -63,6 +65,7 @@ const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> =
       ["/accountant/outstanding", "Outstanding Fees", FileSearch],
       ["/accountant/receipts", "Receipts", FileText],
       ["/accountant/reconciliation", "Reconciliation", RefreshCw],
+      ["/accountant/students", "Student Directory", UsersRound],
     ],
   },
   admissions: {
@@ -131,7 +134,14 @@ function RoleWorkspace() {
     accountant: "ACCOUNTANT",
     admissions: "ADMISSION_OFFICER",
   };
-  if (session?.user.role?.trim().toUpperCase() !== requiredRole[prefix]) {
+  const expectedRole = requiredRole[prefix];
+  const hasPortalRole =
+    session?.user.role?.trim().toUpperCase() === expectedRole ||
+    Boolean(
+      expectedRole &&
+        session?.user.roles.some((role) => role.code.trim().toUpperCase() === expectedRole),
+    );
+  if (!hasPortalRole) {
     return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
   const requiredCapability = prefix === "accountant" ? "FINANCE" : "ADMISSIONS";
@@ -176,6 +186,14 @@ function RoleWorkspace() {
       !accountantAcademicRoute.permissions.some((permission) =>
         hasSessionPermission(session, permission),
       ))
+  ) {
+    return <Navigate to="/accountant/dashboard" replace />;
+  }
+  if (
+    prefix === "accountant" &&
+    location.pathname.startsWith("/accountant/students") &&
+    (!isTenantCapabilityEnabled(session, "STUDENT_MANAGEMENT") ||
+      !hasSessionPermission(session, "academics.student.read"))
   ) {
     return <Navigate to="/accountant/dashboard" replace />;
   }

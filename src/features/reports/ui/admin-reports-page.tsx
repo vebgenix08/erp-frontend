@@ -1,4 +1,4 @@
-import { FileDown, FileSpreadsheet, Play } from "lucide-react";
+import { ChevronRight, FileDown, FileSpreadsheet, Play } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   listClasses,
@@ -139,6 +139,7 @@ export function AdminReportsPage() {
       ? report.id
       : adminReportCatalog.find((item) => item.category === category)!.id;
   });
+  const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -949,10 +950,16 @@ export function AdminReportsPage() {
           Choose a report, review its filters, and generate it using the latest saved data.
         </p>
       </header>
-      <section className="rounded-lg border border-slate-200 bg-white p-4">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_2fr_auto]">
-          <label className="space-y-1.5 text-sm font-semibold text-slate-700">
-            Report category
+      <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold text-slate-950">My Reports</h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Select a report to review its scope and generate it.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+            Category
             <select
               aria-label="Report category"
               value={category}
@@ -960,50 +967,68 @@ export function AdminReportsPage() {
                 const next = event.target.value;
                 setCategory(next);
                 setReportId(adminReportCatalog.find((item) => item.category === next)!.id);
+                setExpandedReportId(null);
                 setGenerated(null);
                 clearResultFilters();
               }}
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3"
+              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
             >
-              <>
-                {adminReportCategories.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </>
-            </select>
-          </label>
-          <label className="space-y-1.5 text-sm font-semibold text-slate-700">
-            Choose report
-            <select
-              aria-label="Choose report"
-              value={selected.id}
-              onChange={(event) => {
-                setReportId(event.target.value);
-                setGenerated(null);
-                clearResultFilters();
-              }}
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3"
-            >
-              {available.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
+              {adminReportCategories.map((item) => (
+                <option key={item}>{item}</option>
               ))}
             </select>
           </label>
-          <div className="flex items-end">
-            <Button
-              onClick={() => void generate()}
-              disabled={loading || !selectedCampus || !selectedAcademicYear || !selected.available}
-            >
-              <Play />
-              {loading ? "Generating..." : "Generate report"}
-            </Button>
-          </div>
         </div>
-        <p className="mt-3 text-xs text-slate-500">
-          {selected.unavailableReason ?? selected.description}
-        </p>
+        <div className="divide-y divide-slate-200">
+          {available.map((item) => {
+            const expanded = expandedReportId === item.id;
+            const detailsId = `report-details-${item.id}`;
+            return (
+              <div key={item.id}>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-controls={detailsId}
+                  className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left text-base font-medium text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-600"
+                  onClick={() => {
+                    setReportId(item.id);
+                    setExpandedReportId(expanded ? null : item.id);
+                    setGenerated(null);
+                    clearResultFilters();
+                  }}
+                >
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 text-slate-600 transition-transform ${expanded ? "rotate-90" : ""}`}
+                  />
+                  <span>{item.label}</span>
+                </button>
+                {expanded ? (
+                  <div
+                    id={detailsId}
+                    className="flex flex-col gap-3 bg-slate-50 px-4 py-4 pl-11 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <p className="text-sm text-slate-700">{item.description}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Scope: {selectedCampus?.name ?? "Select a campus"} ·{" "}
+                        {selectedAcademicYear?.name ?? "Select an academic year"}
+                      </p>
+                    </div>
+                    <Button
+                      className="shrink-0"
+                      onClick={() => void generate()}
+                      disabled={loading || !selectedCampus || !selectedAcademicYear}
+                    >
+                      <Play />
+                      {loading && selected.id === item.id ? "Generating..." : "Generate report"}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
       </section>
       {error ? (
         <div
@@ -1016,7 +1041,7 @@ export function AdminReportsPage() {
       {!generated ? (
         <EmptyState
           title="Report not generated"
-          description="Choose a report and select Generate report. No report records are loaded before generation."
+          description="Expand a report and select Generate report. No report records are loaded before generation."
         />
       ) : (
         <section className="rounded-lg border border-slate-200 bg-white">

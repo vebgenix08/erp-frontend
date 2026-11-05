@@ -460,6 +460,8 @@ export function AppRoutes() {
             <Route path="/accountant/outstanding" element={<AccountantOutstandingPage />} />
             <Route path="/accountant/receipts" element={<AccountantReceiptsPage />} />
             <Route path="/accountant/reconciliation" element={<AccountantReconciliationPage />} />
+            <Route path="/accountant/students" element={<AdminStudentsPage />} />
+            <Route path="/accountant/students/:studentId" element={<AdminStudentDetailPage />} />
             <Route
               path="/accountant/admissions/enquiries"
               element={<AccountantAdmissionsEnquiriesPage />}

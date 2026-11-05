@@ -227,7 +227,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           ...(orderStatus ? { status: orderStatus } : {}),
           ...(sourceType ? { sourceType } : {}),
           ...(sourceId ? { sourceId } : {}),
-          ...(!orderStatus ? { payableOnly: true } : {}),
+          ...(!orderStatus && mode === "outstanding" ? { payableOnly: true } : {}),
           ...(search ? { search } : {}),
           limit: pageSize,
           offset: (page - 1) * pageSize,
@@ -326,7 +326,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         ...(orderStatus ? { status: orderStatus } : {}),
         ...(sourceType ? { sourceType } : {}),
         ...(sourceId ? { sourceId } : {}),
-        ...(!orderStatus ? { payableOnly: true } : {}),
+        ...(!orderStatus && mode === "outstanding" ? { payableOnly: true } : {}),
         ...(search ? { search } : {}),
         limit: 100,
         offset,
@@ -334,7 +334,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       all.push(
         ...batch.items.filter(
           (item) =>
-            item.balanceMinor > 0 && item.status !== "CANCELLED" && item.status !== "CLOSED",
+            mode === "collections" ||
+            (item.balanceMinor > 0 && item.status !== "CANCELLED" && item.status !== "CLOSED"),
         ),
       );
       if (batch.items.length < 100) return all;
@@ -848,9 +849,16 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               onChange={(event) => setOrderStatus(event.target.value as FeeOrder["status"] | "")}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
-              <option value="">Outstanding</option>
+              <option value="">{mode === "collections" ? "All fee orders" : "Outstanding"}</option>
               <option value="OPEN">Open</option>
               <option value="PARTIALLY_PAID">Partially paid</option>
+              {mode === "collections" ? (
+                <>
+                  <option value="PAID">Paid</option>
+                  <option value="CLOSED">Closed</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </>
+              ) : null}
             </select>
           </>
         )}
@@ -960,7 +968,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         />
       ) : (
         <OrderTable
-          orders={outstandingOrders}
+          orders={mode === "collections" ? orders : outstandingOrders}
           classes={classNameById}
           selected={selectedOrders}
           toggleOrder={toggleOrder}
@@ -968,6 +976,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           visibleColumns={visibleColumnIds}
           {...(mode === "collections" ? { collect: beginCollection } : {})}
           {...(mode === "collections" ? { viewHistory: openPaymentHistory } : {})}
+          emptyTitle={mode === "collections" ? "No fee orders found" : "No outstanding fee orders"}
         />
       )}
       {!loading && !error ? (
@@ -1479,6 +1488,7 @@ function OrderTable({
   visibleColumns,
   collect,
   viewHistory,
+  emptyTitle = "No outstanding fee orders",
 }: {
   orders: FeeOrder[];
   classes: Map<string, string>;
@@ -1488,12 +1498,13 @@ function OrderTable({
   visibleColumns: ReadonlySet<FinanceColumnId>;
   collect?: (order: FeeOrder) => void;
   viewHistory?: (order: FeeOrder) => void;
+  emptyTitle?: string;
 }) {
   const location = useLocation();
   if (!orders.length)
     return (
       <EmptyState
-        title="No outstanding fee orders"
+        title={emptyTitle}
         description="Orders appear after admission confirmation, enrollment, and an active class fee mapping."
       />
     );
@@ -1529,11 +1540,16 @@ function OrderTable({
         </TableHeader>
         <TableBody>
           {orders.map((order) => {
+            const canCollect =
+              Boolean(collect) &&
+              order.balanceMinor > 0 &&
+              order.status !== "CANCELLED" &&
+              order.status !== "CLOSED";
             return (
               <TableRow
                 key={order.id}
-                className={collect ? "cursor-pointer" : undefined}
-                onClick={collect ? () => collect(order) : undefined}
+                className={canCollect ? "cursor-pointer" : undefined}
+                onClick={canCollect ? () => collect?.(order) : undefined}
               >
                 <TableCell onClick={(event) => event.stopPropagation()}>
                   <input
@@ -1603,15 +1619,19 @@ function OrderTable({
                           History
                         </Button>
                       ) : null}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => collect(order)}
-                        className="h-8 px-2.5 text-xs"
-                      >
-                        <Banknote size={13} />
-                        Collect
-                      </Button>
+                      {canCollect ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => collect?.(order)}
+                          className="h-8 px-2.5 text-xs"
+                        >
+                          <Banknote size={13} />
+                          Collect
+                        </Button>
+                      ) : order.status === "PAID" ? (
+                        <span className="px-2 text-xs font-medium text-emerald-700">Paid in full</span>
+                      ) : null}
                     </div>
                   </TableCell>
                 ) : null}

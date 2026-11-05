@@ -98,9 +98,12 @@ describe("AdminReportsPage", () => {
     render(<AdminReportsPage />);
 
     expect(screen.getByRole("heading", { name: "Report Centre" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "My Reports" })).toBeInTheDocument();
     expect(screen.getByText("Report not generated")).toBeInTheDocument();
     expect(listStudentPage).not.toHaveBeenCalled();
 
+    await user.click(screen.getByRole("button", { name: "Student Master Report" }));
+    expect(listStudentPage).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
     await waitFor(() => expect(listStudentPage).toHaveBeenCalledTimes(1));
@@ -111,6 +114,7 @@ describe("AdminReportsPage", () => {
   it("filters generated report rows and resets all result filters", async () => {
     const user = userEvent.setup();
     render(<AdminReportsPage />);
+    await user.click(screen.getByRole("button", { name: "Student Master Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
     await screen.findByRole("cell", { name: "Ananya Rao" });
 
@@ -132,8 +136,8 @@ describe("AdminReportsPage", () => {
 
     await user.selectOptions(screen.getByLabelText("Report category"), "Examinations & Tests");
 
-    expect(screen.getByLabelText("Choose report")).toHaveTextContent("Examination & Test Schedule");
-    expect(screen.getByLabelText("Choose report")).not.toHaveTextContent("setup required");
+    expect(screen.getByRole("button", { name: "Examination & Test Schedule" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Examination & Test Schedule" }));
     expect(screen.getByRole("button", { name: "Generate report" })).toBeEnabled();
     expect(listAssessmentDefinitionPage).not.toHaveBeenCalled();
   });
@@ -144,21 +148,23 @@ describe("AdminReportsPage", () => {
 
     await user.selectOptions(screen.getByLabelText("Report category"), "Academic Reports");
 
-    const reports = screen.getByLabelText("Choose report");
-    expect(reports).toHaveTextContent("Institution Academic Summary");
-    expect(reports).toHaveTextContent("Faculty Workload Report");
-    expect(reports).toHaveTextContent("Attendance Completion Report");
-    expect(reports).toHaveTextContent("Assessment Performance Report");
+    expect(
+      screen.getByRole("button", { name: "Institution Academic Summary" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Faculty Workload Report" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Attendance Completion Report" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Assessment Performance Report" }),
+    ).toBeInTheDocument();
   });
 
   it("generates a report-specific student status summary", async () => {
     const user = userEvent.setup();
     render(<AdminReportsPage />);
 
-    await user.selectOptions(
-      screen.getByLabelText("Choose report"),
-      "student_student_status_report",
-    );
+    await user.click(screen.getByRole("button", { name: "Student Status Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
     expect(await screen.findByRole("columnheader", { name: "Students" })).toBeInTheDocument();

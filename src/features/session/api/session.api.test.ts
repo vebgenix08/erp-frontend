@@ -22,7 +22,7 @@ afterEach(() => {
 
 describe("session API authentication", () => {
   it("attaches the Cognito ID token to every authenticated session request", async () => {
-    sessionStorage.setItem("erp.cognito.idToken", token);
+    localStorage.setItem("erp.cognito.idToken", token);
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ success: true }), {
         status: 200,
@@ -64,6 +64,54 @@ describe("session API authentication", () => {
     } as SessionPayload;
 
     expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
+  });
+
+  it("falls back to another assigned role when the primary role has no usable workspace permissions", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "ADMISSION_OFFICER",
+        roles: [
+          { code: "ADMISSION_OFFICER", name: "Admission Officer" },
+          { code: "ACCOUNTANT", name: "Accountant" },
+        ],
+        scopes: [],
+        permissions: ["finance.dashboard.read", "finance.fee-order.read"],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { FINANCE: true, ADMISSIONS: true },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/accountant/dashboard");
+  });
+
+  it("opens Accountant first when an account has both Accountant and Admission Officer roles", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "ADMISSION_OFFICER",
+        roles: [
+          { code: "ADMISSION_OFFICER", name: "Admission Officer" },
+          { code: "ACCOUNTANT", name: "Accountant" },
+        ],
+        scopes: [],
+        permissions: [
+          "finance.dashboard.read",
+          "finance.fee-order.read",
+          "admissions.enquiry.read",
+        ],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { FINANCE: true, ADMISSIONS: true },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/accountant/dashboard");
   });
 
   it.each([

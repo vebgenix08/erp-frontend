@@ -1,0 +1,117 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FeeOrder } from "../model/finance-operations.types";
+import { FinanceOperations } from "./finance-operations";
+
+const financeApi = vi.hoisted(() => ({
+  collectFinancePayment: vi.fn(),
+  createRazorpayOrder: vi.fn(),
+  createFinancePaymentAdjustment: vi.fn(),
+  getFinanceReceipt: vi.fn(),
+  getRazorpayGatewayConfig: vi.fn(),
+  listFeeOrderPage: vi.fn(),
+  listFinancePaymentPage: vi.fn(),
+  verifyRazorpayPayment: vi.fn(),
+  recordRazorpayCheckoutOutcome: vi.fn(),
+}));
+const selectedContext = vi.hoisted(() => ({
+  campus: { id: "campus-1", name: "Wisdom Wings" },
+  academicYear: { id: "year-1", name: "2026-27" },
+}));
+
+vi.mock("../api/finance-operations.api", () => financeApi);
+vi.mock("../../academic-structure/api/academic-structure.api", () => ({
+  listClasses: vi.fn(() => Promise.resolve([])),
+}));
+vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({ selectedCampus: selectedContext.campus }),
+}));
+vi.mock("../../tenant-settings/model/selected-academic-year-provider", () => ({
+  useSelectedAcademicYear: () => ({ selectedAcademicYear: selectedContext.academicYear }),
+}));
+
+function feeOrder(
+  id: string,
+  studentName: string,
+  status: FeeOrder["status"],
+  paidMinor: number,
+  balanceMinor: number,
+): FeeOrder {
+  return {
+    id,
+    orderNumber: `ORDER-${id}`,
+    sourceType: "ANNUAL",
+    sourceId: "source-1",
+    studentId: `student-${id}`,
+    studentName,
+    registrationNumber: `REG-${id}`,
+    enrollmentId: `enrollment-${id}`,
+    campusId: "campus-1",
+    academicYearId: "year-1",
+    programId: "program-1",
+    classId: "class-1",
+    structureCode: "STR-1",
+    structureName: "Annual fees",
+    scheduleCode: "SCH-1",
+    scheduleName: "Annual fee schedule 2026-27",
+    collectionPolicy: "PARTIAL_ALLOWED",
+    currency: "INR",
+    charges: [],
+    totalMinor: paidMinor + balanceMinor,
+    paidMinor,
+    balanceMinor,
+    status,
+    createdAt: "2026-04-01T00:00:00.000Z",
+    updatedAt: "2026-04-01T00:00:00.000Z",
+  };
+}
+
+describe("fee collection fee-order visibility", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
+    financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
+    financeApi.listFeeOrderPage.mockResolvedValue({
+      items: [
+        feeOrder("open", "Open Student", "OPEN", 0, 100_000),
+        feeOrder("partial", "Partial Student", "PARTIALLY_PAID", 40_000, 60_000),
+        feeOrder("paid", "Paid Student", "PAID", 100_000, 0),
+      ],
+      total: 3,
+      limit: 25,
+      offset: 0,
+    });
+  });
+
+  afterEach(cleanup);
+
+  it("shows paid orders alongside open and partial orders without offering another collection", async () => {
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Paid Student")).toBeTruthy();
+    expect(screen.getByText("Open Student")).toBeTruthy();
+    expect(screen.getByText("Partial Student")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Filter order status" }).textContent).toContain(
+      "All fee orders",
+    );
+    expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
+      expect.objectContaining({ campusId: "campus-1", academicYearId: "year-1" }),
+    );
+    expect(financeApi.listFeeOrderPage.mock.calls[0]?.[0]).not.toHaveProperty("payableOnly", true);
+
+    const paidRow = screen.getByText("Paid Student").closest("tr");
+    expect(paidRow).not.toBeNull();
+    expect(within(paidRow as HTMLElement).getByText("Paid in full")).toBeTruthy();
+    expect(within(paidRow as HTMLElement).queryByRole("button", { name: "Collect" })).toBeNull();
+    expect(
+      within(paidRow as HTMLElement).getByRole("button", { name: "Payment history for Paid Student" }),
+    ).toBeTruthy();
+
+    await waitFor(() => expect(financeApi.listFeeOrderPage).toHaveBeenCalled());
+  });
+});
