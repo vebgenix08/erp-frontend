@@ -8,6 +8,7 @@ const financeApi = vi.hoisted(() => ({
   collectFinancePayment: vi.fn(),
   createFinancePaymentAdjustment: vi.fn(),
   getFinanceReceipt: vi.fn(),
+  getRazorpayGatewayConfig: vi.fn(),
   listFeeOrderPage: vi.fn(),
   listFinancePaymentPage: vi.fn(),
 }));
@@ -55,6 +56,7 @@ function paidOrder(): FeeOrder {
 describe("fee collection paid orders", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
     financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
     financeApi.listFeeOrderPage.mockResolvedValue({
       items: [paidOrder()],
