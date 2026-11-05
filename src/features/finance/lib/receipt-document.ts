@@ -52,19 +52,12 @@ export async function downloadReceiptPdf(
 
     const { jsPDF } = await import("jspdf");
     const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    await new Promise<void>((resolve, reject) => {
-      try {
-        void pdf.html(receiptSheet, {
-          x: 0,
-          y: 0,
-          width: 297,
-          windowWidth: 1122,
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-          callback: () => resolve(),
-        });
-      } catch (error) {
-        reject(error);
-      }
+    await pdf.html(receiptSheet, {
+      x: 0,
+      y: 0,
+      width: 297,
+      windowWidth: 1122,
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
     });
     pdf.save(receipt.fileName);
   } finally {

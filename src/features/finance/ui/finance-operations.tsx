@@ -9,15 +9,15 @@ import {
   WalletCards,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
+import { studentDetailPath } from "../../students/model/student-routes";
 import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
 import {
   exportRowsToExcel,
   exportRowsToPdf,
   type ExportColumn,
 } from "../../../shared/lib/tabular-export";
-import { formatAppDate } from "../../../shared/lib/date-format";
 import { loadColumnPreference, saveColumnPreference } from "../../../shared/lib/column-preferences";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -41,6 +41,7 @@ import type {
   RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
+import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
 import { paymentDateToIso, todayForPaymentInput } from "../lib/payment-date";
@@ -96,7 +97,7 @@ const receiptColumns: Array<{ id: ReceiptColumnId; label: string }> = [
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
-const date = formatAppDate;
+const date = formatFinanceDate;
 
 export function FinanceOperations({ mode }: { mode: Mode }) {
   return <FinanceOperationsContent key={mode} mode={mode} />;
@@ -132,9 +133,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [receiptMethod, setReceiptMethod] = useState<PaymentMethod | "">("");
   const [paidFrom, setPaidFrom] = useState("");
   const [paidTo, setPaidTo] = useState("");
-  const [collectionTab, setCollectionTab] = useState<"collect" | "references">("collect");
+  const [collectionTab, setCollectionTab] = useState<"collect" | "payments" | "references">(
+    "collect",
+  );
+  const viewingPayments = mode === "collections" && collectionTab !== "collect";
   const viewingReferences = mode === "collections" && collectionTab === "references";
-  const viewingReceipts = mode === "receipts" || viewingReferences;
+  const viewingReceipts = mode === "receipts" || viewingPayments;
 
   const [selectedOrders, setSelectedOrders] = useState<Map<string, FeeOrder>>(new Map());
   const [exportScope, setExportScope] = useState<"FILTERED" | "SELECTED">("FILTERED");
@@ -152,15 +156,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   );
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
 
-  function switchCollectionTab(tab: "collect" | "references") {
-    const key = `vebgenix.finance.${tab === "references" ? "receipts" : "collections"}.columns.v2`;
-    const columns = tab === "references" ? receiptColumns : orderColumns;
+  function switchCollectionTab(tab: "collect" | "payments" | "references") {
+    const key = `vebgenix.finance.${tab === "collect" ? "collections" : "receipts"}.columns.v2`;
     setSelectedColumnIds(
       loadColumnPreference(
         key,
-        columns.map((column) => column.id),
-        columns.map((column) => column.id),
-        tab === "references" ? ["receipt", "student", "reference"] : ["student", "class"],
+        (tab === "collect" ? orderColumns : receiptColumns).map((column) => column.id),
+        (tab === "collect" ? orderColumns : receiptColumns).map((column) => column.id),
+        tab === "collect" ? ["student", "class"] : ["receipt", "student", "reference"],
       ),
     );
     setCollectionTab(tab);
@@ -693,11 +696,20 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <button
                 type="button"
                 role="tab"
-                aria-selected={!viewingReferences}
+                aria-selected={collectionTab === "collect"}
                 onClick={() => switchCollectionTab("collect")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${!viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "collect" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
               >
                 Collect fees
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={collectionTab === "payments"}
+                onClick={() => switchCollectionTab("payments")}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+              >
+                Payment history
               </button>
               <button
                 type="button"
@@ -1477,6 +1489,7 @@ function OrderTable({
   collect?: (order: FeeOrder) => void;
   viewHistory?: (order: FeeOrder) => void;
 }) {
+  const location = useLocation();
   if (!orders.length)
     return (
       <EmptyState
@@ -1535,7 +1548,7 @@ function OrderTable({
                   <TableCell>
                     <Link
                       className="font-semibold text-slate-900 hover:text-accent-600 transition-colors"
-                      to={`/admin/students/${order.studentId}`}
+                      to={studentDetailPath(location.pathname, order.studentId)}
                       onClick={(event) => event.stopPropagation()}
                     >
                       {order.studentName}
