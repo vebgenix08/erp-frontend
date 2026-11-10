@@ -54,14 +54,21 @@ export async function downloadReceiptPdf(
   downloadBlob(blob, fileName || fallbackName);
 }
 
-export async function shareReceiptPdf(
+export async function prepareReceiptSharePdf(
   receipt: FinanceReceipt,
   onStage?: (stage: ReceiptDownloadStage) => void,
-): Promise<"shared" | "downloaded"> {
+): Promise<File> {
   const { blob, fileName } = await receiptBlob(receipt.paymentId, "student", onStage, {
     fullPage: true,
   });
-  const file = new File([blob], fileName || receipt.fileName, { type: "application/pdf" });
+  return new File([blob], fileName || receipt.fileName, { type: "application/pdf" });
+}
+
+export async function sharePreparedReceiptPdf(
+  receipt: FinanceReceipt,
+  file: File,
+  onStage?: (stage: ReceiptDownloadStage) => void,
+): Promise<"shared" | "downloaded"> {
   const shareData: ShareData = {
     files: [file],
     title: `Fee receipt ${receipt.receiptNumber}`,
@@ -70,12 +77,19 @@ export async function shareReceiptPdf(
 
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
     onStage?.("sharing");
-    await navigator.share(shareData);
-    return "shared";
+    try {
+      await navigator.share(shareData);
+      return "shared";
+    } catch (cause) {
+      if (!(cause instanceof DOMException) || cause.name !== "NotAllowedError") throw cause;
+      onStage?.("downloading");
+      downloadBlob(file, file.name);
+      return "downloaded";
+    }
   }
 
   onStage?.("downloading");
-  downloadBlob(blob, file.name);
+  downloadBlob(file, file.name);
   return "downloaded";
 }
 

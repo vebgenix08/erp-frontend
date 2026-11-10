@@ -44,8 +44,9 @@ import type {
 } from "../model/finance-operations.types";
 import {
   downloadReceiptPdf,
+  prepareReceiptSharePdf,
   printReceiptPdf,
-  shareReceiptPdf,
+  sharePreparedReceiptPdf,
   type ReceiptCopyMode,
   type ReceiptDownloadStage,
 } from "../lib/receipt-document";
@@ -203,6 +204,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     null,
   );
   const [receiptShareMessage, setReceiptShareMessage] = useState<string | null>(null);
+  const [receiptShareFile, setReceiptShareFile] = useState<File | null>(null);
+  const [receiptSharePreparing, setReceiptSharePreparing] = useState(false);
   const [reviewPayment, setReviewPayment] = useState<FinancePayment | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<FinancePaymentAdjustment["type"]>("VOID");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
@@ -311,6 +314,34 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   useEffect(() => {
     saveColumnPreference(financeColumnPreferenceKey, selectedColumnIds);
   }, [financeColumnPreferenceKey, selectedColumnIds]);
+
+  useEffect(() => {
+    if (!receipt) {
+      setReceiptShareFile(null);
+      setReceiptSharePreparing(false);
+      return;
+    }
+    let active = true;
+    setReceiptShareFile(null);
+    setReceiptSharePreparing(true);
+    void prepareReceiptSharePdf(receipt)
+      .then((file) => {
+        if (active) setReceiptShareFile(file);
+      })
+      .catch((cause) => {
+        if (active) {
+          setError(
+            cause instanceof Error ? cause.message : "Student receipt could not be prepared",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setReceiptSharePreparing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [receipt]);
 
   const classNameById = useMemo(
     () => new Map(classes.map((item) => [item.id, item.name])),
@@ -1297,11 +1328,32 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={receiptDownloadStage !== null}
+                  disabled={receiptDownloadStage !== null || receiptSharePreparing}
                   onClick={() => {
                     setError(null);
                     setReceiptShareMessage(null);
-                    void shareReceipt(receipt, (stage) => setReceiptDownloadStage(stage))
+                    if (!receiptShareFile) {
+                      setReceiptSharePreparing(true);
+                      void prepareReceiptSharePdf(receipt)
+                        .then((file) => {
+                          setReceiptShareFile(file);
+                          setReceiptShareMessage(
+                            "Student receipt is ready. Select Share student copy again to open sharing options.",
+                          );
+                        })
+                        .catch((cause) =>
+                          setError(
+                            cause instanceof Error
+                              ? cause.message
+                              : "Student receipt could not be prepared",
+                          ),
+                        )
+                        .finally(() => setReceiptSharePreparing(false));
+                      return;
+                    }
+                    void sharePreparedReceiptPdf(receipt, receiptShareFile, (stage) =>
+                      setReceiptDownloadStage(stage),
+                    )
                       .then((result) =>
                         setReceiptShareMessage(
                           result === "shared"
@@ -1319,7 +1371,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   }}
                 >
                   <Share2 size={14} aria-hidden="true" />
-                  Share student copy
+                  {receiptSharePreparing ? "Preparing share…" : "Share student copy"}
                 </Button>
                 <Button
                   size="sm"
@@ -1352,19 +1404,21 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   )}
                 </Button>
               </div>
-              {(receiptDownloadStage || receiptShareMessage) && (
+              {(receiptDownloadStage || receiptShareMessage || receiptSharePreparing) && (
                 <p
                   className="w-full text-right text-xs text-slate-500"
                   role="status"
                   aria-live="polite"
                 >
-                  {receiptDownloadStage
-                    ? receiptDownloadStage === "generating"
-                      ? "Generating the student-copy PDF…"
-                      : receiptDownloadStage === "sharing"
-                        ? "Choose WhatsApp or another available app to share the receipt."
-                        : "Your receipt is ready."
-                    : receiptShareMessage}
+                  {receiptSharePreparing
+                    ? "Preparing a full-page student-copy PDF for sharing…"
+                    : receiptDownloadStage
+                      ? receiptDownloadStage === "generating"
+                        ? "Generating the student-copy PDF…"
+                        : receiptDownloadStage === "sharing"
+                          ? "Choose WhatsApp or another available app to share the receipt."
+                          : "Your receipt is ready."
+                      : receiptShareMessage}
                 </p>
               )}
             </div>
@@ -1923,13 +1977,6 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
 
 async function printReceipt(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
   await printReceiptPdf(receipt, copies);
-}
-
-async function shareReceipt(
-  receipt: FinanceReceipt,
-  onStage: (stage: ReceiptDownloadStage) => void,
-) {
-  return shareReceiptPdf(receipt, onStage);
 }
 
 async function downloadReceipt(

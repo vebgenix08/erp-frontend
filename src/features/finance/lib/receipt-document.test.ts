@@ -1,7 +1,12 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FinanceReceipt } from "../model/finance-operations.types";
-import { downloadReceiptPdf, printReceiptPdf, shareReceiptPdf } from "./receipt-document";
+import {
+  downloadReceiptPdf,
+  prepareReceiptSharePdf,
+  printReceiptPdf,
+  sharePreparedReceiptPdf,
+} from "./receipt-document";
 
 const { getToken } = vi.hoisted(() => ({ getToken: vi.fn() }));
 vi.mock("../../../shared/auth/cognito-token", () => ({ getCognitoIdToken: getToken }));
@@ -80,33 +85,62 @@ describe("receipt PDF actions", () => {
     expect(frame?.isConnected).toBe(false);
   });
 
-  it("shares a full-page student receipt through the device share sheet", async () => {
-    const share = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { canShare: vi.fn().mockReturnValue(true), share });
+  it("prepares the full-page student PDF before the user opens the device share sheet", async () => {
     const stages: string[] = [];
 
-    await expect(shareReceiptPdf(receipt, (stage) => stages.push(stage))).resolves.toBe("shared");
+    const file = await prepareReceiptSharePdf(receipt, (stage) => stages.push(stage));
 
     expect(fetchMock).toHaveBeenCalledWith(
       expect.stringContaining("/receipt.pdf?copies=student&layout=full-page"),
       { headers: { authorization: "Bearer session-token" } },
     );
+    expect(file.type).toBe("application/pdf");
+    expect(file.name).toBe("RCP-001.pdf");
+    expect(stages).toEqual(["generating", "downloading"]);
+  });
+
+  it("calls the native share API synchronously from the share-button action", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { canShare: vi.fn().mockReturnValue(true), share });
+    const stages: string[] = [];
+    const file = new File(["%PDF-test"], "RCP-001.pdf", { type: "application/pdf" });
+
+    const result = sharePreparedReceiptPdf(receipt, file, (stage) => stages.push(stage));
+    expect(share).toHaveBeenCalledOnce();
+    await expect(result).resolves.toBe("shared");
     const shareData = share.mock.calls[0]?.[0] as ShareData;
     expect(shareData.files?.[0]?.type).toBe("application/pdf");
-    expect(stages).toEqual(["generating", "downloading", "sharing"]);
+    expect(stages).toEqual(["sharing"]);
   });
 
   it("downloads the full-page student copy when file sharing is unavailable", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     vi.stubGlobal("navigator", {});
+    const file = new File(["%PDF-test"], "RCP-001.pdf", { type: "application/pdf" });
     const stages: string[] = [];
 
-    await expect(shareReceiptPdf(receipt, (stage) => stages.push(stage))).resolves.toBe(
-      "downloaded",
-    );
+    await expect(
+      sharePreparedReceiptPdf(receipt, file, (stage) => stages.push(stage)),
+    ).resolves.toBe("downloaded");
 
     expect(click).toHaveBeenCalledOnce();
-    expect(stages).toEqual(["generating", "downloading", "downloading"]);
+    expect(stages).toEqual(["downloading"]);
+  });
+
+  it("downloads the receipt if the browser rejects the native share request", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const share = vi.fn().mockRejectedValue(new DOMException("Not allowed", "NotAllowedError"));
+    vi.stubGlobal("navigator", { canShare: vi.fn().mockReturnValue(true), share });
+    const file = new File(["%PDF-test"], "RCP-001.pdf", { type: "application/pdf" });
+    const stages: string[] = [];
+
+    await expect(
+      sharePreparedReceiptPdf(receipt, file, (stage) => stages.push(stage)),
+    ).resolves.toBe("downloaded");
+
+    expect(share).toHaveBeenCalledOnce();
+    expect(click).toHaveBeenCalledOnce();
+    expect(stages).toEqual(["sharing", "downloading"]);
   });
 
   it("shows a useful error instead of saving a non-PDF response", async () => {
