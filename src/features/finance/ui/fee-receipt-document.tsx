@@ -6,35 +6,46 @@ import {
 } from "../lib/fee-receipt-template";
 export type { FeeReceiptData } from "../lib/fee-receipt-template";
 
-export function DualFeeReceiptView({ data }: { data: FeeReceiptData }) {
+export function DualFeeReceiptView({
+  data,
+  mode,
+  showModeControls = true,
+}: {
+  data: FeeReceiptData;
+  mode?: CopyMode;
+  showModeControls?: boolean;
+}) {
   const [activeTab, setActiveTab] = useState<CopyMode>("STUDENT");
-  const srcDoc = useMemo(() => buildReceiptDocument(data, activeTab), [data, activeTab]);
+  const selectedMode = mode ?? activeTab;
+  const srcDoc = useMemo(() => buildReceiptDocument(data, selectedMode), [data, selectedMode]);
 
   return (
     <section className="space-y-3" aria-label="Fee receipt preview">
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
-        {(
-          [
-            ["STUDENT", "Student Copy"],
-            ["OFFICE", "Office Copy"],
-            ["BOTH", "Both Copies · A4 Landscape"],
-          ] as const
-        ).map(([mode, label]) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => setActiveTab(mode)}
-            aria-pressed={activeTab === mode}
-            className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
-              activeTab === mode
-                ? "border-slate-700 bg-slate-800 text-white"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {showModeControls && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+          {(
+            [
+              ["STUDENT", "Student Copy"],
+              ["OFFICE", "Office Copy"],
+              ["BOTH", "Both Copies · A4 Landscape"],
+            ] as const
+          ).map(([copyMode, label]) => (
+            <button
+              key={copyMode}
+              type="button"
+              onClick={() => setActiveTab(copyMode)}
+              aria-pressed={selectedMode === copyMode}
+              className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+                selectedMode === copyMode
+                  ? "border-slate-700 bg-slate-800 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="w-full overflow-x-auto rounded-md bg-slate-100 p-2">
         <iframe
           key={activeTab}
