@@ -12,6 +12,7 @@ import {
   FileText,
   GraduationCap,
   KeyRound,
+  LoaderCircle,
   MoreHorizontal,
   NotebookPen,
   Pencil,
@@ -87,7 +88,11 @@ import {
 } from "../../../shared/ui/table";
 import { Separator } from "../../../shared/ui/separator";
 import { cn } from "../../../shared/ui/utils";
-import { downloadReceiptPdf, printReceiptPdf } from "../../finance/lib/receipt-document";
+import {
+  downloadReceiptPdf,
+  printReceiptPdf,
+  type ReceiptDownloadStage,
+} from "../../finance/lib/receipt-document";
 import { studentDirectoryPath } from "../model/student-routes";
 import {
   constrainPaymentAmountInput,
@@ -138,10 +143,6 @@ function openPrintableReceipt(receipt: FinanceReceipt) {
   printReceiptPdf(receipt);
 }
 
-function downloadReceipt(receipt: FinanceReceipt) {
-  return downloadReceiptPdf(receipt);
-}
-
 export function StudentProfile() {
   const { studentId = "" } = useParams();
   const location = useLocation();
@@ -168,6 +169,10 @@ export function StudentProfile() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
+  const [receiptDownloadStage, setReceiptDownloadStage] = useState<ReceiptDownloadStage | null>(
+    null,
+  );
   const [documents, setDocuments] = useState<StoredFile[]>([]);
   const [issuedDocuments, setIssuedDocuments] = useState<StudentDocument[]>([]);
   const [notes, setNotes] = useState<StudentNote[]>([]);
@@ -353,10 +358,23 @@ export function StudentProfile() {
   );
 
   async function receiptAction(paymentId: string, action: "print" | "download") {
+    if (action === "download") {
+      setError(null);
+      setDownloadingReceiptId(paymentId);
+      try {
+        await downloadReceiptPdf(paymentId, "student", setReceiptDownloadStage);
+      } catch (value) {
+        setError(value instanceof Error ? value.message : "Unable to download receipt");
+      } finally {
+        setDownloadingReceiptId(null);
+        setReceiptDownloadStage(null);
+      }
+      return;
+    }
+
     try {
       const receipt = await getFinanceReceipt(paymentId);
-      if (action === "print") openPrintableReceipt(receipt);
-      else await downloadReceipt(receipt);
+      openPrintableReceipt(receipt);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to create receipt");
     }
@@ -1452,6 +1470,18 @@ export function StudentProfile() {
                 <h3 className="text-xs font-extrabold text-slate-900">
                   Payment History & Receipts ({payments.length})
                 </h3>
+                {downloadingReceiptId && (
+                  <p
+                    className="inline-flex items-center gap-1.5 text-xs text-slate-500"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                    {receiptDownloadStage === "downloading"
+                      ? "Starting receipt download…"
+                      : "Generating receipt PDF…"}
+                  </p>
+                )}
               </div>
               {payments.length === 0 ? (
                 <div className="p-8 text-center space-y-1">
@@ -1515,11 +1545,29 @@ export function StudentProfile() {
                             <Button
                               size="icon-sm"
                               variant="ghost"
-                              title="Download Receipt PDF"
+                              title={
+                                downloadingReceiptId === payment.id
+                                  ? receiptDownloadStage === "downloading"
+                                    ? "Starting receipt download"
+                                    : "Generating receipt PDF"
+                                  : "Download Receipt PDF"
+                              }
+                              aria-label={
+                                downloadingReceiptId === payment.id
+                                  ? receiptDownloadStage === "downloading"
+                                    ? "Starting receipt download"
+                                    : "Generating receipt PDF"
+                                  : "Download Receipt PDF"
+                              }
+                              disabled={Boolean(downloadingReceiptId)}
                               onClick={() => void receiptAction(payment.id, "download")}
                               className="h-7 w-7 text-slate-600 hover:text-brand-600"
                             >
-                              <Download size={14} />
+                              {downloadingReceiptId === payment.id ? (
+                                <LoaderCircle size={14} className="animate-spin" />
+                              ) : (
+                                <Download size={14} />
+                              )}
                             </Button>
                           </div>
                         </TableCell>
@@ -1550,10 +1598,20 @@ export function StudentProfile() {
                 </button>
                 <button
                   type="button"
+                  disabled={Boolean(downloadingReceiptId)}
                   onClick={() => payments[0] && void receiptAction(payments[0].id, "download")}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer"
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer disabled:cursor-wait disabled:opacity-60"
                 >
-                  <FileText size={14} className="text-brand-600" /> Download Last Receipt
+                  {downloadingReceiptId === payments[0]?.id ? (
+                    <LoaderCircle size={14} className="animate-spin text-brand-600" />
+                  ) : (
+                    <FileText size={14} className="text-brand-600" />
+                  )}
+                  {downloadingReceiptId === payments[0]?.id
+                    ? receiptDownloadStage === "downloading"
+                      ? "Starting download…"
+                      : "Generating PDF…"
+                    : "Download Last Receipt"}
                 </button>
               </div>
             </div>

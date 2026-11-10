@@ -4,6 +4,7 @@ import {
   FileText,
   FileSpreadsheet,
   History,
+  LoaderCircle,
   RotateCcw,
   Search,
   WalletCards,
@@ -40,7 +41,12 @@ import type {
   PaymentMethod,
   RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
-import { downloadReceiptPdf, printReceiptPdf, type ReceiptCopyMode } from "../lib/receipt-document";
+import {
+  downloadReceiptPdf,
+  printReceiptPdf,
+  type ReceiptCopyMode,
+  type ReceiptDownloadStage,
+} from "../lib/receipt-document";
 import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
@@ -191,6 +197,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   const [receipt, setReceipt] = useState<FinanceReceipt | null>(null);
   const [receiptCopies, setReceiptCopies] = useState<ReceiptCopyMode>("student");
+  const [receiptDownloadStage, setReceiptDownloadStage] = useState<ReceiptDownloadStage | null>(
+    null,
+  );
   const [reviewPayment, setReviewPayment] = useState<FinancePayment | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<FinancePaymentAdjustment["type"]>("VOID");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
@@ -1281,17 +1290,43 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() =>
-                    void downloadReceipt(receipt, receiptCopies).catch((cause) =>
-                      setError(
-                        cause instanceof Error ? cause.message : "Receipt could not be downloaded",
-                      ),
-                    )
-                  }
+                  disabled={receiptDownloadStage !== null}
+                  onClick={() => {
+                    setError(null);
+                    void downloadReceipt(receipt, receiptCopies, setReceiptDownloadStage)
+                      .catch((cause) =>
+                        setError(
+                          cause instanceof Error
+                            ? cause.message
+                            : "Receipt could not be downloaded",
+                        ),
+                      )
+                      .finally(() => setReceiptDownloadStage(null));
+                  }}
                 >
-                  Download
+                  {receiptDownloadStage ? (
+                    <>
+                      <LoaderCircle className="animate-spin" aria-hidden="true" />
+                      {receiptDownloadStage === "generating"
+                        ? "Generating PDF…"
+                        : "Starting download…"}
+                    </>
+                  ) : (
+                    "Download"
+                  )}
                 </Button>
               </div>
+              {receiptDownloadStage && (
+                <p
+                  className="w-full text-right text-xs text-slate-500"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {receiptDownloadStage === "generating"
+                    ? "Generating your receipt PDF…"
+                    : "Your receipt is ready. Starting download…"}
+                </p>
+              )}
             </div>
           </div>
         )}
@@ -1844,6 +1879,10 @@ async function printReceipt(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
   await printReceiptPdf(receipt, copies);
 }
 
-async function downloadReceipt(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
-  await downloadReceiptPdf(receipt, copies);
+async function downloadReceipt(
+  receipt: FinanceReceipt,
+  copies: ReceiptCopyMode,
+  onStage: (stage: ReceiptDownloadStage) => void,
+) {
+  await downloadReceiptPdf(receipt, copies, onStage);
 }
