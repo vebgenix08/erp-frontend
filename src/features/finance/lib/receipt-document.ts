@@ -75,7 +75,7 @@ export async function sharePreparedReceiptPdf(
     text: `Student copy · ${receipt.receiptNumber}`,
   };
 
-  if (navigator.share && navigator.canShare?.({ files: [file] })) {
+  if (hasMobileFileShare(file)) {
     onStage?.("sharing");
     try {
       await navigator.share(shareData);
@@ -91,6 +91,18 @@ export async function sharePreparedReceiptPdf(
   onStage?.("downloading");
   downloadBlob(file, file.name);
   return "downloaded";
+}
+
+function hasMobileFileShare(file: File): boolean {
+  type OptionalShareNavigator = Omit<Navigator, "share" | "canShare"> &
+    Partial<Pick<Navigator, "share" | "canShare">>;
+  const shareNavigator = navigator as OptionalShareNavigator;
+  const mobileDevice =
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return Boolean(
+    mobileDevice && shareNavigator.share && shareNavigator.canShare?.({ files: [file] }),
+  );
 }
 
 function downloadBlob(blob: Blob, fileName: string) {

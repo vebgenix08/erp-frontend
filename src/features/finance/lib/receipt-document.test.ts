@@ -101,7 +101,11 @@ describe("receipt PDF actions", () => {
 
   it("calls the native share API synchronously from the share-button action", async () => {
     const share = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { canShare: vi.fn().mockReturnValue(true), share });
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Linux; Android 14)",
+      canShare: vi.fn().mockReturnValue(true),
+      share,
+    });
     const stages: string[] = [];
     const file = new File(["%PDF-test"], "RCP-001.pdf", { type: "application/pdf" });
 
@@ -130,7 +134,11 @@ describe("receipt PDF actions", () => {
   it("downloads the receipt if the browser rejects the native share request", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const share = vi.fn().mockRejectedValue(new DOMException("Not allowed", "NotAllowedError"));
-    vi.stubGlobal("navigator", { canShare: vi.fn().mockReturnValue(true), share });
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+      canShare: vi.fn().mockReturnValue(true),
+      share,
+    });
     const file = new File(["%PDF-test"], "RCP-001.pdf", { type: "application/pdf" });
     const stages: string[] = [];
 
@@ -141,6 +149,26 @@ describe("receipt PDF actions", () => {
     expect(share).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
     expect(stages).toEqual(["sharing", "downloading"]);
+  });
+
+  it("downloads on desktop browsers even when they claim file sharing support", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      canShare: vi.fn().mockReturnValue(true),
+      share,
+    });
+    const file = new File(["%PDF-test"], "RCP-001.pdf", { type: "application/pdf" });
+    const stages: string[] = [];
+
+    await expect(
+      sharePreparedReceiptPdf(receipt, file, (stage) => stages.push(stage)),
+    ).resolves.toBe("downloaded");
+
+    expect(share).not.toHaveBeenCalled();
+    expect(click).toHaveBeenCalledOnce();
+    expect(stages).toEqual(["downloading"]);
   });
 
   it("shows a useful error instead of saving a non-PDF response", async () => {
