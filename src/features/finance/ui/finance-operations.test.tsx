@@ -19,11 +19,10 @@ const selectedContext = vi.hoisted(() => ({
   campus: { id: "campus-1", name: "Wisdom Wings" },
   academicYear: { id: "year-1", name: "2026-27" },
 }));
+const academicApi = vi.hoisted(() => ({ listClasses: vi.fn(() => Promise.resolve([])) }));
 
 vi.mock("../api/finance-operations.api", () => financeApi);
-vi.mock("../../academic-structure/api/academic-structure.api", () => ({
-  listClasses: vi.fn(() => Promise.resolve([])),
-}));
+vi.mock("../../academic-structure/api/academic-structure.api", () => academicApi);
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({ selectedCampus: selectedContext.campus }),
 }));
@@ -115,5 +114,17 @@ describe("fee collection fee-order visibility", () => {
     ).toBeTruthy();
 
     await waitFor(() => expect(financeApi.listFeeOrderPage).toHaveBeenCalled());
+  });
+
+  it("does not request class lists or gateway settings in the receipts view", async () => {
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="receipts" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("No receipts found")).toBeTruthy();
+    expect(academicApi.listClasses).not.toHaveBeenCalled();
+    expect(financeApi.getRazorpayGatewayConfig).not.toHaveBeenCalled();
   });
 });
