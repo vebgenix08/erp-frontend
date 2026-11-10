@@ -3,11 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { FinanceReceipt } from "../model/finance-operations.types";
 import { downloadReceiptPdf, printReceiptPdf } from "./receipt-document";
 
-const { pdfHtml, pdfSave } = vi.hoisted(() => ({ pdfHtml: vi.fn(), pdfSave: vi.fn() }));
+const { pdfHtml, pdfOutput } = vi.hoisted(() => ({ pdfHtml: vi.fn(), pdfOutput: vi.fn() }));
 vi.mock("jspdf", () => ({
   jsPDF: class {
     html = pdfHtml;
-    save = pdfSave;
+    output = pdfOutput;
   },
 }));
 
@@ -76,7 +76,19 @@ describe("issued receipt print flow", () => {
 
   it("waits for PDF rendering, downloads the saved receipt, and removes its frame", async () => {
     pdfHtml.mockResolvedValueOnce(undefined);
+    pdfOutput.mockReturnValueOnce(new Blob(["%PDF-test"], { type: "application/pdf" }));
+    const write = vi.fn();
+    const close = vi.fn();
+    const picker = vi.fn().mockResolvedValue({
+      createWritable: vi.fn().mockResolvedValue({ write, close }),
+    });
+    Object.defineProperty(window, "showSaveFilePicker", {
+      configurable: true,
+      value: picker,
+    });
+
     const task = downloadReceiptPdf(receipt);
+    expect(picker).toHaveBeenCalledOnce();
     const frame = document.querySelector<HTMLIFrameElement>('iframe[title="Receipt RCP-001"]');
     expect(frame).not.toBeNull();
     Object.defineProperty(frame, "contentDocument", {
@@ -91,7 +103,10 @@ describe("issued receipt print flow", () => {
     await task;
 
     expect(pdfHtml).toHaveBeenCalledOnce();
-    expect(pdfSave).toHaveBeenCalledWith("RCP-001.pdf");
+    expect(pdfOutput).toHaveBeenCalledWith("blob");
+    expect(write).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
     expect(frame?.isConnected).toBe(false);
+    Reflect.deleteProperty(window, "showSaveFilePicker");
   });
 });
