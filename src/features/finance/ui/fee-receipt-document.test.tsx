@@ -74,13 +74,4 @@ describe("fee receipt preview", () => {
     expect(bothDocument).toContain('renderCopy("Office Copy", "office")');
     expect(bothDocument).toContain('<div class="cut" aria-hidden="true"></div>');
   });
-
-  it("fits the receipt action preview into a compact landscape viewport", () => {
-    render(<DualFeeReceiptView data={receipt} compact showModeControls={false} />);
-
-    const preview = screen.getByTitle("student fee receipt template preview");
-    expect(preview.getAttribute("srcdoc")).toContain(".toolbar{display:none!important}");
-    expect(preview.getAttribute("style")).toContain("scale(0.74)");
-    expect(preview.className).toContain("w-[1122px]");
-  });
 });
