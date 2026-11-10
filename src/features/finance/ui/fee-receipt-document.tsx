@@ -10,14 +10,22 @@ export function DualFeeReceiptView({
   data,
   mode,
   showModeControls = true,
+  compact = false,
 }: {
   data: FeeReceiptData;
   mode?: CopyMode;
   showModeControls?: boolean;
+  compact?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<CopyMode>("STUDENT");
   const selectedMode = mode ?? activeTab;
   const srcDoc = useMemo(() => buildReceiptDocument(data, selectedMode), [data, selectedMode]);
+  const previewDocument = compact
+    ? srcDoc.replace(
+        "</head>",
+        `<style>@media screen {.toolbar{display:none!important}.sheet{margin:0 auto!important}}</style></head>`,
+      )
+    : srcDoc;
 
   return (
     <section className="space-y-3" aria-label="Fee receipt preview">
@@ -46,13 +54,16 @@ export function DualFeeReceiptView({
           ))}
         </div>
       )}
-      <div className="w-full overflow-x-auto rounded-md bg-slate-100 p-2">
+      <div
+        className={`flex w-full justify-center overflow-hidden rounded-md bg-slate-100 p-2 ${compact ? "h-[588px]" : "overflow-x-auto"}`}
+      >
         <iframe
           key={activeTab}
           title={`${activeTab === "BOTH" ? "Two-copy" : activeTab.toLowerCase()} fee receipt template preview`}
-          srcDoc={srcDoc}
+          srcDoc={previewDocument}
           sandbox="allow-scripts"
-          className="block h-[850px] min-w-[900px] w-full border-0 bg-white"
+          className={`block border-0 bg-white ${compact ? "h-[794px] w-[1122px] max-w-none shrink-0" : "h-[850px] min-w-[900px] w-full"}`}
+          style={compact ? { transform: "scale(0.74)", transformOrigin: "top center" } : undefined}
         />
       </div>
     </section>
