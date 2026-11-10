@@ -1887,7 +1887,7 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
           <div key={item.feeOrderId} className="py-1 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-650">
-                {item.label.replace(/^FEE[\/_-][^·]+·\s*/i, "")}
+                {item.label.replace(/^FEE[/_-][^·]+·\s*/i, "")}
               </span>
               <strong className="text-slate-900">{money(item.amountMinor)}</strong>
             </div>
