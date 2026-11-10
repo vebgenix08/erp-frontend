@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   RotateCcw,
   Search,
+  Share2,
   WalletCards,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -44,6 +45,7 @@ import type {
 import {
   downloadReceiptPdf,
   printReceiptPdf,
+  shareReceiptPdf,
   type ReceiptCopyMode,
   type ReceiptDownloadStage,
 } from "../lib/receipt-document";
@@ -200,6 +202,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [receiptDownloadStage, setReceiptDownloadStage] = useState<ReceiptDownloadStage | null>(
     null,
   );
+  const [receiptShareMessage, setReceiptShareMessage] = useState<string | null>(null);
   const [reviewPayment, setReviewPayment] = useState<FinancePayment | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<FinancePaymentAdjustment["type"]>("VOID");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
@@ -561,6 +564,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       setSelected(null);
       setCollectionRequestId("");
       await load();
+      setReceiptShareMessage(null);
       setReceipt(await getFinanceReceipt(payload.id));
     } catch (value) {
       setError(
@@ -574,6 +578,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   async function openReceipt(id: string) {
     setError(null);
+    setReceiptShareMessage(null);
     try {
       setReceipt(await getFinanceReceipt(id));
     } catch (value) {
@@ -1275,7 +1280,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   Student + office
                 </button>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -1290,10 +1295,38 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   Print
                 </Button>
                 <Button
+                  variant="outline"
                   size="sm"
                   disabled={receiptDownloadStage !== null}
                   onClick={() => {
                     setError(null);
+                    setReceiptShareMessage(null);
+                    void shareReceipt(receipt, (stage) => setReceiptDownloadStage(stage))
+                      .then((result) =>
+                        setReceiptShareMessage(
+                          result === "shared"
+                            ? "Student receipt shared."
+                            : "Sharing is unavailable in this browser. The student copy was downloaded; you can attach it to WhatsApp or another app.",
+                        ),
+                      )
+                      .catch((cause) => {
+                        if (cause instanceof DOMException && cause.name === "AbortError") return;
+                        setError(
+                          cause instanceof Error ? cause.message : "Receipt could not be shared",
+                        );
+                      })
+                      .finally(() => setReceiptDownloadStage(null));
+                  }}
+                >
+                  <Share2 size={14} aria-hidden="true" />
+                  Share student copy
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={receiptDownloadStage !== null}
+                  onClick={() => {
+                    setError(null);
+                    setReceiptShareMessage(null);
                     void downloadReceipt(receipt, receiptCopies, setReceiptDownloadStage)
                       .catch((cause) =>
                         setError(
@@ -1310,22 +1343,28 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                       <LoaderCircle className="animate-spin" aria-hidden="true" />
                       {receiptDownloadStage === "generating"
                         ? "Generating PDF…"
-                        : "Starting download…"}
+                        : receiptDownloadStage === "sharing"
+                          ? "Opening share options…"
+                          : "Starting download…"}
                     </>
                   ) : (
                     "Download"
                   )}
                 </Button>
               </div>
-              {receiptDownloadStage && (
+              {(receiptDownloadStage || receiptShareMessage) && (
                 <p
                   className="w-full text-right text-xs text-slate-500"
                   role="status"
                   aria-live="polite"
                 >
-                  {receiptDownloadStage === "generating"
-                    ? "Generating your receipt PDF…"
-                    : "Your receipt is ready. Starting download…"}
+                  {receiptDownloadStage
+                    ? receiptDownloadStage === "generating"
+                      ? "Generating the student-copy PDF…"
+                      : receiptDownloadStage === "sharing"
+                        ? "Choose WhatsApp or another available app to share the receipt."
+                        : "Your receipt is ready."
+                    : receiptShareMessage}
                 </p>
               )}
             </div>
@@ -1847,7 +1886,9 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
         {receipt.allocations.map((item) => (
           <div key={item.feeOrderId} className="py-1 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-650">{item.label}</span>
+              <span className="font-semibold text-slate-650">
+                {item.label.replace(/^FEE[\/_-][^·]+·\s*/i, "")}
+              </span>
               <strong className="text-slate-900">{money(item.amountMinor)}</strong>
             </div>
             {item.chargeAllocations.map((charge) => (
@@ -1882,6 +1923,13 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
 
 async function printReceipt(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
   await printReceiptPdf(receipt, copies);
+}
+
+async function shareReceipt(
+  receipt: FinanceReceipt,
+  onStage: (stage: ReceiptDownloadStage) => void,
+) {
+  return shareReceiptPdf(receipt, onStage);
 }
 
 async function downloadReceipt(

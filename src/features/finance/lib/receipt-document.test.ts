@@ -1,7 +1,7 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FinanceReceipt } from "../model/finance-operations.types";
-import { downloadReceiptPdf, printReceiptPdf } from "./receipt-document";
+import { downloadReceiptPdf, printReceiptPdf, shareReceiptPdf } from "./receipt-document";
 
 const { getToken } = vi.hoisted(() => ({ getToken: vi.fn() }));
 vi.mock("../../../shared/auth/cognito-token", () => ({ getCognitoIdToken: getToken }));
@@ -78,6 +78,35 @@ describe("receipt PDF actions", () => {
     expect(print).toHaveBeenCalledOnce();
     frame?.contentWindow?.dispatchEvent(new Event("afterprint"));
     expect(frame?.isConnected).toBe(false);
+  });
+
+  it("shares a full-page student receipt through the device share sheet", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { canShare: vi.fn().mockReturnValue(true), share });
+    const stages: string[] = [];
+
+    await expect(shareReceiptPdf(receipt, (stage) => stages.push(stage))).resolves.toBe("shared");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/receipt.pdf?copies=student&layout=full-page"),
+      { headers: { authorization: "Bearer session-token" } },
+    );
+    const shareData = share.mock.calls[0]?.[0] as ShareData;
+    expect(shareData.files?.[0]?.type).toBe("application/pdf");
+    expect(stages).toEqual(["generating", "downloading", "sharing"]);
+  });
+
+  it("downloads the full-page student copy when file sharing is unavailable", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.stubGlobal("navigator", {});
+    const stages: string[] = [];
+
+    await expect(shareReceiptPdf(receipt, (stage) => stages.push(stage))).resolves.toBe(
+      "downloaded",
+    );
+
+    expect(click).toHaveBeenCalledOnce();
+    expect(stages).toEqual(["generating", "downloading", "downloading"]);
   });
 
   it("shows a useful error instead of saving a non-PDF response", async () => {
