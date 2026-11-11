@@ -1,126 +1,88 @@
-import { buildReceiptDocument, type FeeReceiptData } from "./fee-receipt-template";
-import type { FinanceReceipt, FinanceReceiptTemplateData } from "../model/finance-operations.types";
+import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
+import { env } from "../../../shared/config/env";
+import type { FinanceReceipt } from "../model/finance-operations.types";
 
 export type ReceiptCopyMode = "student" | "both";
+export type ReceiptDownloadStage = "generating" | "downloading";
+type ReceiptFile = Pick<FinanceReceipt, "paymentId" | "fileName">;
 
-interface ReceiptFileHandle {
-  createWritable(): Promise<{
-    write(data: Blob): Promise<void>;
-    close(): Promise<void>;
-  }>;
-}
+async function receiptBlob(
+  paymentId: string,
+  copies: ReceiptCopyMode,
+  onStage?: (stage: ReceiptDownloadStage) => void,
+): Promise<{ blob: Blob; fileName: string }> {
+  onStage?.("generating");
+  const token = await getCognitoIdToken();
+  if (!token) throw new Error("Your session has expired. Sign in again.");
 
-interface ReceiptFilePickerWindow extends Window {
-  showSaveFilePicker?: (options: {
-    suggestedName: string;
-    types: Array<{ description: string; accept: Record<string, string[]> }>;
-  }) => Promise<ReceiptFileHandle>;
-}
-
-function getReceiptTemplateData(receipt: FinanceReceipt): FeeReceiptData {
-  const value = receipt.templateData;
-  const data = (typeof value === "string" ? JSON.parse(value) : value) as
-    | FinanceReceiptTemplateData
-    | undefined;
-  if (!data?.institution || !data.receipt || !data.student || !data.summary) {
-    throw new Error("This receipt does not include its saved print template data.");
-  }
-  return data as FeeReceiptData;
-}
-
-function prepareReceiptFrame(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
-  const frame = document.createElement("iframe");
-  frame.title = `Receipt ${receipt.receiptNumber}`;
-  frame.setAttribute("aria-hidden", "true");
-  frame.style.position = "fixed";
-  frame.style.width = "1200px";
-  frame.style.height = "900px";
-  frame.style.left = "-2000px";
-  frame.style.top = "0";
-  frame.style.border = "0";
-  frame.srcdoc = buildReceiptDocument(
-    getReceiptTemplateData(receipt),
-    copies === "both" ? "BOTH" : "STUDENT",
+  const response = await fetch(
+    `${env.apiBaseUrl.replace(/\/$/, "")}/v1/payments/${encodeURIComponent(paymentId)}/receipt.pdf?copies=${copies}`,
+    { headers: { authorization: `Bearer ${token}` } },
   );
-  return frame;
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null)) as {
+      message?: string;
+      error?: { message?: string };
+    } | null;
+    throw new Error(
+      error?.message ?? error?.error?.message ?? "Receipt PDF could not be generated",
+    );
+  }
+
+  onStage?.("downloading");
+  const blob = await response.blob();
+  if (!blob.type.toLowerCase().includes("application/pdf") || blob.size < 5) {
+    throw new Error(
+      "The receipt service returned an invalid PDF. Please retry or contact support.",
+    );
+  }
+
+  const disposition = response.headers.get("content-disposition") ?? "";
+  const fileName = disposition.match(/filename="?([^";]+)"?/i)?.[1]?.trim();
+  return { blob, fileName: fileName || `${paymentId}.pdf` };
 }
 
 export async function downloadReceiptPdf(
-  receipt: FinanceReceipt,
+  receipt: ReceiptFile | string,
   copies: ReceiptCopyMode = "student",
+  onStage?: (stage: ReceiptDownloadStage) => void,
 ) {
-  // Start the native save dialog while the click still has user activation.
-  // The PDF render below is asynchronous and can outlive the browser's download gesture.
-  const picker = (window as ReceiptFilePickerWindow).showSaveFilePicker;
-  const saveDecision = picker
-    ? picker
-        .call(window, {
-          suggestedName: receipt.fileName,
-          types: [{ description: "PDF document", accept: { "application/pdf": [".pdf"] } }],
-        })
-        .then((handle) => ({ kind: "handle" as const, handle }))
-        .catch((error: unknown) =>
-          error instanceof DOMException && error.name === "AbortError"
-            ? { kind: "cancelled" as const }
-            : { kind: "fallback" as const },
-        )
-    : Promise.resolve({ kind: "fallback" as const });
-
-  const frame = prepareReceiptFrame(receipt, copies);
-  const ready = new Promise<HTMLIFrameElement>((resolve, reject) => {
-    frame.addEventListener("load", () => resolve(frame), { once: true });
-    frame.addEventListener("error", () => reject(new Error("Receipt preview could not load.")), {
-      once: true,
-    });
-  });
-  document.body.append(frame);
-
-  try {
-    const loadedFrame = await ready;
-    await loadedFrame.contentDocument?.fonts.ready;
-    const receiptSheet = loadedFrame.contentDocument?.querySelector<HTMLElement>("#sheet");
-    if (!receiptSheet) throw new Error("Receipt template did not render.");
-
-    const { jsPDF } = await import("jspdf");
-    const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-    await pdf.html(receiptSheet, {
-      x: 0,
-      y: 0,
-      width: 297,
-      windowWidth: 1122,
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-    });
-    const decision = await saveDecision;
-    if (decision.kind === "cancelled") return;
-
-    const blob = pdf.output("blob");
-    if (decision.kind === "handle") {
-      const writable = await decision.handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return;
-    }
-
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = receipt.fileName;
-    anchor.hidden = true;
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  } finally {
-    frame.remove();
-  }
+  const paymentId = typeof receipt === "string" ? receipt : receipt.paymentId;
+  const fallbackName = typeof receipt === "string" ? `${paymentId}.pdf` : receipt.fileName;
+  const { blob, fileName } = await receiptBlob(paymentId, copies, onStage);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName || fallbackName;
+  anchor.hidden = true;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export async function printReceiptPdf(
   receipt: FinanceReceipt,
   copies: ReceiptCopyMode = "student",
 ) {
-  const frame = prepareReceiptFrame(receipt, copies);
-  const cleanup = () => frame.remove();
+  const url = URL.createObjectURL(
+    await receiptBlob(receipt.paymentId, copies).then(({ blob }) => blob),
+  );
+  const frame = document.createElement("iframe");
+  frame.title = `Print receipt ${receipt.receiptNumber}`;
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.position = "fixed";
+  frame.style.width = "1px";
+  frame.style.height = "1px";
+  frame.style.right = "0";
+  frame.style.bottom = "0";
+  frame.style.border = "0";
+  frame.style.opacity = "0";
+
+  const cleanup = () => {
+    frame.remove();
+    URL.revokeObjectURL(url);
+  };
   frame.addEventListener(
     "load",
     () => {
@@ -136,6 +98,6 @@ export async function printReceiptPdf(
     },
     { once: true },
   );
-  frame.addEventListener("error", cleanup, { once: true });
+  frame.src = url;
   document.body.append(frame);
 }
