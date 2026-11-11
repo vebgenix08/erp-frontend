@@ -3,6 +3,20 @@ import type { FinanceReceipt, FinanceReceiptTemplateData } from "../model/financ
 
 export type ReceiptCopyMode = "student" | "both";
 
+interface ReceiptFileHandle {
+  createWritable(): Promise<{
+    write(data: Blob): Promise<void>;
+    close(): Promise<void>;
+  }>;
+}
+
+interface ReceiptFilePickerWindow extends Window {
+  showSaveFilePicker?: (options: {
+    suggestedName: string;
+    types: Array<{ description: string; accept: Record<string, string[]> }>;
+  }) => Promise<ReceiptFileHandle>;
+}
+
 function getReceiptTemplateData(receipt: FinanceReceipt): FeeReceiptData {
   const value = receipt.templateData;
   const data = (typeof value === "string" ? JSON.parse(value) : value) as
@@ -35,6 +49,23 @@ export async function downloadReceiptPdf(
   receipt: FinanceReceipt,
   copies: ReceiptCopyMode = "student",
 ) {
+  // Start the native save dialog while the click still has user activation.
+  // The PDF render below is asynchronous and can outlive the browser's download gesture.
+  const picker = (window as ReceiptFilePickerWindow).showSaveFilePicker;
+  const saveDecision = picker
+    ? picker
+        .call(window, {
+          suggestedName: receipt.fileName,
+          types: [{ description: "PDF document", accept: { "application/pdf": [".pdf"] } }],
+        })
+        .then((handle) => ({ kind: "handle" as const, handle }))
+        .catch((error: unknown) =>
+          error instanceof DOMException && error.name === "AbortError"
+            ? { kind: "cancelled" as const }
+            : { kind: "fallback" as const },
+        )
+    : Promise.resolve({ kind: "fallback" as const });
+
   const frame = prepareReceiptFrame(receipt, copies);
   const ready = new Promise<HTMLIFrameElement>((resolve, reject) => {
     frame.addEventListener("load", () => resolve(frame), { once: true });
@@ -59,7 +90,26 @@ export async function downloadReceiptPdf(
       windowWidth: 1122,
       html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
     });
-    pdf.save(receipt.fileName);
+    const decision = await saveDecision;
+    if (decision.kind === "cancelled") return;
+
+    const blob = pdf.output("blob");
+    if (decision.kind === "handle") {
+      const writable = await decision.handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = receipt.fileName;
+    anchor.hidden = true;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } finally {
     frame.remove();
   }
