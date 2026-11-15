@@ -167,6 +167,8 @@ export async function getStudentByAdmissionApplicationId(id: string) {
     await graphqlClient<{ studentByAdmissionApplicationId: Student }, { id: string }>(
       `query StudentByAdmissionApplicationId($id: ID!) { studentByAdmissionApplicationId(id:$id) { ${fields} } }`,
       { id },
+      undefined,
+      { cacheTimeMs: 0 },
     )
   ).studentByAdmissionApplicationId;
 }

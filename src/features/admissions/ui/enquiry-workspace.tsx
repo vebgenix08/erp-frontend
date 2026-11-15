@@ -25,6 +25,7 @@ import { createApplication, submitApplication } from "../api/applications.api";
 import type { Enquiry, EnquiryStatus } from "../model/enquiry.types";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
+import { DateInput } from "../../../shared/ui/date-input";
 import { ModernSelect } from "../../../shared/ui/select";
 import { Badge } from "../../../shared/ui/badge";
 import {
@@ -546,21 +547,19 @@ export function EnquiryWorkspace() {
             ...sources.map((value) => ({ label: value, value })),
           ]}
         />
-        <Input
+        <DateInput
           aria-label="Enquiries from date"
           title="Created from"
-          type="date"
           value={createdFrom}
-          onChange={(event) => updateQuery({ from: event.target.value })}
+          onChange={(value) => updateQuery({ from: value })}
           className="h-9 w-[145px]"
         />
-        <Input
+        <DateInput
           aria-label="Enquiries to date"
           title="Created to"
-          type="date"
           min={createdFrom || undefined}
           value={createdTo}
-          onChange={(event) => updateQuery({ to: event.target.value })}
+          onChange={(value) => updateQuery({ to: value })}
           className="h-9 w-[145px]"
         />
         {(search || status || academicTargetId || source || createdFrom || createdTo) && (

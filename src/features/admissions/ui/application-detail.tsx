@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -45,10 +45,13 @@ const label = (value: string) =>
 
 export function ApplicationDetail({
   backPath = "/admin/admissions/applications",
+  studentBasePath = "/admin/students",
 }: {
   backPath?: string;
+  studentBasePath?: string | null;
 }) {
   const { applicationId = "" } = useParams();
+  const navigate = useNavigate();
   const [record, setRecord] = useState<AdmissionApplication | null>(null);
   const [academicLabels, setAcademicLabels] = useState({
     academicClass: "Not assigned",
@@ -60,6 +63,7 @@ export function ApplicationDetail({
   const [placementSectionId, setPlacementSectionId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openingStudent, setOpeningStudent] = useState(false);
 
   const load = useCallback(async () => {
     if (!applicationId) return;
@@ -155,6 +159,37 @@ export function ApplicationDetail({
     }
   };
 
+  const handleOpenStudent = async () => {
+    if (!record || !studentBasePath) return;
+    setOpeningStudent(true);
+    setError(null);
+    try {
+      let student: Awaited<ReturnType<typeof getStudentByAdmissionApplicationId>> | undefined;
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        try {
+          student = await getStudentByAdmissionApplicationId(record.id);
+          break;
+        } catch (value) {
+          lastError = value;
+          if (!(value instanceof Error) || !value.message.includes("student was not created"))
+            throw value;
+          if (attempt < 29) await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+        }
+      }
+      if (!student)
+        throw new Error(
+          "Admission is confirmed. Student profile creation is taking longer than expected. Wait a few seconds, then select View Student again.",
+          { cause: lastError },
+        );
+      navigate(`${studentBasePath}/${student.id}`);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to open the student profile");
+    } finally {
+      setOpeningStudent(false);
+    }
+  };
+
   if (error) return <ErrorState message={error} retry={load} />;
   if (!record) return <LoadingState label="Loading admission application details..." />;
 
@@ -173,17 +208,9 @@ export function ApplicationDetail({
           </Badge>
         );
       case "APPROVED":
-        return (
-          <Badge variant="success" className="bg-emerald-600">
-            Approved
-          </Badge>
-        );
+        return <Badge variant="brand">Approved</Badge>;
       case "CONFIRMED":
-        return (
-          <Badge variant="success" className="bg-emerald-600">
-            Admission Confirmed
-          </Badge>
-        );
+        return <Badge variant="blue">Admission Confirmed</Badge>;
       case "REJECTED":
       case "CANCELLED":
         return <Badge variant="destructive">Rejected</Badge>;
@@ -216,6 +243,17 @@ export function ApplicationDetail({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {record.status === "CONFIRMED" && studentBasePath && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={openingStudent}
+              onClick={() => void handleOpenStudent()}
+              className="h-8 text-xs font-semibold text-blue-700 border-blue-200 hover:bg-blue-50"
+            >
+              {openingStudent ? "Opening student…" : "View Student"}
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -241,7 +279,7 @@ export function ApplicationDetail({
               size="sm"
               disabled={busy || !record.academicTargetId.trim()}
               onClick={handleConfirm}
-              className="h-8 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+              className="h-8 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
             >
               <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Confirm Admission
             </Button>
@@ -371,7 +409,7 @@ export function ApplicationDetail({
           {/* Parent and guardian details */}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
             <h2 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-              <UserRound className="h-4 w-4 text-emerald-600" />
+              <UserRound className="h-4 w-4 text-blue-600" />
               Parent & Guardian Details
             </h2>
 
@@ -389,7 +427,7 @@ export function ApplicationDetail({
                 <dt className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                   Primary Contact Phone
                 </dt>
-                <dd className="mt-1 font-extrabold text-emerald-700">
+                <dd className="mt-1 font-extrabold text-slate-800">
                   {record.parentPhone || "Not provided"}
                 </dd>
               </div>

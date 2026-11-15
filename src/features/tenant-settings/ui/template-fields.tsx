@@ -1,5 +1,6 @@
 import type { TenantTemplate, TenantTemplateField } from "../model/settings.types";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { useEffect, useState, type ReactNode } from "react";
 
 interface TemplateFieldsProps {
@@ -170,14 +171,19 @@ function TemplateInput({
     );
   }
 
-  const type =
-    field.type === "email"
-      ? "email"
-      : field.type === "phone"
-        ? "tel"
-        : field.type === "date"
-          ? "date"
-          : "text";
+  if (field.type === "date") {
+    return (
+      <DateInput
+        value={fieldValue(value)}
+        required={required}
+        onChange={onChange}
+        className={inputClass}
+        aria-label={field.label}
+      />
+    );
+  }
+
+  const type = field.type === "email" ? "email" : field.type === "phone" ? "tel" : "text";
 
   return (
     <input

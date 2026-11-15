@@ -45,6 +45,7 @@ import type {
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { ModernSelect } from "../../../shared/ui/select";
 import { Badge } from "../../../shared/ui/badge";
 import {
@@ -110,7 +111,7 @@ const getStatusVariant = (status: ApplicationStatus) => {
     case "APPROVED":
       return "brand";
     case "CONFIRMED":
-      return "success";
+      return "blue";
     case "REJECTED":
     case "CANCELLED":
       return "destructive";
@@ -188,7 +189,7 @@ export function ApplicationWorkspace({
       setError(null);
       let student: Awaited<ReturnType<typeof getStudentByAdmissionApplicationId>> | undefined;
       let lastError: unknown;
-      for (let attempt = 0; attempt < 8; attempt += 1) {
+      for (let attempt = 0; attempt < 30; attempt += 1) {
         try {
           student = await getStudentByAdmissionApplicationId(application.id);
           break;
@@ -196,13 +197,12 @@ export function ApplicationWorkspace({
           lastError = value;
           if (!(value instanceof Error) || !value.message.includes("student was not created"))
             throw value;
-          if (attempt < 7)
-            await new Promise((resolve) => window.setTimeout(resolve, 700 + attempt * 400));
+          if (attempt < 29) await new Promise((resolve) => window.setTimeout(resolve, 1_000));
         }
       }
       if (!student) {
         throw new Error(
-          "Admission is confirmed, but the student record is still being created. Refresh this page and try again shortly.",
+          "Admission is confirmed. Student profile creation is taking longer than expected. Wait a few seconds, then select View Student again.",
           { cause: lastError },
         );
       }
@@ -729,21 +729,19 @@ export function ApplicationWorkspace({
             })),
           ]}
         />
-        <Input
+        <DateInput
           aria-label={`${confirmedOnly ? "Admissions confirmed" : "Applications created"} from date`}
           title="From date"
-          type="date"
           value={dateFrom}
-          onChange={(event) => updateQuery({ from: event.target.value })}
+          onChange={(value) => updateQuery({ from: value })}
           className="h-9 w-[145px]"
         />
-        <Input
+        <DateInput
           aria-label={`${confirmedOnly ? "Admissions confirmed" : "Applications created"} to date`}
           title="To date"
-          type="date"
           min={dateFrom || undefined}
           value={dateTo}
-          onChange={(event) => updateQuery({ to: event.target.value })}
+          onChange={(value) => updateQuery({ to: value })}
           className="h-9 w-[145px]"
         />
         {(search ||

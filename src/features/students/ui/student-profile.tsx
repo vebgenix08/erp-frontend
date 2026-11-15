@@ -77,6 +77,7 @@ import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { Badge } from "../../../shared/ui/badge";
 import {
   Table,
@@ -2019,14 +2020,13 @@ export function StudentProfile() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="student-edit-dob">Date of birth</Label>
-              <Input
+              <DateInput
                 id="student-edit-dob"
-                type="date"
                 value={studentDraft.dateOfBirth ?? ""}
-                onChange={(event) =>
+                onChange={(value) =>
                   setStudentDraft((current) => ({
                     ...current,
-                    dateOfBirth: event.target.value || null,
+                    dateOfBirth: value || null,
                   }))
                 }
               />

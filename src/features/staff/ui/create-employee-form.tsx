@@ -13,6 +13,7 @@ import type { EmploymentType, StaffCategory, StaffType } from "../model/staff.ty
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { Card, CardContent } from "../../../shared/ui/card";
 import { Separator } from "../../../shared/ui/separator";
 import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
@@ -322,12 +323,11 @@ export function CreateEmployeeForm() {
                 {/* Joining Date */}
                 <div className="space-y-1.5">
                   <Label htmlFor="joiningDate">{fieldLabel("joiningDate", "Joining date")}</Label>
-                  <Input
+                  <DateInput
                     id="joiningDate"
                     required
-                    type="date"
                     value={form.joiningDate}
-                    onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
+                    onChange={(value) => setForm({ ...form, joiningDate: value })}
                   />
                 </div>
 

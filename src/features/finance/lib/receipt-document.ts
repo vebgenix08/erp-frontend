@@ -3,21 +3,20 @@ import { env } from "../../../shared/config/env";
 import type { FinanceReceipt } from "../model/finance-operations.types";
 
 export type ReceiptCopyMode = "student" | "both";
-export type ReceiptDownloadStage = "generating" | "downloading" | "sharing";
+export type ReceiptDownloadStage = "generating" | "downloading";
 type ReceiptFile = Pick<FinanceReceipt, "paymentId" | "fileName">;
 
 async function receiptBlob(
   paymentId: string,
   copies: ReceiptCopyMode,
   onStage?: (stage: ReceiptDownloadStage) => void,
-  options: { fullPage?: boolean } = {},
 ): Promise<{ blob: Blob; fileName: string }> {
   onStage?.("generating");
   const token = await getCognitoIdToken();
   if (!token) throw new Error("Your session has expired. Sign in again.");
 
   const response = await fetch(
-    `${env.apiBaseUrl.replace(/\/$/, "")}/v1/payments/${encodeURIComponent(paymentId)}/receipt.pdf?copies=${copies}${options.fullPage ? "&layout=full-page" : ""}`,
+    `${env.apiBaseUrl.replace(/\/$/, "")}/v1/payments/${encodeURIComponent(paymentId)}/receipt.pdf?copies=${copies}`,
     { headers: { authorization: `Bearer ${token}` } },
   );
   if (!response.ok) {
@@ -52,31 +51,6 @@ export async function downloadReceiptPdf(
   const fallbackName = typeof receipt === "string" ? `${paymentId}.pdf` : receipt.fileName;
   const { blob, fileName } = await receiptBlob(paymentId, copies, onStage);
   downloadBlob(blob, fileName || fallbackName);
-}
-
-export async function shareReceiptPdf(
-  receipt: FinanceReceipt,
-  onStage?: (stage: ReceiptDownloadStage) => void,
-): Promise<"shared" | "downloaded"> {
-  const { blob, fileName } = await receiptBlob(receipt.paymentId, "student", onStage, {
-    fullPage: true,
-  });
-  const file = new File([blob], fileName || receipt.fileName, { type: "application/pdf" });
-  const shareData: ShareData = {
-    files: [file],
-    title: `Fee receipt ${receipt.receiptNumber}`,
-    text: `Student copy · ${receipt.receiptNumber}`,
-  };
-
-  if (navigator.share && navigator.canShare?.({ files: [file] })) {
-    onStage?.("sharing");
-    await navigator.share(shareData);
-    return "shared";
-  }
-
-  onStage?.("downloading");
-  downloadBlob(blob, file.name);
-  return "downloaded";
 }
 
 function downloadBlob(blob: Blob, fileName: string) {

@@ -989,6 +989,8 @@ export function OperationalAdminDashboard() {
                           month: "short",
                           hour: "2-digit",
                           minute: "2-digit",
+                          hour12: true,
+                          timeZone: "Asia/Kolkata",
                         })}
                       </p>
                     </div>
@@ -1102,6 +1104,8 @@ export function OperationalAdminDashboard() {
                             month: "short",
                             hour: "2-digit",
                             minute: "2-digit",
+                            hour12: true,
+                            timeZone: "Asia/Kolkata",
                           })}
                         </TableCell>
                         <TableCell className="py-2.5 font-bold text-slate-900">
@@ -1183,6 +1187,8 @@ export function OperationalAdminDashboard() {
                             {new Date(act.occurredAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
+                              hour12: true,
+                              timeZone: "Asia/Kolkata",
                             })}
                           </span>
                         </TableCell>

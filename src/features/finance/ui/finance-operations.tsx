@@ -7,7 +7,6 @@ import {
   LoaderCircle,
   RotateCcw,
   Search,
-  Share2,
   WalletCards,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -45,19 +44,23 @@ import type {
 import {
   downloadReceiptPdf,
   printReceiptPdf,
-  shareReceiptPdf,
   type ReceiptCopyMode,
   type ReceiptDownloadStage,
 } from "../lib/receipt-document";
 import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
-import { paymentDateToIso, todayForPaymentInput } from "../lib/payment-date";
+import {
+  currentPaymentTimeInput,
+  paymentDateToIso,
+  todayForPaymentInput,
+} from "../lib/payment-date";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { Badge } from "../../../shared/ui/badge";
 import {
   Table,
@@ -114,6 +117,8 @@ export function FinanceOperations({ mode }: { mode: Mode }) {
 function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
+  const selectedCampusId = selectedCampus?.id;
+  const selectedAcademicYearId = selectedAcademicYear?.id;
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
@@ -125,6 +130,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [classId, setClassId] = useState("");
   const [orderStatus, setOrderStatus] = useState<FeeOrder["status"] | "">("");
@@ -189,6 +195,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [amountNotice, setAmountNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [paymentDate, setPaymentDate] = useState(() => todayForPaymentInput());
+  const [paymentTime, setPaymentTime] = useState(() => currentPaymentTimeInput());
   const [reference, setReference] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
   const [adjustAllocation, setAdjustAllocation] = useState(false);
@@ -202,14 +209,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [receiptDownloadStage, setReceiptDownloadStage] = useState<ReceiptDownloadStage | null>(
     null,
   );
-  const [receiptShareMessage, setReceiptShareMessage] = useState<string | null>(null);
   const [reviewPayment, setReviewPayment] = useState<FinancePayment | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<FinancePaymentAdjustment["type"]>("VOID");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
   const [adjustmentReason, setAdjustmentReason] = useState("");
 
   const load = useCallback(async () => {
-    if (!selectedCampus || !selectedAcademicYear) {
+    if (!selectedCampusId || !selectedAcademicYearId) {
       setLoading(false);
       return;
     }
@@ -218,8 +224,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     try {
       if (mode === "receipts" || viewingReferences) {
         const result = await listFinancePaymentPage({
-          campusId: selectedCampus.id,
-          academicYearId: selectedAcademicYear.id,
+          campusId: selectedCampusId,
+          academicYearId: selectedAcademicYearId,
           ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
           ...(receiptStatus ? { status: receiptStatus } : {}),
@@ -233,8 +239,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         setTotal(result.total);
       } else {
         const result = await listFeeOrderPage({
-          campusId: selectedCampus.id,
-          academicYearId: selectedAcademicYear.id,
+          campusId: selectedCampusId,
+          academicYearId: selectedAcademicYearId,
           ...(classId ? { classId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
           ...(sourceType ? { sourceType } : {}),
@@ -266,8 +272,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     receiptMethod,
     receiptStatus,
     search,
-    selectedAcademicYear,
-    selectedCampus,
+    selectedAcademicYearId,
+    selectedCampusId,
   ]);
 
   useEffect(() => {
@@ -275,24 +281,27 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [load]);
 
   useEffect(() => {
+    if (mode !== "collections" || collectionTab !== "collect") {
+      setRazorpayConfig(null);
+      return;
+    }
     void getRazorpayGatewayConfig()
       .then(setRazorpayConfig)
       .catch(() => setRazorpayConfig(null));
-  }, []);
+  }, [collectionTab, mode]);
 
   useEffect(() => {
-    if (!selectedCampus) {
+    if (!selectedCampusId || viewingReceipts) {
       setClasses([]);
       return;
     }
-    void listClasses(selectedCampus.id).then((rows) =>
+    void listClasses(selectedCampusId).then((rows) =>
       setClasses(rows.filter((item) => item.status === "ACTIVE")),
     );
-  }, [selectedCampus]);
+  }, [selectedCampusId, viewingReceipts]);
 
   useEffect(() => {
     setSelectedOrders(new Map());
-    setPage(1);
   }, [
     classId,
     mode,
@@ -311,6 +320,17 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   useEffect(() => {
     saveColumnPreference(financeColumnPreferenceKey, selectedColumnIds);
   }, [financeColumnPreferenceKey, selectedColumnIds]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const nextSearch = searchInput.trim();
+      if (nextSearch !== search) {
+        setPage(1);
+        setSearch(nextSearch);
+      }
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [search, searchInput]);
 
   const classNameById = useMemo(
     () => new Map(classes.map((item) => [item.id, item.name])),
@@ -350,7 +370,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             (item.balanceMinor > 0 && item.status !== "CANCELLED" && item.status !== "CLOSED"),
         ),
       );
-      if (batch.items.length < 100) return all;
+      if (batch.items.length < 100 || offset + batch.items.length >= batch.total) return all;
     }
   }
 
@@ -415,6 +435,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setSelected(order);
     setReference("");
     setPaymentDate(todayForPaymentInput());
+    setPaymentTime(currentPaymentTimeInput());
     setPaymentNote("");
     setAdjustAllocation(false);
     setManualAllocation({});
@@ -555,7 +576,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           : await collectFinancePayment({
               studentId: selected.studentId,
               method,
-              paidAt: paymentDateToIso(paymentDate),
+              paidAt: paymentDateToIso(paymentDate, paymentTime),
               reference: reference.trim(),
               note: paymentNote.trim(),
               allocations,
@@ -563,9 +584,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             });
       setSelected(null);
       setCollectionRequestId("");
-      await load();
-      setReceiptShareMessage(null);
-      setReceipt(await getFinanceReceipt(payload.id));
+      const [, receiptDetails] = await Promise.all([load(), getFinanceReceipt(payload.id)]);
+      setReceipt(receiptDetails);
     } catch (value) {
       setError(
         value instanceof Error ? value.message : "Payment collection could not be completed",
@@ -578,7 +598,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   async function openReceipt(id: string) {
     setError(null);
-    setReceiptShareMessage(null);
     try {
       setReceipt(await getFinanceReceipt(id));
     } catch (value) {
@@ -742,6 +761,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               type="button"
               className="mt-2 text-xs font-semibold text-accent-700 underline"
               onClick={() => {
+                setPage(1);
                 setSourceId("");
                 const params = new URLSearchParams(window.location.search);
                 params.delete("sourceId");
@@ -768,7 +788,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter payment method"
               value={receiptMethod}
-              onChange={(event) => setReceiptMethod(event.target.value as PaymentMethod | "")}
+              onChange={(event) => {
+                setPage(1);
+                setReceiptMethod(event.target.value as PaymentMethod | "");
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
             >
               <option value="">All methods</option>
@@ -781,9 +804,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter receipt status"
               value={receiptStatus}
-              onChange={(event) =>
-                setReceiptStatus(event.target.value as FinancePayment["status"] | "")
-              }
+              onChange={(event) => {
+                setPage(1);
+                setReceiptStatus(event.target.value as FinancePayment["status"] | "");
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
             >
               <option value="">All statuses</option>
@@ -793,18 +817,22 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 </option>
               ))}
             </select>
-            <Input
+            <DateInput
               aria-label="Paid from"
-              type="date"
               value={paidFrom}
-              onChange={(event) => setPaidFrom(event.target.value)}
+              onChange={(value) => {
+                setPage(1);
+                setPaidFrom(value);
+              }}
               className="w-auto"
             />
-            <Input
+            <DateInput
               aria-label="Paid to"
-              type="date"
               value={paidTo}
-              onChange={(event) => setPaidTo(event.target.value)}
+              onChange={(value) => {
+                setPage(1);
+                setPaidTo(value);
+              }}
               className="w-auto"
             />
           </>
@@ -819,8 +847,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
           />
           <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
             placeholder={
               viewingReceipts
                 ? viewingReferences
@@ -836,7 +864,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter class"
               value={classId}
-              onChange={(event) => setClassId(event.target.value)}
+              onChange={(event) => {
+                setPage(1);
+                setClassId(event.target.value);
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">All classes</option>
@@ -849,7 +880,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter fee type"
               value={sourceType}
-              onChange={(event) => setSourceType(event.target.value as FeeOrder["sourceType"] | "")}
+              onChange={(event) => {
+                setPage(1);
+                setSourceType(event.target.value as FeeOrder["sourceType"] | "");
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">All fee types</option>
@@ -860,7 +894,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter order status"
               value={orderStatus}
-              onChange={(event) => setOrderStatus(event.target.value as FeeOrder["status"] | "")}
+              onChange={(event) => {
+                setPage(1);
+                setOrderStatus(event.target.value as FeeOrder["status"] | "");
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">{mode === "collections" ? "All fee orders" : "Outstanding"}</option>
@@ -1096,15 +1133,30 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-payment-date">Payment date</Label>
-              <Input
+              <DateInput
                 id="col-payment-date"
-                type="date"
                 required
                 value={paymentDate}
-                onChange={(event) => setPaymentDate(event.target.value)}
+                onChange={setPaymentDate}
                 disabled={method === "ONLINE"}
                 max={todayForPaymentInput()}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="col-payment-time">Payment time (IST)</Label>
+              <Input
+                id="col-payment-time"
+                type="text"
+                required
+                inputMode="text"
+                placeholder="10:38 AM"
+                value={paymentTime}
+                onChange={(event) => setPaymentTime(event.target.value.toUpperCase())}
+                disabled={method === "ONLINE"}
+                pattern="(0?[1-9]|1[0-2]):[0-5][0-9]\s?(AM|PM)"
+                title="Enter time as HH:MM AM/PM"
+              />
+              <p className="text-xs text-slate-500">Enter the actual collection time.</p>
             </div>
             {method !== "ONLINE" ? (
               <div className="space-y-1.5 sm:col-span-2">
@@ -1253,11 +1305,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         open={Boolean(receipt)}
         title={receipt?.receiptNumber ?? "Receipt"}
         description="Generated by Finance service"
-        className="sm:max-w-6xl"
+        className="sm:max-w-3xl"
         onClose={() => setReceipt(null)}
       >
         {receipt && (
-          <div className="space-y-4">
+          <div className="space-y-3">
             <ReceiptPreview receipt={receipt} />
             <Separator />
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1295,38 +1347,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   Print
                 </Button>
                 <Button
-                  variant="outline"
                   size="sm"
                   disabled={receiptDownloadStage !== null}
                   onClick={() => {
                     setError(null);
-                    setReceiptShareMessage(null);
-                    void shareReceipt(receipt, (stage) => setReceiptDownloadStage(stage))
-                      .then((result) =>
-                        setReceiptShareMessage(
-                          result === "shared"
-                            ? "Student receipt shared."
-                            : "Sharing is unavailable in this browser. The student copy was downloaded; you can attach it to WhatsApp or another app.",
-                        ),
-                      )
-                      .catch((cause) => {
-                        if (cause instanceof DOMException && cause.name === "AbortError") return;
-                        setError(
-                          cause instanceof Error ? cause.message : "Receipt could not be shared",
-                        );
-                      })
-                      .finally(() => setReceiptDownloadStage(null));
-                  }}
-                >
-                  <Share2 size={14} aria-hidden="true" />
-                  Share student copy
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={receiptDownloadStage !== null}
-                  onClick={() => {
-                    setError(null);
-                    setReceiptShareMessage(null);
                     void downloadReceipt(receipt, receiptCopies, setReceiptDownloadStage)
                       .catch((cause) =>
                         setError(
@@ -1343,28 +1367,22 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                       <LoaderCircle className="animate-spin" aria-hidden="true" />
                       {receiptDownloadStage === "generating"
                         ? "Generating PDF…"
-                        : receiptDownloadStage === "sharing"
-                          ? "Opening share options…"
-                          : "Starting download…"}
+                        : "Starting download…"}
                     </>
                   ) : (
                     "Download"
                   )}
                 </Button>
               </div>
-              {(receiptDownloadStage || receiptShareMessage) && (
+              {receiptDownloadStage && (
                 <p
                   className="w-full text-right text-xs text-slate-500"
                   role="status"
                   aria-live="polite"
                 >
-                  {receiptDownloadStage
-                    ? receiptDownloadStage === "generating"
-                      ? "Generating the student-copy PDF…"
-                      : receiptDownloadStage === "sharing"
-                        ? "Choose WhatsApp or another available app to share the receipt."
-                        : "Your receipt is ready."
-                    : receiptShareMessage}
+                  {receiptDownloadStage === "generating"
+                    ? "Generating the receipt PDF…"
+                    : "Starting the receipt download…"}
                 </p>
               )}
             </div>
@@ -1843,7 +1861,7 @@ function ReceiptPreview({ receipt }: { receipt: FinanceReceipt }) {
 
 function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
   return (
-    <article className="border border-slate-200 bg-white rounded-lg p-5 text-sm space-y-4">
+    <article className="border border-slate-200 bg-white rounded-lg p-4 text-sm space-y-3">
       <header className="flex items-center justify-between">
         <div>
           <span className="block text-xs text-slate-400 font-medium">Receipt number</span>
@@ -1923,13 +1941,6 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
 
 async function printReceipt(receipt: FinanceReceipt, copies: ReceiptCopyMode) {
   await printReceiptPdf(receipt, copies);
-}
-
-async function shareReceipt(
-  receipt: FinanceReceipt,
-  onStage: (stage: ReceiptDownloadStage) => void,
-) {
-  return shareReceiptPdf(receipt, onStage);
 }
 
 async function downloadReceipt(
