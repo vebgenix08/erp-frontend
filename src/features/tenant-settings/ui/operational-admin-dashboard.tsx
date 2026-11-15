@@ -28,6 +28,7 @@ import type { TenantAdminDashboard } from "../model/settings.types";
 import { useSelectedAcademicYear } from "../model/selected-academic-year-provider";
 import { useSelectedCampus } from "../model/selected-campus-provider";
 import { PaymentMethodsBreakdown, SvgBarChart, SvgLineChart } from "./dashboard-charts";
+import { paymentMethodColor } from "./dashboard-chart-utils";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
@@ -234,7 +235,7 @@ export function OperationalAdminDashboard() {
     .map((item) => ({
       label: item.method.replaceAll("_", " "),
       value: item.amountMinor / 100,
-      color: "#1d4ed8",
+      color: paymentMethodColor(item.method),
     }));
 
   return (
