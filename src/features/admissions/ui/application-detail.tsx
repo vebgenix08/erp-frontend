@@ -32,9 +32,11 @@ import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 
 const displayDate = (value?: string) =>
   value
-    ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(
-        new Date(value),
-      )
+    ? new Intl.DateTimeFormat("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Kolkata",
+      }).format(new Date(value))
     : "Not recorded";
 
 const label = (value: string) =>
@@ -165,23 +167,33 @@ export function ApplicationDetail({
     setError(null);
     try {
       let student: Awaited<ReturnType<typeof getStudentByAdmissionApplicationId>> | undefined;
-      let lastError: unknown;
-      for (let attempt = 0; attempt < 30; attempt += 1) {
-        try {
-          student = await getStudentByAdmissionApplicationId(record.id);
-          break;
-        } catch (value) {
-          lastError = value;
-          if (!(value instanceof Error) || !value.message.includes("student was not created"))
-            throw value;
-          if (attempt < 29) await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+      try {
+        student = await getStudentByAdmissionApplicationId(record.id);
+      } catch (value) {
+        if (!(value instanceof Error) || !value.message.includes("student was not created"))
+          throw value;
+        await confirmApplication(record.id, true, true);
+        let lastError: unknown = value;
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+          try {
+            student = await getStudentByAdmissionApplicationId(record.id);
+            break;
+          } catch (retryError) {
+            lastError = retryError;
+            if (
+              !(retryError instanceof Error) ||
+              !retryError.message.includes("student was not created")
+            )
+              throw retryError;
+          }
         }
+        if (!student)
+          throw new Error(
+            "Student creation was retried, but the profile is still unavailable. Check the admission's campus and class setup, then try View Student again.",
+            { cause: lastError },
+          );
       }
-      if (!student)
-        throw new Error(
-          "Admission is confirmed. Student profile creation is taking longer than expected. Wait a few seconds, then select View Student again.",
-          { cause: lastError },
-        );
       navigate(`${studentBasePath}/${student.id}`);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to open the student profile");

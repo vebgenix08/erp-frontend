@@ -188,23 +188,32 @@ export function ApplicationWorkspace({
       setResolvingStudentId(application.id);
       setError(null);
       let student: Awaited<ReturnType<typeof getStudentByAdmissionApplicationId>> | undefined;
-      let lastError: unknown;
-      for (let attempt = 0; attempt < 30; attempt += 1) {
-        try {
-          student = await getStudentByAdmissionApplicationId(application.id);
-          break;
-        } catch (value) {
-          lastError = value;
-          if (!(value instanceof Error) || !value.message.includes("student was not created"))
-            throw value;
-          if (attempt < 29) await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+      try {
+        student = await getStudentByAdmissionApplicationId(application.id);
+      } catch (value) {
+        if (!(value instanceof Error) || !value.message.includes("student was not created"))
+          throw value;
+        await confirmApplication(application.id, true, true);
+        let lastError: unknown = value;
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+          try {
+            student = await getStudentByAdmissionApplicationId(application.id);
+            break;
+          } catch (retryError) {
+            lastError = retryError;
+            if (
+              !(retryError instanceof Error) ||
+              !retryError.message.includes("student was not created")
+            )
+              throw retryError;
+          }
         }
-      }
-      if (!student) {
-        throw new Error(
-          "Admission is confirmed. Student profile creation is taking longer than expected. Wait a few seconds, then select View Student again.",
-          { cause: lastError },
-        );
+        if (!student)
+          throw new Error(
+            "Student creation was retried, but the profile is still unavailable. Check the admission's campus and class setup, then try View Student again.",
+            { cause: lastError },
+          );
       }
       navigate(`${studentBasePath}/${student.id}`, {
         state: { from: `${location.pathname}${location.search}` },
