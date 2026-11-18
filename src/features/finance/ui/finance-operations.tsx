@@ -138,6 +138,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [paymentOrderId, setPaymentOrderId] = useState(
     () => new URLSearchParams(window.location.search).get("orderId") ?? "",
   );
+  const [studentCampusId, setStudentCampusId] = useState(
+    () => new URLSearchParams(window.location.search).get("campusId") ?? "",
+  );
+  const [studentAcademicYearId, setStudentAcademicYearId] = useState(
+    () => new URLSearchParams(window.location.search).get("academicYearId") ?? "",
+  );
   const [classId, setClassId] = useState("");
   const [orderStatus, setOrderStatus] = useState<FeeOrder["status"] | "">("");
   const [sourceType, setSourceType] = useState<FeeOrder["sourceType"] | "">(() => {
@@ -221,7 +227,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [adjustmentReason, setAdjustmentReason] = useState("");
 
   const load = useCallback(async () => {
-    if (!selectedCampusId || !selectedAcademicYearId) {
+    const campusId = studentCampusId || selectedCampusId;
+    const academicYearId = studentAcademicYearId || selectedAcademicYearId;
+    if (!campusId || !academicYearId) {
       setLoading(false);
       return;
     }
@@ -230,8 +238,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     try {
       if (mode === "receipts" || viewingReferences) {
         const result = await listFinancePaymentPage({
-          campusId: selectedCampusId,
-          academicYearId: selectedAcademicYearId,
+          campusId,
+          academicYearId,
           ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
           ...(receiptStatus ? { status: receiptStatus } : {}),
@@ -245,8 +253,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         setTotal(result.total);
       } else {
         const result = await listFeeOrderPage({
-          campusId: selectedCampusId,
-          academicYearId: selectedAcademicYearId,
+          campusId,
+          academicYearId,
           ...(classId ? { classId } : {}),
           ...(studentId ? { studentId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
@@ -268,6 +276,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [
     classId,
     studentId,
+    studentCampusId,
+    studentAcademicYearId,
     mode,
     viewingReferences,
     orderStatus,
@@ -803,8 +813,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               onClick={() => {
                 setPage(1);
                 setStudentId("");
+                setStudentCampusId("");
+                setStudentAcademicYearId("");
                 const params = new URLSearchParams(window.location.search);
                 params.delete("studentId");
+                params.delete("campusId");
+                params.delete("academicYearId");
                 params.delete("orderId");
                 const query = params.toString();
                 window.history.replaceState(

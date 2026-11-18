@@ -373,7 +373,7 @@ export function StudentProfile() {
       ? "/accountant/collections"
       : "/admin/finance/collections";
     navigate(
-      `${collectionPath}?studentId=${encodeURIComponent(student?.id ?? "")}&orderId=${encodeURIComponent(order.id)}`,
+      `${collectionPath}?studentId=${encodeURIComponent(order.studentId)}&campusId=${encodeURIComponent(order.campusId)}&academicYearId=${encodeURIComponent(order.academicYearId)}&orderId=${encodeURIComponent(order.id)}`,
     );
   }
 

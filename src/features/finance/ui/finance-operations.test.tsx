@@ -120,7 +120,7 @@ describe("fee collection fee-order visibility", () => {
     window.history.replaceState(
       {},
       "",
-      "/admin/finance/collections?studentId=student-open&orderId=open",
+      "/admin/finance/collections?studentId=student-open&campusId=campus-1&academicYearId=year-1&orderId=open",
     );
     render(
       <MemoryRouter initialEntries={[window.location.pathname + window.location.search]}>
@@ -131,7 +131,11 @@ describe("fee collection fee-order visibility", () => {
     const paymentDialog = await screen.findByRole("dialog");
     expect(within(paymentDialog).getByText("Open Student · REG-open")).toBeTruthy();
     expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
-      expect.objectContaining({ studentId: "student-open" }),
+      expect.objectContaining({
+        studentId: "student-open",
+        campusId: "campus-1",
+        academicYearId: "year-1",
+      }),
     );
   });
 
