@@ -106,8 +106,11 @@ function TenantWorkspace() {
 
   const setupLinks = [
     ["/admin/setup/campuses", "Campuses", Building2],
-    ["/admin/setup/academic-structure", "Academic Setup", BookOpen],
     ["/admin/academics/class-setup", "Class Setup", CalendarRange],
+  ] as const;
+
+  const academicSetupLink = [
+    ["/admin/setup/academic-structure", "Academic Setup", BookOpen],
   ] as const;
 
   const examLinks = [["/admin/exams/setup", "Examinations & Tests", ClipboardCheck]] as const;
@@ -155,7 +158,8 @@ function TenantWorkspace() {
   ] as const;
 
   const allSearchItems = [
-    ...setupLinks.map(([to, label]) => ({ category: "Academic Setup", label, to })),
+    ...setupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+    ...academicSetupLink.map(([to, label]) => ({ category: "Settings", label, to })),
     ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
     ...(financeEnabled
       ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
@@ -329,16 +333,6 @@ function TenantWorkspace() {
               />
 
               <SidebarGroup
-                categoryLabel="Academic setup"
-                links={setupLinks}
-                defaultOpen={
-                  location.pathname.startsWith("/admin/setup/campuses") ||
-                  location.pathname.startsWith("/admin/setup/academic") ||
-                  location.pathname.startsWith("/admin/academics")
-                }
-              />
-
-              <SidebarGroup
                 categoryLabel="Tests & exams"
                 links={examLinks}
                 defaultOpen={location.pathname.startsWith("/admin/exams")}
@@ -354,8 +348,16 @@ function TenantWorkspace() {
 
               <SidebarGroup
                 categoryLabel="Settings"
-                links={[...administrationLinks, ...accessLinks]}
+                links={[
+                  ...setupLinks,
+                  ...academicSetupLink,
+                  ...administrationLinks,
+                  ...accessLinks,
+                ]}
                 defaultOpen={
+                  location.pathname.startsWith("/admin/setup/campuses") ||
+                  location.pathname.startsWith("/admin/setup/academic") ||
+                  location.pathname.startsWith("/admin/academics") ||
                   location.pathname.startsWith("/admin/setup/numbering") ||
                   location.pathname.startsWith("/admin/setup/templates") ||
                   location.pathname.startsWith("/admin/setup/notifications") ||

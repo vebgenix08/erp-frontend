@@ -116,6 +116,25 @@ describe("fee collection fee-order visibility", () => {
     await waitFor(() => expect(financeApi.listFeeOrderPage).toHaveBeenCalled());
   });
 
+  it("opens the selected fee order when reached from a student profile", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/admin/finance/collections?studentId=student-open&orderId=open",
+    );
+    render(
+      <MemoryRouter initialEntries={[window.location.pathname + window.location.search]}>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    const paymentDialog = await screen.findByRole("dialog");
+    expect(within(paymentDialog).getByText("Open Student · REG-open")).toBeTruthy();
+    expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
+      expect.objectContaining({ studentId: "student-open" }),
+    );
+  });
+
   it("does not request class lists or gateway settings in the receipts view", async () => {
     render(
       <MemoryRouter>

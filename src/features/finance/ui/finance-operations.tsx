@@ -132,6 +132,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [studentId, setStudentId] = useState(
+    () => new URLSearchParams(window.location.search).get("studentId") ?? "",
+  );
+  const [paymentOrderId, setPaymentOrderId] = useState(
+    () => new URLSearchParams(window.location.search).get("orderId") ?? "",
+  );
   const [classId, setClassId] = useState("");
   const [orderStatus, setOrderStatus] = useState<FeeOrder["status"] | "">("");
   const [sourceType, setSourceType] = useState<FeeOrder["sourceType"] | "">(() => {
@@ -242,6 +248,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           campusId: selectedCampusId,
           academicYearId: selectedAcademicYearId,
           ...(classId ? { classId } : {}),
+          ...(studentId ? { studentId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
           ...(sourceType ? { sourceType } : {}),
           ...(sourceId ? { sourceId } : {}),
@@ -260,6 +267,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     }
   }, [
     classId,
+    studentId,
     mode,
     viewingReferences,
     orderStatus,
@@ -279,6 +287,18 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!paymentOrderId || loading) return;
+    const order = orders.find((item) => item.id === paymentOrderId);
+    if (!order) return;
+    beginCollection(order);
+    setPaymentOrderId("");
+    const params = new URLSearchParams(window.location.search);
+    params.delete("orderId");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, [loading, orders, paymentOrderId]);
 
   useEffect(() => {
     if (mode !== "collections" || collectionTab !== "collect") {
@@ -774,6 +794,27 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               }}
             >
               Showing one additional fee assignment · Clear
+            </button>
+          ) : null}
+          {mode === "collections" && studentId ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-accent-700 underline"
+              onClick={() => {
+                setPage(1);
+                setStudentId("");
+                const params = new URLSearchParams(window.location.search);
+                params.delete("studentId");
+                params.delete("orderId");
+                const query = params.toString();
+                window.history.replaceState(
+                  {},
+                  "",
+                  `${window.location.pathname}${query ? `?${query}` : ""}`,
+                );
+              }}
+            >
+              Showing this student’s fee orders · Clear
             </button>
           ) : null}
         </div>

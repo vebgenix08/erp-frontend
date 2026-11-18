@@ -280,18 +280,18 @@ export function ApplicationDetail({
               size="sm"
               disabled={busy}
               onClick={handleApprove}
-              className="h-8 text-xs font-semibold bg-purple-600 text-white hover:bg-purple-700"
+              className="h-8 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
             >
               <UserCheck className="h-3.5 w-3.5 mr-1.5" /> Approve Application
             </Button>
           )}
 
-          {(record.status === "APPROVED" || record.status === "SUBMITTED") && (
+          {record.status === "APPROVED" && (
             <Button
               size="sm"
               disabled={busy || !record.academicTargetId.trim()}
               onClick={handleConfirm}
-              className="h-8 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
+              className="h-8 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
             >
               <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Confirm Admission
             </Button>

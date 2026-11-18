@@ -31,7 +31,6 @@ import {
   listSections,
 } from "../../academic-structure/api/academic-structure.api";
 import {
-  collectFinancePayment,
   getFinanceReceipt,
   listFeeOrders,
   listFinancePayments,
@@ -40,7 +39,6 @@ import type {
   FeeOrder,
   FinancePayment,
   FinanceReceipt,
-  PaymentMethod,
 } from "../../finance/model/finance-operations.types";
 import {
   changeStudentEnrollment,
@@ -95,10 +93,6 @@ import {
   type ReceiptDownloadStage,
 } from "../../finance/lib/receipt-document";
 import { studentDirectoryPath } from "../model/student-routes";
-import {
-  constrainPaymentAmountInput,
-  isPaymentAmountAllowed,
-} from "../../finance/lib/payment-amount";
 import {
   downloadStudentDocument,
   listStudentDocuments,
@@ -198,13 +192,6 @@ export function StudentProfile() {
   const [sectionId, setSectionId] = useState("");
   const [changeReason, setChangeReason] = useState("");
   const [savingEnrollment, setSavingEnrollment] = useState(false);
-  const [collectingOrder, setCollectingOrder] = useState<FeeOrder | null>(null);
-  const [collectionAmount, setCollectionAmount] = useState("");
-  const [collectionAmountNotice, setCollectionAmountNotice] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("UPI");
-  const [paymentReference, setPaymentReference] = useState("");
-  const [collectionRequestId, setCollectionRequestId] = useState("");
-  const [collecting, setCollecting] = useState(false);
   const [editingStudent, setEditingStudent] = useState(false);
   const [savingStudent, setSavingStudent] = useState(false);
   const [studentDraft, setStudentDraft] = useState<UpdateStudentInput>({
@@ -382,67 +369,12 @@ export function StudentProfile() {
   }
 
   function beginCollection(order: FeeOrder) {
-    setCollectingOrder(order);
-    setCollectionAmount((order.balanceMinor / 100).toFixed(2));
-    setPaymentMethod("UPI");
-    setPaymentReference("");
-    setCollectionRequestId(crypto.randomUUID());
-    setError(null);
-    setCollectionAmountNotice(null);
-  }
-
-  async function collectStudentFee() {
-    if (!student || !collectingOrder) return;
-    const amountMinor = Math.round(Number(collectionAmount) * 100);
-    if (
-      !isPaymentAmountAllowed(
-        collectionAmount,
-        collectingOrder.balanceMinor,
-        collectingOrder.collectionPolicy === "FULL_ONLY",
-      )
-    ) {
-      setCollectionAmountNotice(
-        collectingOrder.collectionPolicy === "FULL_ONLY"
-          ? `This fee order requires the full outstanding balance of ${money(collectingOrder.balanceMinor)}.`
-          : `Enter an amount up to ${money(collectingOrder.balanceMinor)}.`,
-      );
-      return;
-    }
-    try {
-      setCollecting(true);
-      setError(null);
-      const payment = await collectFinancePayment({
-        studentId: student.id,
-        method: paymentMethod,
-        reference: paymentReference.trim(),
-        allocations: [{ feeOrderId: collectingOrder.id, amountMinor }],
-        idempotencyKey: collectionRequestId,
-      });
-      setCollectingOrder(null);
-      setCollectionRequestId("");
-      const [feeOrders, financePayments] = await Promise.all([
-        listFeeOrders({
-          studentId: student.id,
-          campusId: student.enrollment.campusId,
-          academicYearId: student.enrollment.academicYearId,
-        }),
-        listFinancePayments({
-          studentId: student.id,
-          campusId: student.enrollment.campusId,
-          academicYearId: student.enrollment.academicYearId,
-        }),
-      ]);
-      setOrders(feeOrders);
-      setPayments(financePayments);
-      const receipt = await getFinanceReceipt(payment.id);
-      openPrintableReceipt(receipt);
-    } catch (value) {
-      setError(
-        value instanceof Error ? value.message : "Payment collection could not be completed",
-      );
-    } finally {
-      setCollecting(false);
-    }
+    const collectionPath = location.pathname.startsWith("/accountant/")
+      ? "/accountant/collections"
+      : "/admin/finance/collections";
+    navigate(
+      `${collectionPath}?studentId=${encodeURIComponent(student?.id ?? "")}&orderId=${encodeURIComponent(order.id)}`,
+    );
   }
 
   function beginEnrollmentChange() {
@@ -2152,152 +2084,6 @@ export function StudentProfile() {
             </Button>
             <Button type="submit" variant="brand" disabled={savingStudent}>
               {savingStudent ? "Saving..." : "Save changes"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Collect Fee Modal */}
-      <Modal
-        open={Boolean(collectingOrder)}
-        title="Collect Student Fee"
-        description={`${student.name} · ${student.admissionNumber}`}
-        onClose={() => {
-          if (!collecting) {
-            setCollectingOrder(null);
-            setCollectionRequestId("");
-            setCollectionAmountNotice(null);
-          }
-        }}
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void collectStudentFee();
-          }}
-          className="space-y-4 text-xs"
-        >
-          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs space-y-1">
-            <span className="block text-slate-500 font-bold">Outstanding Balance</span>
-            <strong className="block text-xl text-slate-900 font-black">
-              {money(collectingOrder?.balanceMinor ?? 0)}
-            </strong>
-            <span className="block text-[11px] text-slate-500 font-semibold">
-              {collectingOrder?.orderNumber} · {collectingOrder?.structureName}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="col-amount" className="font-bold text-slate-800">
-                Amount (INR)
-              </Label>
-              <Input
-                id="col-amount"
-                required
-                type="text"
-                inputMode="decimal"
-                value={collectionAmount}
-                aria-invalid={
-                  !isPaymentAmountAllowed(
-                    collectionAmount,
-                    collectingOrder?.balanceMinor ?? 0,
-                    collectingOrder?.collectionPolicy === "FULL_ONLY",
-                  )
-                }
-                aria-describedby="student-collection-amount-help"
-                onChange={(e) => {
-                  if (!collectingOrder) return;
-                  const constrained = constrainPaymentAmountInput(
-                    e.target.value,
-                    collectingOrder.balanceMinor,
-                  );
-                  if (!constrained) return;
-                  setCollectionAmount(constrained.value);
-                  setCollectionAmountNotice(
-                    constrained.capped
-                      ? `Amount capped at the outstanding balance of ${money(collectingOrder.balanceMinor)}.`
-                      : null,
-                  );
-                }}
-                placeholder="0.00"
-                className="h-8.5 text-xs font-bold"
-              />
-              <p
-                id="student-collection-amount-help"
-                className={`text-[11px] ${collectionAmountNotice ? "text-red-700" : "text-slate-500"}`}
-              >
-                {collectionAmountNotice ??
-                  (collectingOrder?.collectionPolicy === "FULL_ONLY"
-                    ? `Full payment required: ${money(collectingOrder.balanceMinor)}`
-                    : `Maximum: ${money(collectingOrder?.balanceMinor ?? 0)}`)}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="col-method" className="font-bold text-slate-800">
-                Payment Method
-              </Label>
-              <select
-                id="col-method"
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="flex h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600"
-              >
-                <option value="UPI">UPI</option>
-                <option value="CASH">Cash</option>
-                <option value="CARD">Card</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
-                <option value="CHEQUE">Cheque</option>
-                <option value="ONLINE">Online</option>
-              </select>
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="col-ref" className="font-bold text-slate-800">
-                {paymentMethod === "CASH"
-                  ? "Reference (Optional)"
-                  : "Transaction Reference (Optional)"}
-              </Label>
-              <Input
-                id="col-ref"
-                value={paymentReference}
-                onChange={(e) => setPaymentReference(e.target.value)}
-                placeholder="Transaction or cheque reference"
-                className="h-8.5 text-xs font-medium"
-              />
-              <p className="text-[11px] text-slate-500">Add a reference when one is available.</p>
-            </div>
-          </div>
-
-          <Separator />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setCollectingOrder(null);
-                setCollectionRequestId("");
-                setCollectionAmountNotice(null);
-              }}
-              disabled={collecting}
-              className="h-8 text-xs font-bold"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                collecting ||
-                !isPaymentAmountAllowed(
-                  collectionAmount,
-                  collectingOrder?.balanceMinor ?? 0,
-                  collectingOrder?.collectionPolicy === "FULL_ONLY",
-                )
-              }
-              size="sm"
-              variant="brand"
-              className="h-8 text-xs font-bold"
-            >
-              {collecting ? "Collecting..." : "Collect & Print Receipt"}
             </Button>
           </div>
         </form>
