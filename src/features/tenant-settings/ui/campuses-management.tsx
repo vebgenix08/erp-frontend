@@ -165,6 +165,7 @@ export function CampusesManagement() {
   }
 
   function startCreate() {
+    setError(null);
     setEditing(null);
     setForm(emptyForm);
     setUnitDrafts([{ ...unitDefaults.SCHOOL }]);
@@ -172,6 +173,7 @@ export function CampusesManagement() {
   }
 
   function startEdit(item: Campus) {
+    setError(null);
     setEditing(item);
     setForm({
       name: item.name,
@@ -522,6 +524,15 @@ export function CampusesManagement() {
               />
             </div>
           </div>
+          {error && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700"
+            >
+              {error}
+            </div>
+          )}
           <Separator />
           <div className="flex items-center justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
