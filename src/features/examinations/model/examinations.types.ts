@@ -16,6 +16,7 @@ export type ExaminationEventStatus =
 export interface ExaminationPaper {
   id: string;
   subjectOfferingId: string;
+  subjectName?: string | null;
   examinationSchemeId?: string | null;
   examDate: string;
   startTime: string;
@@ -218,6 +219,8 @@ export interface ExaminationLogistics {
   paperId: string;
   campusId: string;
   roomIds: string[];
+  invigilatorEmployeeIds: string[];
+  evaluatorEmployeeIds: string[];
   version: number;
   candidateCount: number;
   rosterVersion?: number | null;
@@ -244,6 +247,22 @@ export interface ExaminationLogisticsRoom {
   name: string;
   capacity: number;
   roomType: string;
+}
+
+export interface ExaminationStaffOption {
+  id: string;
+  fullName: string;
+  employeeCode: string;
+  staffCategory: "TEACHING" | "NON_TEACHING";
+  staffType: string;
+}
+
+export interface ExaminationStaffPage {
+  items: ExaminationStaffOption[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 }
 
 export interface ExaminationSeat {
@@ -278,6 +297,8 @@ export interface ExaminationLogisticsWorkspace {
   paperId: string;
   plan?: ExaminationLogistics | null;
   rooms: ExaminationLogisticsRoom[];
+  availableStaff: ExaminationStaffPage;
+  availableEvaluators: ExaminationStaffPage;
   activeCandidateCount: number;
   seatingCurrent: boolean;
   seats: ExaminationSeatPage;

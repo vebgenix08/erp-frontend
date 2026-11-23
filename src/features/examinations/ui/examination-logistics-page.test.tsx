@@ -10,6 +10,7 @@ import {
 import { ExaminationLogisticsPage } from "./examination-logistics-page";
 
 vi.mock("../api/examinations.api", () => ({
+  getAllCurrentExaminationSeats: vi.fn(),
   generateExaminationSeating: vi.fn(),
   getExaminationEvent: vi.fn(),
   getExaminationLogistics: vi.fn(),
@@ -59,6 +60,8 @@ const emptyWorkspace = {
     { id: "room-a", code: "R-A", name: "Hall A", capacity: 2, roomType: "EXAMINATION_HALL" },
     { id: "room-b", code: "R-B", name: "Hall B", capacity: 2, roomType: "EXAMINATION_HALL" },
   ],
+  availableStaff: { items: [], page: 1, pageSize: 25, total: 0, totalPages: 0 },
+  availableEvaluators: { items: [], page: 1, pageSize: 25, total: 0, totalPages: 0 },
   activeCandidateCount: 3,
   seatingCurrent: false,
   seats: { items: [], page: 1, pageSize: 50, total: 0, totalPages: 1 },
@@ -72,6 +75,8 @@ const savedWorkspace = {
     paperId: "paper-1",
     campusId: "campus-1",
     roomIds: ["room-a", "room-b"],
+    invigilatorEmployeeIds: [],
+    evaluatorEmployeeIds: [],
     version: 1,
     candidateCount: 3,
     history: [],
@@ -177,5 +182,71 @@ describe("ExaminationLogisticsPage", () => {
     const seatRow = await screen.findByRole("row", { name: /Aarav Bhat/ });
     expect(within(seatRow).getByText("Hall A")).toBeTruthy();
     expect(within(seatRow).getByText("R-A-001")).toBeTruthy();
+  });
+
+  it("saves campus-scoped invigilator and evaluator assignments", async () => {
+    const staffWorkspace = {
+      ...savedWorkspace,
+      availableStaff: {
+        items: [
+          {
+            id: "admin-staff-1",
+            fullName: "Charu Desai",
+            employeeCode: "EMP-00423",
+            staffCategory: "NON_TEACHING" as const,
+            staffType: "ADMIN_STAFF",
+          },
+        ],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+        totalPages: 1,
+      },
+      availableEvaluators: {
+        items: [
+          {
+            id: "teacher-1",
+            fullName: "Ada Raman",
+            employeeCode: "EMP-00421",
+            staffCategory: "TEACHING" as const,
+            staffType: "TEACHER",
+          },
+        ],
+        page: 1,
+        pageSize: 25,
+        total: 1,
+        totalPages: 1,
+      },
+    };
+    vi.mocked(getExaminationLogistics).mockReset().mockResolvedValue(staffWorkspace);
+    vi.mocked(saveExaminationLogistics).mockResolvedValue({
+      ...savedWorkspace.plan,
+      evaluatorEmployeeIds: ["teacher-1"],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/examinations/event-1/papers/paper-1/logistics"]}>
+        <Routes>
+          <Route
+            path="/admin/examinations/:eventId/papers/:paperId/logistics"
+            element={<ExaminationLogisticsPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Ada Raman/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save staff assignments" }));
+
+    await waitFor(() =>
+      expect(saveExaminationLogistics).toHaveBeenCalledWith({
+        eventId: "event-1",
+        paperId: "paper-1",
+        roomIds: ["room-a", "room-b"],
+        invigilatorEmployeeIds: [],
+        evaluatorEmployeeIds: ["teacher-1"],
+        expectedVersion: 1,
+      }),
+    );
   });
 });

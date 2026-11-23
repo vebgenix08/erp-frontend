@@ -14,7 +14,7 @@ import type {
 } from "../model/examinations.types";
 
 const eventFields =
-  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
+  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId subjectName examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
 
 export async function listExaminationEvents(input: {
   campusId: string;
@@ -201,7 +201,7 @@ export async function amendExaminationRoster(input: {
 }
 
 const logisticsFields =
-  "id eventId paperId campusId roomIds version candidateCount rosterVersion seatingGeneration seatingRoomIds seatingGeneratedBy seatingGeneratedAt history{version action actorId occurredAt reason} createdBy createdAt updatedBy updatedAt";
+  "id eventId paperId campusId roomIds invigilatorEmployeeIds evaluatorEmployeeIds version candidateCount rosterVersion seatingGeneration seatingRoomIds seatingGeneratedBy seatingGeneratedAt history{version action actorId occurredAt reason} createdBy createdAt updatedBy updatedAt";
 const seatFields =
   "id eventId paperId candidateId studentId studentName admissionNumber registrationNumber classId sectionId rollNumber roomId roomCode roomName seatLabel createdAt";
 
@@ -211,12 +211,18 @@ export async function getExaminationLogistics(input: {
   search?: string;
   page: number;
   pageSize: number;
+  includeStaff?: boolean;
+  staffSearch?: string;
+  staffPage?: number;
+  staffPageSize?: number;
+  evaluatorPage?: number;
+  evaluatorPageSize?: number;
 }) {
   const result = await graphqlClient<
     { examinationLogisticsWorkspace: ExaminationLogisticsWorkspace },
     { input: typeof input }
   >(
-    `query ExaminationLogisticsWorkspace($input:ExaminationLogisticsWorkspaceInput!){examinationLogisticsWorkspace(input:$input){eventId paperId plan{${logisticsFields}} rooms{id code name capacity roomType} activeCandidateCount seatingCurrent seats{items{${seatFields}} page pageSize total totalPages}}}`,
+    `query ExaminationLogisticsWorkspace($input:ExaminationLogisticsWorkspaceInput!){examinationLogisticsWorkspace(input:$input){eventId paperId plan{${logisticsFields}} rooms{id code name capacity roomType} availableStaff{items{id fullName employeeCode staffCategory staffType} page pageSize total totalPages} availableEvaluators{items{id fullName employeeCode staffCategory staffType} page pageSize total totalPages} activeCandidateCount seatingCurrent seats{items{${seatFields}} page pageSize total totalPages}}}`,
     { input },
   );
   return result.examinationLogisticsWorkspace;
@@ -226,6 +232,8 @@ export async function saveExaminationLogistics(input: {
   eventId: string;
   paperId: string;
   roomIds: string[];
+  invigilatorEmployeeIds?: string[];
+  evaluatorEmployeeIds?: string[];
   expectedVersion?: number;
 }) {
   const result = await graphqlClient<
@@ -236,6 +244,43 @@ export async function saveExaminationLogistics(input: {
     { input },
   );
   return result.saveExaminationLogistics;
+}
+
+export async function getAllCurrentExaminationSeats(eventId: string, paperId: string) {
+  const first = await getExaminationLogistics({
+    eventId,
+    paperId,
+    page: 1,
+    pageSize: 100,
+    includeStaff: false,
+  });
+  if (!first.seatingCurrent || !first.plan?.seatingGeneration)
+    throw new Error("Generate a current seating plan before printing hall tickets.");
+  if (first.seats.total > 5000)
+    throw new Error(
+      "Print hall tickets in smaller event groups when there are more than 5,000 candidates.",
+    );
+  const generation = first.plan.seatingGeneration;
+  const seats = [...first.seats.items];
+  for (let page = 2; page <= first.seats.totalPages; page += 1) {
+    const next = await getExaminationLogistics({
+      eventId,
+      paperId,
+      page,
+      pageSize: 100,
+      includeStaff: false,
+    });
+    if (
+      !next.seatingCurrent ||
+      next.plan?.seatingGeneration !== generation ||
+      next.seats.total !== first.seats.total
+    )
+      throw new Error("Seating changed while hall tickets were loading. Refresh and try again.");
+    seats.push(...next.seats.items);
+  }
+  if (seats.length !== first.seats.total)
+    throw new Error("Not all hall tickets could be loaded. Refresh and try again.");
+  return seats;
 }
 
 export async function generateExaminationSeating(input: {

@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import {
+  getAllCurrentExaminationSeats,
   getExaminationEvent,
   getExaminationLogistics,
   generateExaminationSeating,
@@ -36,6 +37,7 @@ import type {
   ExaminationEvent,
   ExaminationLogisticsWorkspace,
   ExaminationPaper,
+  ExaminationSeat,
 } from "../model/examinations.types";
 
 const pageSizeDefault = 50;
@@ -49,10 +51,19 @@ export function ExaminationLogisticsPage() {
   const [event, setEvent] = useState<ExaminationEvent | null>(null);
   const [workspace, setWorkspace] = useState<ExaminationLogisticsWorkspace | null>(null);
   const [roomSelection, setRoomSelection] = useState<string[]>([]);
+  const [invigilatorSelection, setInvigilatorSelection] = useState<string[] | null>(null);
+  const [evaluatorSelection, setEvaluatorSelection] = useState<string[] | null>(null);
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(pageSizeDefault);
+  const [staffSearchInput, setStaffSearchInput] = useState("");
+  const [staffSearch, setStaffSearch] = useState("");
+  const [staffPage, setStaffPage] = useState(1);
+  const [staffPageSize, setStaffPageSize] = useState(25);
+  const [evaluatorPage, setEvaluatorPage] = useState(1);
+  const [evaluatorPageSize, setEvaluatorPageSize] = useState(25);
+  const [hallTickets, setHallTickets] = useState<ExaminationSeat[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,10 +97,28 @@ export function ExaminationLogisticsPage() {
       const eventWorkspace = await getExaminationEvent(eventId);
       const [nextEvent, nextWorkspace] = await Promise.all([
         Promise.resolve(eventWorkspace.event),
-        getExaminationLogistics({ eventId, paperId, search, page, pageSize }),
+        getExaminationLogistics({
+          eventId,
+          paperId,
+          search,
+          page,
+          pageSize,
+          includeStaff: true,
+          staffSearch,
+          staffPage,
+          staffPageSize,
+          evaluatorPage,
+          evaluatorPageSize,
+        }),
       ]);
       setEvent(nextEvent);
       setWorkspace(nextWorkspace);
+      setInvigilatorSelection(
+        (current) => current ?? [...(nextWorkspace.plan?.invigilatorEmployeeIds ?? [])],
+      );
+      setEvaluatorSelection(
+        (current) => current ?? [...(nextWorkspace.plan?.evaluatorEmployeeIds ?? [])],
+      );
       setRoomSelection((current) => {
         if (nextWorkspace.plan && current.length === 0) return [...nextWorkspace.plan.roomIds];
         if (
@@ -106,11 +135,32 @@ export function ExaminationLogisticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [eventId, page, pageSize, paperId, search]);
+  }, [
+    eventId,
+    evaluatorPage,
+    evaluatorPageSize,
+    page,
+    pageSize,
+    paperId,
+    search,
+    staffPage,
+    staffPageSize,
+    staffSearch,
+  ]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setRoomSelection([]);
+    setInvigilatorSelection(null);
+    setEvaluatorSelection(null);
+    setHallTickets(null);
+    setPage(1);
+    setStaffPage(1);
+    setEvaluatorPage(1);
+  }, [eventId, paperId]);
 
   const saveRooms = async () => {
     if (!workspace || !roomSelection.length) return;
@@ -133,6 +183,74 @@ export function ExaminationLogisticsPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveStaffAssignments = async () => {
+    if (!workspace?.plan || invigilatorSelection === null || evaluatorSelection === null) return;
+    setBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const saved = await saveExaminationLogistics({
+        eventId,
+        paperId,
+        roomIds: workspace.plan.roomIds,
+        invigilatorEmployeeIds: invigilatorSelection,
+        evaluatorEmployeeIds: evaluatorSelection,
+        expectedVersion: workspace.plan.version,
+      });
+      setInvigilatorSelection([...saved.invigilatorEmployeeIds]);
+      setEvaluatorSelection([...saved.evaluatorEmployeeIds]);
+      setNotice("Invigilator and evaluator assignments saved.");
+      await load();
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to save examination staff.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const printAllHallTickets = async () => {
+    if (!workspace?.seatingCurrent || workspace.seats.total < 1) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const seats = await getAllCurrentExaminationSeats(eventId, paperId);
+      setHallTickets(seats);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to load hall tickets.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!hallTickets) return;
+    const clear = () => setHallTickets(null);
+    window.addEventListener("afterprint", clear, { once: true });
+    const printTimer = window.setTimeout(() => window.print(), 50);
+    return () => {
+      window.clearTimeout(printTimer);
+      window.removeEventListener("afterprint", clear);
+    };
+  }, [hallTickets]);
+
+  const toggleStaff = (employeeId: string, duty: "INVIGILATOR" | "EVALUATOR") => {
+    const other = duty === "INVIGILATOR" ? evaluatorSelection : invigilatorSelection;
+    if (other?.includes(employeeId)) {
+      setError("Remove this person from the other examination duty first.");
+      return;
+    }
+    const update = duty === "INVIGILATOR" ? setInvigilatorSelection : setEvaluatorSelection;
+    update((current) => {
+      const selected = current ?? [];
+      return selected.includes(employeeId)
+        ? selected.filter((id) => id !== employeeId)
+        : [...selected, employeeId];
+    });
+    setError(null);
+    setNotice(null);
   };
 
   const generateSeating = async () => {
@@ -179,232 +297,414 @@ export function ExaminationLogisticsPage() {
     );
 
   return (
-    <main className="space-y-5 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            to="/admin/examinations"
-            className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
-          >
-            <ArrowLeft size={14} /> Examination Management
-          </Link>
-          <h1 className="text-xl font-bold text-slate-950">Rooms and seating</h1>
-          <p className="mt-1 text-sm text-slate-500">
+    <>
+      {hallTickets ? (
+        <div className="exam-hall-ticket-print hidden print:block">
+          <h1 className="mb-4 text-center text-xl font-bold">Examination Hall Tickets</h1>
+          <p className="mb-6 text-center text-sm">
             {event.name} · {paperLabel(paper)} · {paper.examDate} · {formatTime(paper.startTime)}
           </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void load()}
-            disabled={loading || busy}
-          >
-            <RefreshCw /> Refresh
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.print()}
-            disabled={!workspace.seatingCurrent || !workspace.seats.total}
-          >
-            <Printer /> Print current page
-          </Button>
-        </div>
-      </div>
-
-      {error ? (
-        <div
-          role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-        >
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div
-          role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-        >
-          {notice}
-        </div>
-      ) : null}
-
-      <section className="grid gap-3 sm:grid-cols-3">
-        <SummaryTile
-          icon={<Users size={17} />}
-          label="Frozen candidates"
-          value={workspace.activeCandidateCount}
-        />
-        <SummaryTile
-          icon={<MapPin size={17} />}
-          label="Selected seat capacity"
-          value={roomCapacity}
-        />
-        <SummaryTile
-          icon={<CalendarDays size={17} />}
-          label="Seating plan"
-          value={workspace.seatingCurrent ? "Current" : "Needs generation"}
-          positive={workspace.seatingCurrent}
-        />
-      </section>
-
-      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div>
-          <h2 className="font-semibold text-slate-900">Assign examination rooms</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            The selected room capacity must cover every active candidate. Overlapping papers cannot
-            reserve the same room.
-          </p>
-        </div>
-        {workspace.rooms.length ? (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {workspace.rooms.map((room) => {
-              const checked = roomSelection.includes(room.id);
-              return (
-                <label
-                  key={room.id}
-                  className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${checked ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50"}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleRoom(room.id)}
-                    disabled={busy || !canManage || !allocationOpen}
-                    className="mt-1 accent-brand-600"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-slate-900">{room.name}</span>
-                    <span className="mt-1 block text-xs text-slate-500">
-                      {room.code} · {room.roomType || "Room"} · {room.capacity} seats
-                    </span>
+          <div className="grid grid-cols-2 gap-3">
+            {hallTickets.map((seat) => (
+              <article
+                key={seat.id}
+                className="exam-hall-ticket rounded-lg border border-slate-500 p-4"
+              >
+                <h2 className="text-base font-bold">Hall Ticket</h2>
+                <p className="mt-2 text-sm">
+                  Candidate: <strong>{seat.studentName}</strong>
+                </p>
+                <p className="text-sm">Admission no.: {seat.admissionNumber}</p>
+                <p className="text-sm">Registration no.: {seat.registrationNumber}</p>
+                <p className="text-sm">Roll no.: {seat.rollNumber || "—"}</p>
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-300 pt-2 text-sm">
+                  <span>
+                    Room: <strong>{seat.roomName}</strong>
                   </span>
-                  {checked ? <Badge variant="success">Selected</Badge> : null}
-                </label>
-              );
-            })}
+                  <span>
+                    Seat: <strong>{seat.seatLabel}</strong>
+                  </span>
+                </div>
+              </article>
+            ))}
           </div>
-        ) : (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            No active rooms are configured at this campus. Add rooms in Academic Setup before
-            continuing.
+          <style>{`@media print { @page { size: A4 portrait; margin: 10mm; } body * { visibility: hidden !important; } .exam-hall-ticket-print, .exam-hall-ticket-print * { visibility: visible !important; } .exam-hall-ticket-print { display: block !important; position: absolute; inset: 0; width: 100%; } .exam-hall-ticket { break-inside: avoid; } }`}</style>
+        </div>
+      ) : null}
+      <main className="space-y-5 pb-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link
+              to="/admin/examinations"
+              className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"
+            >
+              <ArrowLeft size={14} /> Examination Management
+            </Link>
+            <h1 className="text-xl font-bold text-slate-950">Rooms and seating</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              {event.name} · {paperLabel(paper)} · {paper.examDate} · {formatTime(paper.startTime)}
+            </p>
           </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <p className={`text-sm ${hasEnoughCapacity ? "text-emerald-700" : "text-amber-700"}`}>
-            {hasEnoughCapacity
-              ? `${roomCapacity} seats available for ${workspace.activeCandidateCount} candidates.`
-              : `${Math.max(0, workspace.activeCandidateCount - roomCapacity)} more seats are required.`}
-          </p>
           <div className="flex gap-2">
             <Button
               variant="outline"
-              onClick={() => void saveRooms()}
-              disabled={busy || !hasEnoughCapacity || !canManage || !allocationOpen}
+              size="sm"
+              onClick={() => void load()}
+              disabled={loading || busy}
             >
-              Save room allocation
+              <RefreshCw /> Refresh
             </Button>
             <Button
-              onClick={() => void generateSeating()}
-              disabled={
-                busy || !workspace.plan || !hasEnoughCapacity || !canManage || !allocationOpen
-              }
+              variant="outline"
+              size="sm"
+              onClick={() => void printAllHallTickets()}
+              disabled={busy || !workspace.seatingCurrent || !workspace.seats.total}
             >
-              <CheckCircle2 /> Generate seating
+              <Printer /> Print all hall tickets
             </Button>
           </div>
         </div>
-        {!canManage ? (
-          <p className="text-xs text-slate-500">
-            You have read-only access to examination seating.
-          </p>
-        ) : !allocationOpen ? (
-          <p className="text-xs text-slate-500">
-            Room allocation is available after the exam schedule is validated.
-          </p>
-        ) : null}
-      </section>
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-slate-900">Candidate seating</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              {workspace.seatingCurrent
-                ? `Version ${workspace.plan?.version} · ${workspace.seats.total} candidate seats`
-                : "The current roster and room assignment do not have a generated seating plan."}
-            </p>
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+          >
+            {error}
+          </div>
+        ) : null}
+        {notice ? (
+          <div
+            role="status"
+            className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
+            {notice}
+          </div>
+        ) : null}
+
+        <section className="grid gap-3 sm:grid-cols-3">
+          <SummaryTile
+            icon={<Users size={17} />}
+            label="Frozen candidates"
+            value={workspace.activeCandidateCount}
+          />
+          <SummaryTile
+            icon={<MapPin size={17} />}
+            label="Selected seat capacity"
+            value={roomCapacity}
+          />
+          <SummaryTile
+            icon={<CalendarDays size={17} />}
+            label="Seating plan"
+            value={workspace.seatingCurrent ? "Current" : "Needs generation"}
+            positive={workspace.seatingCurrent}
+          />
+        </section>
+
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Invigilators and evaluators</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Active staff at this campus only. Evaluators must be teaching staff; one person
+                cannot hold both duties or cover overlapping papers.
+              </p>
+            </div>
+            <span className="text-xs text-slate-500">
+              {invigilatorSelection?.length ?? 0} invigilators · {evaluatorSelection?.length ?? 0}{" "}
+              evaluators
+            </span>
           </div>
           <form
-            className="flex gap-2"
+            className="flex flex-wrap gap-2"
             onSubmit={(submitEvent) => {
               submitEvent.preventDefault();
-              applySearch();
+              setStaffSearch(staffSearchInput.trim());
+              setStaffPage(1);
+              setEvaluatorPage(1);
             }}
           >
-            <Label htmlFor="exam-seat-search" className="sr-only">
-              Search candidates
+            <Label htmlFor="exam-staff-search" className="sr-only">
+              Search campus staff
             </Label>
             <Input
-              id="exam-seat-search"
-              value={searchInput}
-              onChange={(changeEvent) => setSearchInput(changeEvent.target.value)}
-              placeholder="Name or admission no."
-              className="w-56"
+              id="exam-staff-search"
+              value={staffSearchInput}
+              onChange={(changeEvent) => setStaffSearchInput(changeEvent.target.value)}
+              placeholder="Find staff by name or employee no."
+              className="w-72"
             />
-            <Button variant="outline" type="submit" disabled={loading}>
-              <Search /> Search
+            <Button type="submit" variant="outline" disabled={loading}>
+              Search staff
             </Button>
           </form>
-        </div>
-        {workspace.seatingCurrent && workspace.seats.items.length ? (
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Candidate</TableHead>
-                  <TableHead>Admission no.</TableHead>
-                  <TableHead>Roll no.</TableHead>
-                  <TableHead>Room</TableHead>
-                  <TableHead>Seat</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {workspace.seats.items.map((seat) => (
-                  <TableRow key={seat.id}>
-                    <TableCell className="font-medium">{seat.studentName}</TableCell>
-                    <TableCell>{seat.admissionNumber}</TableCell>
-                    <TableCell>{seat.rollNumber || "—"}</TableCell>
-                    <TableCell>{seat.roomName}</TableCell>
-                    <TableCell className="font-semibold">{seat.seatLabel}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <ServerPagination
-              page={workspace.seats.page}
-              pageSize={workspace.seats.pageSize}
-              total={workspace.seats.total}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
-            />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-3">
+              <StaffAssignmentList
+                title="Invigilators"
+                staff={workspace.availableStaff.items}
+                selectedIds={invigilatorSelection ?? []}
+                otherSelectedIds={evaluatorSelection ?? []}
+                busy={busy || loading || !canManage || !allocationOpen}
+                onToggle={(id) => toggleStaff(id, "INVIGILATOR")}
+              />
+              {!workspace.availableStaff.items.length ? (
+                <p className="text-sm text-slate-500">No active staff match this search.</p>
+              ) : null}
+              <ServerPagination
+                page={workspace.availableStaff.page}
+                pageSize={workspace.availableStaff.pageSize}
+                total={workspace.availableStaff.total}
+                onPageChange={setStaffPage}
+                onPageSizeChange={(size) => {
+                  setStaffPageSize(size);
+                  setStaffPage(1);
+                }}
+              />
+            </div>
+            <div className="space-y-3">
+              <StaffAssignmentList
+                title="Evaluators"
+                staff={workspace.availableEvaluators.items}
+                selectedIds={evaluatorSelection ?? []}
+                otherSelectedIds={invigilatorSelection ?? []}
+                busy={busy || loading || !canManage || !allocationOpen}
+                onToggle={(id) => toggleStaff(id, "EVALUATOR")}
+              />
+              {!workspace.availableEvaluators.items.length ? (
+                <p className="text-sm text-slate-500">No teaching staff match this search.</p>
+              ) : null}
+              <ServerPagination
+                page={workspace.availableEvaluators.page}
+                pageSize={workspace.availableEvaluators.pageSize}
+                total={workspace.availableEvaluators.total}
+                onPageChange={setEvaluatorPage}
+                onPageSizeChange={(size) => {
+                  setEvaluatorPageSize(size);
+                  setEvaluatorPage(1);
+                }}
+              />
+            </div>
           </div>
-        ) : (
-          <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-            Generate seating to view the assigned room and seat for each candidate.
-          </p>
-        )}
-      </section>
+          <div className="flex justify-end border-t border-slate-100 pt-3">
+            <Button
+              onClick={() => void saveStaffAssignments()}
+              disabled={busy || !canManage || !allocationOpen || !workspace.plan}
+            >
+              Save staff assignments
+            </Button>
+          </div>
+        </section>
 
-      {loading && workspace ? (
-        <p role="status" className="text-xs text-slate-500">
-          Refreshing seating data…
-        </p>
-      ) : null}
-    </main>
+        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div>
+            <h2 className="font-semibold text-slate-900">Assign examination rooms</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              The selected room capacity must cover every active candidate. Overlapping papers
+              cannot reserve the same room.
+            </p>
+          </div>
+          {workspace.rooms.length ? (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {workspace.rooms.map((room) => {
+                const checked = roomSelection.includes(room.id);
+                return (
+                  <label
+                    key={room.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${checked ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:bg-slate-50"}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleRoom(room.id)}
+                      disabled={busy || !canManage || !allocationOpen}
+                      className="mt-1 accent-brand-600"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold text-slate-900">{room.name}</span>
+                      <span className="mt-1 block text-xs text-slate-500">
+                        {room.code} · {room.roomType || "Room"} · {room.capacity} seats
+                      </span>
+                    </span>
+                    {checked ? <Badge variant="success">Selected</Badge> : null}
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              No active rooms are configured at this campus. Add rooms in Academic Setup before
+              continuing.
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <p className={`text-sm ${hasEnoughCapacity ? "text-emerald-700" : "text-amber-700"}`}>
+              {hasEnoughCapacity
+                ? `${roomCapacity} seats available for ${workspace.activeCandidateCount} candidates.`
+                : `${Math.max(0, workspace.activeCandidateCount - roomCapacity)} more seats are required.`}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void saveRooms()}
+                disabled={busy || !hasEnoughCapacity || !canManage || !allocationOpen}
+              >
+                Save room allocation
+              </Button>
+              <Button
+                onClick={() => void generateSeating()}
+                disabled={
+                  busy || !workspace.plan || !hasEnoughCapacity || !canManage || !allocationOpen
+                }
+              >
+                <CheckCircle2 /> Generate seating
+              </Button>
+            </div>
+          </div>
+          {!canManage ? (
+            <p className="text-xs text-slate-500">
+              You have read-only access to examination seating.
+            </p>
+          ) : !allocationOpen ? (
+            <p className="text-xs text-slate-500">
+              Room allocation is available after the exam schedule is validated.
+            </p>
+          ) : null}
+        </section>
+
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Candidate seating</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {workspace.seatingCurrent
+                  ? `Version ${workspace.plan?.version} · ${workspace.seats.total} candidate seats`
+                  : "The current roster and room assignment do not have a generated seating plan."}
+              </p>
+            </div>
+            <form
+              className="flex gap-2"
+              onSubmit={(submitEvent) => {
+                submitEvent.preventDefault();
+                applySearch();
+              }}
+            >
+              <Label htmlFor="exam-seat-search" className="sr-only">
+                Search candidates
+              </Label>
+              <Input
+                id="exam-seat-search"
+                value={searchInput}
+                onChange={(changeEvent) => setSearchInput(changeEvent.target.value)}
+                placeholder="Name or admission no."
+                className="w-56"
+              />
+              <Button variant="outline" type="submit" disabled={loading}>
+                <Search /> Search
+              </Button>
+            </form>
+          </div>
+          {workspace.seatingCurrent && workspace.seats.items.length ? (
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Candidate</TableHead>
+                    <TableHead>Admission no.</TableHead>
+                    <TableHead>Roll no.</TableHead>
+                    <TableHead>Room</TableHead>
+                    <TableHead>Seat</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {workspace.seats.items.map((seat) => (
+                    <TableRow key={seat.id}>
+                      <TableCell className="font-medium">{seat.studentName}</TableCell>
+                      <TableCell>{seat.admissionNumber}</TableCell>
+                      <TableCell>{seat.rollNumber || "—"}</TableCell>
+                      <TableCell>{seat.roomName}</TableCell>
+                      <TableCell className="font-semibold">{seat.seatLabel}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ServerPagination
+                page={workspace.seats.page}
+                pageSize={workspace.seats.pageSize}
+                total={workspace.seats.total}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+              />
+            </div>
+          ) : (
+            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              Generate seating to view the assigned room and seat for each candidate.
+            </p>
+          )}
+        </section>
+
+        {loading && workspace ? (
+          <p role="status" className="text-xs text-slate-500">
+            Refreshing seating data…
+          </p>
+        ) : null}
+      </main>
+    </>
+  );
+}
+
+function StaffAssignmentList({
+  title,
+  staff,
+  selectedIds,
+  otherSelectedIds,
+  busy,
+  onToggle,
+}: {
+  title: string;
+  staff: ExaminationLogisticsWorkspace["availableStaff"]["items"];
+  selectedIds: string[];
+  otherSelectedIds: string[];
+  busy: boolean;
+  onToggle: (employeeId: string) => void;
+}) {
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+      <h3 className="text-sm font-semibold text-slate-800">{title}</h3>
+      <div className="max-h-64 space-y-1 overflow-y-auto">
+        {staff.map((employee) => {
+          const selected = selectedIds.includes(employee.id);
+          const assignedElsewhere = otherSelectedIds.includes(employee.id);
+          return (
+            <label
+              key={employee.id}
+              className={`flex items-center gap-3 rounded-md px-2 py-2 text-sm ${assignedElsewhere ? "bg-slate-50 text-slate-400" : "hover:bg-slate-50"}`}
+            >
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={() => onToggle(employee.id)}
+                disabled={busy || (assignedElsewhere && !selected)}
+                className="accent-brand-600"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium text-slate-800">
+                  {employee.fullName}
+                </span>
+                <span className="block text-xs text-slate-500">
+                  {employee.employeeCode} · {employee.staffType.replaceAll("_", " ")}
+                </span>
+              </span>
+              {selected ? <Badge variant="success">Assigned</Badge> : null}
+              {assignedElsewhere ? <span className="text-xs">Other duty</span> : null}
+            </label>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -435,7 +735,7 @@ function SummaryTile({
 }
 
 function paperLabel(paper: ExaminationPaper) {
-  return `Paper · ${paper.maximumMarks} marks`;
+  return `${paper.subjectName?.trim() || "Paper"} · ${paper.maximumMarks} marks`;
 }
 
 function formatTime(value: string) {
