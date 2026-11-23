@@ -5,7 +5,7 @@ import {
   FileSpreadsheet,
   History,
   LoaderCircle,
-  RotateCcw,
+  MoreHorizontal,
   Search,
   WalletCards,
 } from "lucide-react";
@@ -236,7 +236,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setLoading(true);
     setError(null);
     try {
-      if (mode === "receipts" || viewingReferences) {
+      if (mode === "receipts" || viewingPayments) {
         const result = await listFinancePaymentPage({
           campusId,
           academicYearId,
@@ -279,6 +279,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     studentCampusId,
     studentAcademicYearId,
     mode,
+    viewingPayments,
     viewingReferences,
     orderStatus,
     sourceType,
@@ -832,7 +833,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             </button>
           ) : null}
         </div>
-        {mode !== "receipts" && !viewingReferences && (
+        {mode !== "receipts" && !viewingReceipts && (
           <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
             <WalletCards size={14} className="text-slate-400" />
             <span>{money(totalOutstanding)} outstanding on this page</span>
@@ -1377,7 +1378,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   onClick={() => setReceiptCopies("student")}
                   className={`rounded px-3 py-1.5 text-xs font-semibold ${receiptCopies === "student" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
                 >
-                  Student copy
+                  Student copy · half page
                 </button>
                 <button
                   type="button"
@@ -1385,6 +1386,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   className={`rounded px-3 py-1.5 text-xs font-semibold ${receiptCopies === "both" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
                 >
                   Student + office
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptCopies("student-full-page")}
+                  className={`rounded px-3 py-1.5 text-xs font-semibold ${receiptCopies === "student-full-page" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
+                >
+                  Student copy · full page
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1897,7 +1905,7 @@ function ReceiptTable({
                       aria-label={`Review ${payment.receiptNumber}`}
                       onClick={() => void reviewPayment(payment)}
                     >
-                      <RotateCcw size={15} />
+                      <MoreHorizontal size={15} />
                     </Button>
                   )}
                 </div>

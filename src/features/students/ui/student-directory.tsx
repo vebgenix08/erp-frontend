@@ -8,6 +8,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Upload,
   UserCheck,
   UserMinus,
   Users,
@@ -48,6 +49,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import { cn } from "../../../shared/ui/utils";
+import { BulkStudentImport } from "./bulk-student-import";
 
 const pageSizes = new Set([10, 20, 25, 50, 100]);
 const positiveInteger = (value: string | null, fallback: number) => {
@@ -140,6 +142,7 @@ export function StudentDirectory() {
   const [overall, setOverall] = useState({ total: 0, active: 0, inactive: 0, missingSection: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!selectedCampus || !selectedAcademicYear) {
@@ -448,6 +451,14 @@ export function StudentDirectory() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setBulkImportOpen(true)}
+            className="h-8 text-xs font-bold"
+          >
+            <Upload size={14} /> Bulk import
+          </Button>
           <Button
             variant="brand"
             size="sm"
@@ -903,6 +914,17 @@ export function StudentDirectory() {
           }
         />
       )}
+      {selectedCampus && selectedAcademicYear ? (
+        <BulkStudentImport
+          open={bulkImportOpen}
+          campus={selectedCampus}
+          academicYearId={selectedAcademicYear.id}
+          classes={classes}
+          sections={sections}
+          onClose={() => setBulkImportOpen(false)}
+          onComplete={() => void load()}
+        />
+      ) : null}
     </section>
   );
 }

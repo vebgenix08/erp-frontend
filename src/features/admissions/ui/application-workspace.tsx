@@ -60,6 +60,7 @@ import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 import { getStudentByAdmissionApplicationId } from "../../students/api/students.api";
 import { deleteFile, uploadFile } from "../../storage/api/files.api";
+import { readApplicationTemplateValue } from "../lib/application-template-values";
 
 const statuses: ApplicationStatus[] = [
   "DRAFT",
@@ -423,12 +424,43 @@ export function ApplicationWorkspace({
     const uploadedFileIds: string[] = [];
     let createdApplication: AdmissionApplication | undefined;
     try {
-      const emailValue = customFields.student_email ?? customFields.email,
-        dobValue = customFields.date_of_birth ?? customFields.dateOfBirth,
-        genderValue = customFields.gender,
-        addressValue = customFields.address,
-        parentPhoneValue = customFields.parent_phone ?? customFields.parentPhone,
-        parentRelationValue = customFields.parent_relation ?? customFields.parentRelation;
+      const templateFields = template.fields;
+      const emailValue = readApplicationTemplateValue(
+          templateFields,
+          customFields,
+          ["student_email", "email"],
+          /\bemail\b/,
+        ),
+        dobValue = readApplicationTemplateValue(
+          templateFields,
+          customFields,
+          ["date_of_birth", "dateOfBirth"],
+          /\bdate of birth\b|\bdob\b/,
+        ),
+        genderValue = readApplicationTemplateValue(
+          templateFields,
+          customFields,
+          ["gender", "student_gender"],
+          /\bgender\b/,
+        ),
+        addressValue = readApplicationTemplateValue(
+          templateFields,
+          customFields,
+          ["address", "residential_address", "permanent_address"],
+          /\baddress\b/,
+        ),
+        parentPhoneValue = readApplicationTemplateValue(
+          templateFields,
+          customFields,
+          ["parent_phone", "parentPhone", "guardian_phone", "guardianPhone"],
+          /\b(primary contact|parent phone|guardian phone|mobile number)\b/,
+        ),
+        parentRelationValue = readApplicationTemplateValue(
+          templateFields,
+          customFields,
+          ["parent_relation", "parentRelation", "guardian_relation", "guardianRelation"],
+          /\b(relationship|relation)\b/,
+        );
       const documents: { fileId: string; documentType: string; fileName: string }[] = [];
       const preparedCustomFields = { ...customFields };
       for (const [key, value] of Object.entries(customFields)) {
@@ -465,8 +497,9 @@ export function ApplicationWorkspace({
         ...(typeof addressValue === "string" && addressValue.trim()
           ? { address: addressValue.trim() }
           : {}),
-        ...(typeof parentPhoneValue === "string" && parentPhoneValue.trim()
-          ? { parentPhone: parentPhoneValue.trim() }
+        ...(typeof (parentPhoneValue ?? form.phone) === "string" &&
+        String(parentPhoneValue ?? form.phone).trim()
+          ? { parentPhone: String(parentPhoneValue ?? form.phone).trim() }
           : {}),
         ...(typeof parentRelationValue === "string" && parentRelationValue.trim()
           ? { parentRelation: parentRelationValue.trim() }

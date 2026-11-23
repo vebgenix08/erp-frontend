@@ -93,6 +93,11 @@ import {
   type ReceiptDownloadStage,
 } from "../../finance/lib/receipt-document";
 import { studentDirectoryPath } from "../model/student-routes";
+import { getApplication } from "../../admissions/api/applications.api";
+import {
+  studentDocumentDisplayName,
+  studentDocumentUploadName,
+} from "../lib/student-document-name";
 import {
   downloadStudentDocument,
   listStudentDocuments,
@@ -100,6 +105,8 @@ import {
 import type { StudentDocument } from "../../student-documents/model/student-document.types";
 import { listCampuses } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 
 type Tab = "summary" | "academic" | "finance" | "documents" | "timeline" | "notes";
 
@@ -142,9 +149,22 @@ export function StudentProfile() {
   const { studentId = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const { session } = useSession();
+  const canUpdateStudent = hasSessionPermission(session, "academics.student.update");
+  const canChangeEnrollment = hasSessionPermission(session, "academics.enrollment.create");
+  const canReadStudentAccess = hasSessionPermission(session, "identity.student-access.read");
+  const canReadStudentFiles = hasSessionPermission(session, "storage.files.read");
+  const canCreateStudentFiles = hasSessionPermission(session, "storage.files.create");
+  const canDeleteStudentFiles = hasSessionPermission(session, "storage.files.delete");
+  const canManageStudentAccess = hasSessionPermission(session, "identity.student-access.manage");
+  const canResetStudentAccess = hasSessionPermission(
+    session,
+    "identity.student-access.reset-password",
+  );
   const [tab, setTab] = useState<Tab>("summary");
   const [academicSubTab, setAcademicSubTab] = useState<"SUBJECTS" | "HISTORY" | "DOCS">("SUBJECTS");
   const [student, setStudent] = useState<Student | null>(null);
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
   const [portalAccess, setPortalAccess] = useState<StudentPortalAccess | null>(null);
   const [portalAction, setPortalAction] = useState<"STUDENT" | "PARENT" | null>(null);
   const [portalEmail, setPortalEmail] = useState("");
@@ -211,24 +231,64 @@ export function StudentProfile() {
       setLoading(true);
       setError(null);
       const record = await getStudent(studentId);
-      const [programsData, classesData, sectionsData, feeOrders, campusRows, access] =
-        await Promise.all([
-          listPrograms(record.enrollment.campusId),
-          listClasses(record.enrollment.campusId),
-          listSections(record.enrollment.campusId),
-          listFeeOrders({
-            studentId: record.id,
-            campusId: record.enrollment.campusId,
-            academicYearId: record.enrollment.academicYearId,
-          }),
-          listCampuses(),
-          getStudentPortalAccess(record.id),
-        ]);
+      const [
+        programsData,
+        classesData,
+        sectionsData,
+        feeOrders,
+        campusRows,
+        access,
+        application,
+        studentFiles,
+      ] = await Promise.all([
+        listPrograms(record.enrollment.campusId),
+        listClasses(record.enrollment.campusId),
+        listSections(record.enrollment.campusId),
+        listFeeOrders({
+          studentId: record.id,
+          campusId: record.enrollment.campusId,
+          academicYearId: record.enrollment.academicYearId,
+        }),
+        listCampuses(),
+        getStudentPortalAccess(record.id),
+        getApplication(record.admissionApplicationId).catch(() => null),
+        canReadStudentFiles
+          ? listFiles({ scopeType: "STUDENT", scopeId: record.id, status: "AVAILABLE" }).catch(
+              () => [],
+            )
+          : Promise.resolve([] as StoredFile[]),
+      ]);
       loadedResources.current.clear();
+      if (canReadStudentFiles) loadedResources.current.add("files");
       setStudent(record);
+      setProfilePhotoUrl("");
+      const studentPhoto = studentFiles.find(
+        (file) =>
+          /photo|photograph|portrait/i.test(
+            `${file.metadata?.documentType ?? ""} ${file.metadata?.documentLabel ?? ""}`,
+          ) && file.contentType.startsWith("image/"),
+      );
+      const admissionPhoto = application?.documents.find((item) =>
+        /photo|photograph|image|portrait/i.test(`${item.documentType} ${item.fileName}`),
+      );
+      const customPhoto = Object.entries(application?.customFields ?? {}).find(
+        ([key, value]) =>
+          /photo|photograph|image|portrait/i.test(key) &&
+          value &&
+          typeof value === "object" &&
+          "fileId" in value,
+      )?.[1] as { fileId?: string } | undefined;
+      const photoFileId = studentPhoto?.id ?? admissionPhoto?.fileId ?? customPhoto?.fileId;
+      if (photoFileId) {
+        try {
+          setProfilePhotoUrl(await getFileDownloadUrl(photoFileId));
+        } catch {
+          setProfilePhotoUrl("");
+        }
+      }
       setOrders(feeOrders);
       setPayments([]);
-      setDocuments([]);
+      setDocuments(studentFiles);
       setIssuedDocuments([]);
       setClasses(classesData);
       setSections(sectionsData);
@@ -250,7 +310,7 @@ export function StudentProfile() {
     } finally {
       setLoading(false);
     }
-  }, [studentId]);
+  }, [canReadStudentFiles, studentId]);
 
   async function saveNote() {
     if (!noteBody.trim()) return;
@@ -282,7 +342,9 @@ export function StudentProfile() {
     let active = true;
     const required = new Set<string>();
     if (tab === "finance" || tab === "timeline") required.add("payments");
-    if (tab === "documents" || tab === "timeline") required.add("files");
+    if (canReadStudentFiles && (tab === "documents" || tab === "timeline")) {
+      required.add("files");
+    }
     if (
       tab === "documents" ||
       tab === "timeline" ||
@@ -330,7 +392,7 @@ export function StudentProfile() {
     return () => {
       active = false;
     };
-  }, [academicSubTab, student, tab]);
+  }, [academicSubTab, canReadStudentFiles, student, tab]);
 
   const totals = useMemo(
     () =>
@@ -557,17 +619,25 @@ export function StudentProfile() {
     try {
       setUploading(true);
       setError(null);
-      await uploadFile({
-        file: pendingDocument,
+      const displayLabel =
+        studentDocumentTypes.find(([value]) => value === documentType)?.[1] ?? "Student document";
+      const uploadName = studentDocumentUploadName(
+        student.name,
+        displayLabel,
+        new Date(),
+        pendingDocument.name,
+      );
+      const stored = await uploadFile({
+        file: new File([pendingDocument], uploadName, { type: pendingDocument.type }),
         scopeType: "STUDENT",
         scopeId: student.id,
         metadata: {
           documentType,
-          documentLabel:
-            studentDocumentTypes.find(([value]) => value === documentType)?.[1] ??
-            "Student document",
+          documentLabel: displayLabel,
         },
       });
+      if (documentType === "PHOTOGRAPH" && stored.contentType.startsWith("image/"))
+        setProfilePhotoUrl(await getFileDownloadUrl(stored.id));
       setDocuments(
         await listFiles({
           scopeType: "STUDENT",
@@ -590,6 +660,7 @@ export function StudentProfile() {
       setError(null);
       await deleteFile(file.id);
       setDocuments((current) => current.filter((item) => item.id !== file.id));
+      if (file.metadata?.documentType === "PHOTOGRAPH") setProfilePhotoUrl("");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to delete document");
     } finally {
@@ -619,7 +690,9 @@ export function StudentProfile() {
     icon: LucideIcon;
     action: () => void;
   }> = [
-    { label: "Change class or campus", icon: GraduationCap, action: beginEnrollmentChange },
+    ...(canChangeEnrollment
+      ? [{ label: "Change class or campus", icon: GraduationCap, action: beginEnrollmentChange }]
+      : []),
     { label: "Open fee payments", icon: CreditCard, action: () => setTab("finance") },
     { label: "Open documents", icon: FileText, action: () => setTab("documents") },
     { label: "Open internal notes", icon: NotebookPen, action: () => setTab("notes") },
@@ -654,7 +727,15 @@ export function StudentProfile() {
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 text-lg font-extrabold text-white">
-              {student.name.substring(0, 2).toUpperCase()}
+              {profilePhotoUrl ? (
+                <img
+                  src={profilePhotoUrl}
+                  alt={`${student.name} profile`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                student.name.substring(0, 2).toUpperCase()
+              )}
             </div>
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -678,14 +759,16 @@ export function StudentProfile() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={beginStudentEdit}
-              className="h-9 text-xs font-bold border-slate-300"
-            >
-              <Pencil size={13} /> Edit Student
-            </Button>
+            {canUpdateStudent ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={beginStudentEdit}
+                className="h-9 text-xs font-bold border-slate-300"
+              >
+                <Pencil size={13} /> Edit Student
+              </Button>
+            ) : null}
             <details className="relative">
               <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal size={15} /> More Actions
@@ -728,26 +811,28 @@ export function StudentProfile() {
 
       {/* 8 Tab Navigation Bar */}
       <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-2 rounded-xl border overflow-x-auto shadow-2xs">
-        {(Object.keys(tabLabels) as Tab[]).map((tabKey) => {
-          const isActive = tab === tabKey;
-          const Icon = tabLabels[tabKey].icon;
-          return (
-            <button
-              key={tabKey}
-              type="button"
-              onClick={() => setTab(tabKey)}
-              className={cn(
-                "flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap",
-                isActive
-                  ? "border-brand-600 text-brand-700 font-extrabold bg-brand-50/40 rounded-t-lg"
-                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50",
-              )}
-            >
-              <Icon size={15} />
-              <span>{tabLabels[tabKey].label}</span>
-            </button>
-          );
-        })}
+        {(Object.keys(tabLabels) as Tab[])
+          .filter((tabKey) => tabKey !== "documents" || canReadStudentFiles)
+          .map((tabKey) => {
+            const isActive = tab === tabKey;
+            const Icon = tabLabels[tabKey].icon;
+            return (
+              <button
+                key={tabKey}
+                type="button"
+                onClick={() => setTab(tabKey)}
+                className={cn(
+                  "flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap",
+                  isActive
+                    ? "border-brand-600 text-brand-700 font-extrabold bg-brand-50/40 rounded-t-lg"
+                    : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50",
+                )}
+              >
+                <Icon size={15} />
+                <span>{tabLabels[tabKey].label}</span>
+              </button>
+            );
+          })}
       </div>
 
       {/* TAB 1: SUMMARY VIEW */}
@@ -942,20 +1027,24 @@ export function StudentProfile() {
                 Quick Actions
               </h3>
               <div className="space-y-1.5 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={beginStudentEdit}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-                >
-                  <Pencil size={14} className="text-brand-600" /> Edit Student
-                </button>
-                <button
-                  type="button"
-                  onClick={beginEnrollmentChange}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-                >
-                  <GraduationCap size={14} className="text-brand-600" /> Change Class or Campus
-                </button>
+                {canUpdateStudent ? (
+                  <button
+                    type="button"
+                    onClick={beginStudentEdit}
+                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
+                  >
+                    <Pencil size={14} className="text-brand-600" /> Edit Student
+                  </button>
+                ) : null}
+                {canChangeEnrollment ? (
+                  <button
+                    type="button"
+                    onClick={beginEnrollmentChange}
+                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
+                  >
+                    <GraduationCap size={14} className="text-brand-600" /> Change Class or Campus
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setTab("finance")}
@@ -963,80 +1052,94 @@ export function StudentProfile() {
                 >
                   <CreditCard size={14} className="text-brand-600" /> Open Fee Payments
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("documents")}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-                >
-                  <FileText size={14} className="text-brand-600" /> Open Documents
-                </button>
+                {canReadStudentFiles ? (
+                  <button
+                    type="button"
+                    onClick={() => setTab("documents")}
+                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
+                  >
+                    <FileText size={14} className="text-brand-600" /> Open Documents
+                  </button>
+                ) : null}
               </div>
             </div>
 
-            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
-                  Portal access
-                </h3>
-                <p className="mt-1 text-[11px] leading-4 text-slate-500">
-                  Login creation is available only after class and section are confirmed.
-                </p>
-              </div>
-              {(["STUDENT", "PARENT"] as const).map((accountType) => {
-                const account =
-                  accountType === "STUDENT"
-                    ? portalAccess?.studentAccount
-                    : portalAccess?.parentAccount;
-                return (
-                  <div key={accountType} className="rounded-lg border border-slate-200 p-3 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="block text-[10px] font-extrabold uppercase text-slate-400">
-                          {accountType === "STUDENT" ? "Student login" : "Parent login"}
-                        </span>
-                        <strong className="mt-1 block truncate font-mono text-slate-900">
-                          {account?.loginId ?? "Not created"}
-                        </strong>
-                        {account?.email && (
-                          <span className="mt-0.5 block truncate text-[11px] text-slate-500">
-                            {account.email}
+            {canReadStudentAccess ? (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                    Portal access
+                  </h3>
+                  <p className="mt-1 text-[11px] leading-4 text-slate-500">
+                    Login creation is available only after class and section are confirmed.
+                  </p>
+                </div>
+                {(["STUDENT", "PARENT"] as const).map((accountType) => {
+                  const account =
+                    accountType === "STUDENT"
+                      ? portalAccess?.studentAccount
+                      : portalAccess?.parentAccount;
+                  return (
+                    <div
+                      key={accountType}
+                      className="rounded-lg border border-slate-200 p-3 text-xs"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="block text-[10px] font-extrabold uppercase text-slate-400">
+                            {accountType === "STUDENT" ? "Student login" : "Parent login"}
                           </span>
-                        )}
+                          <strong className="mt-1 block truncate font-mono text-slate-900">
+                            {account?.loginId ?? "Not created"}
+                          </strong>
+                          {account?.email && (
+                            <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                              {account.email}
+                            </span>
+                          )}
+                        </div>
+                        {account && <Badge variant="secondary">{account.status}</Badge>}
                       </div>
-                      {account && <Badge variant="secondary">{account.status}</Badge>}
+                      {(account && canResetStudentAccess) ||
+                      (!account && canManageStudentAccess) ? (
+                        <div className="mt-3 flex gap-2">
+                          {account ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={provisioningPortal}
+                              onClick={() => void resetLoginPassword(account.id)}
+                              className="h-8 w-full text-[11px] font-bold"
+                            >
+                              <KeyRound size={13} /> Reset password
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={
+                                !student.enrollment.classId || !student.enrollment.sectionId
+                              }
+                              onClick={() => {
+                                setPortalEmail(
+                                  accountType === "STUDENT" ? (student.email ?? "") : "",
+                                );
+                                setPortalAction(accountType);
+                              }}
+                              className="h-8 w-full text-[11px] font-bold"
+                            >
+                              <UserPlus size={13} /> Create login
+                            </Button>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
-                    <div className="mt-3 flex gap-2">
-                      {account ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={provisioningPortal}
-                          onClick={() => void resetLoginPassword(account.id)}
-                          className="h-8 w-full text-[11px] font-bold"
-                        >
-                          <KeyRound size={13} /> Reset password
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!student.enrollment.classId || !student.enrollment.sectionId}
-                          onClick={() => {
-                            setPortalEmail(accountType === "STUDENT" ? (student.email ?? "") : "");
-                            setPortalAction(accountType);
-                          }}
-                          className="h-8 w-full text-[11px] font-bold"
-                        >
-                          <UserPlus size={13} /> Create login
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            ) : null}
 
             {/* Important Dates Box */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs text-xs">
@@ -1171,14 +1274,16 @@ export function StudentProfile() {
                 </button>
               ))}
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={beginEnrollmentChange}
-              className="h-7 text-xs font-bold"
-            >
-              Change Assignment
-            </Button>
+            {canChangeEnrollment ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={beginEnrollmentChange}
+                className="h-7 text-xs font-bold"
+              >
+                Change Assignment
+              </Button>
+            ) : null}
           </div>
 
           {/* Sub-Tab 1: Subjects */}
@@ -1630,7 +1735,9 @@ export function StudentProfile() {
                   <strong className="text-slate-900 font-bold block mt-0.5">
                     Student File Added
                   </strong>
-                  <p className="text-slate-600 text-[11.5px] mt-0.5">{document.fileName}</p>
+                  <p className="text-slate-600 text-[11.5px] mt-0.5">
+                    {studentDocumentDisplayName(document, student.name)}
+                  </p>
                 </div>
               ))}
 
@@ -1703,47 +1810,49 @@ export function StudentProfile() {
               <Badge variant="secondary">{documents.length} uploaded</Badge>
             </div>
 
-            <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 md:grid-cols-[220px_1fr_auto] md:items-end">
-              <div className="space-y-1.5">
-                <Label htmlFor="student-document-type" className="text-xs font-bold">
-                  Document type
-                </Label>
-                <select
-                  id="student-document-type"
-                  value={documentType}
-                  onChange={(event) => setDocumentType(event.target.value)}
-                  className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600"
+            {canCreateStudentFiles ? (
+              <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 md:grid-cols-[220px_1fr_auto] md:items-end">
+                <div className="space-y-1.5">
+                  <Label htmlFor="student-document-type" className="text-xs font-bold">
+                    Document type
+                  </Label>
+                  <select
+                    id="student-document-type"
+                    value={documentType}
+                    onChange={(event) => setDocumentType(event.target.value)}
+                    className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600"
+                  >
+                    {studentDocumentTypes.map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="student-document-file" className="text-xs font-bold">
+                    File
+                  </Label>
+                  <Input
+                    id="student-document-file"
+                    type="file"
+                    onChange={(event) => setPendingDocument(event.target.files?.[0] ?? null)}
+                    className="h-9 bg-white text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="brand"
+                  disabled={!pendingDocument || uploading}
+                  onClick={() => void addDocument()}
+                  className="h-9"
                 >
-                  {studentDocumentTypes.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  <Upload size={14} />
+                  {uploading ? "Uploading..." : "Upload"}
+                </Button>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="student-document-file" className="text-xs font-bold">
-                  File
-                </Label>
-                <Input
-                  id="student-document-file"
-                  type="file"
-                  onChange={(event) => setPendingDocument(event.target.files?.[0] ?? null)}
-                  className="h-9 bg-white text-xs"
-                />
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="brand"
-                disabled={!pendingDocument || uploading}
-                onClick={() => void addDocument()}
-                className="h-9"
-              >
-                <Upload size={14} />
-                {uploading ? "Uploading..." : "Upload"}
-              </Button>
-            </div>
+            ) : null}
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
@@ -1767,7 +1876,7 @@ export function StudentProfile() {
                   documents.map((file) => (
                     <TableRow key={file.id}>
                       <TableCell className="font-semibold text-slate-900">
-                        {file.fileName}
+                        {studentDocumentDisplayName(file, student.name)}
                       </TableCell>
                       <TableCell className="text-slate-600">
                         {file.metadata?.documentLabel ??
@@ -1786,16 +1895,18 @@ export function StudentProfile() {
                           >
                             <Eye size={15} />
                           </Button>
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            title="Delete document"
-                            disabled={deletingDocumentId === file.id}
-                            onClick={() => void removeDocument(file)}
-                          >
-                            <Trash2 size={15} />
-                          </Button>
+                          {canDeleteStudentFiles ? (
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              title="Delete document"
+                              disabled={deletingDocumentId === file.id}
+                              onClick={() => void removeDocument(file)}
+                            >
+                              <Trash2 size={15} />
+                            </Button>
+                          ) : null}
                         </div>
                       </TableCell>
                     </TableRow>

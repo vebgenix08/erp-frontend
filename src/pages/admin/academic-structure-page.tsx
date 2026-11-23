@@ -1,10 +1,11 @@
 import { AcademicStructureManagement } from "../../features/academic-structure/ui/academic-structure-management";
 import { AcademicYearsManagement } from "../../features/tenant-settings/ui/academic-years-management";
-import { CalendarDays, FolderTree } from "lucide-react";
+import { CalendarDays, FolderTree, LibraryBig } from "lucide-react";
 import { useState } from "react";
+import { CurriculumSubjectManagement } from "../../features/academic-planning/ui/curriculum-subject-management";
 
 export function AdminAcademicStructurePage() {
-  const [view, setView] = useState<"structure" | "year">("structure");
+  const [view, setView] = useState<"structure" | "year" | "curriculum">("structure");
   return (
     <section className="space-y-5">
       <header>
@@ -36,8 +37,23 @@ export function AdminAcademicStructurePage() {
         >
           <CalendarDays size={14} /> Academic Year
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={view === "curriculum"}
+          onClick={() => setView("curriculum")}
+          className={`inline-flex items-center gap-2 rounded px-3 py-2 text-xs font-semibold ${view === "curriculum" ? "bg-white text-blue-700 shadow-xs" : "text-slate-600"}`}
+        >
+          <LibraryBig size={14} /> Curriculum & Subjects
+        </button>
       </div>
-      {view === "structure" ? <AcademicStructureManagement /> : <AcademicYearsManagement />}
+      {view === "structure" ? (
+        <AcademicStructureManagement />
+      ) : view === "year" ? (
+        <AcademicYearsManagement />
+      ) : (
+        <CurriculumSubjectManagement />
+      )}
     </section>
   );
 }

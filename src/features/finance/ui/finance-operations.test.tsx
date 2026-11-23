@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeeOrder } from "../model/finance-operations.types";
@@ -149,5 +149,46 @@ describe("fee collection fee-order visibility", () => {
     expect(await screen.findByText("No receipts found")).toBeTruthy();
     expect(academicApi.listClasses).not.toHaveBeenCalled();
     expect(financeApi.getRazorpayGatewayConfig).not.toHaveBeenCalled();
+  });
+
+  it("loads payment records and their own pagination in the collection payment-history tab", async () => {
+    financeApi.listFinancePaymentPage.mockResolvedValueOnce({
+      items: [
+        {
+          id: "payment-1",
+          campusId: "campus-1",
+          academicYearId: "year-1",
+          studentId: "student-paid",
+          studentName: "Paid Student",
+          receiptNumber: "RCP/26-27/000001",
+          amountMinor: 100_000,
+          reversedMinor: 0,
+          currency: "INR",
+          method: "CASH",
+          status: "SUCCESS",
+          allocations: [],
+          paidAt: "2026-11-21T10:00:00.000Z",
+          createdAt: "2026-11-21T10:00:00.000Z",
+        },
+      ],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Payment history" }));
+
+    expect(await screen.findByText("RCP/26-27/000001")).toBeTruthy();
+    expect(financeApi.listFinancePaymentPage).toHaveBeenCalledWith(
+      expect.objectContaining({ campusId: "campus-1", academicYearId: "year-1", offset: 0 }),
+    );
+    expect(document.body.textContent).toContain("of 1 records");
+    expect(screen.queryByText(/outstanding on this page/)).toBeNull();
   });
 });

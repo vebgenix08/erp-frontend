@@ -102,7 +102,11 @@ const getStatusVariant = (status: EnquiryStatus) => {
   }
 };
 
-export function EnquiryWorkspace() {
+export function EnquiryWorkspace({
+  applicationBasePath = "/admin/admissions/applications",
+}: {
+  applicationBasePath?: string;
+} = {}) {
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const { selectedCampus, loading: campusLoading } = useSelectedCampus();
@@ -384,7 +388,7 @@ export function EnquiryWorkspace() {
       setItems((current) =>
         current.map((value) => (value.id === converted.id ? converted : value)),
       );
-      navigate(`/admin/admissions/applications/${submitted.id}`);
+      navigate(`${applicationBasePath}/${submitted.id}`);
     } catch (value) {
       setError(
         value instanceof Error ? value.message : "Unable to convert enquiry into an application",
