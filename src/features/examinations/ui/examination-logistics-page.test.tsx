@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
 import {
   generateExaminationSeating,
   getExaminationEvent,
@@ -15,6 +16,12 @@ vi.mock("../api/examinations.api", () => ({
   getExaminationEvent: vi.fn(),
   getExaminationLogistics: vi.fn(),
   saveExaminationLogistics: vi.fn(),
+}));
+vi.mock("../../academic-planning/api/academic-planning.api", () => ({
+  createAcademicRoom: vi.fn(),
+}));
+vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({ selectedCampus: { id: "campus-1", name: "Main Campus" } }),
 }));
 vi.mock("../../session/model/session-provider", () => ({
   useSession: () => ({ session: { user: { role: "TENANT_ADMIN", permissions: [] } } }),
@@ -130,6 +137,15 @@ const generatedWorkspace = {
 describe("ExaminationLogisticsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(createAcademicRoom).mockResolvedValue({
+      id: "room-new",
+      campusId: "campus-1",
+      code: "QA-HALL-01",
+      name: "Development QA Examination Hall",
+      roomType: "AUDITORIUM",
+      capacity: 160,
+      status: "ACTIVE",
+    });
     vi.mocked(getExaminationEvent).mockResolvedValue({
       event: examEvent,
       issues: [],
@@ -144,6 +160,49 @@ describe("ExaminationLogisticsPage", () => {
   });
 
   afterEach(() => cleanup());
+
+  it("creates a campus-scoped examination room from the seating workflow", async () => {
+    const emptyRooms = { ...emptyWorkspace, rooms: [] };
+    vi.mocked(getExaminationLogistics).mockReset().mockResolvedValue(emptyRooms);
+    render(
+      <MemoryRouter initialEntries={["/admin/examinations/event-1/papers/paper-1/logistics"]}>
+        <Routes>
+          <Route
+            path="/admin/examinations/:eventId/papers/:paperId/logistics"
+            element={<ExaminationLogisticsPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("heading", { name: "Rooms and seating" });
+    fireEvent.click(screen.getByRole("button", { name: "Add room" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Room code"), {
+      target: { value: "QA-HALL-01" },
+    });
+    fireEvent.change(dialog.getByLabelText("Room name"), {
+      target: { value: "Development QA Examination Hall" },
+    });
+    fireEvent.change(dialog.getByLabelText("Room type"), {
+      target: { value: "AUDITORIUM" },
+    });
+    fireEvent.change(dialog.getByLabelText("Seat capacity"), { target: { value: "160" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add room" }));
+
+    await waitFor(() =>
+      expect(createAcademicRoom).toHaveBeenCalledWith({
+        campusId: "campus-1",
+        code: "QA-HALL-01",
+        name: "Development QA Examination Hall",
+        roomType: "AUDITORIUM",
+        capacity: 160,
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Development QA Examination Hall added to Main Campus.",
+    );
+  });
 
   it("saves selected room capacity, generates seats and displays the generated candidate list", async () => {
     render(

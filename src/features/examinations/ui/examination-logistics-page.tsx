@@ -3,21 +3,32 @@ import {
   CalendarDays,
   CheckCircle2,
   MapPin,
+  Plus,
   Printer,
   RefreshCw,
   Search,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../shared/ui/dialog";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
+import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import {
   Table,
   TableBody,
@@ -45,8 +56,14 @@ const pageSizeDefault = 50;
 export function ExaminationLogisticsPage() {
   const { eventId = "", paperId = "" } = useParams();
   const { session } = useSession();
+  const { selectedCampus } = useSelectedCampus();
   const canManage = Boolean(
     session && hasSessionPermission(session, "academics.examination.manage"),
+  );
+  const canManageRooms = Boolean(
+    session &&
+      (["TENANT_ADMIN", "ADMIN"].includes(session.user.role ?? "") ||
+        hasSessionPermission(session, "academics.timetable.manage")),
   );
   const [event, setEvent] = useState<ExaminationEvent | null>(null);
   const [workspace, setWorkspace] = useState<ExaminationLogisticsWorkspace | null>(null);
@@ -68,6 +85,13 @@ export function ExaminationLogisticsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [roomFormOpen, setRoomFormOpen] = useState(false);
+  const [roomForm, setRoomForm] = useState({
+    code: "",
+    name: "",
+    roomType: "CLASSROOM",
+    capacity: "",
+  });
 
   const paper = useMemo(
     () => event?.papers.find((item) => item.id === paperId) ?? null,
@@ -180,6 +204,34 @@ export function ExaminationLogisticsPage() {
       await load();
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to save the room allocation.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveNewRoom = async (submitEvent: FormEvent<HTMLFormElement>) => {
+    submitEvent.preventDefault();
+    if (!selectedCampus || !canManageRooms) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const room = await createAcademicRoom({
+        campusId: selectedCampus.id,
+        code: roomForm.code.trim(),
+        name: roomForm.name.trim(),
+        roomType: roomForm.roomType,
+        capacity: Number(roomForm.capacity),
+      });
+      setRoomSelection((current) => [...new Set([...current, room.id])]);
+      setNotice(
+        `${room.name} added to ${selectedCampus.name}. Select Save room allocation to reserve it.`,
+      );
+      setRoomForm({ code: "", name: "", roomType: "CLASSROOM", capacity: "" });
+      setRoomFormOpen(false);
+      await load();
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to add the campus room.");
     } finally {
       setBusy(false);
     }
@@ -497,12 +549,19 @@ export function ExaminationLogisticsPage() {
         </section>
 
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div>
-            <h2 className="font-semibold text-slate-900">Assign examination rooms</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              The selected room capacity must cover every active candidate. Overlapping papers
-              cannot reserve the same room.
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Assign examination rooms</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                The selected room capacity must cover every active candidate. Overlapping papers
+                cannot reserve the same room.
+              </p>
+            </div>
+            {canManageRooms && selectedCampus ? (
+              <Button variant="outline" onClick={() => setRoomFormOpen(true)} disabled={busy}>
+                <Plus /> Add room
+              </Button>
+            ) : null}
           </div>
           {workspace.rooms.length ? (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -533,8 +592,7 @@ export function ExaminationLogisticsPage() {
             </div>
           ) : (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-              No active rooms are configured at this campus. Add rooms in Academic Setup before
-              continuing.
+              No active rooms are configured at this campus. Add a room to continue with seating.
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
@@ -571,6 +629,96 @@ export function ExaminationLogisticsPage() {
             </p>
           ) : null}
         </section>
+
+        <Dialog open={roomFormOpen} onOpenChange={setRoomFormOpen}>
+          <DialogContent className="max-w-xl">
+            <DialogHeader>
+              <DialogTitle>Add examination room</DialogTitle>
+              <p className="mt-1 text-sm text-slate-500">
+                Room details are saved to the selected campus and can be reused for other exams.
+              </p>
+            </DialogHeader>
+            <form onSubmit={(submitEvent) => void saveNewRoom(submitEvent)}>
+              <DialogBody>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="exam-room-code">Room code</Label>
+                    <Input
+                      id="exam-room-code"
+                      value={roomForm.code}
+                      onChange={(changeEvent) =>
+                        setRoomForm((current) => ({ ...current, code: changeEvent.target.value }))
+                      }
+                      required
+                      maxLength={40}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="exam-room-name">Room name</Label>
+                    <Input
+                      id="exam-room-name"
+                      value={roomForm.name}
+                      onChange={(changeEvent) =>
+                        setRoomForm((current) => ({ ...current, name: changeEvent.target.value }))
+                      }
+                      required
+                      maxLength={120}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="exam-room-type">Room type</Label>
+                    <select
+                      id="exam-room-type"
+                      value={roomForm.roomType}
+                      onChange={(changeEvent) =>
+                        setRoomForm((current) => ({
+                          ...current,
+                          roomType: changeEvent.target.value,
+                        }))
+                      }
+                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                    >
+                      <option value="CLASSROOM">Classroom</option>
+                      <option value="LAB">Laboratory</option>
+                      <option value="COMPUTER_LAB">Computer laboratory</option>
+                      <option value="AUDITORIUM">Auditorium</option>
+                      <option value="SEMINAR_HALL">Seminar hall</option>
+                      <option value="PLAYGROUND">Playground</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="exam-room-capacity">Seat capacity</Label>
+                    <Input
+                      id="exam-room-capacity"
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={roomForm.capacity}
+                      onChange={(changeEvent) =>
+                        setRoomForm((current) => ({
+                          ...current,
+                          capacity: changeEvent.target.value,
+                        }))
+                      }
+                      required
+                    />
+                  </div>
+                </div>
+              </DialogBody>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setRoomFormOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={busy || !canManageRooms || !selectedCampus}>
+                  Add room
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
