@@ -1,0 +1,218 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  getExaminationEvent,
+  getExaminationMarks,
+  saveExaminationMarks,
+  submitExaminationMarkSheet,
+} from "../api/examinations.api";
+import { ExaminationMarksPage } from "./examination-marks-page";
+
+vi.mock("../api/examinations.api", () => ({
+  getExaminationEvent: vi.fn(),
+  getExaminationMarks: vi.fn(),
+  reviewExaminationMarkSheet: vi.fn(),
+  saveExaminationMarks: vi.fn(),
+  submitExaminationMarkSheet: vi.fn(),
+}));
+
+vi.mock("../../session/model/session-provider", () => ({
+  useSession: () => ({
+    session: {
+      user: {
+        role: "TEACHER",
+        roles: [],
+        permissions: ["academics.examination.evaluate"],
+      },
+    },
+  }),
+}));
+
+const event = {
+  id: "event-1",
+  campusId: "campus-1",
+  academicYearId: "year-1",
+  programIds: ["program-1"],
+  classIds: ["class-1"],
+  name: "Semester Examination",
+  eventType: "INSTITUTION" as const,
+  mode: "ON_CAMPUS" as const,
+  startDate: "2026-12-01",
+  endDate: "2026-12-01",
+  papers: [
+    {
+      id: "paper-1",
+      subjectOfferingId: "offering-1",
+      subjectName: "Applied Mathematics",
+      examDate: "2026-12-01",
+      startTime: "09:00",
+      durationMinutes: 120,
+      maximumMarks: 100,
+      passingMarks: 35,
+    },
+  ],
+  paperCount: 1,
+  status: "EVALUATION_PENDING" as const,
+  version: 4,
+  history: [],
+  createdAt: "2026-11-23T10:00:00Z",
+  updatedAt: "2026-11-23T10:00:00Z",
+};
+
+const candidate = {
+  id: "candidate-1",
+  studentId: "student-1",
+  studentName: "Aarav Bhat",
+  admissionNumber: "ADM/26-27/0001",
+  registrationNumber: "REG/26-27/0001",
+  rollNumber: "01",
+  attendanceStatus: "PRESENT",
+  mark: null,
+};
+
+const workspace = {
+  eventId: "event-1",
+  paperId: "paper-1",
+  eventStatus: "EVALUATION_PENDING" as const,
+  paperMaximumMarks: 100,
+  passingMarks: 35,
+  decimalPlaces: 1,
+  schemeComponentId: "component-final",
+  canEdit: true,
+  canSubmit: false,
+  canReview: false,
+  candidates: { items: [candidate], page: 1, pageSize: 50, total: 1, totalPages: 1 },
+  summary: {
+    candidateCount: 1,
+    enteredCount: 0,
+    missingCount: 1,
+    counts: [{ status: "RECORDED" as const, count: 0 }],
+  },
+  sheet: {
+    id: "sheet-1",
+    eventId: "event-1",
+    paperId: "paper-1",
+    evaluatorEmployeeIds: ["employee-1"],
+    status: "DRAFT" as const,
+    version: 1,
+    candidateCount: 1,
+    recordedCount: 0,
+    history: [],
+  },
+};
+
+function renderPage() {
+  return render(
+    <MemoryRouter initialEntries={["/examinations/events/event-1/papers/paper-1/marks"]}>
+      <Routes>
+        <Route
+          path="/examinations/events/:eventId/papers/:paperId/marks"
+          element={<ExaminationMarksPage />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("ExaminationMarksPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getExaminationEvent).mockResolvedValue({ event, issues: [], canManage: false });
+    vi.mocked(getExaminationMarks).mockResolvedValue(workspace);
+    vi.mocked(saveExaminationMarks).mockResolvedValue({
+      savedCount: 1,
+      rejectedCount: 0,
+      results: [{ candidateId: candidate.id, saved: true }],
+      sheet: workspace.sheet,
+    });
+    vi.mocked(submitExaminationMarkSheet).mockResolvedValue({
+      ...workspace.sheet,
+      status: "SUBMITTED",
+      version: 2,
+    });
+  });
+
+  afterEach(() => cleanup());
+
+  it("keeps an unentered mark blank and records zero only when entered", async () => {
+    renderPage();
+    const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
+    expect(within(row).getByRole("combobox", { name: "Marks status for Aarav Bhat" })).toHaveValue(
+      "",
+    );
+    fireEvent.change(within(row).getByRole("combobox"), { target: { value: "RECORDED" } });
+    fireEvent.change(within(row).getByRole("spinbutton", { name: "Marks for Aarav Bhat" }), {
+      target: { value: "0" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save marks" }));
+    await waitFor(() =>
+      expect(saveExaminationMarks).toHaveBeenCalledWith({
+        eventId: "event-1",
+        paperId: "paper-1",
+        entries: [{ candidateId: "candidate-1", status: "RECORDED", score: 0, expectedVersion: 0 }],
+      }),
+    );
+  });
+
+  it("requires correction reason for an existing mark change", async () => {
+    vi.mocked(getExaminationMarks).mockResolvedValue({
+      ...workspace,
+      candidates: {
+        ...workspace.candidates,
+        items: [
+          {
+            ...candidate,
+            mark: {
+              id: "mark-1",
+              candidateId: candidate.id,
+              status: "RECORDED",
+              score: 45,
+              note: null,
+              version: 2,
+              history: [],
+              updatedAt: "2026-12-01T10:00:00Z",
+            },
+          },
+        ],
+      },
+    });
+    renderPage();
+    const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
+    fireEvent.change(within(row).getByRole("spinbutton", { name: "Marks for Aarav Bhat" }), {
+      target: { value: "50" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save marks" }));
+    expect(await screen.findByText(/Saved marks need a correction reason/)).toBeTruthy();
+    expect(saveExaminationMarks).not.toHaveBeenCalled();
+    fireEvent.change(
+      within(row).getByRole("textbox", { name: "Correction reason for Aarav Bhat" }),
+      { target: { value: "Arithmetic correction" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save marks" }));
+    await waitFor(() =>
+      expect(saveExaminationMarks).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entries: [
+            expect.objectContaining({
+              expectedVersion: 2,
+              score: 50,
+              correctionReason: "Arithmetic correction",
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
+  it("does not allow an unassigned or reviewer-only user to edit a marks sheet", async () => {
+    vi.mocked(getExaminationMarks).mockResolvedValue({
+      ...workspace,
+      canEdit: false,
+      canReview: false,
+    });
+    renderPage();
+    expect(await screen.findByText(/Marks are read-only/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save marks" })).toBeNull();
+  });
+});

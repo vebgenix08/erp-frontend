@@ -56,6 +56,7 @@ const page = (
 
 const canonicalRouteSlugs: Record<string, string> = {
   marks_entry: "marks-register",
+  formal_examinations: "formal-examinations",
   marks_history: "marks-submission-history",
   dept_overview: "department-overview",
   dept_faculty: "faculty-allocation",
@@ -326,6 +327,34 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         "workflow",
         "section",
         responsibilityAccess("MENTOR"),
+      ),
+    ],
+  },
+  {
+    id: "formal-exams",
+    label: "Formal Examinations",
+    pages: [
+      page(
+        "formal_examinations",
+        "Exam Work Queue",
+        "Formal Examination Work",
+        "Assigned formal papers and submitted marks sheets awaiting review.",
+        ClipboardCheck,
+        "workflow",
+        "teaching",
+        {
+          ...teachingAccess,
+          ...roleAccess(
+            "TEACHER",
+            "CLASS_TEACHER",
+            "HOD",
+            "ACADEMIC_COORDINATOR",
+            "DEAN",
+            "PRINCIPAL",
+            "VICE_PRINCIPAL",
+            "EXAM_COORDINATOR",
+          ),
+        },
       ),
     ],
   },

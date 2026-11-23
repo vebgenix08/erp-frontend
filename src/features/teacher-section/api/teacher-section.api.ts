@@ -3,8 +3,27 @@ import type {
   SectionFollowUp,
   SectionFollowUpType,
   SectionFollowUpVisibility,
+  TeacherSectionExaminationWorkspaceResult,
   TeacherSectionWorkspaceResult,
 } from "../model/teacher-section.types";
+
+export async function getTeacherSectionExaminationWorkspace(input: {
+  academicYearId: string;
+  sectionId: string;
+  eventId?: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}) {
+  const result = await graphqlClient<
+    { teacherSectionExaminationWorkspace: TeacherSectionExaminationWorkspaceResult },
+    { input: typeof input }
+  >(
+    `query TeacherSectionExaminationWorkspace($input:TeacherSectionExaminationWorkspaceInput!){teacherSectionExaminationWorkspace(input:$input){section{id name classId className campusId} events{id name status startDate endDate paperCount} eventId papers{id subjectName examDate maximumMarks sheetStatus} candidates{items{candidateId studentId studentName admissionNumber registrationNumber rollNumber papers{paperId attendanceStatus evaluationStatus score maximumMarks} publishedResult{percentage grade gradePointAverage status}} page pageSize total totalPages}}}`,
+    { input },
+  );
+  return result.teacherSectionExaminationWorkspace;
+}
 export async function getTeacherSectionWorkspace(input: {
   academicYearId?: string;
   sectionId?: string;

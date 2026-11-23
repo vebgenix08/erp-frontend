@@ -28,8 +28,11 @@ import {
 } from "../api/examinations.api";
 import type {
   ExaminationApprovalRole,
+  ExaminationAbsentTreatment,
+  ExaminationExemptTreatment,
   ExaminationScheme,
   ExaminationScoringModel,
+  ExaminationResultAggregation,
   ExaminationPassRule,
   ExaminationRoundingMode,
   ExaminationSchemeStatus,
@@ -59,6 +62,7 @@ type SchemeForm = {
   name: string;
   programId: string;
   scoringModel: ExaminationScoringModel;
+  resultAggregation: ExaminationResultAggregation | "";
   passRule: ExaminationPassRule;
   overallPassPercentage: string;
   decimalPlaces: string;
@@ -67,6 +71,8 @@ type SchemeForm = {
   gradeBands: SchemeBandForm[];
   approvalRoles: ExaminationApprovalRole[];
   moderationRequired: boolean;
+  absentTreatment: ExaminationAbsentTreatment;
+  exemptTreatment: ExaminationExemptTreatment;
 };
 
 const approvalRoles: Array<[ExaminationApprovalRole, string]> = [
@@ -81,6 +87,7 @@ const emptyForm = (): SchemeForm => ({
   name: "",
   programId: "",
   scoringModel: "MARKS",
+  resultAggregation: "",
   passRule: "OVERALL",
   overallPassPercentage: "",
   decimalPlaces: "0",
@@ -89,6 +96,8 @@ const emptyForm = (): SchemeForm => ({
   gradeBands: [],
   approvalRoles: [],
   moderationRequired: true,
+  absentTreatment: "WITHHOLD",
+  exemptTreatment: "WITHHOLD",
 });
 const schemeStatusLabel = (status: ExaminationSchemeStatus) =>
   status.charAt(0) + status.slice(1).toLowerCase();
@@ -160,6 +169,7 @@ export function ExaminationSchemeSetupPage() {
       name: scheme.name,
       programId: scheme.programId ?? "",
       scoringModel: scheme.scoringModel,
+      resultAggregation: scheme.resultAggregation,
       passRule: scheme.passRule,
       overallPassPercentage: String(scheme.overallPassPercentage),
       decimalPlaces: String(scheme.decimalPlaces),
@@ -183,6 +193,8 @@ export function ExaminationSchemeSetupPage() {
       })),
       approvalRoles: scheme.approvalRoles,
       moderationRequired: scheme.moderationRequired,
+      absentTreatment: scheme.absentTreatment,
+      exemptTreatment: scheme.exemptTreatment,
     });
     setFormError(null);
     setFormOpen(true);
@@ -200,6 +212,7 @@ export function ExaminationSchemeSetupPage() {
       ...(form.programId ? { programId: form.programId } : {}),
       name: form.name.trim(),
       scoringModel: form.scoringModel,
+      resultAggregation: form.resultAggregation as ExaminationResultAggregation,
       passRule: form.passRule,
       overallPassPercentage: Number(form.overallPassPercentage || 0),
       decimalPlaces: Number(form.decimalPlaces),
@@ -220,6 +233,8 @@ export function ExaminationSchemeSetupPage() {
       })),
       approvalRoles: form.approvalRoles,
       moderationRequired: form.moderationRequired,
+      absentTreatment: form.absentTreatment,
+      exemptTreatment: form.exemptTreatment,
     };
     try {
       await saveExaminationScheme(payload);
@@ -362,7 +377,8 @@ export function ExaminationSchemeSetupPage() {
                   <TableCell>
                     <div className="font-semibold text-slate-900">{scheme.name}</div>
                     <div className="mt-1 text-xs text-slate-500">
-                      {scheme.scoringModel.replaceAll("_", " ")} · version {scheme.version}
+                      {scheme.scoringModel.replaceAll("_", " ")} ·{" "}
+                      {scheme.resultAggregation.replaceAll("_", " ")} · version {scheme.version}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -534,6 +550,30 @@ export function ExaminationSchemeSetupPage() {
               </select>
             </div>
             <div>
+              <Label htmlFor="scheme-result-aggregation">Overall calculation</Label>
+              <select
+                id="scheme-result-aggregation"
+                required
+                value={form.resultAggregation}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    resultAggregation: event.target.value as ExaminationResultAggregation | "",
+                  }))
+                }
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="">Choose how subjects are combined</option>
+                <option value="EQUAL_SUBJECT">Average each subject equally</option>
+                <option value="TOTAL_MARKS">Combine obtained and maximum marks</option>
+                <option value="CREDIT_WEIGHTED">Weight subjects by course credits</option>
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                Choose the institution's approved rule. Credit-weighted calculation requires credits
+                on every subject.
+              </p>
+            </div>
+            <div>
               <Label htmlFor="scheme-overall-pass">Overall pass threshold (%)</Label>
               <Input
                 id="scheme-overall-pass"
@@ -579,6 +619,44 @@ export function ExaminationSchemeSetupPage() {
                 <option value="HALF_EVEN">Half to even</option>
                 <option value="DOWN">Round down</option>
                 <option value="UP">Round up</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="scheme-absent-treatment">Absent candidate result</Label>
+              <select
+                id="scheme-absent-treatment"
+                value={form.absentTreatment}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    absentTreatment: event.target.value as ExaminationAbsentTreatment,
+                  }))
+                }
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="WITHHOLD">Withhold result until reviewed</option>
+                <option value="ZERO">Count as zero marks</option>
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                This follows the institution's configured policy. Withheld is the safe default.
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="scheme-exempt-treatment">Exempt candidate result</Label>
+              <select
+                id="scheme-exempt-treatment"
+                value={form.exemptTreatment}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    exemptTreatment: event.target.value as ExaminationExemptTreatment,
+                  }))
+                }
+                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="WITHHOLD">Withhold result until reviewed</option>
+                <option value="EXCLUDE">Exclude the exempt component</option>
+                <option value="ZERO">Count as zero marks</option>
               </select>
             </div>
           </div>

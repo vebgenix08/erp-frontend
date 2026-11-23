@@ -117,6 +117,26 @@ const AdminExaminationLogisticsPage = lazyComponent(
   () => import("../pages/admin/examination-logistics-page"),
   "AdminExaminationLogisticsPage",
 );
+const ExaminationAttendancePage = lazyComponent(
+  () => import("../features/examinations/ui/examination-attendance-page"),
+  "ExaminationAttendancePage",
+);
+const ExaminationMarksPage = lazyComponent(
+  () => import("../features/examinations/ui/examination-marks-page"),
+  "ExaminationMarksPage",
+);
+const ExaminationResultsPage = lazyComponent(
+  () => import("../features/examinations/ui/examination-results-page"),
+  "ExaminationResultsPage",
+);
+const ExaminationResultsQueuePage = lazyComponent(
+  () => import("../features/examinations/ui/examination-results-queue-page"),
+  "ExaminationResultsQueuePage",
+);
+const ExaminationOperationsReportPage = lazyComponent(
+  () => import("../features/examinations/ui/examination-operations-report-page"),
+  "ExaminationOperationsReportPage",
+);
 const AdminReportsPage = lazyComponent(
   () => import("../pages/admin/reports-page"),
   "AdminReportsPage",
@@ -364,6 +384,23 @@ export function AppRoutes() {
         </Route>
         <Route element={<ProtectedRoutes enforceMobileAccess />}>
           <Route path="/workspace-unavailable" element={<WorkspaceUnavailablePage />} />
+          <Route
+            path="/examinations/events/:eventId/papers/:paperId/attendance"
+            element={<ExaminationAttendancePage />}
+          />
+          <Route
+            path="/examinations/events/:eventId/papers/:paperId/marks"
+            element={<ExaminationMarksPage />}
+          />
+          <Route
+            path="/examinations/events/:eventId/results"
+            element={<ExaminationResultsPage />}
+          />
+          <Route path="/examinations/results" element={<ExaminationResultsQueuePage />} />
+          <Route
+            path="/examinations/events/:eventId/report"
+            element={<ExaminationOperationsReportPage />}
+          />
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
               <Route path="/platform/dashboard" element={<PlatformDashboardPage />} />

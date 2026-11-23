@@ -2,9 +2,11 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  CheckCircle2,
   CircleAlert,
   ClipboardList,
   FilePlus2,
+  FileBarChart2,
   LockKeyhole,
   Pencil,
   Plus,
@@ -81,6 +83,7 @@ type OfferingOption = SubjectOffering & { classId?: string };
 interface PaperForm {
   id: string;
   subjectOfferingId: string;
+  schemeComponentId: string;
   examDate: string;
   startTime: string;
   durationMinutes: string;
@@ -104,6 +107,7 @@ interface EventForm {
 const emptyPaper = (): PaperForm => ({
   id: crypto.randomUUID(),
   subjectOfferingId: "",
+  schemeComponentId: "",
   examDate: "",
   startTime: "09:00",
   durationMinutes: "180",
@@ -201,6 +205,10 @@ export function ExaminationsManagementPage() {
   const sectionMap = useMemo(() => new Map(sections.map((item) => [item.id, item])), [sections]);
   const programMap = useMemo(() => new Map(programs.map((item) => [item.id, item])), [programs]);
   const offeringMap = useMemo(() => new Map(offerings.map((item) => [item.id, item])), [offerings]);
+  const selectedFormScheme = useMemo(
+    () => schemes.find((scheme) => scheme.id === form.examinationSchemeId),
+    [form.examinationSchemeId, schemes],
+  );
   const filteredClasses = useMemo(
     () => classes.filter((item) => form.programIds.includes(item.programId)),
     [classes, form.programIds],
@@ -354,6 +362,7 @@ export function ExaminationsManagementPage() {
       papers: selected.papers.map((paper) => ({
         id: paper.id,
         subjectOfferingId: paper.subjectOfferingId,
+        schemeComponentId: paper.schemeComponentId ?? "",
         examDate: paper.examDate,
         startTime: paper.startTime,
         durationMinutes: String(paper.durationMinutes),
@@ -385,6 +394,7 @@ export function ExaminationsManagementPage() {
       papers: form.papers.map((paper) => ({
         id: paper.id,
         subjectOfferingId: paper.subjectOfferingId,
+        ...(paper.schemeComponentId ? { schemeComponentId: paper.schemeComponentId } : {}),
         examDate: paper.examDate,
         startTime: paper.startTime,
         durationMinutes: Number(paper.durationMinutes),
@@ -405,7 +415,9 @@ export function ExaminationsManagementPage() {
     }
   };
 
-  const runAction = async (action: "PLAN" | "VALIDATE" | "PUBLISH" | "START" | "CANCEL") => {
+  const runAction = async (
+    action: "PLAN" | "VALIDATE" | "PUBLISH" | "START" | "COMPLETE_CONDUCT" | "CANCEL",
+  ) => {
     if (!selected) return;
     setBusy(true);
     setError(null);
@@ -421,7 +433,7 @@ export function ExaminationsManagementPage() {
       setCancelReason("");
       setSuccess(`Examination moved to ${statusLabel(updated.status)}.`);
       await loadEvents();
-      if (action === "PLAN" || action === "VALIDATE") await openEvent(updated);
+      if (["PLAN", "VALIDATE", "COMPLETE_CONDUCT"].includes(action)) await openEvent(updated);
     } catch (value) {
       setError(
         value instanceof Error ? value.message : "This examination action could not be completed",
@@ -708,9 +720,16 @@ export function ExaminationsManagementPage() {
                     <Badge variant={statusVariant(event.status)}>{statusLabel(event.status)}</Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="outline" size="sm" onClick={() => void openEvent(event)}>
-                      Open <ArrowRight />
-                    </Button>
+                    <div className="inline-flex gap-2">
+                      <Button asChild variant="outline" size="sm">
+                        <Link to={`/examinations/events/${event.id}/report`}>
+                          <FileBarChart2 /> Report
+                        </Link>
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => void openEvent(event)}>
+                        Open <ArrowRight />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -762,6 +781,11 @@ export function ExaminationsManagementPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link to={`/examinations/events/${selected.id}/report`}>
+                  <FileBarChart2 /> Operations report
+                </Link>
+              </Button>
               {canManage && ["DRAFT", "PLANNED"].includes(selected.status) ? (
                 <Button variant="outline" onClick={startEdit}>
                   <Pencil /> Edit draft
@@ -795,6 +819,20 @@ export function ExaminationsManagementPage() {
               {canManage && selected.status === "PUBLISHED" ? (
                 <Button onClick={() => void runAction("START")} disabled={busy}>
                   <ArrowRight /> Start examination
+                </Button>
+              ) : null}
+              {canManage && selected.status === "IN_PROGRESS" ? (
+                <Button onClick={() => void runAction("COMPLETE_CONDUCT")} disabled={busy}>
+                  <CheckCircle2 /> Complete conduct
+                </Button>
+              ) : null}
+              {["EVALUATION_PENDING", "RESULTS_APPROVED", "RESULTS_PUBLISHED", "CLOSED"].includes(
+                selected.status,
+              ) ? (
+                <Button asChild variant="outline">
+                  <Link to={`/examinations/events/${selected.id}/results`}>
+                    <ClipboardList /> Results and approvals
+                  </Link>
                 </Button>
               ) : null}
             </div>
@@ -969,7 +1007,7 @@ export function ExaminationsManagementPage() {
                       <TableHead>Start</TableHead>
                       <TableHead>Duration</TableHead>
                       <TableHead>Marks</TableHead>
-                      <TableHead>Room and seating</TableHead>
+                      <TableHead>Room, seating and attendance</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -989,7 +1027,15 @@ export function ExaminationsManagementPage() {
                           {paper.maximumMarks} max · {paper.passingMarks} pass
                         </TableCell>
                         <TableCell>
-                          {["VALIDATED", "PUBLISHED"].includes(selected.status) ? (
+                          {selected.status === "IN_PROGRESS" ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                to={`/examinations/events/${selected.id}/papers/${paper.id}/attendance`}
+                              >
+                                Record attendance
+                              </Link>
+                            </Button>
+                          ) : ["VALIDATED", "PUBLISHED"].includes(selected.status) ? (
                             <Button asChild size="sm" variant="outline">
                               <Link
                                 to={`/admin/examinations/${selected.id}/papers/${paper.id}/logistics`}
@@ -997,6 +1043,22 @@ export function ExaminationsManagementPage() {
                                 Plan seating
                               </Link>
                             </Button>
+                          ) : selected.status === "EVALUATION_PENDING" ? (
+                            <Link
+                              className="text-sm font-medium text-brand-700 hover:underline"
+                              to={`/examinations/events/${selected.id}/papers/${paper.id}/marks`}
+                            >
+                              Enter and review marks
+                            </Link>
+                          ) : ["RESULTS_APPROVED", "RESULTS_PUBLISHED", "CLOSED"].includes(
+                              selected.status,
+                            ) ? (
+                            <Link
+                              className="text-sm font-medium text-brand-700 hover:underline"
+                              to={`/examinations/events/${selected.id}/papers/${paper.id}/marks`}
+                            >
+                              View marks sheet
+                            </Link>
                           ) : (
                             <span className="text-xs text-slate-500">Validate schedule first</span>
                           )}
@@ -1127,7 +1189,23 @@ export function ExaminationsManagementPage() {
                 className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
                 value={form.examinationSchemeId}
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, examinationSchemeId: event.target.value }))
+                  setForm((current) => {
+                    const selectedScheme = schemes.find(
+                      (scheme) => scheme.id === event.target.value,
+                    );
+                    const automaticComponent =
+                      selectedScheme?.components.length === 1
+                        ? (selectedScheme.components[0]?.id ?? "")
+                        : "";
+                    return {
+                      ...current,
+                      examinationSchemeId: event.target.value,
+                      papers: current.papers.map((paper) => ({
+                        ...paper,
+                        schemeComponentId: automaticComponent,
+                      })),
+                    };
+                  })
                 }
               >
                 <option value="">Choose an active result scheme</option>
@@ -1260,6 +1338,29 @@ export function ExaminationsManagementPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <Label htmlFor={`paper-component-${index}`}>Result component</Label>
+                  <select
+                    id={`paper-component-${index}`}
+                    required={Boolean(selectedFormScheme?.components.length)}
+                    disabled={!selectedFormScheme?.components.length}
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-100"
+                    value={paper.schemeComponentId}
+                    onChange={(event) =>
+                      updatePaper(index, "schemeComponentId", event.target.value)
+                    }
+                  >
+                    <option value="">Choose component</option>
+                    {(selectedFormScheme?.components ?? []).map((component) => (
+                      <option key={component.id} value={component.id}>
+                        {component.name} · {component.maximumMarks} marks
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Maps this paper to the institution's configured calculation rule.
+                  </p>
                 </div>
                 <div>
                   <Label htmlFor={`paper-date-${index}`}>Date</Label>

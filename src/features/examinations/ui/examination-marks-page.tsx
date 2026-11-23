@@ -1,0 +1,848 @@
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Download,
+  RefreshCw,
+  Save,
+  Search,
+  Send,
+  Upload,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { Badge } from "../../../shared/ui/badge";
+import { Button } from "../../../shared/ui/button";
+import { Input } from "../../../shared/ui/input";
+import { Label } from "../../../shared/ui/label";
+import { Modal } from "../../../shared/ui/modal";
+import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { ServerPagination } from "../../../shared/ui/server-pagination";
+import { useSession } from "../../session/model/session-provider";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../../shared/ui/table";
+import {
+  getExaminationEvent,
+  getExaminationMarks,
+  reviewExaminationMarkSheet,
+  saveExaminationMarks,
+  submitExaminationMarkSheet,
+} from "../api/examinations.api";
+import type {
+  ExaminationEvent,
+  ExaminationMarkStatus,
+  ExaminationMarksWorkspace,
+  SaveExaminationMarksInput,
+} from "../model/examinations.types";
+
+type MarkDraft = {
+  status: ExaminationMarkStatus | "";
+  score: string;
+  note: string;
+  reason: string;
+};
+type MarkCandidate = ExaminationMarksWorkspace["candidates"]["items"][number];
+type ImportRow = {
+  rowNumber: number;
+  candidateId: string;
+  candidateName: string;
+  status: ExaminationMarkStatus;
+  score?: number;
+  note?: string;
+  correctionReason?: string;
+  expectedVersion: number;
+  error?: string;
+};
+
+const statusOptions: Array<{ value: ExaminationMarkStatus; label: string }> = [
+  { value: "RECORDED", label: "Recorded" },
+  { value: "ABSENT", label: "Absent" },
+  { value: "EXEMPT", label: "Exempt" },
+  { value: "WITHHELD", label: "Withheld" },
+];
+const statusLabel = (status?: ExaminationMarkStatus | null) =>
+  statusOptions.find((option) => option.value === status)?.label ?? "Not recorded";
+const attendanceCompatible = (attendance: string, status: ExaminationMarkStatus) => {
+  if (attendance === "ABSENT") return status === "ABSENT";
+  if (attendance === "EXEMPT") return status === "EXEMPT";
+  if (["MALPRACTICE", "INTERRUPTED"].includes(attendance)) return status === "WITHHELD";
+  return ["PRESENT", "LATE"].includes(attendance) && status !== "ABSENT";
+};
+const asText = (value: unknown) => (value == null ? "" : String(value).trim());
+const rowDraft = (candidate: MarkCandidate): MarkDraft => ({
+  status: candidate.mark?.status ?? "",
+  score: candidate.mark?.score == null ? "" : String(candidate.mark.score),
+  note: candidate.mark?.note ?? "",
+  reason: "",
+});
+
+export function ExaminationMarksPage() {
+  const { eventId = "", paperId = "" } = useParams();
+  const { session } = useSession();
+  const [event, setEvent] = useState<ExaminationEvent | null>(null);
+  const [workspace, setWorkspace] = useState<ExaminationMarksWorkspace | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, MarkDraft>>({});
+  const [allCandidates, setAllCandidates] = useState<MarkCandidate[] | null>(null);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [revision, setRevision] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [previewRows, setPreviewRows] = useState<ImportRow[] | null>(null);
+  const [reviewReason, setReviewReason] = useState("");
+  const importRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  const load = useCallback(async () => {
+    if (!eventId || !paperId) {
+      setError("The examination and paper in this link are incomplete.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const [eventWorkspace, marksWorkspace] = await Promise.all([
+        getExaminationEvent(eventId),
+        getExaminationMarks({ eventId, paperId, search, page, pageSize }),
+      ]);
+      setEvent(eventWorkspace.event);
+      setWorkspace(marksWorkspace);
+      setDrafts((previous) => {
+        const next = { ...previous };
+        for (const candidate of marksWorkspace.candidates.items) {
+          if (!previous[candidate.id]) next[candidate.id] = rowDraft(candidate);
+        }
+        return next;
+      });
+      setRowErrors({});
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not load examination marks.");
+    } finally {
+      setLoading(false);
+    }
+  }, [eventId, page, pageSize, paperId, search]);
+
+  useEffect(() => {
+    void load();
+  }, [load, revision]);
+
+  const paper = useMemo(
+    () => event?.papers.find((candidate) => candidate.id === paperId) ?? null,
+    [event, paperId],
+  );
+  const roleCodes = [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
+    .filter((role): role is string => Boolean(role))
+    .map((role) => role.toUpperCase());
+  const backPath = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role))
+    ? "/admin/examinations"
+    : "/workspace/formal-examinations";
+  const updateDraft = (candidate: MarkCandidate, patch: Partial<MarkDraft>) => {
+    setDrafts((current) => ({
+      ...current,
+      [candidate.id]: { ...rowDraft(candidate), ...current[candidate.id], ...patch },
+    }));
+    setRowErrors((current) => ({ ...current, [candidate.id]: "" }));
+  };
+
+  const loadAllCandidates = async () => {
+    if (allCandidates) return allCandidates;
+    const first = await getExaminationMarks({ eventId, paperId, page: 1, pageSize: 100 });
+    if (first.summary.candidateCount > 10_000)
+      throw new Error(
+        "This paper has over 10,000 candidates. Use the paged marks register; bulk workbooks are capped to protect the browser.",
+      );
+    const rows = [...first.candidates.items];
+    for (let nextPage = 2; nextPage <= first.candidates.totalPages; nextPage += 1) {
+      const next = await getExaminationMarks({ eventId, paperId, page: nextPage, pageSize: 100 });
+      if (next.summary.candidateCount !== first.summary.candidateCount)
+        throw new Error(
+          "The frozen candidate roster changed while the workbook was loading. Refresh and try again.",
+        );
+      rows.push(...next.candidates.items);
+    }
+    if (rows.length !== first.summary.candidateCount)
+      throw new Error("The full frozen roster did not load. Refresh and try again.");
+    setAllCandidates(rows);
+    return rows;
+  };
+
+  const downloadTemplate = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const rows = await loadAllCandidates();
+      const { default: ExcelJS } = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "Vebgenix Educational ERP";
+      workbook.subject = "Examination marks entry";
+      const sheet = workbook.addWorksheet("Marks");
+      sheet.columns = [
+        { header: "Candidate ID", key: "candidateId", width: 42 },
+        { header: "Student name", key: "studentName", width: 28 },
+        { header: "Admission number", key: "admissionNumber", width: 24 },
+        { header: "Register number", key: "registrationNumber", width: 24 },
+        { header: "Attendance status", key: "attendanceStatus", width: 22 },
+        { header: "Marks status", key: "status", width: 18 },
+        { header: "Marks", key: "score", width: 14 },
+        { header: "Note", key: "note", width: 32 },
+        { header: "Correction reason", key: "correctionReason", width: 34 },
+      ];
+      sheet.addRows(
+        rows.map((candidate) => ({
+          candidateId: candidate.id,
+          studentName: candidate.studentName,
+          admissionNumber: candidate.admissionNumber,
+          registrationNumber: candidate.registrationNumber,
+          attendanceStatus: candidate.attendanceStatus,
+          status: candidate.mark?.status ?? "",
+          score: candidate.mark?.score ?? "",
+          note: candidate.mark?.note ?? "",
+          correctionReason: "",
+        })),
+      );
+      sheet.views = [{ state: "frozen", ySplit: 1 }];
+      sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
+      sheet.autoFilter = "A1:I1";
+      const guide = workbook.addWorksheet("Instructions");
+      guide.addRows([
+        ["Examination marks workbook"],
+        ["Keep Candidate ID unchanged. It links the row to the frozen examination roster."],
+        ["Enter Marks status as RECORDED, ABSENT, EXEMPT, or WITHHELD."],
+        ["A blank mark is not zero. Enter 0 explicitly for a recorded zero."],
+        ["ABSENT, EXEMPT and WITHHELD must match exam attendance. EXEMPT/WITHHELD need a note."],
+        ["Use Correction reason when changing a mark that is already saved."],
+        ["Only valid rows are sent after you review the import preview."],
+      ]);
+      guide.getColumn(1).width = 105;
+      const buffer = await workbook.xlsx.writeBuffer();
+      const url = URL.createObjectURL(
+        new Blob([buffer], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+      );
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${(event?.name ?? "examination").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${(paper?.subjectName ?? "paper").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-marks.xlsx`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setNotice(
+        `Downloaded the marks workbook with ${rows.length.toLocaleString("en-IN")} roster rows.`,
+      );
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not create the marks workbook.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const previewWorkbook = async (file: File) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const candidates = await loadAllCandidates();
+      const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+      const { default: ExcelJS } = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await file.arrayBuffer());
+      const sheet = workbook.getWorksheet("Marks") ?? workbook.worksheets[0];
+      if (!sheet) throw new Error("The workbook has no worksheet.");
+      const columns = new Map<string, number>();
+      sheet
+        .getRow(1)
+        .eachCell((cell, column) => columns.set(cell.text.trim().toLowerCase(), column));
+      const candidateColumn = columns.get("candidate id");
+      const statusColumn = columns.get("marks status");
+      const scoreColumn = columns.get("marks");
+      const noteColumn = columns.get("note");
+      const reasonColumn = columns.get("correction reason");
+      if (!candidateColumn || !statusColumn || !scoreColumn)
+        throw new Error(
+          "Required columns are Candidate ID, Marks status, and Marks. Download a fresh template if the workbook was rearranged.",
+        );
+      const seen = new Set<string>();
+      const parsed: ImportRow[] = [];
+      sheet.eachRow((row, rowNumber) => {
+        if (rowNumber === 1) return;
+        const candidateId = asText(row.getCell(candidateColumn).value);
+        const rawStatus = asText(row.getCell(statusColumn).value).toUpperCase();
+        const rawScore = row.getCell(scoreColumn).value;
+        const note = noteColumn ? asText(row.getCell(noteColumn).value) : "";
+        const correctionReason = reasonColumn ? asText(row.getCell(reasonColumn).value) : "";
+        if (!candidateId && !rawStatus && asText(rawScore) === "" && !note && !correctionReason)
+          return;
+        const candidate = byId.get(candidateId);
+        let errorMessage = "";
+        if (!candidate) errorMessage = "Candidate ID is not in this frozen roster.";
+        else if (seen.has(candidateId))
+          errorMessage = "Candidate ID appears more than once in the workbook.";
+        else if (!statusOptions.some((option) => option.value === rawStatus))
+          errorMessage = "Choose RECORDED, ABSENT, EXEMPT, or WITHHELD.";
+        let score: number | undefined;
+        if (!errorMessage && rawStatus === "RECORDED") {
+          score = Number(rawScore);
+          if (
+            rawScore === null ||
+            rawScore === undefined ||
+            asText(rawScore) === "" ||
+            !Number.isFinite(score)
+          )
+            errorMessage = "Recorded marks need a numeric score; enter 0 when zero is intended.";
+          else if (score < 0 || score > (workspace?.paperMaximumMarks ?? 0))
+            errorMessage = `Marks must be from 0 to ${workspace?.paperMaximumMarks ?? 0}.`;
+          else if (Number(score.toFixed(workspace?.decimalPlaces ?? 0)) !== score)
+            errorMessage = `Marks allow at most ${workspace?.decimalPlaces ?? 0} decimal places.`;
+        } else if (!errorMessage && asText(rawScore) !== "") {
+          errorMessage = "Only RECORDED rows may contain numeric marks.";
+        }
+        if (
+          !errorMessage &&
+          candidate &&
+          !attendanceCompatible(candidate.attendanceStatus, rawStatus as ExaminationMarkStatus)
+        )
+          errorMessage = `Marks status conflicts with attendance (${candidate.attendanceStatus.toLowerCase()}).`;
+        if (!errorMessage && ["EXEMPT", "WITHHELD"].includes(rawStatus) && !note)
+          errorMessage = "Add a note for EXEMPT or WITHHELD.";
+        const existing = candidate?.mark;
+        const changed =
+          existing &&
+          (existing.status !== rawStatus ||
+            existing.score !== score ||
+            (existing.note ?? "") !== note);
+        if (!errorMessage && changed && !correctionReason)
+          errorMessage = "Add a correction reason before changing a saved mark.";
+        if (candidateId) seen.add(candidateId);
+        if (candidate)
+          parsed.push({
+            rowNumber,
+            candidateId,
+            candidateName: candidate.studentName,
+            status: rawStatus as ExaminationMarkStatus,
+            ...(score === undefined ? {} : { score }),
+            ...(note ? { note } : {}),
+            ...(correctionReason ? { correctionReason } : {}),
+            expectedVersion: candidate.mark?.version ?? 0,
+            ...(errorMessage ? { error: errorMessage } : {}),
+          });
+        else
+          parsed.push({
+            rowNumber,
+            candidateId,
+            candidateName: "Unknown candidate",
+            status: rawStatus as ExaminationMarkStatus,
+            expectedVersion: 0,
+            error: errorMessage,
+          });
+      });
+      if (!parsed.length) throw new Error("No mark rows were found in the workbook.");
+      setPreviewRows(parsed);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not read the marks workbook.");
+    } finally {
+      setBusy(false);
+      if (importRef.current) importRef.current.value = "";
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!previewRows?.length || previewRows.some((row) => row.error) || !workspace?.canEdit) return;
+    setBusy(true);
+    setNotice(null);
+    setError(null);
+    try {
+      let saved = 0;
+      let rejected = 0;
+      const errors: Record<string, string> = {};
+      for (let index = 0; index < previewRows.length; index += 100) {
+        const chunk = previewRows.slice(index, index + 100);
+        const input: SaveExaminationMarksInput = {
+          eventId,
+          paperId,
+          source: "XLSX",
+          entries: chunk.map((row) => ({
+            candidateId: row.candidateId,
+            status: row.status,
+            ...(row.score === undefined ? {} : { score: row.score }),
+            ...(row.note ? { note: row.note } : {}),
+            ...(row.correctionReason ? { correctionReason: row.correctionReason } : {}),
+            expectedVersion: row.expectedVersion,
+          })),
+        };
+        const result = await saveExaminationMarks(input);
+        saved += result.savedCount;
+        rejected += result.rejectedCount;
+        for (const outcome of result.results)
+          if (!outcome.saved && outcome.message) errors[outcome.candidateId] = outcome.message;
+      }
+      setRowErrors(errors);
+      setNotice(
+        `Excel import saved ${saved} row${saved === 1 ? "" : "s"}${rejected ? `; ${rejected} need correction` : ""}.`,
+      );
+      setPreviewRows(null);
+      setAllCandidates(null);
+      setRevision((current) => current + 1);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not import marks.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveDraft = async () => {
+    if (!workspace?.canEdit) return;
+    const changedRows = workspace.candidates.items.filter((candidate) => {
+      const draft = drafts[candidate.id] ?? rowDraft(candidate);
+      return (
+        draft.status &&
+        (draft.status !== (candidate.mark?.status ?? "") ||
+          draft.score !== (candidate.mark?.score == null ? "" : String(candidate.mark.score)) ||
+          draft.note !== (candidate.mark?.note ?? ""))
+      );
+    });
+    if (!changedRows.length) {
+      setNotice("There are no changed marks on this page to save.");
+      return;
+    }
+    const correctionErrors = Object.fromEntries(
+      changedRows
+        .filter((candidate) => candidate.mark && !drafts[candidate.id]?.reason.trim())
+        .map((candidate) => [
+          candidate.id,
+          "Add a correction reason before changing a saved mark.",
+        ]),
+    );
+    if (Object.keys(correctionErrors).length) {
+      setRowErrors(correctionErrors);
+      setError("Saved marks need a correction reason before they can be changed.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await saveExaminationMarks({
+        eventId,
+        paperId,
+        entries: changedRows.map((candidate) => {
+          const draft = drafts[candidate.id]!;
+          return {
+            candidateId: candidate.id,
+            status: draft.status as ExaminationMarkStatus,
+            ...(draft.status === "RECORDED" && draft.score !== ""
+              ? { score: Number(draft.score) }
+              : {}),
+            ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
+            ...(draft.reason.trim() ? { correctionReason: draft.reason.trim() } : {}),
+            expectedVersion: candidate.mark?.version ?? 0,
+          };
+        }),
+      });
+      const errors: Record<string, string> = {};
+      for (const outcome of result.results)
+        if (!outcome.saved && outcome.message) errors[outcome.candidateId] = outcome.message;
+      setRowErrors(errors);
+      setNotice(
+        `${result.savedCount} mark${result.savedCount === 1 ? "" : "s"} saved${result.rejectedCount ? `; ${result.rejectedCount} need correction` : ""}.`,
+      );
+      setAllCandidates(null);
+      setRevision((current) => current + 1);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not save marks.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitSheet = async () => {
+    if (!workspace?.canSubmit || !workspace.sheet) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await submitExaminationMarkSheet({
+        eventId,
+        paperId,
+        expectedVersion: workspace.sheet.version,
+      });
+      setNotice(
+        "Marks sheet submitted for moderation. The evaluator can no longer edit it until it is returned.",
+      );
+      setRevision((current) => current + 1);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not submit marks.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewSheet = async (action: "APPROVE" | "RETURN") => {
+    if (!workspace?.canReview || !workspace.sheet) return;
+    if (action === "RETURN" && !reviewReason.trim()) {
+      setError("Add a reason before returning the marks sheet.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await reviewExaminationMarkSheet({
+        eventId,
+        paperId,
+        action,
+        ...(reviewReason.trim() ? { reason: reviewReason.trim() } : {}),
+        expectedVersion: workspace.sheet.version,
+      });
+      setNotice(
+        action === "APPROVE"
+          ? "Marks sheet approved."
+          : "Marks sheet returned to the evaluator with your reason.",
+      );
+      setReviewReason("");
+      setRevision((current) => current + 1);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Could not review marks.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading && !workspace) return <LoadingState label="Loading examination marks…" />;
+  if (error && !workspace) return <ErrorState message={error} retry={() => void load()} />;
+  if (!workspace || !event || !paper)
+    return <ErrorState message={error ?? "This paper is unavailable."} />;
+  const statusLabelForSheet = workspace.sheet?.status.replaceAll("_", " ") ?? "No marks sheet";
+
+  return (
+    <main className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6" aria-label="Examination marks">
+      <Link
+        to={backPath}
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+      >
+        <ArrowLeft size={16} /> Examination workspace
+      </Link>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {event.name} · {paper.examDate} · {paper.startTime}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">Examination marks</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {paper.subjectName ?? "Examination paper"} · maximum {workspace.paperMaximumMarks} ·
+            passing {workspace.passingMarks}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => void load()} disabled={loading || busy}>
+            <RefreshCw size={16} /> Refresh
+          </Button>
+          {workspace.canEdit ? (
+            <>
+              <Button variant="outline" onClick={() => void downloadTemplate()} disabled={busy}>
+                <Download size={16} /> Excel template
+              </Button>
+              <Button variant="outline" onClick={() => importRef.current?.click()} disabled={busy}>
+                <Upload size={16} /> Import Excel
+              </Button>
+              <Button onClick={() => void saveDraft()} disabled={busy}>
+                <Save size={16} /> Save marks
+              </Button>
+              <Button onClick={() => void submitSheet()} disabled={busy || !workspace.canSubmit}>
+                <Send size={16} /> Submit for review
+              </Button>
+            </>
+          ) : null}
+          {workspace.canReview ? (
+            <>
+              <Button variant="outline" onClick={() => void reviewSheet("RETURN")} disabled={busy}>
+                Return for correction
+              </Button>
+              <Button onClick={() => void reviewSheet("APPROVE")} disabled={busy}>
+                <CheckCircle2 size={16} /> Approve marks
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </header>
+      <input
+        ref={importRef}
+        className="hidden"
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        aria-label="Import examination marks workbook"
+        onChange={(change) => {
+          const file = change.target.files?.[0];
+          if (file) void previewWorkbook(file);
+        }}
+      />
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+        >
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
+        >
+          {notice}
+        </div>
+      ) : null}
+      <section className="grid gap-3 sm:grid-cols-4" aria-label="Marks summary">
+        <Summary label="Roster" value={workspace.summary.candidateCount} />
+        <Summary label="Marks entered" value={workspace.summary.enteredCount} />
+        <Summary label="Still missing" value={workspace.summary.missingCount} />
+        <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="text-xs font-medium text-slate-500">Sheet state</div>
+          <Badge
+            className="mt-2"
+            variant={workspace.sheet?.status === "APPROVED" ? "success" : "secondary"}
+          >
+            {statusLabelForSheet}
+          </Badge>
+        </div>
+      </section>
+      {!workspace.canEdit && !workspace.canReview ? (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Marks are read-only. Only an assigned evaluator can enter or correct marks; a separate
+          authorized reviewer can approve or return a submitted sheet.
+        </div>
+      ) : null}
+      {workspace.canReview ? (
+        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <Label htmlFor="review-reason">Review note (required when returning)</Label>
+          <Input
+            id="review-reason"
+            className="mt-2 bg-white"
+            value={reviewReason}
+            maxLength={500}
+            onChange={(change) => setReviewReason(change.target.value)}
+            placeholder="Explain what the evaluator must correct"
+          />
+        </section>
+      ) : null}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-3">
+          <div className="relative min-w-56 flex-1">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input
+              aria-label="Search examination candidates"
+              className="pl-9"
+              placeholder="Search name, admission or register no."
+              value={searchInput}
+              onChange={(change) => setSearchInput(change.target.value)}
+            />
+          </div>
+          <Badge variant={workspace.eventStatus === "EVALUATION_PENDING" ? "warning" : "secondary"}>
+            {workspace.eventStatus.replaceAll("_", " ")}
+          </Badge>
+        </div>
+        {workspace.candidates.items.length ? (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Candidate</TableHead>
+                  <TableHead>Register no.</TableHead>
+                  <TableHead>Exam attendance</TableHead>
+                  <TableHead>Marks status</TableHead>
+                  <TableHead>Marks / {workspace.paperMaximumMarks}</TableHead>
+                  <TableHead>Note / correction reason</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {workspace.candidates.items.map((candidate) => {
+                  const draft = drafts[candidate.id] ?? rowDraft(candidate);
+                  const editing = workspace.canEdit;
+                  return (
+                    <TableRow key={candidate.id}>
+                      <TableCell>
+                        <div className="font-medium text-slate-900">{candidate.studentName}</div>
+                        <div className="text-xs text-slate-500">
+                          {candidate.admissionNumber}
+                          {candidate.rollNumber ? ` · Roll ${candidate.rollNumber}` : ""}
+                        </div>
+                      </TableCell>
+                      <TableCell>{candidate.registrationNumber}</TableCell>
+                      <TableCell>{candidate.attendanceStatus.replaceAll("_", " ")}</TableCell>
+                      <TableCell>
+                        {editing ? (
+                          <select
+                            aria-label={`Marks status for ${candidate.studentName}`}
+                            className="h-9 min-w-36 rounded-md border border-slate-300 bg-white px-2 text-sm"
+                            value={draft.status}
+                            onChange={(change) =>
+                              updateDraft(candidate, {
+                                status: change.target.value as MarkDraft["status"],
+                              })
+                            }
+                          >
+                            <option value="">Not recorded</option>
+                            {statusOptions.map((option) => (
+                              <option key={option.value} value={option.value}>
+                                {option.label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span>{statusLabel(candidate.mark?.status)}</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {editing && draft.status === "RECORDED" ? (
+                          <Input
+                            aria-label={`Marks for ${candidate.studentName}`}
+                            type="number"
+                            min={0}
+                            max={workspace.paperMaximumMarks}
+                            step={
+                              workspace.decimalPlaces
+                                ? `0.${"0".repeat(workspace.decimalPlaces - 1)}1`
+                                : 1
+                            }
+                            className="w-28"
+                            value={draft.score}
+                            onChange={(change) =>
+                              updateDraft(candidate, { score: change.target.value })
+                            }
+                            placeholder="Enter marks"
+                          />
+                        ) : candidate.mark?.score == null ? (
+                          "—"
+                        ) : (
+                          candidate.mark.score
+                        )}
+                      </TableCell>
+                      <TableCell className="min-w-64 space-y-1">
+                        {editing && ["EXEMPT", "WITHHELD"].includes(draft.status) ? (
+                          <Input
+                            aria-label={`Marks note for ${candidate.studentName}`}
+                            value={draft.note}
+                            maxLength={1000}
+                            placeholder="Reason required"
+                            onChange={(change) =>
+                              updateDraft(candidate, { note: change.target.value })
+                            }
+                          />
+                        ) : (
+                          <span>{candidate.mark?.note || "—"}</span>
+                        )}
+                        {editing && candidate.mark ? (
+                          <Input
+                            aria-label={`Correction reason for ${candidate.studentName}`}
+                            value={draft.reason}
+                            maxLength={500}
+                            placeholder="Required if changing saved marks"
+                            onChange={(change) =>
+                              updateDraft(candidate, { reason: change.target.value })
+                            }
+                          />
+                        ) : null}
+                        {rowErrors[candidate.id] ? (
+                          <p className="text-xs text-rose-700">{rowErrors[candidate.id]}</p>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        ) : (
+          <p className="p-6 text-sm text-slate-600">No candidates match this search.</p>
+        )}
+        <ServerPagination
+          page={workspace.candidates.page}
+          pageSize={workspace.candidates.pageSize}
+          total={workspace.candidates.total}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+      </section>
+      <Modal
+        open={Boolean(previewRows)}
+        title="Review marks import"
+        description="The workbook has not been saved. Correct invalid rows, then confirm the valid preview."
+        onClose={() => setPreviewRows(null)}
+      >
+        {previewRows ? (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              {previewRows.length} workbook rows · {previewRows.filter((row) => !row.error).length}{" "}
+              valid · {previewRows.filter((row) => row.error).length} errors. Any error blocks this
+              import so you can correct the workbook first.
+            </p>
+            <div className="max-h-[55vh] overflow-auto rounded-lg border border-slate-200">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Excel row</TableHead>
+                    <TableHead>Candidate</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Marks</TableHead>
+                    <TableHead>Validation</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {previewRows.map((row) => (
+                    <TableRow key={`${row.rowNumber}-${row.candidateId}`}>
+                      <TableCell>{row.rowNumber}</TableCell>
+                      <TableCell>{row.candidateName}</TableCell>
+                      <TableCell>{row.status || "—"}</TableCell>
+                      <TableCell>{row.score ?? "—"}</TableCell>
+                      <TableCell className={row.error ? "text-rose-700" : "text-emerald-700"}>
+                        {row.error ?? "Ready"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setPreviewRows(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => void confirmImport()}
+                disabled={busy || previewRows.some((row) => row.error)}
+              >
+                {busy ? "Importing…" : "Confirm import"}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
+    </main>
+  );
+}
+
+function Summary({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="text-xs font-medium text-slate-500">{label}</div>
+      <div className="mt-1 text-2xl font-bold text-slate-900">{value.toLocaleString("en-IN")}</div>
+    </div>
+  );
+}

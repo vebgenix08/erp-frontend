@@ -7,14 +7,37 @@ import type {
   ExaminationLogisticsWorkspace,
   ExaminationRosterWorkspace,
   ExaminationCandidateStatusFilter,
+  ExaminationAttendanceWorkspace,
+  ExaminationAttendanceBatchResult,
+  SaveExaminationAttendanceInput,
+  ExaminationMarksWorkspace,
+  ExaminationMarksBatchResult,
+  ExaminationMarkSheet,
+  SaveExaminationMarksInput,
+  ExaminationMarkQueuePage,
   ExaminationScheme,
   ExaminationSchemeStatus,
   SaveExaminationSchemeInput,
   SaveExaminationEventInput,
+  ExaminationResultRun,
+  ExaminationResultsWorkspace,
+  ExaminationCorrectionCase,
+  ExaminationOperationsReport,
 } from "../model/examinations.types";
 
+export async function generateExaminationOperationsReport(eventId: string) {
+  const result = await graphqlClient<
+    { generateExaminationOperationsReport: ExaminationOperationsReport },
+    { eventId: string }
+  >(
+    `query GenerateExaminationOperationsReport($eventId:ID!){generateExaminationOperationsReport(eventId:$eventId){generatedAt event{id campusId academicYearId name eventType mode status startDate endDate} roster{status version candidateCount} summary{paperCount attendanceExpected attendanceRecorded attendanceMissing marksExpected marksRecorded marksMissing currentSeatingPlans seatingPlansRequired pendingApprovals resultVersion resultStatus corrections{status count}} papers{paperId subjectName examDate startTime candidateCount attendanceRecorded attendanceMissing attendanceCounts{status count} marksRecorded marksMissing markCounts{status count} markSheetStatus assignedRooms roomCapacity seatingAssigned seatingCurrent invigilators evaluators}}}`,
+    { eventId },
+  );
+  return result.generateExaminationOperationsReport;
+}
+
 const eventFields =
-  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId subjectName examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
+  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId subjectName schemeComponentId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
 
 export async function listExaminationEvents(input: {
   campusId: string;
@@ -66,7 +89,7 @@ export async function saveExaminationEvent(input: SaveExaminationEventInput) {
 
 export async function transitionExaminationEvent(input: {
   id: string;
-  action: "PLAN" | "VALIDATE" | "PUBLISH" | "START" | "CANCEL";
+  action: "PLAN" | "VALIDATE" | "PUBLISH" | "START" | "COMPLETE_CONDUCT" | "CANCEL";
   reason?: string;
   expectedVersion: number;
 }) {
@@ -80,6 +103,124 @@ export async function transitionExaminationEvent(input: {
   return result.transitionExaminationEvent;
 }
 
+const attendanceRecordFields = "id candidateId status lateMinutes note version updatedAt";
+
+export async function getExaminationAttendance(input: {
+  eventId: string;
+  paperId: string;
+  classId?: string;
+  search?: string;
+  page: number;
+  pageSize: number;
+}) {
+  const result = await graphqlClient<
+    { examinationAttendanceWorkspace: ExaminationAttendanceWorkspace },
+    { input: typeof input }
+  >(
+    `query ExaminationAttendanceWorkspace($input:ExaminationAttendanceWorkspaceInput!){examinationAttendanceWorkspace(input:$input){eventId paperId eventStatus canMark candidates{items{id studentId studentName admissionNumber registrationNumber classId sectionId rollNumber roomCode seatLabel attendance{${attendanceRecordFields}}} page pageSize total totalPages} summary{candidateCount recordedCount pendingCount counts{status count}}}}`,
+    { input },
+  );
+  return result.examinationAttendanceWorkspace;
+}
+
+export async function saveExaminationAttendance(input: SaveExaminationAttendanceInput) {
+  const result = await graphqlClient<
+    { saveExaminationAttendance: ExaminationAttendanceBatchResult },
+    { input: SaveExaminationAttendanceInput }
+  >(
+    `mutation SaveExaminationAttendance($input:SaveExaminationAttendanceInput!){saveExaminationAttendance(input:$input){savedCount rejectedCount results{candidateId saved message attendance{${attendanceRecordFields}}}}}`,
+    { input },
+  );
+  return result.saveExaminationAttendance;
+}
+
+const examinationMarkFields =
+  "id candidateId status score note version history{version action previousStatus previousScore status score source actorId occurredAt reason} updatedAt";
+const examinationMarkSheetFields =
+  "id eventId paperId evaluatorEmployeeIds status version candidateCount recordedCount submittedBy submittedAt reviewedBy reviewedAt reviewReason history{version action actorId occurredAt reason}";
+
+export async function getExaminationMarks(input: {
+  eventId: string;
+  paperId: string;
+  search?: string;
+  page: number;
+  pageSize: number;
+}) {
+  const result = await graphqlClient<
+    { examinationMarksWorkspace: ExaminationMarksWorkspace },
+    { input: typeof input }
+  >(
+    `query ExaminationMarksWorkspace($input:ExaminationMarksWorkspaceInput!){examinationMarksWorkspace(input:$input){eventId paperId eventStatus paperMaximumMarks passingMarks decimalPlaces schemeComponentId canEdit canSubmit canReview candidates{items{id studentId studentName admissionNumber registrationNumber rollNumber attendanceStatus mark{${examinationMarkFields}}} page pageSize total totalPages} summary{candidateCount enteredCount missingCount counts{status count}} sheet{${examinationMarkSheetFields}}}}`,
+    { input },
+  );
+  return result.examinationMarksWorkspace;
+}
+
+export async function saveExaminationMarks(input: SaveExaminationMarksInput) {
+  const result = await graphqlClient<
+    { saveExaminationMarks: ExaminationMarksBatchResult },
+    { input: SaveExaminationMarksInput }
+  >(
+    `mutation SaveExaminationMarks($input:SaveExaminationMarksInput!){saveExaminationMarks(input:$input){savedCount rejectedCount results{candidateId saved message mark{${examinationMarkFields}}} sheet{${examinationMarkSheetFields}}}}`,
+    { input },
+  );
+  return result.saveExaminationMarks;
+}
+
+export async function submitExaminationMarkSheet(input: {
+  eventId: string;
+  paperId: string;
+  expectedVersion: number;
+}) {
+  const result = await graphqlClient<
+    { submitExaminationMarkSheet: ExaminationMarkSheet },
+    { input: typeof input }
+  >(
+    `mutation SubmitExaminationMarkSheet($input:SubmitExaminationMarkSheetInput!){submitExaminationMarkSheet(input:$input){${examinationMarkSheetFields}}}`,
+    { input },
+  );
+  return result.submitExaminationMarkSheet;
+}
+
+export async function reviewExaminationMarkSheet(input: {
+  eventId: string;
+  paperId: string;
+  action: "APPROVE" | "RETURN";
+  reason?: string;
+  expectedVersion: number;
+}) {
+  const result = await graphqlClient<
+    { reviewExaminationMarkSheet: ExaminationMarkSheet },
+    { input: typeof input }
+  >(
+    `mutation ReviewExaminationMarkSheet($input:ReviewExaminationMarkSheetInput!){reviewExaminationMarkSheet(input:$input){${examinationMarkSheetFields}}}`,
+    { input },
+  );
+  return result.reviewExaminationMarkSheet;
+}
+
+export async function getExaminationEvaluatorQueue(input: { page: number; pageSize: number }) {
+  const result = await graphqlClient<
+    { examinationEvaluatorQueue: ExaminationMarkQueuePage },
+    { input: typeof input }
+  >(
+    "query ExaminationEvaluatorQueue($input:ExaminationMarkQueuePageInput!){examinationEvaluatorQueue(input:$input){items{eventId paperId eventName eventStatus subjectName examDate startTime paperMaximumMarks candidateCount enteredCount missingCount sheetStatus sheetVersion} page pageSize total totalPages}}",
+    { input },
+  );
+  return result.examinationEvaluatorQueue;
+}
+
+export async function getExaminationMarkReviewQueue(input: { page: number; pageSize: number }) {
+  const result = await graphqlClient<
+    { examinationMarkReviewQueue: ExaminationMarkQueuePage },
+    { input: typeof input }
+  >(
+    "query ExaminationMarkReviewQueue($input:ExaminationMarkQueuePageInput!){examinationMarkReviewQueue(input:$input){items{eventId paperId eventName eventStatus subjectName examDate startTime paperMaximumMarks candidateCount enteredCount missingCount sheetStatus sheetVersion} page pageSize total totalPages}}",
+    { input },
+  );
+  return result.examinationMarkReviewQueue;
+}
+
 export async function deleteExaminationEvent(input: { id: string; expectedVersion: number }) {
   const result = await graphqlClient<{ deleteExaminationEvent: boolean }, { input: typeof input }>(
     `mutation DeleteExaminationEvent($input:DeleteExaminationEventInput!){deleteExaminationEvent(input:$input)}`,
@@ -89,7 +230,7 @@ export async function deleteExaminationEvent(input: { id: string; expectedVersio
 }
 
 const schemeFields =
-  "id campusId academicYearId academicUnitId programId name scoringModel passRule overallPassPercentage decimalPlaces roundingMode components{id code name maximumMarks passingMarks weightagePercentage mandatory} gradeBands{id code label minimumPercentage maximumPercentage gradePoint} approvalRoles moderationRequired status version history{version action actorId occurredAt reason} createdBy createdAt updatedBy updatedAt";
+  "id campusId academicYearId academicUnitId programId name scoringModel resultAggregation passRule overallPassPercentage decimalPlaces roundingMode components{id code name maximumMarks passingMarks weightagePercentage mandatory} gradeBands{id code label minimumPercentage maximumPercentage gradePoint} approvalRoles moderationRequired absentTreatment exemptTreatment status version history{version action actorId occurredAt reason} createdBy createdAt updatedBy updatedAt";
 
 export async function listExaminationSchemes(input: {
   campusId: string;
@@ -143,6 +284,124 @@ export async function transitionExaminationScheme(input: {
     { input },
   );
   return result.transitionExaminationScheme;
+}
+
+const resultRunFields =
+  "id eventId campusId academicYearId resultVersion schemeId schemeVersion status candidateCount passedCount failedCount withheldCount resultHash sourceMarkVersions{paperId sheetVersion markCount} approvalRoles calculatedBy calculatedAt approvedAt publishedBy publishedAt correctionCaseId reason version createdAt updatedAt";
+const correctionFields =
+  "id eventId campusId candidateId studentId studentName admissionNumber paperId markId markSheetId requestedBy requestedAt reason status appliedMarkStatus appliedScore applicationReason decidedBy decidedAt decisionReason appliedBy appliedAt markVersionBefore markVersionAfter markSheetVersionBefore markSheetVersionAfter history{action actorId occurredAt reason} version createdAt updatedAt";
+
+export async function getExaminationResults(input: {
+  eventId: string;
+  page: number;
+  pageSize: number;
+  search?: string;
+  status?: "PASS" | "FAIL" | "WITHHELD";
+}) {
+  const result = await graphqlClient<
+    { examinationResultsWorkspace: ExaminationResultsWorkspace },
+    { input: typeof input }
+  >(
+    `query ExaminationResultsWorkspace($input:ExaminationResultsWorkspaceInput!){examinationResultsWorkspace(input:$input){eventId eventStatus run{${resultRunFields}} approvals{id eventId runId resultVersion sequence role status actorId actedAt reason version createdAt updatedAt} results{items{id eventId runId resultVersion candidateId studentId studentName admissionNumber registrationNumber rollNumber subjects{subjectOfferingId subjectName credits percentage grade gradePoint status components{componentId componentCode componentName status score maximumMarks percentage passed}} percentage grade gradePointAverage status calculatedAt} page pageSize total totalPages} corrections{${correctionFields}} canCalculate canApprove canPublish canRequestCorrection}}`,
+    { input },
+  );
+  return result.examinationResultsWorkspace;
+}
+
+export async function calculateExaminationResults(input: {
+  eventId: string;
+  correctionCaseId?: string;
+}) {
+  const result = await graphqlClient<
+    { calculateExaminationResults: ExaminationResultRun },
+    { input: typeof input }
+  >(
+    `mutation CalculateExaminationResults($input:CalculateExaminationResultsInput!){calculateExaminationResults(input:$input){${resultRunFields}}}`,
+    { input },
+  );
+  return result.calculateExaminationResults;
+}
+
+export async function approveExaminationResults(input: {
+  eventId: string;
+  resultVersion: number;
+  expectedVersion: number;
+  decision: "APPROVE" | "RETURN";
+  reason?: string;
+}) {
+  const result = await graphqlClient<
+    { approveExaminationResults: ExaminationResultRun },
+    { input: typeof input }
+  >(
+    `mutation ApproveExaminationResults($input:ApproveExaminationResultsInput!){approveExaminationResults(input:$input){${resultRunFields}}}`,
+    { input },
+  );
+  return result.approveExaminationResults;
+}
+
+export async function publishExaminationResults(input: {
+  eventId: string;
+  resultVersion: number;
+  expectedVersion: number;
+}) {
+  const result = await graphqlClient<
+    { publishExaminationResults: ExaminationResultRun },
+    { input: typeof input }
+  >(
+    `mutation PublishExaminationResults($input:ExaminationResultsActionInput!){publishExaminationResults(input:$input){${resultRunFields}}}`,
+    { input },
+  );
+  return result.publishExaminationResults;
+}
+
+export async function openExaminationCorrection(input: {
+  eventId: string;
+  candidateId: string;
+  paperId: string;
+  reason: string;
+}) {
+  const result = await graphqlClient<
+    { openExaminationCorrection: ExaminationCorrectionCase },
+    { input: typeof input }
+  >(
+    `mutation OpenExaminationCorrection($input:OpenExaminationCorrectionInput!){openExaminationCorrection(input:$input){${correctionFields}}}`,
+    { input },
+  );
+  return result.openExaminationCorrection;
+}
+
+export async function decideExaminationCorrection(input: {
+  caseId: string;
+  expectedVersion: number;
+  decision: "APPROVE" | "REJECT";
+  reason?: string;
+}) {
+  const result = await graphqlClient<
+    { decideExaminationCorrection: ExaminationCorrectionCase },
+    { input: typeof input }
+  >(
+    `mutation DecideExaminationCorrection($input:DecideExaminationCorrectionInput!){decideExaminationCorrection(input:$input){${correctionFields}}}`,
+    { input },
+  );
+  return result.decideExaminationCorrection;
+}
+
+export async function applyExaminationCorrection(input: {
+  caseId: string;
+  expectedVersion: number;
+  markVersion: number;
+  status: "RECORDED" | "ABSENT" | "EXEMPT" | "WITHHELD";
+  score?: number;
+  reason: string;
+}) {
+  const result = await graphqlClient<
+    { applyExaminationCorrection: ExaminationCorrectionCase },
+    { input: typeof input }
+  >(
+    `mutation ApplyExaminationCorrection($input:ApplyExaminationCorrectionInput!){applyExaminationCorrection(input:$input){${correctionFields}}}`,
+    { input },
+  );
+  return result.applyExaminationCorrection;
 }
 
 const rosterFields =

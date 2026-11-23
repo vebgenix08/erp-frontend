@@ -47,3 +47,50 @@ export interface TeacherSectionWorkspaceResult {
   timetable: SectionTimetableEntry[];
   followUps: SectionFollowUp[];
 }
+
+export interface TeacherSectionExaminationWorkspaceResult {
+  section: { id: string; name: string; classId: string; className: string; campusId: string };
+  events: Array<{
+    id: string;
+    name: string;
+    status: string;
+    startDate: string;
+    endDate: string;
+    paperCount: number;
+  }>;
+  eventId?: string;
+  papers: Array<{
+    id: string;
+    subjectName: string;
+    examDate: string;
+    maximumMarks: number;
+    sheetStatus: string;
+  }>;
+  candidates: {
+    items: Array<{
+      candidateId: string;
+      studentId: string;
+      studentName: string;
+      admissionNumber: string;
+      registrationNumber: string;
+      rollNumber?: string;
+      papers: Array<{
+        paperId: string;
+        attendanceStatus?: string;
+        evaluationStatus: string;
+        score?: number;
+        maximumMarks: number;
+      }>;
+      publishedResult?: {
+        percentage?: number;
+        grade?: string;
+        gradePointAverage?: number;
+        status: string;
+      };
+    }>;
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+}
