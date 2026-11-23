@@ -587,7 +587,7 @@
           <header class="brand">
             <img class="brand-logo" src="${logo}" alt="${inst.name} logo" />
             <div class="brand-text">
-              <p class="brand-trust">${inst.trust}</p>
+              ${inst.trust?.trim() ? `<p class="brand-trust">${inst.trust}</p>` : ""}
               <h1 class="brand-name">${inst.name}</h1>
               <p class="brand-campus">${dash(inst.campusName)}</p>
               <p class="brand-address">${inst.address}</p>

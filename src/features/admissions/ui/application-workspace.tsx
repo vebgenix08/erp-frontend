@@ -700,7 +700,7 @@ export function ApplicationWorkspace({
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs flex flex-col justify-between h-[96px]">
           <div className="h-5 flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Confirmed Admissions
+              Confirmed on this page
             </span>
             <div className="h-7 w-7 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0">
               <UserCheck className="h-3.5 w-3.5" />
@@ -708,7 +708,7 @@ export function ApplicationWorkspace({
           </div>
           <div className="text-2xl font-black text-emerald-600 leading-none">{confirmedCount}</div>
           <div className="text-[11px] text-slate-500 font-medium leading-none">
-            Active student directory records
+            Within the current page of results
           </div>
         </div>
       </div>
