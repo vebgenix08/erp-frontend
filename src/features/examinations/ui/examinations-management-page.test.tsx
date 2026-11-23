@@ -273,4 +273,38 @@ describe("ExaminationsManagementPage", () => {
       expectedEventVersion: validated.version,
     });
   });
+
+  it("loads full event details before rendering a summary row as an examination", async () => {
+    const user = userEvent.setup();
+    const summary = { ...createdEvent, papers: undefined } as unknown as typeof createdEvent;
+    vi.mocked(listExaminationEvents).mockResolvedValue({
+      items: [summary],
+      page: 1,
+      pageSize: 25,
+      total: 1,
+      totalPages: 1,
+    });
+    let resolveWorkspace!: (value: {
+      event: typeof createdEvent;
+      issues: [];
+      canManage: boolean;
+    }) => void;
+    vi.mocked(getExaminationEvent).mockReturnValue(
+      new Promise((resolve) => {
+        resolveWorkspace = resolve;
+      }),
+    );
+    render(
+      <MemoryRouter>
+        <ExaminationsManagementPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Loading examination details…");
+    expect(screen.queryByText("Papers and sessions (1)")).not.toBeInTheDocument();
+
+    resolveWorkspace({ event: createdEvent, issues: [], canManage: true });
+    expect(await screen.findByText("Papers and sessions (1)")).toBeInTheDocument();
+  });
 });

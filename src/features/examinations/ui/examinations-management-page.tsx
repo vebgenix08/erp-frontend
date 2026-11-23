@@ -192,6 +192,7 @@ export function ExaminationsManagementPage() {
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [formOpen, setFormOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [openingEvent, setOpeningEvent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -324,7 +325,11 @@ export function ExaminationsManagementPage() {
   useEffect(() => setPage(1), [search, statusFilter, selectedCampus?.id, selectedAcademicYear?.id]);
 
   const openEvent = async (event: ExaminationEvent) => {
-    setSelected(event);
+    // The paged list returns ExaminationEventSummary rows without `papers`.
+    // Do not render one as a full event while the detail request is in flight.
+    setSelected(Array.isArray(event.papers) ? event : null);
+    setOpeningEvent(true);
+    setError(null);
     setRosterWorkspace(null);
     setRosterPage(1);
     setRosterSearch("");
@@ -336,6 +341,8 @@ export function ExaminationsManagementPage() {
       setIssues(workspace.issues);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Could not load examination details");
+    } finally {
+      setOpeningEvent(false);
     }
   };
 
@@ -761,6 +768,12 @@ export function ExaminationsManagementPage() {
           }
         />
       )}
+
+      {openingEvent ? (
+        <p role="status" className="text-sm text-slate-500">
+          Loading examination details…
+        </p>
+      ) : null}
 
       {selected ? (
         <section
