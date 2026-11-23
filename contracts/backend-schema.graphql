@@ -564,7 +564,7 @@ input CreateApplicationInput {
   phone: String!
   email: AWSEmail
   address: String
-  parentName: String!
+  parentName: String
   parentPhone: String
   parentRelation: String
   templateId: ID!
@@ -617,6 +617,7 @@ type ApplicationDuplicateCheck {
 }
 input AdmissionConfirmationInput {
   duplicateReviewAcknowledged: Boolean!
+  retryStudentCreation: Boolean
 }
 
 
@@ -2686,6 +2687,58 @@ type TeacherAttendanceWorkspace {
   students: [TeacherAttendanceStudent!]!
   canEdit: Boolean!
 }
+input StudentAcademicProgressInput {
+  studentId: ID!
+  academicYearId: ID
+}
+type StudentAttendanceSubjectSummary {
+  subjectName: String!
+  held: Int!
+  attended: Int!
+  percentage: Float!
+}
+type StudentAttendanceSession {
+  date: AWSDate!
+  subjectName: String!
+  className: String
+  sectionName: String
+  status: StudentAttendanceValue!
+  submittedAt: AWSDateTime
+}
+enum StudentAttendanceValue {
+  PRESENT
+  ABSENT
+}
+type StudentAttendanceSummary {
+  held: Int!
+  attended: Int!
+  absent: Int!
+  percentage: Float
+  bySubject: [StudentAttendanceSubjectSummary!]!
+  sessions: [StudentAttendanceSession!]!
+}
+type StudentGradeRecord {
+  marksSheetId: ID!
+  assessmentId: ID!
+  assessmentName: String!
+  assessmentDate: AWSDate!
+  subjectName: String!
+  maximumMarks: Float!
+  status: StudentMarkStatus!
+  marks: Float
+  percentage: Float
+  gradeCode: String
+  gradeLabel: String
+  gradePoint: Float
+  comment: String
+  sheetStatus: MarksSheetStatus!
+}
+type StudentAcademicProgress {
+  studentId: ID!
+  academicYearId: ID!
+  attendance: StudentAttendanceSummary!
+  grades: [StudentGradeRecord!]!
+}
 
 enum AssessmentDefinitionStatus {
   DRAFT
@@ -2703,6 +2756,15 @@ enum AssessmentScoringMode {
   MARKS
   RUBRIC
 }
+enum AssessmentDeliveryMode {
+  ONLINE
+  OFFLINE
+  EXTERNAL
+}
+enum AssessmentKind {
+  EXAMINATION
+  INSTITUTION_TEST
+}
 enum MarksModerationAction {
   APPROVE
   RETURN
@@ -2718,12 +2780,26 @@ input AssessmentDefinitionFilterInput {
   campusId: ID
   classId: ID
 }
+input AssessmentDefinitionPageInput {
+  academicYearId: ID!
+  campusId: ID
+  classId: ID
+  status: AssessmentDefinitionStatus
+  assessmentKind: AssessmentKind
+  deliveryMode: AssessmentDeliveryMode
+  dateFrom: AWSDate
+  dateTo: AWSDate
+  search: String
+  page: Int = 1
+  pageSize: Int = 25
+}
 input SaveAssessmentDefinitionInput {
   id: ID
   campusId: ID!
   academicYearId: ID!
   classId: ID
   name: String!
+  assessmentKind: AssessmentKind
   assessmentDate: AWSDate!
   attendanceWindowStart: AWSDate!
   attendanceWindowEnd: AWSDate!
@@ -2731,6 +2807,7 @@ input SaveAssessmentDefinitionInput {
   passMarks: Float
   weightage: Float
   decimalPlaces: Int
+  deliveryMode: AssessmentDeliveryMode
   scoringMode: AssessmentScoringMode
   commentsEnabled: Boolean
   moderationRequired: Boolean
@@ -2757,11 +2834,16 @@ input SetAssessmentDefinitionStatusInput {
   status: AssessmentDefinitionStatus!
   expectedVersion: Int!
 }
+input DeleteAssessmentDefinitionInput {
+  id: ID!
+  expectedVersion: Int!
+}
 input TeacherMarksWorkspaceInput {
   academicYearId: ID
   campusId: ID
   subjectOfferingId: ID
   assessmentId: ID
+  metadataOnly: Boolean = false
 }
 input TeacherMarkStudentInput {
   studentId: ID!
@@ -2799,6 +2881,7 @@ type AssessmentDefinition {
   academicYearId: ID!
   classId: ID
   name: String!
+  assessmentKind: AssessmentKind!
   assessmentDate: AWSDate!
   attendanceWindowStart: AWSDate!
   attendanceWindowEnd: AWSDate!
@@ -2806,6 +2889,7 @@ type AssessmentDefinition {
   passMarks: Float!
   weightage: Float!
   decimalPlaces: Int!
+  deliveryMode: AssessmentDeliveryMode!
   scoringMode: AssessmentScoringMode!
   commentsEnabled: Boolean!
   moderationRequired: Boolean!
@@ -2818,6 +2902,13 @@ type AssessmentDefinition {
   createdAt: AWSDateTime!
   updatedBy: ID!
   updatedAt: AWSDateTime!
+}
+type AssessmentDefinitionPage {
+  items: [AssessmentDefinition!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
 }
 type AssessmentGradeBand {
   code: String!
@@ -4678,6 +4769,7 @@ type FinanceReceipt {
   collectedBy: ID!
   fileName: String!
   documentHtml: String!
+  templateData: AWSJSON!
   pdfBase64: String!
   contentType: String!
   paperSize: ReceiptPaperSize!
@@ -4724,6 +4816,7 @@ input PaymentFilter {
   paidFrom: AWSDate
   paidTo: AWSDate
   search: String
+  hasReference: Boolean
   limit: Int
   offset: Int
 }
@@ -5229,7 +5322,9 @@ type Query {
   teacherCoordinationWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
   teacherLeadershipWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
   teacherAttendanceWorkspace(input: TeacherAttendanceWorkspaceInput!): TeacherAttendanceWorkspace!
+  studentAcademicProgress(input: StudentAcademicProgressInput!): StudentAcademicProgress!
   assessmentDefinitions(input: AssessmentDefinitionFilterInput!): [AssessmentDefinition!]!
+  assessmentDefinitionPage(input: AssessmentDefinitionPageInput!): AssessmentDefinitionPage!
   teacherMarksWorkspace(input: TeacherMarksWorkspaceInput!): TeacherMarksWorkspace!
   marksModerationQueue(input: MarksModerationQueueInput!): MarksModerationQueue!
   teacherDailyStudentUpdates(input: DailyStudentUpdatePageInput!): DailyStudentUpdatePage!
@@ -5389,6 +5484,7 @@ type Mutation {
   saveTeacherWorkloadPolicy(input: SaveTeacherWorkloadPolicyInput!): TeacherWorkloadPolicy!
   saveTeacherAttendance(input: SaveTeacherAttendanceInput!): AttendanceSession!
   saveAssessmentDefinition(input: SaveAssessmentDefinitionInput!): AssessmentDefinition!
+  deleteAssessmentDefinition(input: DeleteAssessmentDefinitionInput!): Boolean!
   setAssessmentDefinitionStatus(input: SetAssessmentDefinitionStatusInput!): AssessmentDefinition!
   saveTeacherMarks(input: SaveTeacherMarksInput!): MarksSheet!
   moderateMarksSheet(input: ModerateMarksSheetInput!): MarksSheet!

@@ -44,6 +44,7 @@ import {
   changeStudentEnrollment,
   createCampusTransfer,
   createStudentNote,
+  getStudentAcademicProgress,
   getStudent,
   getStudentPortalAccess,
   listCampusTransfers,
@@ -53,6 +54,7 @@ import {
   updateStudent,
   updateStudentNote,
   type CampusTransfer,
+  type StudentAcademicProgress,
   type StudentNote,
   type StudentPortalAccess,
   type UpdateStudentInput,
@@ -108,11 +110,21 @@ import type { Campus } from "../../tenant-settings/model/settings.types";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
 
-type Tab = "summary" | "academic" | "finance" | "documents" | "timeline" | "notes";
+type Tab =
+  | "summary"
+  | "academic"
+  | "grading"
+  | "attendance"
+  | "finance"
+  | "documents"
+  | "timeline"
+  | "notes";
 
 const tabLabels: Record<Tab, { label: string; icon: LucideIcon }> = {
   summary: { label: "Summary", icon: UserRound },
   academic: { label: "Academic", icon: GraduationCap },
+  grading: { label: "Grading", icon: BookOpen },
+  attendance: { label: "Attendance", icon: Calendar },
   finance: { label: "Fee Payments", icon: CreditCard },
   documents: { label: "Documents", icon: FileText },
   timeline: { label: "Timeline", icon: Clock },
@@ -154,6 +166,10 @@ export function StudentProfile() {
   const canChangeEnrollment = hasSessionPermission(session, "academics.enrollment.create");
   const canReadStudentAccess = hasSessionPermission(session, "identity.student-access.read");
   const canReadStudentFiles = hasSessionPermission(session, "storage.files.read");
+  const canReadAcademicProgress =
+    hasSessionPermission(session, "academics.student.read") &&
+    hasSessionPermission(session, "academics.attendance.read") &&
+    hasSessionPermission(session, "academics.assessment.read");
   const canCreateStudentFiles = hasSessionPermission(session, "storage.files.create");
   const canDeleteStudentFiles = hasSessionPermission(session, "storage.files.delete");
   const canManageStudentAccess = hasSessionPermission(session, "identity.student-access.manage");
@@ -176,6 +192,8 @@ export function StudentProfile() {
   } | null>(null);
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
+  const [academicProgress, setAcademicProgress] = useState<StudentAcademicProgress | null>(null);
+  const [academicProgressLoading, setAcademicProgressLoading] = useState(false);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [labels, setLabels] = useState({
     program: "—",
@@ -259,6 +277,8 @@ export function StudentProfile() {
           : Promise.resolve([] as StoredFile[]),
       ]);
       loadedResources.current.clear();
+      setAcademicProgress(null);
+      setAcademicProgressLoading(false);
       if (canReadStudentFiles) loadedResources.current.add("files");
       setStudent(record);
       setProfilePhotoUrl("");
@@ -342,6 +362,8 @@ export function StudentProfile() {
     let active = true;
     const required = new Set<string>();
     if (tab === "finance" || tab === "timeline") required.add("payments");
+    if (canReadAcademicProgress && (tab === "grading" || tab === "attendance"))
+      required.add("academicProgress");
     if (canReadStudentFiles && (tab === "documents" || tab === "timeline")) {
       required.add("files");
     }
@@ -356,6 +378,7 @@ export function StudentProfile() {
     if (tab === "academic" || tab === "timeline") required.add("transfers");
     const missing = [...required].filter((key) => !loadedResources.current.has(key));
     if (!missing.length) return;
+    if (missing.includes("academicProgress")) setAcademicProgressLoading(true);
 
     const requests = missing.map(async (key) => {
       if (key === "payments") {
@@ -365,6 +388,12 @@ export function StudentProfile() {
           academicYearId: student.enrollment.academicYearId,
         });
         if (active) setPayments(rows);
+      } else if (key === "academicProgress") {
+        const progress = await getStudentAcademicProgress(
+          student.id,
+          student.enrollment.academicYearId,
+        );
+        if (active) setAcademicProgress(progress);
       } else if (key === "files") {
         const rows = await listFiles({
           scopeType: "STUDENT",
@@ -385,14 +414,18 @@ export function StudentProfile() {
       if (active) loadedResources.current.add(key);
     });
 
-    void Promise.all(requests).catch((value) => {
-      if (active)
-        setError(value instanceof Error ? value.message : "Unable to load student tab details");
-    });
+    void Promise.all(requests)
+      .catch((value) => {
+        if (active)
+          setError(value instanceof Error ? value.message : "Unable to load student tab details");
+      })
+      .finally(() => {
+        if (active) setAcademicProgressLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [academicSubTab, canReadStudentFiles, student, tab]);
+  }, [academicSubTab, canReadAcademicProgress, canReadStudentFiles, student, tab]);
 
   const totals = useMemo(
     () =>
@@ -812,7 +845,11 @@ export function StudentProfile() {
       {/* 8 Tab Navigation Bar */}
       <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-2 rounded-xl border overflow-x-auto shadow-2xs">
         {(Object.keys(tabLabels) as Tab[])
-          .filter((tabKey) => tabKey !== "documents" || canReadStudentFiles)
+          .filter(
+            (tabKey) =>
+              (tabKey !== "documents" || canReadStudentFiles) &&
+              ((tabKey !== "grading" && tabKey !== "attendance") || canReadAcademicProgress),
+          )
           .map((tabKey) => {
             const isActive = tab === tabKey;
             const Icon = tabLabels[tabKey].icon;
@@ -1385,6 +1422,206 @@ export function StudentProfile() {
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {tab === "grading" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ["Assessment records", String(academicProgress?.grades.length ?? 0)],
+              [
+                "Recorded",
+                String(
+                  academicProgress?.grades.filter((item) => item.status === "RECORDED").length ?? 0,
+                ),
+              ],
+              [
+                "Result state",
+                academicProgress?.grades.some((item) => item.sheetStatus === "LOCKED")
+                  ? "Locked"
+                  : academicProgress?.grades.some((item) => item.sheetStatus === "APPROVED")
+                    ? "Reviewed"
+                    : academicProgress?.grades.length
+                      ? "Submitted"
+                      : "No results",
+              ],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
+                <div className="mt-1 truncate text-sm font-extrabold text-slate-900">{value}</div>
+              </div>
+            ))}
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h2 className="text-sm font-extrabold text-slate-900">
+                Grading and assessment record
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Submitted and reviewed marks for this student. Draft marks are not shown.
+              </p>
+            </div>
+            {academicProgressLoading ? (
+              <div className="p-10 text-center text-sm text-slate-500">
+                Loading grading records…
+              </div>
+            ) : academicProgress?.grades.length ? (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Assessment</TableHead>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Marks</TableHead>
+                      <TableHead>Grade</TableHead>
+                      <TableHead>State</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {academicProgress.grades.map((item) => (
+                      <TableRow key={item.marksSheetId}>
+                        <TableCell className="font-semibold">{item.assessmentName}</TableCell>
+                        <TableCell>{item.subjectName}</TableCell>
+                        <TableCell>{dateStr(item.assessmentDate)}</TableCell>
+                        <TableCell>
+                          {item.status === "ABSENT"
+                            ? "Absent"
+                            : item.marks == null
+                              ? "Not recorded"
+                              : `${item.marks} / ${item.maximumMarks}`}
+                        </TableCell>
+                        <TableCell>
+                          {item.gradeLabel ??
+                            item.gradeCode ??
+                            (item.percentage == null ? "—" : `${item.percentage}%`)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              item.sheetStatus === "LOCKED"
+                                ? "success"
+                                : item.sheetStatus === "APPROVED"
+                                  ? "success"
+                                  : "warning"
+                            }
+                          >
+                            {item.sheetStatus.replaceAll("_", " ")}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="p-10 text-center text-sm text-slate-500">
+                No submitted assessment marks are available for this academic year.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "attendance" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              [
+                "Attendance",
+                academicProgress?.attendance.percentage == null
+                  ? "—"
+                  : `${academicProgress.attendance.percentage}%`,
+              ],
+              ["Classes held", String(academicProgress?.attendance.held ?? 0)],
+              ["Attended", String(academicProgress?.attendance.attended ?? 0)],
+              ["Absent", String(academicProgress?.attendance.absent ?? 0)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
+                <div className="mt-1 text-sm font-extrabold text-slate-900">{value}</div>
+              </div>
+            ))}
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h2 className="text-sm font-extrabold text-slate-900">Attendance by subject</h2>
+            </div>
+            {academicProgressLoading ? (
+              <div className="p-8 text-center text-sm text-slate-500">Loading attendance…</div>
+            ) : academicProgress?.attendance.bySubject.length ? (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>Classes held</TableHead>
+                      <TableHead>Attended</TableHead>
+                      <TableHead>Attendance</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {academicProgress.attendance.bySubject.map((row) => (
+                      <TableRow key={row.subjectName}>
+                        <TableCell className="font-semibold">{row.subjectName}</TableCell>
+                        <TableCell>{row.held}</TableCell>
+                        <TableCell>{row.attended}</TableCell>
+                        <TableCell>{row.percentage}%</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="p-8 text-center text-sm text-slate-500">
+                No submitted attendance has been recorded for this academic year.
+              </div>
+            )}
+          </div>
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h2 className="text-sm font-extrabold text-slate-900">Attendance history</h2>
+            </div>
+            {academicProgressLoading ? (
+              <div className="p-8 text-center text-sm text-slate-500">
+                Loading attendance history…
+              </div>
+            ) : academicProgress?.attendance.sessions.length ? (
+              <div className="max-h-[32rem] overflow-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Subject</TableHead>
+                      <TableHead>Class / section</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {academicProgress.attendance.sessions.map((row, index) => (
+                      <TableRow key={`${row.date}:${row.subjectName}:${index}`}>
+                        <TableCell>{dateStr(row.date)}</TableCell>
+                        <TableCell>{row.subjectName}</TableCell>
+                        <TableCell>
+                          {[row.className, row.sectionName].filter(Boolean).join(" · ") || "—"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={row.status === "PRESENT" ? "success" : "destructive"}>
+                            {row.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="p-8 text-center text-sm text-slate-500">
+                No attendance history is available.
+              </div>
+            )}
+          </div>
         </div>
       )}
 
