@@ -159,6 +159,61 @@ describe("ExaminationAttendancePage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("1 row saved");
   });
 
+  it("shows the missing late-arrival minutes before submitting", async () => {
+    renderPage();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }), {
+      target: { value: "LATE" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save marked rows" }));
+
+    expect(await screen.findByText("Enter late minutes from 1 to 120.")).toBeTruthy();
+    expect(saveExaminationAttendance).not.toHaveBeenCalled();
+  });
+
+  it("requires a note for an exempt candidate before submitting", async () => {
+    renderPage();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }), {
+      target: { value: "EXEMPT" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save marked rows" }));
+
+    expect(await screen.findByText("Add a note for this attendance status.")).toBeTruthy();
+    expect(saveExaminationAttendance).not.toHaveBeenCalled();
+  });
+
+  it("requires a reason before correcting saved attendance", async () => {
+    vi.mocked(getExaminationAttendance).mockResolvedValue({
+      ...workspace,
+      candidates: {
+        ...workspace.candidates,
+        items: [
+          {
+            ...candidate,
+            attendance: {
+              id: "attendance-1",
+              candidateId: candidate.id,
+              status: "PRESENT",
+              lateMinutes: null,
+              note: null,
+              version: 1,
+              updatedAt: "2026-12-01T04:00:00Z",
+            },
+          },
+        ],
+      },
+    } as unknown as typeof workspace);
+    renderPage();
+    fireEvent.change(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }), {
+      target: { value: "ABSENT" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save marked rows" }));
+
+    expect(
+      await screen.findByText("Enter a reason to correct this saved attendance record."),
+    ).toBeTruthy();
+    expect(saveExaminationAttendance).not.toHaveBeenCalled();
+  });
+
   it("keeps attendance read-only when the employee is not assigned", async () => {
     vi.mocked(getExaminationAttendance).mockResolvedValue({
       ...workspace,

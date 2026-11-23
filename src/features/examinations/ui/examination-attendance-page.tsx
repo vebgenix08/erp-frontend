@@ -142,6 +142,40 @@ export function ExaminationAttendancePage() {
       setNotice("Select an attendance status for at least one candidate.");
       return;
     }
+    const validationErrors: Record<string, string> = {};
+    for (const candidate of candidates) {
+      const draft = drafts[candidate.id]!;
+      const lateMinutes = draft.lateMinutes.trim() ? Number(draft.lateMinutes) : undefined;
+      if (
+        draft.status === "LATE" &&
+        (!Number.isInteger(lateMinutes) ||
+          lateMinutes! < 1 ||
+          lateMinutes! > (paper?.durationMinutes ?? 0))
+      ) {
+        validationErrors[candidate.id] =
+          `Enter late minutes from 1 to ${paper?.durationMinutes ?? 0}.`;
+        continue;
+      }
+      if (["EXEMPT", "MALPRACTICE", "INTERRUPTED"].includes(draft.status) && !draft.note.trim()) {
+        validationErrors[candidate.id] = "Add a note for this attendance status.";
+        continue;
+      }
+      const saved = candidate.attendance;
+      const changed =
+        saved &&
+        (draft.status !== saved.status ||
+          (lateMinutes ?? null) !== (saved.lateMinutes ?? null) ||
+          draft.note.trim() !== (saved.note ?? ""));
+      if (changed && !draft.correctionReason.trim()) {
+        validationErrors[candidate.id] = "Enter a reason to correct this saved attendance record.";
+      }
+    }
+    if (Object.keys(validationErrors).length) {
+      setRowErrors(validationErrors);
+      setNotice("Fix the highlighted attendance details before saving.");
+      setError(null);
+      return;
+    }
     setSaving(true);
     setNotice(null);
     setError(null);
