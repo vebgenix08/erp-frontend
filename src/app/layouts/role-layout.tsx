@@ -102,7 +102,7 @@ const accountantAcademicLinks = [
   },
   {
     to: "/accountant/exams/setup",
-    label: "Tests & Exams",
+    label: "Class Tests & Assessments",
     icon: BookOpenCheck,
     capability: "EXAMS_RESULTS" as const,
     permissions: ["academics.assessment.manage"],

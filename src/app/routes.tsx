@@ -105,6 +105,14 @@ const AdminAssessmentSetupPage = lazyComponent(
   () => import("../pages/admin/assessment-setup-page"),
   "AdminAssessmentSetupPage",
 );
+const AdminExaminationsPage = lazyComponent(
+  () => import("../pages/admin/examinations-page"),
+  "AdminExaminationsPage",
+);
+const AdminExaminationSchemesPage = lazyComponent(
+  () => import("../pages/admin/examination-schemes-page"),
+  "AdminExaminationSchemesPage",
+);
 const AdminReportsPage = lazyComponent(
   () => import("../pages/admin/reports-page"),
   "AdminReportsPage",
@@ -383,6 +391,8 @@ export function AppRoutes() {
                 element={<AdminAcademicStructurePage />}
               />
               <Route path="/admin/academics/class-setup" element={<AdminClassSetupPage />} />
+              <Route path="/admin/examinations" element={<AdminExaminationsPage />} />
+              <Route path="/admin/examinations/schemes" element={<AdminExaminationSchemesPage />} />
               <Route path="/admin/exams/setup" element={<AdminAssessmentSetupPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
               <Route

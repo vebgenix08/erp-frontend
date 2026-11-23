@@ -113,7 +113,11 @@ function TenantWorkspace() {
     ["/admin/setup/academic-structure", "Academic Setup", BookOpen],
   ] as const;
 
-  const examLinks = [["/admin/exams/setup", "Examinations & Tests", ClipboardCheck]] as const;
+  const examLinks = [
+    ["/admin/examinations", "Examination Management", ClipboardCheck],
+    ["/admin/examinations/schemes", "Examination Schemes", ShieldCheck],
+    ["/admin/exams/setup", "Class Tests & Assessments", BookOpen],
+  ] as const;
 
   const administrationLinks = [
     ["/admin/setup/numbering", "Numbering", Hash],
@@ -333,7 +337,7 @@ function TenantWorkspace() {
               />
 
               <SidebarGroup
-                categoryLabel="Tests & exams"
+                categoryLabel="Examinations & assessments"
                 links={examLinks}
                 defaultOpen={location.pathname.startsWith("/admin/exams")}
               />
