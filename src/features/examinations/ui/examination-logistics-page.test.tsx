@@ -204,6 +204,64 @@ describe("ExaminationLogisticsPage", () => {
     );
   });
 
+  it("uses the examination campus when another campus is selected in the workspace", async () => {
+    vi.mocked(getExaminationEvent).mockResolvedValue({
+      event: { ...examEvent, campusId: "exam-campus-2" },
+      issues: [],
+      canManage: true,
+    });
+    vi.mocked(getExaminationLogistics)
+      .mockReset()
+      .mockResolvedValue({
+        ...emptyWorkspace,
+        rooms: [],
+      });
+    vi.mocked(createAcademicRoom).mockResolvedValue({
+      id: "room-new",
+      campusId: "exam-campus-2",
+      code: "QA-HALL-02",
+      name: "Development QA Examination Hall",
+      roomType: "AUDITORIUM",
+      capacity: 160,
+      status: "ACTIVE",
+    });
+    render(
+      <MemoryRouter initialEntries={["/admin/examinations/event-1/papers/paper-1/logistics"]}>
+        <Routes>
+          <Route
+            path="/admin/examinations/:eventId/papers/:paperId/logistics"
+            element={<ExaminationLogisticsPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByRole("heading", { name: "Rooms and seating" });
+    fireEvent.click(screen.getByRole("button", { name: "Add room" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Room code"), {
+      target: { value: "QA-HALL-02" },
+    });
+    fireEvent.change(dialog.getByLabelText("Room name"), {
+      target: { value: "Development QA Examination Hall" },
+    });
+    fireEvent.change(dialog.getByLabelText("Seat capacity"), { target: { value: "160" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Add room" }));
+
+    await waitFor(() =>
+      expect(createAcademicRoom).toHaveBeenCalledWith({
+        campusId: "exam-campus-2",
+        code: "QA-HALL-02",
+        name: "Development QA Examination Hall",
+        roomType: "CLASSROOM",
+        capacity: 160,
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Development QA Examination Hall added to the examination campus.",
+    );
+  });
+
   it("saves selected room capacity, generates seats and displays the generated candidate list", async () => {
     render(
       <MemoryRouter initialEntries={["/admin/examinations/event-1/papers/paper-1/logistics"]}>

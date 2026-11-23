@@ -211,13 +211,13 @@ export function ExaminationLogisticsPage() {
 
   const saveNewRoom = async (submitEvent: FormEvent<HTMLFormElement>) => {
     submitEvent.preventDefault();
-    if (!selectedCampus || !canManageRooms) return;
+    if (!event?.campusId || !canManageRooms) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       const room = await createAcademicRoom({
-        campusId: selectedCampus.id,
+        campusId: event.campusId,
         code: roomForm.code.trim(),
         name: roomForm.name.trim(),
         roomType: roomForm.roomType,
@@ -225,7 +225,9 @@ export function ExaminationLogisticsPage() {
       });
       setRoomSelection((current) => [...new Set([...current, room.id])]);
       setNotice(
-        `${room.name} added to ${selectedCampus.name}. Select Save room allocation to reserve it.`,
+        `${room.name} added to ${
+          selectedCampus?.id === event.campusId ? selectedCampus.name : "the examination campus"
+        }. Select Save room allocation to reserve it.`,
       );
       setRoomForm({ code: "", name: "", roomType: "CLASSROOM", capacity: "" });
       setRoomFormOpen(false);
