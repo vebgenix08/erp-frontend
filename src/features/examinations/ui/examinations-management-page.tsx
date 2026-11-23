@@ -969,6 +969,7 @@ export function ExaminationsManagementPage() {
                       <TableHead>Start</TableHead>
                       <TableHead>Duration</TableHead>
                       <TableHead>Marks</TableHead>
+                      <TableHead>Room and seating</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -986,6 +987,19 @@ export function ExaminationsManagementPage() {
                         <TableCell>{paper.durationMinutes} min</TableCell>
                         <TableCell>
                           {paper.maximumMarks} max · {paper.passingMarks} pass
+                        </TableCell>
+                        <TableCell>
+                          {["VALIDATED", "PUBLISHED"].includes(selected.status) ? (
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                to={`/admin/examinations/${selected.id}/papers/${paper.id}/logistics`}
+                              >
+                                Plan seating
+                              </Link>
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-slate-500">Validate schedule first</span>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

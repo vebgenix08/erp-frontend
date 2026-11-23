@@ -211,3 +211,74 @@ export interface ExaminationRosterWorkspace {
   roster?: ExaminationRoster | null;
   candidates: ExaminationCandidatePage;
 }
+
+export interface ExaminationLogistics {
+  id: string;
+  eventId: string;
+  paperId: string;
+  campusId: string;
+  roomIds: string[];
+  version: number;
+  candidateCount: number;
+  rosterVersion?: number | null;
+  seatingGeneration?: string | null;
+  seatingRoomIds?: string[] | null;
+  seatingGeneratedBy?: string | null;
+  seatingGeneratedAt?: string | null;
+  history: Array<{
+    version: number;
+    action: string;
+    actorId: string;
+    occurredAt: string;
+    reason?: string | null;
+  }>;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface ExaminationLogisticsRoom {
+  id: string;
+  code: string;
+  name: string;
+  capacity: number;
+  roomType: string;
+}
+
+export interface ExaminationSeat {
+  id: string;
+  eventId: string;
+  paperId: string;
+  candidateId: string;
+  studentId: string;
+  studentName: string;
+  admissionNumber: string;
+  registrationNumber: string;
+  classId: string;
+  sectionId?: string | null;
+  rollNumber?: string | null;
+  roomId: string;
+  roomCode: string;
+  roomName: string;
+  seatLabel: string;
+  createdAt: string;
+}
+
+export interface ExaminationSeatPage {
+  items: ExaminationSeat[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface ExaminationLogisticsWorkspace {
+  eventId: string;
+  paperId: string;
+  plan?: ExaminationLogistics | null;
+  rooms: ExaminationLogisticsRoom[];
+  activeCandidateCount: number;
+  seatingCurrent: boolean;
+  seats: ExaminationSeatPage;
+}

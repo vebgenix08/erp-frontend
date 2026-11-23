@@ -3,6 +3,8 @@ import type {
   ExaminationEvent,
   ExaminationEventPage,
   ExaminationEventStatus,
+  ExaminationLogistics,
+  ExaminationLogisticsWorkspace,
   ExaminationRosterWorkspace,
   ExaminationCandidateStatusFilter,
   ExaminationScheme,
@@ -196,4 +198,57 @@ export async function amendExaminationRoster(input: {
     { input },
   );
   return result.amendExaminationRoster;
+}
+
+const logisticsFields =
+  "id eventId paperId campusId roomIds version candidateCount rosterVersion seatingGeneration seatingRoomIds seatingGeneratedBy seatingGeneratedAt history{version action actorId occurredAt reason} createdBy createdAt updatedBy updatedAt";
+const seatFields =
+  "id eventId paperId candidateId studentId studentName admissionNumber registrationNumber classId sectionId rollNumber roomId roomCode roomName seatLabel createdAt";
+
+export async function getExaminationLogistics(input: {
+  eventId: string;
+  paperId: string;
+  search?: string;
+  page: number;
+  pageSize: number;
+}) {
+  const result = await graphqlClient<
+    { examinationLogisticsWorkspace: ExaminationLogisticsWorkspace },
+    { input: typeof input }
+  >(
+    `query ExaminationLogisticsWorkspace($input:ExaminationLogisticsWorkspaceInput!){examinationLogisticsWorkspace(input:$input){eventId paperId plan{${logisticsFields}} rooms{id code name capacity roomType} activeCandidateCount seatingCurrent seats{items{${seatFields}} page pageSize total totalPages}}}`,
+    { input },
+  );
+  return result.examinationLogisticsWorkspace;
+}
+
+export async function saveExaminationLogistics(input: {
+  eventId: string;
+  paperId: string;
+  roomIds: string[];
+  expectedVersion?: number;
+}) {
+  const result = await graphqlClient<
+    { saveExaminationLogistics: ExaminationLogistics },
+    { input: typeof input }
+  >(
+    `mutation SaveExaminationLogistics($input:SaveExaminationLogisticsInput!){saveExaminationLogistics(input:$input){${logisticsFields}}}`,
+    { input },
+  );
+  return result.saveExaminationLogistics;
+}
+
+export async function generateExaminationSeating(input: {
+  eventId: string;
+  paperId: string;
+  expectedVersion: number;
+}) {
+  const result = await graphqlClient<
+    { generateExaminationSeating: ExaminationLogistics },
+    { input: typeof input }
+  >(
+    `mutation GenerateExaminationSeating($input:GenerateExaminationSeatingInput!){generateExaminationSeating(input:$input){${logisticsFields}}}`,
+    { input },
+  );
+  return result.generateExaminationSeating;
 }
