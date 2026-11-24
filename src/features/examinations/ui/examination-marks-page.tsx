@@ -39,6 +39,7 @@ import type {
   ExaminationMarksWorkspace,
   SaveExaminationMarksInput,
 } from "../model/examinations.types";
+import { formatExamDate } from "../model/date-format";
 
 type MarkDraft = {
   status: ExaminationMarkStatus | "";
@@ -540,7 +541,7 @@ export function ExaminationMarksPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {event.name} · {paper.examDate} · {paper.startTime}
+            {event.name} · {formatExamDate(paper.examDate)} · {paper.startTime}
           </p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Examination marks</h1>
           <p className="mt-1 text-sm text-slate-600">

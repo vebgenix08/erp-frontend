@@ -90,8 +90,8 @@ describe("ExaminationWorkQueuePage", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(getExaminationMarkReviewQueue).toHaveBeenCalledTimes(1));
-    expect(screen.getByText("Papers assigned to me")).toBeTruthy();
-    expect(screen.getByText("Marks submitted for review")).toBeTruthy();
+    expect(await screen.findByText("Papers assigned to me")).toBeTruthy();
+    expect(await screen.findByText("Marks submitted for review")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Review marks/ })).toBeTruthy();
   });
 });

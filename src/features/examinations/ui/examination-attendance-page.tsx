@@ -25,6 +25,7 @@ import type {
   ExaminationAttendanceWorkspace,
   ExaminationEvent,
 } from "../model/examinations.types";
+import { formatExamDate } from "../model/date-format";
 
 type AttendanceDraft = {
   status: ExaminationAttendanceStatus | "";
@@ -256,7 +257,7 @@ export function ExaminationAttendancePage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {event.name} · {paper.examDate} · {paper.startTime}
+            {event.name} · {formatExamDate(paper.examDate)} · {paper.startTime}
           </p>
           <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-slate-900">
             <ClipboardCheck className="text-brand-600" /> Exam attendance

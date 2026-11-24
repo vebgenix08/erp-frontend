@@ -43,6 +43,7 @@ import { SelectedAcademicYearProvider } from "../../features/tenant-settings/mod
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
+import { isTenantSidebarLinkActive } from "./tenant-navigation";
 import { OperatingContextControls } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
@@ -339,7 +340,10 @@ function TenantWorkspace() {
               <SidebarGroup
                 categoryLabel="Examinations & assessments"
                 links={examLinks}
-                defaultOpen={location.pathname.startsWith("/admin/exams")}
+                defaultOpen={
+                  location.pathname.startsWith("/admin/exams") ||
+                  location.pathname.startsWith("/admin/examinations")
+                }
               />
 
               {financeEnabled ? (
@@ -501,6 +505,11 @@ function SidebarGroup({
   links: readonly NavTuple[];
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (defaultOpen) setOpen(true);
+  }, [defaultOpen]);
 
   return (
     <div className="space-y-0.5">
@@ -526,7 +535,7 @@ function SidebarGroup({
               className={({ isActive }: NavLinkRenderProps) =>
                 cn(
                   "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                  isActive
+                  isTenantSidebarLinkActive(to, location.pathname, isActive)
                     ? "bg-brand-600 text-white font-semibold shadow-xs"
                     : "text-slate-300 hover:bg-slate-800 hover:text-white",
                 )

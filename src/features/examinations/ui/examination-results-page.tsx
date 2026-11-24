@@ -34,6 +34,7 @@ import type {
   ExaminationResult,
   ExaminationResultsWorkspace,
 } from "../model/examinations.types";
+import { formatExamDate, formatExamDateRange } from "../model/date-format";
 
 const statusLabel = (status: string) =>
   status
@@ -322,7 +323,8 @@ export function ExaminationResultsPage() {
           </Link>
           <h1 className="mt-2 text-xl font-bold text-slate-900">Results · {event.name}</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Versioned results from moderated paper marks · {event.startDate} to {event.endDate}
+            Versioned results from moderated paper marks ·{" "}
+            {formatExamDateRange(event.startDate, event.endDate)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -713,7 +715,7 @@ export function ExaminationResultsPage() {
                 .filter((paper) => correctionTarget?.eligiblePaperIds.includes(paper.id))
                 .map((paper) => (
                   <option key={paper.id} value={paper.id}>
-                    {paper.subjectName ?? "Subject paper"} · {paper.examDate}
+                    {paper.subjectName ?? "Subject paper"} · {formatExamDate(paper.examDate)}
                   </option>
                 ))}
             </select>

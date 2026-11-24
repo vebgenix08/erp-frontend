@@ -337,7 +337,7 @@ export function ExaminationSchemeSetupPage() {
       ) : null}
       <div className="flex flex-wrap gap-3 border-y border-slate-200 bg-white py-3">
         <Input
-          className="min-w-56 flex-1"
+          className="w-full min-w-0 flex-1 sm:w-auto sm:min-w-56"
           aria-label="Search schemes"
           placeholder="Search scheme name"
           value={search}
@@ -347,20 +347,25 @@ export function ExaminationSchemeSetupPage() {
           aria-label="Scheme status"
           value={status}
           onChange={(event) => setStatus(event.target.value as typeof status)}
-          className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm sm:w-auto"
         >
           <option value="ALL">All statuses</option>
           <option value="DRAFT">Draft</option>
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
         </select>
-        <Button variant="outline" onClick={() => void load()} disabled={loading}>
+        <Button
+          className="w-full sm:w-auto"
+          variant="outline"
+          onClick={() => void load()}
+          disabled={loading}
+        >
           <RefreshCw /> Refresh
         </Button>
       </div>
       {items.length ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <Table>
+          <Table className="min-w-[900px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Scheme</TableHead>
@@ -374,20 +379,20 @@ export function ExaminationSchemeSetupPage() {
             <TableBody>
               {items.map((scheme) => (
                 <TableRow key={scheme.id}>
-                  <TableCell>
+                  <TableCell className="min-w-[220px]">
                     <div className="font-semibold text-slate-900">{scheme.name}</div>
                     <div className="mt-1 text-xs text-slate-500">
                       {scheme.scoringModel.replaceAll("_", " ")} ·{" "}
                       {scheme.resultAggregation.replaceAll("_", " ")} · version {scheme.version}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {scheme.programId
                       ? (programs.find((program) => program.id === scheme.programId)?.name ??
                         "Programme")
                       : "Campus default"}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {scheme.components.length} component{scheme.components.length === 1 ? "" : "s"}{" "}
                     · {scheme.gradeBands.length} grade bands
                     <div className="mt-1 text-xs text-slate-500">
@@ -396,7 +401,7 @@ export function ExaminationSchemeSetupPage() {
                         : `${scheme.overallPassPercentage}% overall threshold`}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     {scheme.approvalRoles.map((role) => role.replaceAll("_", " ")).join(" → ")}
                   </TableCell>
                   <TableCell>
@@ -412,7 +417,7 @@ export function ExaminationSchemeSetupPage() {
                       {schemeStatusLabel(scheme.status)}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="whitespace-nowrap text-right">
                     <div className="flex justify-end gap-2">
                       {scheme.status === "DRAFT" && canManage ? (
                         <>

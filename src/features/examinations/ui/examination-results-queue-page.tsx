@@ -20,6 +20,7 @@ import {
 } from "../../../shared/ui/table";
 import { listExaminationEvents } from "../api/examinations.api";
 import type { ExaminationEventStatus } from "../model/examinations.types";
+import { formatExamDateRange } from "../model/date-format";
 
 type ResultEventFilter = "ALL" | "EVALUATION_PENDING" | "RESULTS_APPROVED" | "RESULTS_PUBLISHED";
 const resultStatuses: ExaminationEventStatus[] = [
@@ -182,9 +183,7 @@ export function ExaminationResultsQueuePage() {
                         </div>
                       </TableCell>
                       <TableCell>{statusLabel(event.mode)}</TableCell>
-                      <TableCell>
-                        {event.startDate} – {event.endDate}
-                      </TableCell>
+                      <TableCell>{formatExamDateRange(event.startDate, event.endDate)}</TableCell>
                       <TableCell>{event.paperCount}</TableCell>
                       <TableCell>
                         <Badge

@@ -8,6 +8,7 @@ import { Button } from "../../../shared/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { generateExaminationOperationsReport } from "../api/examinations.api";
 import type { ExaminationOperationsReport } from "../model/examinations.types";
+import { formatExamDate, formatExamDateRange } from "../model/date-format";
 
 const statusLabel = (value: string) =>
   value
@@ -161,7 +162,7 @@ export function ExaminationOperationsReportPage() {
                 <h2 className="text-lg font-bold text-slate-900">{report.event.name}</h2>
                 <p className="mt-1 text-sm text-slate-500">
                   {statusLabel(report.event.eventType)} · {statusLabel(report.event.mode)} ·{" "}
-                  {report.event.startDate} – {report.event.endDate}
+                  {formatExamDateRange(report.event.startDate, report.event.endDate)}
                 </p>
               </div>
               <Badge
@@ -247,7 +248,8 @@ export function ExaminationOperationsReportPage() {
                       <td className="p-3">
                         <strong className="block">{paper.subjectName}</strong>
                         <small className="text-slate-500">
-                          {paper.examDate} · {paper.startTime} · {paper.candidateCount} candidates
+                          {formatExamDate(paper.examDate)} · {paper.startTime} ·{" "}
+                          {paper.candidateCount} candidates
                         </small>
                       </td>
                       <td className="p-3">

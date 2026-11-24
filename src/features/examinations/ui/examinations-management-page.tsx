@@ -78,6 +78,7 @@ import type {
   ExaminationRosterWorkspace,
   SaveExaminationEventInput,
 } from "../model/examinations.types";
+import { formatExamDate, formatExamDateRange } from "../model/date-format";
 
 type OfferingOption = SubjectOffering & { classId?: string };
 interface PaperForm {
@@ -646,7 +647,7 @@ export function ExaminationsManagementPage() {
 
       <div className="flex flex-wrap items-center gap-3 border-y border-slate-200 bg-white py-3">
         <Input
-          className="min-w-56 flex-1"
+          className="w-full min-w-0 flex-1 sm:w-auto sm:min-w-56"
           aria-label="Search examinations"
           placeholder="Search examination name"
           value={search}
@@ -654,7 +655,7 @@ export function ExaminationsManagementPage() {
         />
         <select
           aria-label="Examination status"
-          className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm sm:w-auto"
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
         >
@@ -679,7 +680,12 @@ export function ExaminationsManagementPage() {
             </option>
           ))}
         </select>
-        <Button variant="outline" onClick={() => void loadEvents()} disabled={loading}>
+        <Button
+          className="w-full sm:w-auto"
+          variant="outline"
+          onClick={() => void loadEvents()}
+          disabled={loading}
+        >
           <RefreshCw /> Refresh
         </Button>
       </div>
@@ -689,7 +695,7 @@ export function ExaminationsManagementPage() {
       ) : null}
       {events.length ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <Table>
+          <Table className="min-w-[900px]">
             <TableHeader>
               <TableRow>
                 <TableHead>Examination</TableHead>
@@ -703,7 +709,7 @@ export function ExaminationsManagementPage() {
             <TableBody>
               {events.map((event) => (
                 <TableRow key={event.id}>
-                  <TableCell>
+                  <TableCell className="min-w-[220px]">
                     <button
                       type="button"
                       onClick={() => void openEvent(event)}
@@ -715,18 +721,18 @@ export function ExaminationsManagementPage() {
                       {programNames(event.programIds, programMap, event.classIds, classMap)}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <div>{eventTypeLabel(event.eventType)}</div>
                     <div className="mt-1 text-xs text-slate-500">{modeLabel(event.mode)}</div>
                   </TableCell>
-                  <TableCell>
-                    {event.startDate} – {event.endDate}
+                  <TableCell className="whitespace-nowrap">
+                    {formatExamDateRange(event.startDate, event.endDate)}
                   </TableCell>
                   <TableCell>{event.paperCount}</TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <Badge variant={statusVariant(event.status)}>{statusLabel(event.status)}</Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="whitespace-nowrap text-right">
                     <div className="inline-flex gap-2">
                       <Button asChild variant="outline" size="sm">
                         <Link to={`/examinations/events/${event.id}/report`}>
@@ -790,7 +796,7 @@ export function ExaminationsManagementPage() {
               </div>
               <p className="mt-1 text-sm text-slate-500">
                 {eventTypeLabel(selected.eventType)} · {modeLabel(selected.mode)} ·{" "}
-                {selected.startDate} – {selected.endDate}
+                {formatExamDateRange(selected.startDate, selected.endDate)}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -1011,7 +1017,7 @@ export function ExaminationsManagementPage() {
             </h3>
             {selected.papers.length ? (
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <Table>
+                <Table className="min-w-[900px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>Subject</TableHead>
@@ -1033,9 +1039,15 @@ export function ExaminationsManagementPage() {
                         <TableCell>
                           {offeringScope(paper, offeringMap, sectionMap, classMap)}
                         </TableCell>
-                        <TableCell>{paper.examDate}</TableCell>
-                        <TableCell>{formatTime(paper.startTime)}</TableCell>
-                        <TableCell>{paper.durationMinutes} min</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {formatExamDate(paper.examDate)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {formatTime(paper.startTime)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {paper.durationMinutes} min
+                        </TableCell>
                         <TableCell>
                           {paper.maximumMarks} max · {paper.passingMarks} pass
                         </TableCell>

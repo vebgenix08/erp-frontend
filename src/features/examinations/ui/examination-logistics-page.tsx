@@ -50,6 +50,7 @@ import type {
   ExaminationPaper,
   ExaminationSeat,
 } from "../model/examinations.types";
+import { formatExamDate } from "../model/date-format";
 
 const pageSizeDefault = 50;
 
@@ -356,7 +357,8 @@ export function ExaminationLogisticsPage() {
         <div className="exam-hall-ticket-print hidden print:block">
           <h1 className="mb-4 text-center text-xl font-bold">Examination Hall Tickets</h1>
           <p className="mb-6 text-center text-sm">
-            {event.name} · {paperLabel(paper)} · {paper.examDate} · {formatTime(paper.startTime)}
+            {event.name} · {paperLabel(paper)} · {formatExamDate(paper.examDate)} ·{" "}
+            {formatTime(paper.startTime)}
           </p>
           <div className="grid grid-cols-2 gap-3">
             {hallTickets.map((seat) => (
@@ -396,7 +398,8 @@ export function ExaminationLogisticsPage() {
             </Link>
             <h1 className="text-xl font-bold text-slate-950">Rooms and seating</h1>
             <p className="mt-1 text-sm text-slate-500">
-              {event.name} · {paperLabel(paper)} · {paper.examDate} · {formatTime(paper.startTime)}
+              {event.name} · {paperLabel(paper)} · {formatExamDate(paper.examDate)} ·{" "}
+              {formatTime(paper.startTime)}
             </p>
           </div>
           <div className="flex gap-2">
