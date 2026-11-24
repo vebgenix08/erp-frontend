@@ -618,6 +618,9 @@ export function ExaminationsManagementPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
+            <Link to="/admin/examinations/reports">Examination reports</Link>
+          </Button>
+          <Button asChild variant="outline">
             <Link to="/admin/examinations/schemes">Examination schemes</Link>
           </Button>
           {canManage ? (

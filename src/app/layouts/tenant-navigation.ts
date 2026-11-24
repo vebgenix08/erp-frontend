@@ -4,7 +4,10 @@ export function isTenantSidebarLinkActive(to: string, pathname: string, routerIs
   const isExaminationSchemeRoute =
     pathname === "/admin/examinations/schemes" ||
     pathname.startsWith("/admin/examinations/schemes/");
-  if (isExaminationSchemeRoute) return false;
+  const isExaminationReportRoute =
+    pathname === "/admin/examinations/reports" ||
+    pathname.startsWith("/admin/examinations/reports/");
+  if (isExaminationSchemeRoute || isExaminationReportRoute) return false;
 
   return routerIsActive;
 }

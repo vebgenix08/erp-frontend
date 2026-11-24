@@ -657,6 +657,13 @@ export interface ExaminationResultRun {
   createdAt: string;
   updatedAt: string;
 }
+export interface ExaminationResultRunHistoryPage {
+  items: ExaminationResultRun[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
 export interface ExaminationCorrectionCase {
   id: string;
   eventId: string;

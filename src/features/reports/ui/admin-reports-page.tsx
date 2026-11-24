@@ -1,5 +1,6 @@
 import { ChevronRight, FileDown, FileSpreadsheet, Play } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   listClasses,
   listPrograms,
@@ -698,8 +699,8 @@ export function AdminReportsPage() {
         ]);
         const classNames = new Map(classes.map((item) => [item.id, item.name]));
         columns = [
-          { key: "name", label: "Examination or test" },
-          { key: "type", label: "Type" },
+          { key: "name", label: "Assessment" },
+          { key: "type", label: "Assessment category" },
           { key: "delivery", label: "Delivery mode" },
           { key: "date", label: "Date" },
           { key: "class", label: "Class reference" },
@@ -708,7 +709,7 @@ export function AdminReportsPage() {
         ];
         rows = records.map((item) => ({
           name: item.name,
-          type: item.assessmentKind === "EXAMINATION" ? "Examination" : "Institution test",
+          type: item.assessmentKind === "EXAMINATION" ? "Class test" : "Teacher-managed assessment",
           delivery:
             item.deliveryMode === "OFFLINE"
               ? "On-campus"
@@ -944,11 +945,16 @@ export function AdminReportsPage() {
 
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="text-xl font-bold text-slate-950">Report Centre</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Choose a report, review its filters, and generate it using the latest saved data.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-950">Report Centre</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Choose a report, review its filters, and generate it using the latest saved data.
+          </p>
+        </div>
+        <Button asChild variant="outline">
+          <Link to="/admin/examinations/reports">Formal examination reports</Link>
+        </Button>
       </header>
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-col gap-3 border-b border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">

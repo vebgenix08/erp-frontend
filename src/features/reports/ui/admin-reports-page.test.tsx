@@ -1,10 +1,18 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import { listAssessmentDefinitionPage } from "../../assessments/api/assessments.api";
 import { listStudentPage } from "../../students/api/students.api";
 import { AdminReportsPage } from "./admin-reports-page";
+
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <AdminReportsPage />
+    </MemoryRouter>,
+  );
 
 vi.mock("../../students/api/students.api", () => ({ listStudentPage: vi.fn() }));
 vi.mock("../../staff/api/staff.api", () => ({ listEmployeePage: vi.fn() }));
@@ -95,7 +103,7 @@ describe("AdminReportsPage", () => {
 
   it("does not fetch report records until Generate report is selected", async () => {
     const user = userEvent.setup();
-    render(<AdminReportsPage />);
+    renderPage();
 
     expect(screen.getByRole("heading", { name: "Report Centre" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My Reports" })).toBeInTheDocument();
@@ -113,7 +121,7 @@ describe("AdminReportsPage", () => {
 
   it("filters generated report rows and resets all result filters", async () => {
     const user = userEvent.setup();
-    render(<AdminReportsPage />);
+    renderPage();
     await user.click(screen.getByRole("button", { name: "Student Master Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
     await screen.findByRole("cell", { name: "Ananya Rao" });
@@ -132,19 +140,21 @@ describe("AdminReportsPage", () => {
 
   it("shows only reports that can currently be generated", async () => {
     const user = userEvent.setup();
-    render(<AdminReportsPage />);
+    renderPage();
 
-    await user.selectOptions(screen.getByLabelText("Report category"), "Examinations & Tests");
+    await user.selectOptions(screen.getByLabelText("Report category"), "Class Tests & Assessments");
 
-    expect(screen.getByRole("button", { name: "Examination & Test Schedule" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Examination & Test Schedule" }));
+    expect(
+      screen.getByRole("button", { name: "Class Test and Assessment Schedule" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Class Test and Assessment Schedule" }));
     expect(screen.getByRole("button", { name: "Generate report" })).toBeEnabled();
     expect(listAssessmentDefinitionPage).not.toHaveBeenCalled();
   });
 
   it("gives tenant administrators the institution reports used by academic leadership", async () => {
     const user = userEvent.setup();
-    render(<AdminReportsPage />);
+    renderPage();
 
     await user.selectOptions(screen.getByLabelText("Report category"), "Academic Reports");
 
@@ -162,7 +172,7 @@ describe("AdminReportsPage", () => {
 
   it("generates a report-specific student status summary", async () => {
     const user = userEvent.setup();
-    render(<AdminReportsPage />);
+    renderPage();
 
     await user.click(screen.getByRole("button", { name: "Student Status Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));

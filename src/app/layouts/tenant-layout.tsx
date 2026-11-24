@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  ClipboardList,
   ChartNoAxesCombined,
   FileSearch,
   FileText,
@@ -117,6 +118,7 @@ function TenantWorkspace() {
   const examLinks = [
     ["/admin/examinations", "Examination Management", ClipboardCheck],
     ["/admin/examinations/schemes", "Examination Schemes", ShieldCheck],
+    ["/admin/examinations/reports", "Examination Reports", ClipboardList],
     ["/admin/exams/setup", "Class Tests & Assessments", BookOpen],
   ] as const;
 

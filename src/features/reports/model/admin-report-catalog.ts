@@ -119,21 +119,8 @@ const reportCatalog: AdminReportDefinition[] = [
     ["Teacher Utilization Report", "Teacher utilization requires the assignment reporting view."],
     ["Substitute Allocation Report", "Substitute allocation history is not recorded yet."],
   ]),
-  ...definitions("Examinations & Tests", "EXAMINATION", "academics.assessment.read", [
-    "Examination & Test Schedule",
-    ["Subject / Paper Schedule", "Exam papers and sessions are not configured yet."],
-    ["Room Allocation", "Exam room allocation is not configured yet."],
-    ["Seating Arrangement", "Exam seating is not configured yet."],
-    ["Invigilation Allocation", "Invigilation duties are not configured yet."],
-    ["Student Exam Attendance", "Exam attendance is not recorded yet."],
-    ["Marks Entry Status", "Institution-wide marks completion reporting is not available yet."],
-    ["Missing Marks", "Institution-wide marks completion reporting is not available yet."],
-    ["Result Processing Status", "Result processing workflow is not configured yet."],
-    ["Result Publication Status", "Result publication workflow is not configured yet."],
-    [
-      "Hall Ticket Generation Status",
-      "Hall-ticket eligibility and generation are not configured yet.",
-    ],
+  ...definitions("Class Tests & Assessments", "EXAMINATION", "academics.assessment.read", [
+    "Class Test and Assessment Schedule",
   ]),
   ...definitions("Users & Access", "ACCESS", "access.users.read", [
     "User Account Report",

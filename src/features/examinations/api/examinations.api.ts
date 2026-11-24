@@ -20,6 +20,7 @@ import type {
   SaveExaminationSchemeInput,
   SaveExaminationEventInput,
   ExaminationResultRun,
+  ExaminationResultRunHistoryPage,
   ExaminationResultsWorkspace,
   ExaminationCorrectionCase,
   ExaminationOperationsReport,
@@ -64,7 +65,7 @@ export async function getExaminationEvent(id: string) {
     {
       examinationEventWorkspace: {
         event: ExaminationEvent;
-        issues: Array<{ code: string; message: string }>;
+        issues: Array<{ code: string; message: string; paperId?: string | null }>;
         canManage: boolean;
       };
     },
@@ -306,6 +307,21 @@ export async function getExaminationResults(input: {
     { input },
   );
   return result.examinationResultsWorkspace;
+}
+
+export async function listExaminationResultRunHistory(input: {
+  eventId: string;
+  page: number;
+  pageSize: number;
+}) {
+  const result = await graphqlClient<
+    { examinationResultRunHistory: ExaminationResultRunHistoryPage },
+    { input: typeof input }
+  >(
+    `query ExaminationResultRunHistory($input:ExaminationResultRunHistoryInput!){examinationResultRunHistory(input:$input){items{${resultRunFields}} page pageSize total totalPages}}`,
+    { input },
+  );
+  return result.examinationResultRunHistory;
 }
 
 export async function calculateExaminationResults(input: {

@@ -8,6 +8,18 @@ describe("tenant sidebar route highlighting", () => {
     ).toBe(false);
   });
 
+  it("does not highlight examination management on the reports page", () => {
+    expect(
+      isTenantSidebarLinkActive("/admin/examinations", "/admin/examinations/reports", true),
+    ).toBe(false);
+  });
+
+  it("does not highlight examination management on the reports page", () => {
+    expect(
+      isTenantSidebarLinkActive("/admin/examinations", "/admin/examinations/reports", true),
+    ).toBe(false);
+  });
+
   it("keeps examination management active on its event workflows", () => {
     expect(
       isTenantSidebarLinkActive(
