@@ -145,9 +145,18 @@ describe("AdminReportsPage", () => {
     await user.selectOptions(screen.getByLabelText("Report category"), "Class Tests & Assessments");
 
     expect(
-      screen.getByRole("button", { name: "Class Test and Assessment Schedule" }),
+      screen.getByRole("button", { name: "Class Test & Assessment Schedule" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Class Test and Assessment Schedule" }));
+    expect(screen.getByRole("heading", { name: "Formal examination reports" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /schedules, rooms, staff, candidates, attendance, evaluation, results and approvals/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Browse formal examination reports/i }),
+    ).toHaveAttribute("href", "/admin/examinations/reports");
+    await user.click(screen.getByRole("button", { name: "Class Test & Assessment Schedule" }));
     expect(screen.getByRole("button", { name: "Generate report" })).toBeEnabled();
     expect(listAssessmentDefinitionPage).not.toHaveBeenCalled();
   });

@@ -125,9 +125,13 @@ export function AdminReportsPage() {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const [initialPreferences] = useState(storedAdminReportPreferences);
+  const preferredCategory =
+    initialPreferences.category === "Examinations & Tests"
+      ? "Class Tests & Assessments"
+      : initialPreferences.category;
   const [category, setCategory] = useState(() =>
-    adminReportCategories.includes(initialPreferences.category ?? "")
-      ? initialPreferences.category!
+    adminReportCategories.includes(preferredCategory ?? "")
+      ? preferredCategory!
       : adminReportCategories[0]!,
   );
   const available = useMemo(
@@ -985,6 +989,30 @@ export function AdminReportsPage() {
             </select>
           </label>
         </div>
+        {category === "Class Tests & Assessments" ? (
+          <section
+            aria-label="Formal examination reports"
+            className="m-4 flex flex-col gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="max-w-3xl">
+              <h3 className="font-semibold text-slate-900">Formal examination reports</h3>
+              <p className="mt-1 text-sm text-slate-700">
+                This schedule is for class tests and teacher-managed assessments. Formal exams have
+                separate report types for schedules, rooms, staff, candidates, attendance,
+                evaluation, results and approvals. Choose one report type for one examination; the
+                reports are not combined.
+              </p>
+              <p className="mt-2 text-xs font-medium text-slate-600">
+                Operations · Academic · Results · Governance
+              </p>
+            </div>
+            <Button asChild className="shrink-0">
+              <Link to="/admin/examinations/reports">
+                Browse formal examination reports <ChevronRight size={16} />
+              </Link>
+            </Button>
+          </section>
+        ) : null}
         <div className="divide-y divide-slate-200">
           {available.map((item) => {
             const expanded = expandedReportId === item.id;

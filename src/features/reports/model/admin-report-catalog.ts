@@ -120,7 +120,7 @@ const reportCatalog: AdminReportDefinition[] = [
     ["Substitute Allocation Report", "Substitute allocation history is not recorded yet."],
   ]),
   ...definitions("Class Tests & Assessments", "EXAMINATION", "academics.assessment.read", [
-    "Class Test and Assessment Schedule",
+    "Class Test & Assessment Schedule",
   ]),
   ...definitions("Users & Access", "ACCESS", "access.users.read", [
     "User Account Report",

@@ -1462,11 +1462,12 @@ export function ExaminationReportCenterPage() {
             <FileBarChart2 size={21} /> Examination Reports
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {selectedCampus.name} · {selectedAcademicYear.name}. Reports are generated only when
-            requested.
+            {selectedCampus.name} · {selectedAcademicYear.name}. Choose one report type and generate
+            it for the selected examination. Reports are separate views, not one combined exam
+            report.
           </p>
         </div>
-        <Badge variant="secondary">Formal examinations</Badge>
+        <Badge variant="secondary">{visibleDefinitions.length} report types</Badge>
       </header>
 
       <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-[minmax(260px,1fr)_minmax(280px,2fr)]">
@@ -1507,8 +1508,9 @@ export function ExaminationReportCenterPage() {
         <div className="border-b border-slate-200 px-4 py-3">
           <h2 className="font-semibold text-slate-900">Available reports</h2>
           <p className="mt-1 text-xs text-slate-500">
-            Choose a report and select Generate. Access to candidate-level results follows
-            examination permissions.
+            Select a report type below, then choose Generate. Each report shows a different view of
+            the selected examination. Access to candidate-level results follows examination
+            permissions.
           </p>
         </div>
         {categories.map((category, index) => (
