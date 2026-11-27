@@ -22,13 +22,19 @@ import { listStudentDocumentPage } from "../../student-documents/api/student-doc
 import {
   listAcademicRooms,
   listPeriodSlots,
+  listOfferingAssignments,
+  listSubjectOfferings,
+  listTeachingGroups,
   listTimetableConflicts,
   listTimetableEntries,
   listTimetableVersions,
 } from "../../academic-planning/api/academic-planning.api";
-import { getNotificationPolicy } from "../../tenant-settings/api/settings.api";
+import { getNotificationPolicy, listCampuses } from "../../tenant-settings/api/settings.api";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
+import type { SessionPayload } from "../../session/model/session.types";
 import {
   exportRowsToExcel,
   exportRowsToPdf,
@@ -45,11 +51,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../../shared/ui/table";
-import {
-  adminReportCatalog,
-  adminReportCategories,
-  type AdminReportDefinition,
-} from "../model/admin-report-catalog";
+import { adminReportCatalog, type AdminReportDefinition } from "../model/admin-report-catalog";
 
 type ReportRow = Record<string, string | number>;
 interface GeneratedReport {
@@ -114,6 +116,24 @@ const storedAdminReportPreferences = (): AdminReportPreferences => {
   }
 };
 
+function campusesWithinSessionScope<T extends { id: string }>(
+  campuses: T[],
+  session: SessionPayload | null,
+  selectedCampusId: string,
+) {
+  const scopes = session?.user.scopes ?? [];
+  const hasTenantScope =
+    session?.user.role?.toUpperCase() === "TENANT_ADMIN" ||
+    session?.user.roles.some((role) => role.code.toUpperCase() === "TENANT_ADMIN") ||
+    scopes.some((assignment) => assignment.scope.scopeType.toUpperCase() === "TENANT");
+  if (hasTenantScope) return campuses;
+  const assignedCampusIds = new Set(
+    scopes.flatMap((assignment) => assignment.scope.campusIds ?? []),
+  );
+  if (assignedCampusIds.size) return campuses.filter((campus) => assignedCampusIds.has(campus.id));
+  return campuses.filter((campus) => campus.id === selectedCampusId);
+}
+
 async function allPages<T>(loader: (page: number) => Promise<{ items: T[]; totalPages: number }>) {
   const first = await loader(1);
   const rows = [...first.items];
@@ -122,27 +142,39 @@ async function allPages<T>(loader: (page: number) => Promise<{ items: T[]; total
 }
 
 export function AdminReportsPage() {
+  const { session } = useSession();
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
+  const visibleCatalog = useMemo(
+    () =>
+      adminReportCatalog.filter((item) =>
+        item.permissions.every((permission) => hasSessionPermission(session, permission)),
+      ),
+    [session],
+  );
+  const visibleCategories = useMemo(
+    () => [...new Set(visibleCatalog.map((item) => item.category))],
+    [visibleCatalog],
+  );
   const [initialPreferences] = useState(storedAdminReportPreferences);
   const preferredCategory =
     initialPreferences.category === "Examinations & Tests"
       ? "Class Tests & Assessments"
       : initialPreferences.category;
   const [category, setCategory] = useState(() =>
-    adminReportCategories.includes(preferredCategory ?? "")
+    visibleCategories.includes(preferredCategory ?? "")
       ? preferredCategory!
-      : adminReportCategories[0]!,
+      : (visibleCategories[0] ?? ""),
   );
   const available = useMemo(
-    () => adminReportCatalog.filter((item) => item.category === category),
-    [category],
+    () => visibleCatalog.filter((item) => item.category === category),
+    [category, visibleCatalog],
   );
   const [reportId, setReportId] = useState(() => {
-    const report = adminReportCatalog.find((item) => item.id === initialPreferences.reportId);
+    const report = visibleCatalog.find((item) => item.id === initialPreferences.reportId);
     return report?.category === category
       ? report.id
-      : adminReportCatalog.find((item) => item.category === category)!.id;
+      : (visibleCatalog.find((item) => item.category === category)?.id ?? "");
   });
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
@@ -157,14 +189,36 @@ export function AdminReportsPage() {
   const [resultDateTo, setResultDateTo] = useState(initialPreferences.dateTo ?? "");
   const [resultPage, setResultPage] = useState(1);
 
-  const selected = adminReportCatalog.find((item) => item.id === reportId) ?? available[0]!;
+  const selected = available.find((item) => item.id === reportId) ?? available[0] ?? null;
+  const selectedId = selected?.id ?? "";
 
   useEffect(() => {
+    if (!visibleCategories.length) {
+      if (category) setCategory("");
+      return;
+    }
+    if (!visibleCategories.includes(category)) {
+      setCategory(visibleCategories[0]!);
+      setExpandedReportId(null);
+      setGenerated(null);
+    }
+  }, [category, visibleCategories]);
+
+  useEffect(() => {
+    if (!available.length) {
+      if (reportId) setReportId("");
+      return;
+    }
+    if (!available.some((item) => item.id === reportId)) setReportId(available[0]!.id);
+  }, [available, reportId]);
+
+  useEffect(() => {
+    if (!selectedId) return;
     localStorage.setItem(
       adminReportPreferenceKey,
       JSON.stringify({
         category,
-        reportId: selected.id,
+        reportId: selectedId,
         search: resultSearch,
         filters: resultFilters,
         dateField: resultDateField,
@@ -180,7 +234,7 @@ export function AdminReportsPage() {
     resultDateTo,
     resultFilters,
     resultSearch,
-    selected.id,
+    selectedId,
   ]);
 
   const clearResultFilters = () => {
@@ -193,7 +247,11 @@ export function AdminReportsPage() {
   };
 
   const generate = async () => {
-    if (!selectedCampus || !selectedAcademicYear || !selected.available) return;
+    if (!selected || !selectedCampus || !selectedAcademicYear || !selected.available) return;
+    if (!campusesWithinSessionScope([selectedCampus], session, selectedCampus.id).length) {
+      setError("Your role does not have report access to the selected campus.");
+      return;
+    }
     setLoading(true);
     setError(null);
     setGenerated(null);
@@ -201,21 +259,25 @@ export function AdminReportsPage() {
       let columns: GeneratedReport["columns"] = [];
       let rows: ReportRow[] = [];
       if (selected.source === "STUDENT") {
-        const [records, classes, sections, documents] = await Promise.all([
-          allPages((page) =>
-            listStudentPage({
-              campusId: selectedCampus.id,
-              academicYearId: selectedAcademicYear.id,
-              page,
-              pageSize: 100,
-              sortBy: "name",
-              sortDirection: "ASC",
-            }),
-          ),
-          listClasses(selectedCampus.id),
-          listSections(selectedCampus.id),
+        const documentReport =
           selected.label === "Student Document Status Report" ||
-          selected.label === "Student Certificate Issuance Report"
+          selected.label === "Student Certificate Issuance Report";
+        const [records, classes, sections, documents] = await Promise.all([
+          documentReport
+            ? Promise.resolve([])
+            : allPages((page) =>
+                listStudentPage({
+                  campusId: selectedCampus.id,
+                  academicYearId: selectedAcademicYear.id,
+                  page,
+                  pageSize: 100,
+                  sortBy: "name",
+                  sortDirection: "ASC",
+                }),
+              ),
+          documentReport ? Promise.resolve([]) : listClasses(selectedCampus.id),
+          documentReport ? Promise.resolve([]) : listSections(selectedCampus.id),
+          documentReport
             ? allPages((page) =>
                 listStudentDocumentPage({
                   campusId: selectedCampus.id,
@@ -336,7 +398,7 @@ export function AdminReportsPage() {
           }
         }
       } else if (selected.source === "ADMISSION") {
-        const [records, programs, classes, sections] = await Promise.all([
+        const [records, programs, classes, sections, campuses] = await Promise.all([
           allPages((page) =>
             listApplicationPage({
               campusId: selectedCampus.id,
@@ -348,6 +410,7 @@ export function AdminReportsPage() {
           listPrograms(selectedCampus.id),
           listClasses(selectedCampus.id),
           listSections(selectedCampus.id),
+          selected.label === "Campus-wise Admission Report" ? listCampuses() : Promise.resolve([]),
         ]);
         const academicTargets = new Map(
           [...programs, ...classes, ...sections].map((item) => [item.id, item.name]),
@@ -402,22 +465,61 @@ export function AdminReportsPage() {
           ];
           rows = [...counts].map(([target, applications]) => ({ target, applications }));
         } else if (selected.label === "Campus-wise Admission Report") {
+          const campusSummaries = await Promise.all(
+            campusesWithinSessionScope(campuses, session, selectedCampus.id)
+              .sort((left, right) => left.name.localeCompare(right.name))
+              .map(async (campus) => {
+                const campusRecords =
+                  campus.id === selectedCampus.id
+                    ? records
+                    : await allPages((page) =>
+                        listApplicationPage({
+                          campusId: campus.id,
+                          academicYearId: selectedAcademicYear.id,
+                          page,
+                          pageSize: 100,
+                        }),
+                      );
+                const submitted = campusRecords.filter((item) => item.status !== "DRAFT").length;
+                const confirmed = campusRecords.filter(
+                  (item) => item.status === "CONFIRMED",
+                ).length;
+                return {
+                  campus: campus.name,
+                  campusStatus: campus.status === "ACTIVE" ? "Active" : "Inactive",
+                  applications: campusRecords.length,
+                  submitted,
+                  confirmed,
+                  conversion: submitted ? `${((confirmed / submitted) * 100).toFixed(1)}%` : "0%",
+                };
+              }),
+          );
           columns = [
             { key: "campus", label: "Campus" },
+            { key: "campusStatus", label: "Campus status" },
             { key: "applications", label: "Applications" },
+            { key: "submitted", label: "Submitted" },
+            { key: "confirmed", label: "Confirmed admissions" },
+            { key: "conversion", label: "Conversion rate" },
           ];
-          rows = [{ campus: selectedCampus.name, applications: records.length }];
+          rows = campusSummaries;
         }
       } else if (selected.source === "STAFF") {
-        const records = await allPages((page) =>
-          listEmployeePage({
-            campusId: selectedCampus.id,
-            page,
-            pageSize: 100,
-            sortBy: "fullName",
-            sortDirection: "ASC",
-          }),
-        );
+        const campusSummaryReport = selected.label === "Campus-wise Staff Report";
+        const [records, campuses] = await Promise.all([
+          campusSummaryReport
+            ? Promise.resolve([])
+            : allPages((page) =>
+                listEmployeePage({
+                  campusId: selectedCampus.id,
+                  page,
+                  pageSize: 100,
+                  sortBy: "fullName",
+                  sortDirection: "ASC",
+                }),
+              ),
+          campusSummaryReport ? listCampuses() : Promise.resolve([]),
+        ]);
         columns = [
           { key: "employeeCode", label: "Employee code" },
           { key: "employee", label: "Employee" },
@@ -465,11 +567,36 @@ export function AdminReportsPage() {
           ];
           rows = [...counts].map(([department, employees]) => ({ department, employees }));
         } else if (selected.label === "Campus-wise Staff Report") {
+          rows = await Promise.all(
+            campusesWithinSessionScope(campuses, session, selectedCampus.id)
+              .sort((left, right) => left.name.localeCompare(right.name))
+              .map(async (campus) => {
+                const page = await listEmployeePage({
+                  campusId: campus.id,
+                  page: 1,
+                  pageSize: 1,
+                  sortBy: "fullName",
+                  sortDirection: "ASC",
+                });
+                const summary = page.summary;
+                return {
+                  campus: campus.name,
+                  campusStatus: campus.status === "ACTIVE" ? "Active" : "Inactive",
+                  teaching: summary.teaching,
+                  nonTeaching: summary.nonTeaching,
+                  active: summary.active,
+                  total: summary.total,
+                };
+              }),
+          );
           columns = [
             { key: "campus", label: "Campus" },
-            { key: "employees", label: "Employees" },
+            { key: "campusStatus", label: "Campus status" },
+            { key: "teaching", label: "Active teaching staff" },
+            { key: "nonTeaching", label: "Active non-teaching staff" },
+            { key: "active", label: "Active staff" },
+            { key: "total", label: "All staff records" },
           ];
-          rows = [{ campus: selectedCampus.name, employees: records.length }];
         }
       } else if (selected.source === "ACADEMIC_MONITORING") {
         const workspace = await getTeacherLeadershipWorkspace({
@@ -713,7 +840,7 @@ export function AdminReportsPage() {
         ];
         rows = records.map((item) => ({
           name: item.name,
-          type: item.assessmentKind === "EXAMINATION" ? "Class test" : "Teacher-managed assessment",
+          type: item.assessmentKind === "EXAMINATION" ? "Examination" : "Institution test",
           delivery:
             item.deliveryMode === "OFFLINE"
               ? "On-campus"
@@ -732,13 +859,74 @@ export function AdminReportsPage() {
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
         };
+        const isConflictReport = selected.label === "Timetable Conflict Report";
+        const isRoomUtilizationReport = selected.label === "Room Utilization Report";
         const [versions, entries, rooms, slots, conflicts] = await Promise.all([
-          listTimetableVersions(filter),
-          listTimetableEntries(filter),
-          listAcademicRooms(filter),
-          listPeriodSlots(filter),
-          listTimetableConflicts(filter),
+          isConflictReport ? Promise.resolve([]) : listTimetableVersions(filter),
+          isConflictReport ? Promise.resolve([]) : listTimetableEntries(filter),
+          !isConflictReport ? listAcademicRooms(filter) : Promise.resolve([]),
+          !isConflictReport && !isRoomUtilizationReport
+            ? listPeriodSlots(filter)
+            : Promise.resolve([]),
+          isConflictReport ? listTimetableConflicts(filter) : Promise.resolve([]),
         ]);
+        const detailedTimetableLabels = new Set([
+          "Published Class Timetable",
+          "Teacher Timetable",
+          "Room Timetable",
+          "Department Timetable",
+        ]);
+        const publishedVersionIds = new Set(
+          versions.filter((version) => version.status === "PUBLISHED").map((version) => version.id),
+        );
+        const detailedEntries = detailedTimetableLabels.has(selected.label)
+          ? entries.filter((entry) => publishedVersionIds.has(entry.timetableVersionId))
+          : [];
+        const canReadTeacherDetails =
+          hasSessionPermission(session, "academics.faculty-planning.read") &&
+          hasSessionPermission(session, "identity.employee.read");
+        let offerings: Awaited<ReturnType<typeof listSubjectOfferings>> = [];
+        let sections: Awaited<ReturnType<typeof listSections>> = [];
+        let classes: Awaited<ReturnType<typeof listClasses>> = [];
+        let assignments: Awaited<ReturnType<typeof listOfferingAssignments>> = [];
+        let groups: Awaited<ReturnType<typeof listTeachingGroups>> = [];
+        let employees: Awaited<ReturnType<typeof listEmployeePage>>["items"] = [];
+        if (detailedEntries.length) {
+          [offerings, sections, classes] = await Promise.all([
+            listSubjectOfferings(filter),
+            listSections(selectedCampus.id),
+            listClasses(selectedCampus.id),
+          ]);
+          const assignmentOfferings = [
+            ...new Set(
+              detailedEntries
+                .filter((entry) => entry.teachingAssignmentIds.length > 0)
+                .map((entry) => entry.subjectOfferingId),
+            ),
+          ];
+          if (assignmentOfferings.length && canReadTeacherDetails) {
+            [assignments, employees] = await Promise.all([
+              listOfferingAssignments({ subjectOfferingIds: assignmentOfferings }),
+              allPages((page) =>
+                listEmployeePage({
+                  campusId: selectedCampus.id,
+                  page,
+                  pageSize: 100,
+                  sortBy: "fullName",
+                  sortDirection: "ASC",
+                }),
+              ).then((pageItems) => pageItems),
+            ]);
+          }
+          const offeringById = new Map(offerings.map((item) => [item.id, item]));
+          const hasTeachingGroups = detailedEntries.some((entry) => {
+            const offering = offeringById.get(entry.subjectOfferingId);
+            return entry.teachingGroupId || offering?.teachingGroupId;
+          });
+          if (hasTeachingGroups && hasSessionPermission(session, "academics.teaching-group.read")) {
+            groups = await listTeachingGroups(filter);
+          }
+        }
         if (selected.label === "Timetable Conflict Report") {
           columns = [
             { key: "type", label: "Conflict" },
@@ -755,8 +943,11 @@ export function AdminReportsPage() {
         } else if (selected.label === "Room Utilization Report") {
           const entryCountByRoom = new Map<string, number>();
           for (const entry of entries) {
-            if (entry.roomId)
-              entryCountByRoom.set(entry.roomId, (entryCountByRoom.get(entry.roomId) ?? 0) + 1);
+            if (entry.roomId && publishedVersionIds.has(entry.timetableVersionId))
+              entryCountByRoom.set(
+                entry.roomId,
+                (entryCountByRoom.get(entry.roomId) ?? 0) + entry.periodSlotIds.length,
+              );
           }
           columns = [
             { key: "room", label: "Room" },
@@ -774,22 +965,54 @@ export function AdminReportsPage() {
           }));
         } else {
           const versionNames = new Map(versions.map((item) => [item.id, item.name]));
+          const versionStatus = new Map(versions.map((item) => [item.id, item.status]));
           const roomNames = new Map(rooms.map((item) => [item.id, item.name]));
           const slotNames = new Map(
             slots.map((item) => [item.id, `${item.label} (${item.startTime}–${item.endTime})`]),
           );
-          columns = [
-            { key: "timetable", label: "Timetable" },
-            { key: "day", label: "Day" },
-            { key: "periods", label: "Periods" },
-            { key: "room", label: "Room" },
-            { key: "status", label: "Publication status" },
-          ];
-          const versionStatus = new Map(versions.map((item) => [item.id, item.status]));
-          rows = entries
-            .filter((entry) => versionStatus.get(entry.timetableVersionId) === "PUBLISHED")
-            .map((entry) => ({
+          const offeringById = new Map(offerings.map((item) => [item.id, item]));
+          const sectionById = new Map(sections.map((item) => [item.id, item]));
+          const classById = new Map(classes.map((item) => [item.id, item]));
+          const groupById = new Map(groups.map((item) => [item.id, item]));
+          const assignmentById = new Map(assignments.map((item) => [item.id, item]));
+          const employeeById = new Map(employees.map((item) => [item.id, item]));
+          const entryDetails = (entry: (typeof detailedEntries)[number]) => {
+            const offering = offeringById.get(entry.subjectOfferingId);
+            const section = sectionById.get(entry.sectionId ?? offering?.sectionId ?? "");
+            const academicClass = section ? classById.get(section.classId) : undefined;
+            const subjectBatchId = entry.subjectBatchId ?? offering?.subjectBatchId;
+            const teachingGroupId = entry.teachingGroupId ?? offering?.teachingGroupId;
+            const group = teachingGroupId ? groupById.get(teachingGroupId) : undefined;
+            const teachers = entry.teachingAssignmentIds.flatMap((id) => {
+              const assignment = assignmentById.get(id);
+              if (
+                !assignment ||
+                assignment.status !== "ACTIVE" ||
+                assignment.eligibilityStatus === "INELIGIBLE"
+              )
+                return [];
+              const employee = employeeById.get(assignment.employeeId);
+              return employee ? [employee] : [];
+            });
+            return {
               timetable: versionNames.get(entry.timetableVersionId) ?? "Unavailable timetable",
+              classSection: section
+                ? [academicClass?.name, section.name].filter(Boolean).join(" · ")
+                : (group?.name ??
+                  (teachingGroupId
+                    ? "Teaching group"
+                    : subjectBatchId
+                      ? "Subject batch"
+                      : "Not assigned")),
+              subject: offering?.subjectName ?? "Subject unavailable",
+              teachers: teachers.length
+                ? teachers.map((teacher) => teacher.fullName).join(", ")
+                : "Not assigned",
+              department: teachers.length
+                ? [
+                    ...new Set(teachers.map((teacher) => teacher.department || "Not assigned")),
+                  ].join(", ")
+                : "Not assigned",
               day: entry.dayOfWeek,
               periods: entry.periodSlotIds
                 .map((id) => slotNames.get(id) ?? "Unavailable period")
@@ -798,7 +1021,103 @@ export function AdminReportsPage() {
                 ? (roomNames.get(entry.roomId) ?? "Unavailable room")
                 : "Not assigned",
               status: versionStatus.get(entry.timetableVersionId) ?? "Unavailable",
-            }));
+            };
+          };
+          const publishedRows = detailedEntries.map((entry) => ({
+            entry,
+            details: entryDetails(entry),
+          }));
+          if (selected.label === "Published Class Timetable") {
+            columns = [
+              { key: "classSection", label: "Class, section or group" },
+              { key: "day", label: "Day" },
+              { key: "periods", label: "Period" },
+              { key: "subject", label: "Subject" },
+              ...(canReadTeacherDetails ? [{ key: "teachers", label: "Teacher(s)" }] : []),
+              { key: "room", label: "Room" },
+              { key: "timetable", label: "Published timetable" },
+            ];
+            rows = publishedRows.map(({ details }) => details);
+          } else if (selected.label === "Teacher Timetable") {
+            columns = [
+              { key: "teacher", label: "Teacher" },
+              { key: "department", label: "Department" },
+              { key: "day", label: "Day" },
+              { key: "periods", label: "Period" },
+              { key: "subject", label: "Subject" },
+              { key: "classSection", label: "Class, section or group" },
+              { key: "room", label: "Room" },
+              { key: "timetable", label: "Published timetable" },
+            ];
+            rows = publishedRows.flatMap(({ entry, details }) =>
+              entry.teachingAssignmentIds.flatMap((assignmentId) => {
+                const assignment = assignmentById.get(assignmentId);
+                const teacher = assignment ? employeeById.get(assignment.employeeId) : undefined;
+                return assignment?.status === "ACTIVE" &&
+                  assignment.eligibilityStatus !== "INELIGIBLE" &&
+                  teacher
+                  ? [
+                      {
+                        teacher: teacher.fullName,
+                        department: text(teacher.department),
+                        day: details.day,
+                        periods: details.periods,
+                        subject: details.subject,
+                        classSection: details.classSection,
+                        room: details.room,
+                        timetable: details.timetable,
+                      },
+                    ]
+                  : [];
+              }),
+            );
+          } else if (selected.label === "Room Timetable") {
+            columns = [
+              { key: "room", label: "Room" },
+              { key: "day", label: "Day" },
+              { key: "periods", label: "Period" },
+              { key: "classSection", label: "Class, section or group" },
+              { key: "subject", label: "Subject" },
+              ...(canReadTeacherDetails ? [{ key: "teachers", label: "Teacher(s)" }] : []),
+              { key: "timetable", label: "Published timetable" },
+            ];
+            rows = publishedRows
+              .filter(({ entry }) => Boolean(entry.roomId))
+              .map(({ details }) => details);
+          } else if (selected.label === "Department Timetable") {
+            columns = [
+              { key: "department", label: "Department" },
+              { key: "teacher", label: "Teacher" },
+              { key: "day", label: "Day" },
+              { key: "periods", label: "Period" },
+              { key: "subject", label: "Subject" },
+              { key: "classSection", label: "Class, section or group" },
+              { key: "room", label: "Room" },
+              { key: "timetable", label: "Published timetable" },
+            ];
+            rows = publishedRows.flatMap(({ entry, details }) =>
+              entry.teachingAssignmentIds.flatMap((assignmentId) => {
+                const assignment = assignmentById.get(assignmentId);
+                const teacher = assignment ? employeeById.get(assignment.employeeId) : undefined;
+                return assignment?.status === "ACTIVE" &&
+                  assignment.eligibilityStatus !== "INELIGIBLE" &&
+                  teacher
+                  ? [
+                      {
+                        department: text(teacher.department),
+                        teacher: teacher.fullName,
+                        day: details.day,
+                        periods: details.periods,
+                        subject: details.subject,
+                        classSection: details.classSection,
+                        room: details.room,
+                        timetable: details.timetable,
+                      },
+                    ]
+                  : [];
+              }),
+            );
+          }
         }
       } else if (selected.source === "COMMUNICATION") {
         const policy = await getNotificationPolicy();
@@ -817,13 +1136,22 @@ export function AdminReportsPage() {
           push: policy.pushEnabled && item.push ? "Enabled" : "Disabled",
         }));
       } else {
+        const userReport =
+          selected.label === "User Account Report" ||
+          selected.label === "Active / Inactive User Report";
+        const permissionReport = selected.label === "Permission Assignment Report";
+        const assignmentReport = selected.label === "Role Assignment Report";
         const [users, roles, assignments, access] = await Promise.all([
-          allPages((page) => listIdentityUserPage({ page, pageSize: 100 })),
-          allPages((page) => listIdentityRolePage({ page, pageSize: 100 })),
-          allPages((page) => listIdentityAssignmentPage({ page, pageSize: 100 })),
-          selected.label === "Permission Assignment Report"
-            ? getIdentityAccess()
-            : Promise.resolve(null),
+          userReport || assignmentReport
+            ? allPages((page) => listIdentityUserPage({ page, pageSize: 100 }))
+            : Promise.resolve([]),
+          permissionReport || assignmentReport
+            ? allPages((page) => listIdentityRolePage({ page, pageSize: 100 }))
+            : Promise.resolve([]),
+          assignmentReport
+            ? allPages((page) => listIdentityAssignmentPage({ page, pageSize: 100 }))
+            : Promise.resolve([]),
+          permissionReport ? getIdentityAccess() : Promise.resolve(null),
         ]);
         const roleNames = new Map(roles.map((role) => [role.id, role.name]));
         const userNames = new Map(users.map((user) => [user.id, user.name]));
@@ -947,6 +1275,23 @@ export function AdminReportsPage() {
     resultSearch || Object.values(resultFilters).some(Boolean) || resultDateFrom || resultDateTo,
   );
 
+  if (!visibleCategories.length || !selected) {
+    return (
+      <div className="space-y-5">
+        <header>
+          <h1 className="text-xl font-bold text-slate-950">Report Centre</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Reports appear here when your role has the required read access.
+          </p>
+        </header>
+        <EmptyState
+          title="No reports available"
+          description="Ask your institution administrator to enable the report permissions needed for your role."
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -976,20 +1321,21 @@ export function AdminReportsPage() {
               onChange={(event) => {
                 const next = event.target.value;
                 setCategory(next);
-                setReportId(adminReportCatalog.find((item) => item.category === next)!.id);
+                setReportId(visibleCatalog.find((item) => item.category === next)?.id ?? "");
                 setExpandedReportId(null);
                 setGenerated(null);
                 clearResultFilters();
               }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
             >
-              {adminReportCategories.map((item) => (
+              {visibleCategories.map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>
           </label>
         </div>
-        {category === "Class Tests & Assessments" ? (
+        {category === "Class Tests & Assessments" &&
+        hasSessionPermission(session, "academics.examination.read") ? (
           <section
             aria-label="Formal examination reports"
             className="m-4 flex flex-col gap-4 rounded-lg border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between"
