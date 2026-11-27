@@ -17,6 +17,7 @@ import { Label } from "../../../shared/ui/label";
 import { Modal } from "../../../shared/ui/modal";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
+import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
 import { useSession } from "../../session/model/session-provider";
 import {
   Table,
@@ -88,6 +89,9 @@ export function ExaminationMarksPage() {
   const [event, setEvent] = useState<ExaminationEvent | null>(null);
   const [workspace, setWorkspace] = useState<ExaminationMarksWorkspace | null>(null);
   const [drafts, setDrafts] = useState<Record<string, MarkDraft>>({});
+  const dirtyCandidateIds = useRef(new Set<string>());
+  const [dirtyCandidateCount, setDirtyCandidateCount] = useState(0);
+  useUnsavedChanges(`examination-marks-${eventId}-${paperId}`, dirtyCandidateCount > 0);
   const [allCandidates, setAllCandidates] = useState<MarkCandidate[] | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -129,7 +133,8 @@ export function ExaminationMarksPage() {
       setDrafts((previous) => {
         const next = { ...previous };
         for (const candidate of marksWorkspace.candidates.items) {
-          if (!previous[candidate.id]) next[candidate.id] = rowDraft(candidate);
+          if (!dirtyCandidateIds.current.has(candidate.id))
+            next[candidate.id] = rowDraft(candidate);
         }
         return next;
       });
@@ -156,11 +161,28 @@ export function ExaminationMarksPage() {
     ? "/admin/examinations"
     : "/workspace/formal-examinations";
   const updateDraft = (candidate: MarkCandidate, patch: Partial<MarkDraft>) => {
-    setDrafts((current) => ({
-      ...current,
-      [candidate.id]: { ...rowDraft(candidate), ...current[candidate.id], ...patch },
-    }));
+    const baseline = rowDraft(candidate);
+    const nextDraft = { ...baseline, ...drafts[candidate.id], ...patch };
+    const changed =
+      nextDraft.status !== baseline.status ||
+      nextDraft.score !== baseline.score ||
+      nextDraft.note !== baseline.note;
+    if (changed) dirtyCandidateIds.current.add(candidate.id);
+    else dirtyCandidateIds.current.delete(candidate.id);
+    setDirtyCandidateCount(dirtyCandidateIds.current.size);
+    setDrafts((current) => ({ ...current, [candidate.id]: nextDraft }));
     setRowErrors((current) => ({ ...current, [candidate.id]: "" }));
+  };
+
+  const refreshFromServer = () => {
+    const discardedDrafts = dirtyCandidateIds.current.size > 0;
+    dirtyCandidateIds.current.clear();
+    setDirtyCandidateCount(0);
+    setDrafts({});
+    setAllCandidates(null);
+    setRowErrors({});
+    setNotice(discardedDrafts ? "Reloaded saved marks; unsaved changes were discarded." : null);
+    setRevision((current) => current + 1);
   };
 
   const loadAllCandidates = async () => {
@@ -391,9 +413,12 @@ export function ExaminationMarksPage() {
         const result = await saveExaminationMarks(input);
         saved += result.savedCount;
         rejected += result.rejectedCount;
-        for (const outcome of result.results)
+        for (const outcome of result.results) {
+          if (outcome.saved) dirtyCandidateIds.current.delete(outcome.candidateId);
           if (!outcome.saved && outcome.message) errors[outcome.candidateId] = outcome.message;
+        }
       }
+      setDirtyCandidateCount(dirtyCandidateIds.current.size);
       setRowErrors(errors);
       setNotice(
         `Excel import saved ${saved} row${saved === 1 ? "" : "s"}${rejected ? `; ${rejected} need correction` : ""}.`,
@@ -420,6 +445,9 @@ export function ExaminationMarksPage() {
       );
     });
     if (!changedRows.length) {
+      for (const candidate of workspace.candidates.items)
+        dirtyCandidateIds.current.delete(candidate.id);
+      setDirtyCandidateCount(dirtyCandidateIds.current.size);
       setNotice("There are no changed marks on this page to save.");
       return;
     }
@@ -459,7 +487,9 @@ export function ExaminationMarksPage() {
       });
       const errors: Record<string, string> = {};
       for (const outcome of result.results)
-        if (!outcome.saved && outcome.message) errors[outcome.candidateId] = outcome.message;
+        if (outcome.saved) dirtyCandidateIds.current.delete(outcome.candidateId);
+        else if (outcome.message) errors[outcome.candidateId] = outcome.message;
+      setDirtyCandidateCount(dirtyCandidateIds.current.size);
       setRowErrors(errors);
       setNotice(
         `${result.savedCount} mark${result.savedCount === 1 ? "" : "s"} saved${result.rejectedCount ? `; ${result.rejectedCount} need correction` : ""}.`,
@@ -550,7 +580,7 @@ export function ExaminationMarksPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => void load()} disabled={loading || busy}>
+          <Button variant="outline" onClick={refreshFromServer} disabled={loading || busy}>
             <RefreshCw size={16} /> Refresh
           </Button>
           {workspace.canEdit ? (
@@ -564,7 +594,15 @@ export function ExaminationMarksPage() {
               <Button onClick={() => void saveDraft()} disabled={busy}>
                 <Save size={16} /> Save marks
               </Button>
-              <Button onClick={() => void submitSheet()} disabled={busy || !workspace.canSubmit}>
+              <Button
+                onClick={() => void submitSheet()}
+                disabled={busy || !workspace.canSubmit || dirtyCandidateCount > 0}
+                title={
+                  dirtyCandidateCount > 0
+                    ? "Save or refresh your unsaved marks before submitting."
+                    : undefined
+                }
+              >
                 <Send size={16} /> Submit for review
               </Button>
             </>
@@ -606,6 +644,15 @@ export function ExaminationMarksPage() {
           className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
         >
           {notice}
+        </div>
+      ) : null}
+      {dirtyCandidateCount > 0 ? (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {dirtyCandidateCount} unsaved mark change{dirtyCandidateCount === 1 ? "" : "s"}. Save them
+          before submitting for review.
         </div>
       ) : null}
       <section className="grid gap-3 sm:grid-cols-4" aria-label="Marks summary">

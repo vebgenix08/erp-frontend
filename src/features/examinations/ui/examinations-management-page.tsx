@@ -178,6 +178,8 @@ export function ExaminationsManagementPage() {
   const deferredSearch = useDeferredValue(search.trim());
   const [selected, setSelected] = useState<ExaminationEvent | null>(null);
   const [rosterWorkspace, setRosterWorkspace] = useState<ExaminationRosterWorkspace | null>(null);
+  const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterError, setRosterError] = useState<string | null>(null);
   const [rosterPage, setRosterPage] = useState(1);
   const [rosterPageSize, setRosterPageSize] = useState(25);
   const [rosterSearch, setRosterSearch] = useState("");
@@ -292,8 +294,12 @@ export function ExaminationsManagementPage() {
     const requestId = ++rosterRequestId.current;
     if (!selected?.id) {
       setRosterWorkspace(null);
+      setRosterLoading(false);
+      setRosterError(null);
       return;
     }
+    setRosterLoading(true);
+    setRosterError(null);
     try {
       const result = await getExaminationRoster({
         eventId: selected.id,
@@ -305,7 +311,11 @@ export function ExaminationsManagementPage() {
       if (requestId === rosterRequestId.current) setRosterWorkspace(result);
     } catch (value) {
       if (requestId === rosterRequestId.current)
-        setError(value instanceof Error ? value.message : "Could not load the candidate roster");
+        setRosterError(
+          value instanceof Error ? value.message : "Could not load the candidate roster",
+        );
+    } finally {
+      if (requestId === rosterRequestId.current) setRosterLoading(false);
     }
   }, [rosterPage, rosterPageSize, rosterSearch, rosterStatus, selected?.id]);
 
@@ -322,6 +332,8 @@ export function ExaminationsManagementPage() {
     setSelected(null);
     setIssues([]);
     setRosterWorkspace(null);
+    setRosterError(null);
+    setRosterLoading(false);
   }, [selectedAcademicYear?.id, selectedCampus?.id]);
   useEffect(() => setPage(1), [search, statusFilter, selectedCampus?.id, selectedAcademicYear?.id]);
 
@@ -332,6 +344,8 @@ export function ExaminationsManagementPage() {
     setOpeningEvent(true);
     setError(null);
     setRosterWorkspace(null);
+    setRosterLoading(Array.isArray(event.papers));
+    setRosterError(null);
     setRosterPage(1);
     setRosterSearch("");
     setRosterStatus("ACTIVE");
@@ -828,13 +842,20 @@ export function ExaminationsManagementPage() {
                   <Check /> Validate schedule
                 </Button>
               ) : null}
-              {canManage && selected.status === "VALIDATED" && !rosterWorkspace?.roster ? (
+              {canManage &&
+              selected.status === "VALIDATED" &&
+              !rosterLoading &&
+              !rosterError &&
+              !rosterWorkspace?.roster ? (
                 <Button onClick={() => void freezeRoster()} disabled={busy}>
                   <ClipboardList /> Freeze candidate roster
                 </Button>
               ) : null}
               {canManage && selected.status === "VALIDATED" && rosterWorkspace?.roster ? (
-                <Button onClick={() => void runAction("PUBLISH")} disabled={busy}>
+                <Button
+                  onClick={() => void runAction("PUBLISH")}
+                  disabled={busy || rosterLoading || Boolean(rosterError)}
+                >
                   <LockKeyhole /> Publish timetable
                 </Button>
               ) : null}
@@ -882,11 +903,41 @@ export function ExaminationsManagementPage() {
                   <ClipboardList size={16} /> Candidate roster
                 </h3>
                 {rosterWorkspace?.roster ? (
-                  <p className="mt-1 text-xs text-slate-500">
-                    {rosterWorkspace.roster.candidateCount} active candidates · version{" "}
-                    {rosterWorkspace.roster.version} · frozen{" "}
-                    {new Date(rosterWorkspace.roster.frozenAt).toLocaleDateString("en-IN")}
+                  <>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {rosterWorkspace.roster.candidateCount} active candidates · version{" "}
+                      {rosterWorkspace.roster.version} · frozen{" "}
+                      {new Date(rosterWorkspace.roster.frozenAt).toLocaleDateString("en-IN")}
+                    </p>
+                    {rosterLoading ? (
+                      <p role="status" className="mt-1 text-xs text-slate-500">
+                        Refreshing the candidate roster…
+                      </p>
+                    ) : null}
+                    {rosterError ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-rose-700">
+                        <span role="alert">
+                          Could not confirm the current roster. Retry before publishing.
+                        </span>
+                        <Button variant="outline" size="sm" onClick={() => void loadRoster()}>
+                          <RefreshCw /> Retry
+                        </Button>
+                      </div>
+                    ) : null}
+                  </>
+                ) : rosterLoading ? (
+                  <p role="status" className="mt-1 text-xs text-slate-500">
+                    Loading the candidate roster snapshot…
                   </p>
+                ) : rosterError ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-rose-700">
+                    <span role="alert">
+                      Could not confirm the candidate roster. Retry before freezing or publishing.
+                    </span>
+                    <Button variant="outline" size="sm" onClick={() => void loadRoster()}>
+                      <RefreshCw /> Retry
+                    </Button>
+                  </div>
                 ) : (
                   <p className="mt-1 text-xs text-slate-500">
                     Not frozen. Publishing is blocked until the active-enrolment snapshot is

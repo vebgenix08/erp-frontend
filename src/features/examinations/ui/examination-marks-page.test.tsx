@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import {
   getExaminationEvent,
   getExaminationMarks,
@@ -8,6 +9,7 @@ import {
   submitExaminationMarkSheet,
 } from "../api/examinations.api";
 import { ExaminationMarksPage } from "./examination-marks-page";
+import { UnsavedChangesProvider } from "../../../shared/navigation/unsaved-changes";
 
 vi.mock("../api/examinations.api", () => ({
   getExaminationEvent: vi.fn(),
@@ -103,16 +105,31 @@ const workspace = {
 };
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/examinations/events/event-1/papers/paper-1/marks"]}>
-      <Routes>
-        <Route
-          path="/examinations/events/:eventId/papers/:paperId/marks"
-          element={<ExaminationMarksPage />}
-        />
-      </Routes>
-    </MemoryRouter>,
+  function Layout() {
+    return (
+      <UnsavedChangesProvider>
+        <Outlet />
+      </UnsavedChangesProvider>
+    );
+  }
+
+  const router = createMemoryRouter(
+    [
+      {
+        element: <Layout />,
+        children: [
+          {
+            path: "/examinations/events/:eventId/papers/:paperId/marks",
+            element: <ExaminationMarksPage />,
+          },
+          { path: "/admin/examinations", element: <div>Examination management</div> },
+        ],
+      },
+    ],
+    { initialEntries: ["/examinations/events/event-1/papers/paper-1/marks"] },
   );
+
+  return render(<RouterProvider router={router} />);
 }
 
 describe("ExaminationMarksPage", () => {
@@ -203,6 +220,78 @@ describe("ExaminationMarksPage", () => {
         }),
       ),
     );
+  });
+
+  it("refreshes saved marks and blocks submission while edits are unsaved", async () => {
+    const savedCandidate = {
+      ...candidate,
+      mark: {
+        id: "mark-1",
+        candidateId: candidate.id,
+        status: "RECORDED" as const,
+        score: 45,
+        note: null,
+        version: 2,
+        history: [],
+        updatedAt: "2026-12-01T10:00:00Z",
+      },
+    };
+    vi.mocked(getExaminationMarks).mockResolvedValue({
+      ...workspace,
+      canSubmit: true,
+      candidates: { ...workspace.candidates, items: [savedCandidate] },
+      summary: { ...workspace.summary, enteredCount: 1, missingCount: 0 },
+    });
+
+    renderPage();
+    const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
+    const marksInput = within(row).getByRole("spinbutton", { name: "Marks for Aarav Bhat" });
+    const submitButton = screen.getByRole("button", { name: "Submit for review" });
+    expect(marksInput).toHaveValue(45);
+    expect(submitButton).toBeEnabled();
+
+    fireEvent.change(marksInput, { target: { value: "49" } });
+    expect(submitButton).toBeDisabled();
+    expect(screen.getByText(/1 unsaved mark change/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(getExaminationMarks).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(marksInput).toHaveValue(45));
+    expect(submitButton).toBeEnabled();
+    expect(screen.queryByText(/unsaved mark change/)).toBeNull();
+  });
+
+  it("warns before navigating away from unsaved marks", async () => {
+    const savedCandidate = {
+      ...candidate,
+      mark: {
+        id: "mark-1",
+        candidateId: candidate.id,
+        status: "RECORDED" as const,
+        score: 45,
+        note: null,
+        version: 2,
+        history: [],
+        updatedAt: "2026-12-01T10:00:00Z",
+      },
+    };
+    vi.mocked(getExaminationMarks).mockResolvedValue({
+      ...workspace,
+      canSubmit: true,
+      candidates: { ...workspace.candidates, items: [savedCandidate] },
+      summary: { ...workspace.summary, enteredCount: 1, missingCount: 0 },
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+    const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
+    fireEvent.change(within(row).getByRole("spinbutton", { name: "Marks for Aarav Bhat" }), {
+      target: { value: "49" },
+    });
+    await user.click(screen.getByRole("link", { name: "Examination workspace" }));
+
+    expect(await screen.findByRole("heading", { name: "Discard unsaved changes?" })).toBeTruthy();
+    expect(screen.queryByText("Examination management")).toBeNull();
   });
 
   it("does not allow an unassigned or reviewer-only user to edit a marks sheet", async () => {

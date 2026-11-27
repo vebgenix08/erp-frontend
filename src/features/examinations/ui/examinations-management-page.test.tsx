@@ -274,6 +274,120 @@ describe("ExaminationsManagementPage", () => {
     });
   });
 
+  it("waits for the candidate roster before offering a freeze action", async () => {
+    const user = userEvent.setup();
+    const validated = { ...createdEvent, status: "VALIDATED" as const, version: 3 };
+    vi.mocked(listExaminationEvents).mockResolvedValue({
+      items: [validated],
+      page: 1,
+      pageSize: 25,
+      total: 1,
+      totalPages: 1,
+    });
+    vi.mocked(getExaminationEvent).mockResolvedValue({
+      event: validated,
+      issues: [],
+      canManage: true,
+    });
+    let resolveRoster!: (value: {
+      eventId: string;
+      roster: {
+        id: string;
+        eventId: string;
+        campusId: string;
+        academicYearId: string;
+        status: "FROZEN";
+        version: number;
+        candidateCount: number;
+        frozenBy: string;
+        frozenAt: string;
+        history: [];
+        updatedAt: string;
+      };
+      candidates: { items: []; page: number; pageSize: number; total: number; totalPages: number };
+    }) => void;
+    vi.mocked(getExaminationRoster).mockReturnValue(
+      new Promise((resolve) => {
+        resolveRoster = resolve;
+      }),
+    );
+    render(
+      <MemoryRouter>
+        <ExaminationsManagementPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Loading the candidate roster snapshot",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Freeze candidate roster" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not frozen/)).not.toBeInTheDocument();
+
+    resolveRoster({
+      eventId: validated.id,
+      roster: {
+        id: "roster-exam-1",
+        eventId: validated.id,
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        status: "FROZEN",
+        version: 1,
+        candidateCount: 2,
+        frozenBy: "admin-1",
+        frozenAt: "2026-11-23T10:00:00Z",
+        history: [],
+        updatedAt: "2026-11-23T10:00:00Z",
+      },
+      candidates: { items: [], page: 1, pageSize: 25, total: 2, totalPages: 1 },
+    });
+
+    expect(await screen.findByRole("button", { name: "Publish timetable" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Freeze candidate roster" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps roster actions blocked after a failed load and offers a retry", async () => {
+    const user = userEvent.setup();
+    const validated = { ...createdEvent, status: "VALIDATED" as const, version: 3 };
+    vi.mocked(listExaminationEvents).mockResolvedValue({
+      items: [validated],
+      page: 1,
+      pageSize: 25,
+      total: 1,
+      totalPages: 1,
+    });
+    vi.mocked(getExaminationEvent).mockResolvedValue({
+      event: validated,
+      issues: [],
+      canManage: true,
+    });
+    vi.mocked(getExaminationRoster).mockRejectedValueOnce(new Error("Network unavailable"));
+    render(
+      <MemoryRouter>
+        <ExaminationsManagementPage />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not confirm the candidate roster",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Freeze candidate roster" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publish timetable" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(
+      await screen.findByRole("button", { name: "Freeze candidate roster" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("loads full event details before rendering a summary row as an examination", async () => {
     const user = userEvent.setup();
     const summary = { ...createdEvent, papers: undefined } as unknown as typeof createdEvent;
