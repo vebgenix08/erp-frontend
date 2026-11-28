@@ -4,6 +4,7 @@ import {
   Download,
   FileCheck2,
   Filter,
+  PencilLine,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
@@ -53,6 +54,29 @@ const statusVariant = (status: string) =>
 const moneyPercent = (value?: number | null) =>
   value === undefined || value === null ? "—" : `${Number(value).toFixed(2)}%`;
 const quoteCsv = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+const formatDateTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  }).format(date);
+};
+const formatApprovalDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(date);
+};
 
 interface CorrectionForm {
   candidateId: string;
@@ -316,8 +340,8 @@ export function ExaminationResultsPage() {
     );
 
   return (
-    <section className="min-w-0 space-y-6">
-      <header className="flex flex-col gap-5 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <section className="mx-auto w-full max-w-[1480px] min-w-0 space-y-5">
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link
             to={isAdmin ? "/admin/examinations" : "/examinations/results"}
@@ -394,7 +418,7 @@ export function ExaminationResultsPage() {
                 </div>
                 <p className="mt-1 text-sm text-slate-500">
                   Scheme version {workspace.run.schemeVersion} · Calculated{" "}
-                  {new Date(workspace.run.calculatedAt).toLocaleString()}
+                  {formatDateTime(workspace.run.calculatedAt)}
                 </p>
               </div>
               <div className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4 sm:gap-x-6">
@@ -430,10 +454,18 @@ export function ExaminationResultsPage() {
                 <div className="min-w-0">
                   <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <ShieldCheck size={17} className="shrink-0 text-slate-500" />
-                    Review and publication
+                    {workspace.run.status === "PUBLISHED"
+                      ? "Approval history"
+                      : "Review and publication"}
                   </h3>
                   <p className="mt-1 text-xs text-slate-500">
-                    Required approvals before results can be published.
+                    {workspace.run.status === "PUBLISHED"
+                      ? "This version completed review and is available as the published result."
+                      : workspace.run.status === "APPROVAL_PENDING"
+                        ? "Required reviewers must approve this version before it can be published."
+                        : workspace.run.status === "APPROVED"
+                          ? "This version is approved and ready to publish."
+                          : "Review the recorded decisions before publishing this result version."}
                   </p>
                 </div>
                 <ol className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 xl:max-w-3xl xl:grid-cols-3 xl:pl-6">
@@ -459,9 +491,7 @@ export function ExaminationResultsPage() {
                         </span>
                         <span className="mt-0.5 block text-xs text-slate-500">
                           {statusLabel(approval.status)}
-                          {approval.actedAt
-                            ? ` · ${new Date(approval.actedAt).toLocaleDateString()}`
-                            : ""}
+                          {approval.actedAt ? ` · ${formatApprovalDate(approval.actedAt)}` : ""}
                         </span>
                       </span>
                     </li>
@@ -634,11 +664,14 @@ export function ExaminationResultsPage() {
                       {workspace.canRequestCorrection ? (
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
+                          className="h-8 px-2 text-slate-600"
                           onClick={() => openCorrection(result)}
                           disabled={busy || !event.papers.length}
+                          aria-label={`Request correction for ${result.studentName}`}
+                          title={`Request correction for ${result.studentName}`}
                         >
-                          Request correction
+                          <PencilLine size={14} /> Correct
                         </Button>
                       ) : (
                         <span className="text-xs text-slate-400">—</span>
@@ -684,13 +717,14 @@ export function ExaminationResultsPage() {
                   </details>
                   {workspace.canRequestCorrection ? (
                     <Button
-                      className="mt-3 lg:hidden"
+                      className="mt-3 h-8 px-2 text-slate-600 lg:hidden"
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
                       onClick={() => openCorrection(result)}
                       disabled={busy || !event.papers.length}
+                      aria-label={`Request correction for ${result.studentName}`}
                     >
-                      Request correction
+                      <PencilLine size={14} /> Request correction
                     </Button>
                   ) : null}
                 </article>

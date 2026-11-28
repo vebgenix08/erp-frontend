@@ -19,6 +19,7 @@ import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
 import { useSession } from "../../session/model/session-provider";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import {
   Table,
   TableBody,
@@ -70,6 +71,11 @@ const statusOptions: Array<{ value: ExaminationMarkStatus; label: string }> = [
 ];
 const statusLabel = (status?: ExaminationMarkStatus | null) =>
   statusOptions.find((option) => option.value === status)?.label ?? "Not recorded";
+const readableStatus = (status: string) =>
+  status
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 const attendanceCompatible = (attendance: string, status: ExaminationMarkStatus) => {
   if (attendance === "ABSENT") return status === "ABSENT";
   if (attendance === "EXEMPT") return status === "EXEMPT";
@@ -557,66 +563,49 @@ export function ExaminationMarksPage() {
   if (error && !workspace) return <ErrorState message={error} retry={() => void load()} />;
   if (!workspace || !event || !paper)
     return <ErrorState message={error ?? "This paper is unavailable."} />;
-  const statusLabelForSheet = workspace.sheet?.status.replaceAll("_", " ") ?? "No marks sheet";
+  const statusLabelForSheet = workspace.sheet?.status
+    ? readableStatus(workspace.sheet.status)
+    : "No marks sheet";
 
   return (
-    <main className="mx-auto max-w-[1600px] space-y-5 p-4 sm:p-6" aria-label="Examination marks">
+    <main
+      className="mx-auto w-full max-w-[1480px] space-y-5 p-4 sm:p-6"
+      aria-label="Examination marks"
+    >
       <Link
         to={backPath}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-slate-900"
       >
         <ArrowLeft size={16} /> Examination workspace
       </Link>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {event.name} · {formatExamDate(paper.examDate)} · {paper.startTime}
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Examination marks</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {paper.subjectName ?? "Examination paper"} · maximum {workspace.paperMaximumMarks} ·
-            passing {workspace.passingMarks}
-          </p>
+      <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="max-w-3xl break-words text-sm font-medium text-slate-700">{event.name}</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
+            Examination marks
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+            <span className="font-medium text-slate-700">
+              {paper.subjectName ?? "Examination paper"}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {formatExamDate(paper.examDate)} · {formatClockTime(paper.startTime)}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Maximum {workspace.paperMaximumMarks}; pass mark {workspace.passingMarks}
+            </span>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={refreshFromServer} disabled={loading || busy}>
-            <RefreshCw size={16} /> Refresh
-          </Button>
-          {workspace.canEdit ? (
-            <>
-              <Button variant="outline" onClick={() => void downloadTemplate()} disabled={busy}>
-                <Download size={16} /> Excel template
-              </Button>
-              <Button variant="outline" onClick={() => importRef.current?.click()} disabled={busy}>
-                <Upload size={16} /> Import Excel
-              </Button>
-              <Button onClick={() => void saveDraft()} disabled={busy}>
-                <Save size={16} /> Save marks
-              </Button>
-              <Button
-                onClick={() => void submitSheet()}
-                disabled={busy || !workspace.canSubmit || dirtyCandidateCount > 0}
-                title={
-                  dirtyCandidateCount > 0
-                    ? "Save or refresh your unsaved marks before submitting."
-                    : undefined
-                }
-              >
-                <Send size={16} /> Submit for review
-              </Button>
-            </>
-          ) : null}
-          {workspace.canReview ? (
-            <>
-              <Button variant="outline" onClick={() => void reviewSheet("RETURN")} disabled={busy}>
-                Return for correction
-              </Button>
-              <Button onClick={() => void reviewSheet("APPROVE")} disabled={busy}>
-                <CheckCircle2 size={16} /> Approve marks
-              </Button>
-            </>
-          ) : null}
-        </div>
+        <Button
+          className="shrink-0"
+          variant="outline"
+          onClick={refreshFromServer}
+          disabled={loading || busy}
+        >
+          <RefreshCw size={16} /> Refresh
+        </Button>
       </header>
       <input
         ref={importRef}
@@ -654,66 +643,185 @@ export function ExaminationMarksPage() {
           before submitting for review.
         </div>
       ) : null}
-      <section className="grid gap-3 sm:grid-cols-4" aria-label="Marks summary">
-        <Summary label="Roster" value={workspace.summary.candidateCount} />
-        <Summary label="Marks entered" value={workspace.summary.enteredCount} />
-        <Summary label="Still missing" value={workspace.summary.missingCount} />
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="text-xs font-medium text-slate-500">Sheet state</div>
-          <Badge
-            className="mt-2"
-            variant={workspace.sheet?.status === "APPROVED" ? "success" : "secondary"}
-          >
-            {statusLabelForSheet}
-          </Badge>
+      <section
+        className="rounded-xl border border-slate-200 bg-white px-4 py-4 sm:px-5"
+        aria-label="Marks progress"
+      >
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Marks progress</h2>
+              <span className="text-sm tabular-nums text-slate-600">
+                {workspace.summary.enteredCount} of {workspace.summary.candidateCount} entered
+              </span>
+            </div>
+            <div
+              className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"
+              role="progressbar"
+              aria-label="Marks entered"
+              aria-valuemin={0}
+              aria-valuemax={Math.max(1, workspace.summary.candidateCount)}
+              aria-valuenow={workspace.summary.enteredCount}
+            >
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-[width]"
+                style={{
+                  width: `${workspace.summary.candidateCount ? Math.min(100, (workspace.summary.enteredCount / workspace.summary.candidateCount) * 100) : 0}%`,
+                }}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+            <div>
+              <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                Roster
+              </span>
+              <span className="text-sm font-semibold tabular-nums text-slate-900">
+                {workspace.summary.candidateCount.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                Missing
+              </span>
+              <span className="text-sm font-semibold tabular-nums text-slate-900">
+                {workspace.summary.missingCount.toLocaleString("en-IN")}
+              </span>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                Sheet
+              </span>
+              <Badge variant={workspace.sheet?.status === "APPROVED" ? "success" : "secondary"}>
+                {statusLabelForSheet}
+              </Badge>
+            </div>
+          </div>
         </div>
       </section>
-      {!workspace.canEdit && !workspace.canReview ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-          Marks are read-only. Only an assigned evaluator can enter or correct marks; a separate
-          authorized reviewer can approve or return a submitted sheet.
-        </div>
-      ) : null}
-      {workspace.canReview ? (
-        <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <Label htmlFor="review-reason">Review note (required when returning)</Label>
-          <Input
-            id="review-reason"
-            className="mt-2 bg-white"
-            value={reviewReason}
-            maxLength={500}
-            onChange={(change) => setReviewReason(change.target.value)}
-            placeholder="Explain what the evaluator must correct"
-          />
+      {workspace.canEdit || workspace.canReview ? (
+        <section
+          className="rounded-xl border border-slate-200 bg-white p-4 sm:px-5"
+          aria-label="Marks workflow actions"
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">Mark sheet workflow</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {workspace.canEdit
+                  ? "Save entries before sending the sheet for review."
+                  : "Review the submitted sheet and approve it or return it with a reason."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {workspace.canEdit ? (
+                <>
+                  <Button variant="outline" onClick={() => void downloadTemplate()} disabled={busy}>
+                    <Download size={16} /> Excel template
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => importRef.current?.click()}
+                    disabled={busy}
+                  >
+                    <Upload size={16} /> Import Excel
+                  </Button>
+                  <Button variant="outline" onClick={() => void saveDraft()} disabled={busy}>
+                    <Save size={16} /> Save marks
+                  </Button>
+                  <Button
+                    onClick={() => void submitSheet()}
+                    disabled={busy || !workspace.canSubmit || dirtyCandidateCount > 0}
+                    title={
+                      dirtyCandidateCount > 0
+                        ? "Save or refresh your unsaved marks before submitting."
+                        : undefined
+                    }
+                  >
+                    <Send size={16} /> Submit for review
+                  </Button>
+                </>
+              ) : null}
+              {workspace.canReview ? (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => void reviewSheet("RETURN")}
+                    disabled={busy || !reviewReason.trim()}
+                  >
+                    Return for correction
+                  </Button>
+                  <Button onClick={() => void reviewSheet("APPROVE")} disabled={busy}>
+                    <CheckCircle2 size={16} /> Approve marks
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          </div>
+          {workspace.canReview ? (
+            <div className="mt-4 max-w-2xl border-t border-slate-100 pt-4">
+              <Label htmlFor="review-reason">Review note</Label>
+              <p className="mt-1 text-xs text-slate-500">Required only when returning the sheet.</p>
+              <Input
+                id="review-reason"
+                className="mt-2"
+                value={reviewReason}
+                maxLength={500}
+                onChange={(change) => setReviewReason(change.target.value)}
+                placeholder="Explain what the evaluator must correct"
+              />
+            </div>
+          ) : null}
         </section>
       ) : null}
+      {!workspace.canEdit && !workspace.canReview ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
+          <Badge variant="secondary">Read-only</Badge>
+          <span>
+            Marks are read-only for this role. An assigned evaluator can edit; an authorized
+            reviewer moderates the sheet.
+          </span>
+        </div>
+      ) : null}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-3">
-          <div className="relative min-w-56 flex-1">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              aria-label="Search examination candidates"
-              className="pl-9"
-              placeholder="Search name, admission or register no."
-              value={searchInput}
-              onChange={(change) => setSearchInput(change.target.value)}
-            />
+        <div className="flex flex-col gap-4 border-b border-slate-200 p-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
+          <div>
+            <h2 className="text-base font-semibold text-slate-950">Candidate marks</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              {workspace.candidates.total.toLocaleString("en-IN")} candidates ·{" "}
+              {paper.subjectName ?? "Examination paper"}
+            </p>
           </div>
-          <Badge variant={workspace.eventStatus === "EVALUATION_PENDING" ? "warning" : "secondary"}>
-            {workspace.eventStatus.replaceAll("_", " ")}
-          </Badge>
+          <div className="flex min-w-0 flex-col gap-2 sm:w-[min(100%,26rem)]">
+            <label htmlFor="candidate-search" className="text-xs font-medium text-slate-600">
+              Find a candidate
+            </label>
+            <div className="relative">
+              <Search
+                size={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                id="candidate-search"
+                aria-label="Search examination candidates"
+                className="pl-9"
+                placeholder="Name or roll number"
+                value={searchInput}
+                onChange={(change) => setSearchInput(change.target.value)}
+              />
+            </div>
+          </div>
         </div>
         {workspace.candidates.items.length ? (
           <div className="overflow-x-auto">
-            <Table>
+            <Table className="min-w-[820px]">
               <TableHeader>
                 <TableRow>
-                  <TableHead>Candidate</TableHead>
-                  <TableHead>Register no.</TableHead>
-                  <TableHead>Exam attendance</TableHead>
-                  <TableHead>Marks status</TableHead>
-                  <TableHead>Marks / {workspace.paperMaximumMarks}</TableHead>
-                  <TableHead>Note / correction reason</TableHead>
+                  <TableHead className="min-w-48">Candidate</TableHead>
+                  <TableHead className="w-36">Attendance</TableHead>
+                  <TableHead className="w-44">Mark status</TableHead>
+                  <TableHead className="w-36">Score / {workspace.paperMaximumMarks}</TableHead>
+                  <TableHead className="min-w-64">Notes and corrections</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -725,11 +833,23 @@ export function ExaminationMarksPage() {
                       <TableCell>
                         <div className="font-medium text-slate-900">{candidate.studentName}</div>
                         <div className="text-xs text-slate-500">
-                          {candidate.rollNumber ? `Roll ${candidate.rollNumber}` : ""}
+                          {candidate.rollNumber ? `Roll no. ${candidate.rollNumber}` : ""}
                         </div>
                       </TableCell>
-                      <TableCell>{candidate.registrationNumber}</TableCell>
-                      <TableCell>{candidate.attendanceStatus.replaceAll("_", " ")}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            candidate.attendanceStatus === "PRESENT" ||
+                            candidate.attendanceStatus === "LATE"
+                              ? "success"
+                              : candidate.attendanceStatus === "ABSENT"
+                                ? "warning"
+                                : "secondary"
+                          }
+                        >
+                          {readableStatus(candidate.attendanceStatus)}
+                        </Badge>
+                      </TableCell>
                       <TableCell>
                         {editing ? (
                           <ExaminationSelect
@@ -752,53 +872,75 @@ export function ExaminationMarksPage() {
                       </TableCell>
                       <TableCell>
                         {editing && draft.status === "RECORDED" ? (
-                          <Input
-                            aria-label={`Marks for ${candidate.studentName}`}
-                            type="number"
-                            min={0}
-                            max={workspace.paperMaximumMarks}
-                            step={
-                              workspace.decimalPlaces
-                                ? `0.${"0".repeat(workspace.decimalPlaces - 1)}1`
-                                : 1
-                            }
-                            className="w-28"
-                            value={draft.score}
-                            onChange={(change) =>
-                              updateDraft(candidate, { score: change.target.value })
-                            }
-                            placeholder="Enter marks"
-                          />
+                          <div className="flex items-center gap-2">
+                            <Input
+                              aria-label={`Marks for ${candidate.studentName}`}
+                              type="number"
+                              min={0}
+                              max={workspace.paperMaximumMarks}
+                              step={
+                                workspace.decimalPlaces
+                                  ? `0.${"0".repeat(workspace.decimalPlaces - 1)}1`
+                                  : 1
+                              }
+                              className="w-24 tabular-nums"
+                              value={draft.score}
+                              onChange={(change) =>
+                                updateDraft(candidate, { score: change.target.value })
+                              }
+                              placeholder="Marks"
+                            />
+                            <span className="text-xs text-slate-500">
+                              / {workspace.paperMaximumMarks}
+                            </span>
+                          </div>
                         ) : candidate.mark?.score == null ? (
                           "—"
                         ) : (
                           candidate.mark.score
                         )}
                       </TableCell>
-                      <TableCell className="min-w-64 space-y-1">
+                      <TableCell className="min-w-64 space-y-2">
                         {editing && ["EXEMPT", "WITHHELD"].includes(draft.status) ? (
-                          <Input
-                            aria-label={`Marks note for ${candidate.studentName}`}
-                            value={draft.note}
-                            maxLength={1000}
-                            placeholder="Reason required"
-                            onChange={(change) =>
-                              updateDraft(candidate, { note: change.target.value })
-                            }
-                          />
+                          <div>
+                            <label className="sr-only" htmlFor={`mark-note-${candidate.id}`}>
+                              Marks note for {candidate.studentName}
+                            </label>
+                            <Input
+                              id={`mark-note-${candidate.id}`}
+                              aria-label={`Marks note for ${candidate.studentName}`}
+                              value={draft.note}
+                              maxLength={1000}
+                              placeholder="Note required for this status"
+                              onChange={(change) =>
+                                updateDraft(candidate, { note: change.target.value })
+                              }
+                            />
+                          </div>
                         ) : (
-                          <span>{candidate.mark?.note || "—"}</span>
+                          <span className="text-sm text-slate-600">
+                            {candidate.mark?.note || "—"}
+                          </span>
                         )}
                         {editing && candidate.mark ? (
-                          <Input
-                            aria-label={`Correction reason for ${candidate.studentName}`}
-                            value={draft.reason}
-                            maxLength={500}
-                            placeholder="Required if changing saved marks"
-                            onChange={(change) =>
-                              updateDraft(candidate, { reason: change.target.value })
-                            }
-                          />
+                          <div>
+                            <label
+                              className="sr-only"
+                              htmlFor={`correction-reason-${candidate.id}`}
+                            >
+                              Correction reason for {candidate.studentName}
+                            </label>
+                            <Input
+                              id={`correction-reason-${candidate.id}`}
+                              aria-label={`Correction reason for ${candidate.studentName}`}
+                              value={draft.reason}
+                              maxLength={500}
+                              placeholder="Reason needed to change saved marks"
+                              onChange={(change) =>
+                                updateDraft(candidate, { reason: change.target.value })
+                              }
+                            />
+                          </div>
                         ) : null}
                         {rowErrors[candidate.id] ? (
                           <p className="text-xs text-rose-700">{rowErrors[candidate.id]}</p>
@@ -811,7 +953,10 @@ export function ExaminationMarksPage() {
             </Table>
           </div>
         ) : (
-          <p className="p-6 text-sm text-slate-600">No candidates match this search.</p>
+          <div className="px-5 py-12 text-center">
+            <p className="text-sm font-medium text-slate-800">No candidates found</p>
+            <p className="mt-1 text-sm text-slate-500">Try a different name or roll number.</p>
+          </div>
         )}
         <ServerPagination
           page={workspace.candidates.page}
@@ -878,14 +1023,5 @@ export function ExaminationMarksPage() {
         ) : null}
       </Modal>
     </main>
-  );
-}
-
-function Summary({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="text-xs font-medium text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-bold text-slate-900">{value.toLocaleString("en-IN")}</div>
-    </div>
   );
 }

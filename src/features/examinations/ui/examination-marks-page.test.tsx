@@ -303,4 +303,13 @@ describe("ExaminationMarksPage", () => {
     expect(await screen.findByText(/Marks are read-only/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save marks" })).toBeNull();
   });
+
+  it("keeps the marks roster focused on candidate and roll number", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Marks progress" })).toBeTruthy();
+    const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
+    expect(within(row).getByText("Roll no. 01")).toBeTruthy();
+    expect(within(row).queryByText("REG/26-27/0001")).toBeNull();
+  });
 });
