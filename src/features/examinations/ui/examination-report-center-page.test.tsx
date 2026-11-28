@@ -9,6 +9,11 @@ import {
 } from "../api/examinations.api";
 import type { ExaminationEventPage } from "../model/examinations.types";
 import { ExaminationReportCenterPage } from "./examination-report-center-page";
+import {
+  exportRowsToCsv,
+  exportRowsToExcel,
+  exportRowsToPdf,
+} from "../../../shared/lib/tabular-export";
 
 const { selectedCampus, selectedAcademicYear } = vi.hoisted(() => ({
   selectedCampus: { id: "campus-1", name: "North Campus" },
@@ -25,6 +30,11 @@ vi.mock("../api/examinations.api", () => ({
   getExaminationRoster: vi.fn(),
   listExaminationResultRunHistory: vi.fn(),
   listExaminationEvents: vi.fn(),
+}));
+vi.mock("../../../shared/lib/tabular-export", () => ({
+  exportRowsToCsv: vi.fn(),
+  exportRowsToExcel: vi.fn(),
+  exportRowsToPdf: vi.fn(),
 }));
 vi.mock("../../session/model/session-provider", () => ({ useSession: () => ({ session: {} }) }));
 vi.mock("../../session/api/session.api", () => ({
@@ -73,6 +83,9 @@ const eventPage: ExaminationEventPage = {
 describe("ExaminationReportCenterPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(exportRowsToCsv).mockReturnValue(undefined);
+    vi.mocked(exportRowsToExcel).mockResolvedValue(undefined);
+    vi.mocked(exportRowsToPdf).mockResolvedValue(undefined);
     vi.mocked(listExaminationEvents).mockResolvedValue(eventPage);
     vi.mocked(getExaminationEvent).mockResolvedValue({
       event: {
@@ -222,5 +235,59 @@ describe("ExaminationReportCenterPage", () => {
     expect(await screen.findByText("Room Utilization")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Generate/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Operations/ })).toBeNull();
+  });
+
+  it("shows export progress and confirms the filtered report rows were handed to each exporter", async () => {
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Operations/ }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Generate" }))[0]!);
+    await screen.findByRole("button", { name: "CSV" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Excel" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Excel export requested for 1 filtered record.",
+    );
+    expect(exportRowsToExcel).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "CSV" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "CSV export requested for 1 filtered record.",
+    );
+    expect(exportRowsToCsv).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "PDF export requested for 1 filtered record.",
+    );
+    expect(exportRowsToPdf).toHaveBeenCalledOnce();
+  });
+
+  it("shows an export failure instead of silently swallowing it", async () => {
+    vi.mocked(exportRowsToPdf).mockRejectedValueOnce(new Error("PDF engine unavailable"));
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Operations/ }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Generate" }))[0]!);
+    await screen.findByRole("button", { name: "PDF" });
+    fireEvent.click(screen.getByRole("button", { name: "PDF" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("PDF engine unavailable");
   });
 });

@@ -18,6 +18,7 @@ import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-p
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import {
   exportRowsToExcel,
+  exportRowsToCsv,
   exportRowsToPdf,
   type ExportColumn,
 } from "../../../shared/lib/tabular-export";
@@ -400,6 +401,9 @@ export function ExaminationReportCenterPage() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reportNotice, setReportNotice] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<"Excel" | "CSV" | "PDF" | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -1461,23 +1465,27 @@ export function ExaminationReportCenterPage() {
     header: key.replaceAll(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase()),
     value: (row) => row[key] ?? "",
   }));
-  const downloadCsv = () => {
-    if (!generated || !visibleRows.length) return;
-    const csvCell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const csv = [
-      exportColumns.map((column) => csvCell(column.header)).join(","),
-      ...visibleRows.map((row) =>
-        exportColumns.map((column) => csvCell(column.value(row))).join(","),
-      ),
-    ].join("\r\n");
-    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${reportFileName(generated)}.csv`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+  const runExport = async (
+    format: "Excel" | "CSV" | "PDF",
+    exportFile: (rows: ReportRow[]) => void | Promise<void>,
+  ) => {
+    if (!generated || !visibleRows.length || exporting) return;
+    const rows = visibleRows;
+    setExporting(format);
+    setExportNotice(null);
+    setExportError(null);
+    try {
+      await exportFile(rows);
+      setExportNotice(
+        `${format} export requested for ${rows.length.toLocaleString("en-IN")} filtered record${rows.length === 1 ? "" : "s"}.`,
+      );
+    } catch (value) {
+      setExportError(
+        value instanceof Error ? value.message : `Could not export the ${format} report.`,
+      );
+    } finally {
+      setExporting(null);
+    }
   };
 
   if (!canRead)
@@ -1530,6 +1538,8 @@ export function ExaminationReportCenterPage() {
             onValueChange={(value) => {
               setEventId(value);
               setGenerated(null);
+              setExportNotice(null);
+              setExportError(null);
             }}
             disabled={loadingEvents || events.length === 0}
             options={
@@ -1666,43 +1676,69 @@ export function ExaminationReportCenterPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!generated.rows.length}
+                disabled={!generated.rows.length || exporting !== null}
                 onClick={() =>
-                  void exportRowsToExcel(
-                    reportFileName(generated),
-                    "Examination report",
-                    exportColumns,
-                    visibleRows,
+                  void runExport("Excel", (rows) =>
+                    exportRowsToExcel(
+                      reportFileName(generated),
+                      "Examination report",
+                      exportColumns,
+                      rows,
+                    ),
                   )
                 }
               >
-                <FileSpreadsheet size={15} /> Excel
+                <FileSpreadsheet size={15} />
+                {exporting === "Excel" ? "Preparing Excel…" : "Excel"}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!generated.rows.length}
-                onClick={downloadCsv}
+                disabled={!generated.rows.length || exporting !== null}
+                onClick={() =>
+                  void runExport("CSV", (rows) =>
+                    exportRowsToCsv(reportFileName(generated), exportColumns, rows),
+                  )
+                }
               >
-                <Download size={15} /> CSV
+                <Download size={15} /> {exporting === "CSV" ? "Preparing CSV…" : "CSV"}
               </Button>
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!generated.rows.length}
+                disabled={!generated.rows.length || exporting !== null}
                 onClick={() =>
-                  void exportRowsToPdf(
-                    reportFileName(generated),
-                    generated.definition.name,
-                    exportColumns,
-                    visibleRows,
+                  void runExport("PDF", (rows) =>
+                    exportRowsToPdf(
+                      reportFileName(generated),
+                      generated.definition.name,
+                      exportColumns,
+                      rows,
+                    ),
                   )
                 }
               >
-                <Printer size={15} /> PDF / Print
+                <Printer size={15} /> {exporting === "PDF" ? "Preparing PDF…" : "PDF"}
               </Button>
             </div>
           </header>
+          {exportNotice ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="border-b border-emerald-100 bg-emerald-50 px-4 py-2 text-sm text-emerald-800"
+            >
+              {exportNotice}
+            </p>
+          ) : null}
+          {exportError ? (
+            <p
+              role="alert"
+              className="border-b border-rose-100 bg-rose-50 px-4 py-2 text-sm text-rose-700"
+            >
+              {exportError}
+            </p>
+          ) : null}
           <div className="grid min-w-0 gap-3 border-b border-slate-100 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
               Search report rows

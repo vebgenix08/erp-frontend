@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
 import {
+  getAllCurrentExaminationSeats,
   generateExaminationSeating,
   getExaminationEvent,
   getExaminationLogistics,
@@ -365,5 +366,53 @@ describe("ExaminationLogisticsPage", () => {
         expectedVersion: 1,
       }),
     );
+  });
+
+  it("loads every current seat and starts the printable hall-ticket sheet", async () => {
+    vi.mocked(getExaminationLogistics).mockReset().mockResolvedValue(generatedWorkspace);
+    vi.mocked(getAllCurrentExaminationSeats).mockResolvedValue([
+      generatedWorkspace.seats.items[0]!,
+      {
+        ...generatedWorkspace.seats.items[0]!,
+        id: "seat-2",
+        candidateId: "candidate-2",
+        studentName: "Ishita Rao",
+        seatLabel: "R-B-001",
+        roomName: "Hall B",
+      },
+      {
+        ...generatedWorkspace.seats.items[0]!,
+        id: "seat-3",
+        candidateId: "candidate-3",
+        studentName: "Aarav Sharma",
+        seatLabel: "R-A-002",
+      },
+    ]);
+    const print = vi.fn();
+    Object.defineProperty(window, "print", { configurable: true, value: print });
+    const { container } = render(
+      <MemoryRouter initialEntries={["/admin/examinations/event-1/papers/paper-1/logistics"]}>
+        <Routes>
+          <Route
+            path="/admin/examinations/:eventId/papers/:paperId/logistics"
+            element={<ExaminationLogisticsPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const printButton = await screen.findByRole("button", { name: "Print all hall tickets" });
+    expect(printButton).toBeEnabled();
+    fireEvent.click(printButton);
+
+    await waitFor(() =>
+      expect(getAllCurrentExaminationSeats).toHaveBeenCalledWith("event-1", "paper-1"),
+    );
+    expect(await screen.findByText("Ishita Rao")).toBeTruthy();
+    expect(screen.getByText("R-B-001")).toBeTruthy();
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+
+    fireEvent(window, new Event("afterprint"));
+    await waitFor(() => expect(container.querySelector(".exam-hall-ticket-print")).toBeNull());
   });
 });

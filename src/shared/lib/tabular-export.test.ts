@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from "./tabular-export";
+
+type ExampleRow = { name: string; amount: number };
+
+const columns = [
+  { header: "Student", value: (row: ExampleRow) => row.name },
+  { header: "Amount", value: (row: ExampleRow) => row.amount },
+];
+const rows: ExampleRow[] = [
+  { name: 'Asha "Rao"', amount: 42 },
+  { name: "Kiran", amount: 0 },
+];
+
+function readBlobAsArrayBuffer(blob: Blob) {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("The generated file was not an ArrayBuffer."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the generated file."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+describe("tabular exports", () => {
+  let createdBlob: Blob | undefined;
+  let clickedFileName: string | undefined;
+
+  beforeEach(() => {
+    createdBlob = undefined;
+    clickedFileName = undefined;
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn((blob: Blob) => {
+        createdBlob = blob;
+        return "blob:tabular-export-test";
+      }),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clickedFileName = this.download;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("downloads filtered rows as correctly escaped UTF-8 CSV", async () => {
+    exportRowsToCsv("exam-results", columns, rows);
+
+    expect(clickedFileName).toBe("exam-results.csv");
+    expect(createdBlob?.type).toBe("text/csv;charset=utf-8");
+    const bytes = new Uint8Array(await readBlobAsArrayBuffer(createdBlob!));
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const csv = new TextDecoder().decode(bytes.slice(3));
+    expect(csv).toContain('"Student","Amount"');
+    expect(csv).toContain('"Asha ""Rao""","42"');
+    expect(csv).toContain('"Kiran","0"');
+    expect(document.querySelector('a[download="exam-results.csv"]')).toBeNull();
+  });
+
+  it("creates a readable Excel workbook with headers and rows", async () => {
+    await exportRowsToExcel("exam-results", "Results", columns, rows);
+
+    expect(clickedFileName).toBe("exam-results.xlsx");
+    expect(createdBlob?.type).toBe(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    const { default: ExcelJS } = await import("exceljs");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlobAsArrayBuffer(createdBlob!));
+    const sheet = workbook.getWorksheet("Results");
+    expect(sheet?.getRow(1).values).toEqual([undefined, "Student", "Amount"]);
+    expect(sheet?.getRow(2).values).toEqual([undefined, 'Asha "Rao"', 42]);
+    expect(sheet?.getRow(3).values).toEqual([undefined, "Kiran", 0]);
+  }, 30_000);
+
+  it("downloads a valid PDF report", async () => {
+    await exportRowsToPdf("exam-results", "Examination results", columns, rows);
+
+    expect(clickedFileName).toBe("exam-results.pdf");
+    expect(createdBlob?.type).toBe("application/pdf");
+    const signature = new TextDecoder().decode(
+      new Uint8Array(await readBlobAsArrayBuffer(createdBlob!)).slice(0, 4),
+    );
+    expect(signature).toBe("%PDF");
+  });
+
+  it("rejects empty reports instead of producing a blank CSV", () => {
+    expect(() => exportRowsToCsv("empty", columns, [])).toThrow(
+      "There are no report rows to export.",
+    );
+    expect(clickedFileName).toBeUndefined();
+  });
+});
