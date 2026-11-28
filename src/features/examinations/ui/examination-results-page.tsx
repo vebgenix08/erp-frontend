@@ -19,14 +19,6 @@ import { Modal } from "../../../shared/ui/modal";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../../../shared/ui/table";
-import {
   approveExaminationResults,
   applyExaminationCorrection,
   calculateExaminationResults,
@@ -324,30 +316,29 @@ export function ExaminationResultsPage() {
     );
 
   return (
-    <section className="min-w-0 space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <section className="min-w-0 space-y-6">
+      <header className="flex flex-col gap-5 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
           <Link
             to={isAdmin ? "/admin/examinations" : "/examinations/results"}
             className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
           >
             <ArrowLeft size={15} /> Examinations
           </Link>
-          <h1 className="mt-2 text-xl font-bold text-slate-900">Results · {event.name}</h1>
+          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-950">
+            Examination results
+          </h1>
+          <p className="mt-1 max-w-3xl break-words text-sm font-medium text-slate-700">
+            {event.name}
+          </p>
           <p className="mt-1 text-sm text-slate-500">
-            Versioned results from moderated paper marks ·{" "}
             {formatExamDateRange(event.startDate, event.endDate)}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
           <Button variant="outline" onClick={() => void load()} disabled={loading || busy}>
             <RefreshCw /> Refresh
           </Button>
-          {workspace.results.total ? (
-            <Button variant="outline" onClick={() => void exportCsv()} disabled={busy}>
-              <Download /> Download CSV
-            </Button>
-          ) : null}
           {workspace.canCalculate ? (
             <Button
               onClick={() =>
@@ -387,107 +378,151 @@ export function ExaminationResultsPage() {
 
       {workspace.run ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Badge variant={statusVariant(workspace.run.status)}>
-                {statusLabel(workspace.run.status)}
-              </Badge>
-              <span className="text-sm font-semibold text-slate-900">
-                Result version {workspace.run.resultVersion}
-              </span>
-              <span className="text-xs text-slate-500">
-                Scheme version {workspace.run.schemeVersion} · Calculated{" "}
-                {new Date(workspace.run.calculatedAt).toLocaleString()}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-4 text-sm">
-              <span>
-                <strong>{workspace.run.candidateCount}</strong> candidates
-              </span>
-              <span className="text-emerald-700">
-                <strong>{workspace.run.passedCount}</strong> passed
-              </span>
-              <span className="text-rose-700">
-                <strong>{workspace.run.failedCount}</strong> failed
-              </span>
-              <span className="text-amber-700">
-                <strong>{workspace.run.withheldCount}</strong> withheld
-              </span>
-            </div>
-          </div>
-
-          <section className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-              <ShieldCheck size={17} /> Result approval chain
-            </h2>
-            <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {workspace.approvals.map((approval) => (
-                <li
-                  key={approval.id}
-                  className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm"
-                >
-                  <span>
-                    {approval.sequence}. {statusLabel(approval.role)}
-                  </span>
-                  <Badge variant={statusVariant(approval.status)}>
-                    {statusLabel(approval.status)}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+                  Current result version
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-lg font-semibold text-slate-950">
+                    Version {workspace.run.resultVersion}
+                  </h2>
+                  <Badge variant={statusVariant(workspace.run.status)}>
+                    {statusLabel(workspace.run.status)}
                   </Badge>
-                </li>
-              ))}
-            </ol>
-            {workspace.run.status === "APPROVAL_PENDING" && workspace.canApprove ? (
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() =>
-                    void perform(
-                      () =>
-                        approveExaminationResults({
-                          eventId,
-                          resultVersion: workspace.run!.resultVersion,
-                          expectedVersion: workspace.run!.version,
-                          decision: "APPROVE",
-                        }),
-                      "Approval step recorded.",
-                    )
-                  }
-                >
-                  Approve this step
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setDecision("RETURN");
-                    setDecisionTarget("RESULT_RUN");
-                  }}
-                >
-                  Return for correction
-                </Button>
+                </div>
+                <p className="mt-1 text-sm text-slate-500">
+                  Scheme version {workspace.run.schemeVersion} · Calculated{" "}
+                  {new Date(workspace.run.calculatedAt).toLocaleString()}
+                </p>
               </div>
-            ) : null}
-            {workspace.run.status === "APPROVED" && workspace.canPublish ? (
-              <Button
-                className="mt-3"
-                size="sm"
-                disabled={busy}
-                onClick={() =>
-                  void perform(
-                    () =>
-                      publishExaminationResults({
-                        eventId,
-                        resultVersion: workspace.run!.resultVersion,
-                        expectedVersion: workspace.run!.version,
-                      }),
-                    `Result version ${workspace.run!.resultVersion} published.`,
-                  )
-                }
-              >
-                Publish approved results
-              </Button>
-            ) : null}
+              <div className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4 sm:gap-x-6">
+                <div>
+                  <p className="text-xl font-semibold tabular-nums text-slate-950">
+                    {workspace.run.candidateCount}
+                  </p>
+                  <p className="text-xs text-slate-500">Candidates</p>
+                </div>
+                <div>
+                  <p className="text-xl font-semibold tabular-nums text-emerald-700">
+                    {workspace.run.passedCount}
+                  </p>
+                  <p className="text-xs text-slate-500">Passed</p>
+                </div>
+                <div>
+                  <p className="text-xl font-semibold tabular-nums text-rose-700">
+                    {workspace.run.failedCount}
+                  </p>
+                  <p className="text-xs text-slate-500">Failed</p>
+                </div>
+                <div>
+                  <p className="text-xl font-semibold tabular-nums text-amber-700">
+                    {workspace.run.withheldCount}
+                  </p>
+                  <p className="text-xs text-slate-500">Withheld</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-5 py-4">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                <div className="min-w-0">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                    <ShieldCheck size={17} className="shrink-0 text-slate-500" />
+                    Review and publication
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Required approvals before results can be published.
+                  </p>
+                </div>
+                <ol className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 xl:max-w-3xl xl:grid-cols-3 xl:pl-6">
+                  {workspace.approvals.map((approval) => (
+                    <li
+                      key={approval.id}
+                      className="flex min-w-0 items-center gap-3 border-l-2 border-slate-200 pl-3"
+                    >
+                      <span
+                        className={`flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                          approval.status === "APPROVED"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : approval.status === "PENDING"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {approval.sequence}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-sm font-medium text-slate-800">
+                          {statusLabel(approval.role)}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {statusLabel(approval.status)}
+                          {approval.actedAt
+                            ? ` · ${new Date(approval.actedAt).toLocaleDateString()}`
+                            : ""}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex shrink-0 flex-wrap gap-2 xl:justify-end">
+                  {workspace.run.status === "APPROVAL_PENDING" && workspace.canApprove ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(
+                            () =>
+                              approveExaminationResults({
+                                eventId,
+                                resultVersion: workspace.run!.resultVersion,
+                                expectedVersion: workspace.run!.version,
+                                decision: "APPROVE",
+                              }),
+                            "Approval step recorded.",
+                          )
+                        }
+                      >
+                        Approve this step
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          setDecision("RETURN");
+                          setDecisionTarget("RESULT_RUN");
+                        }}
+                      >
+                        Return for correction
+                      </Button>
+                    </div>
+                  ) : null}
+                  {workspace.run.status === "APPROVED" && workspace.canPublish ? (
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void perform(
+                          () =>
+                            publishExaminationResults({
+                              eventId,
+                              resultVersion: workspace.run!.resultVersion,
+                              expectedVersion: workspace.run!.version,
+                            }),
+                          `Result version ${workspace.run!.resultVersion} published.`,
+                        )
+                      }
+                    >
+                      Publish approved results
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
           </section>
         </>
       ) : (
@@ -497,15 +532,22 @@ export function ExaminationResultsPage() {
         />
       )}
 
-      <section className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-        <div>
-          <h2 className="font-semibold text-slate-900">Candidate result report</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Only the latest calculation is shown here. Student and parent views remain hidden until
-            this version is published.
-          </p>
+      <section className="min-w-0">
+        <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-slate-950">Candidate results</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Latest calculation · {workspace.results.total} candidates
+              {workspace.run?.status !== "PUBLISHED" ? " · Not visible to students or parents" : ""}
+            </p>
+          </div>
+          {workspace.results.total ? (
+            <Button variant="outline" onClick={() => void exportCsv()} disabled={busy}>
+              <Download /> Download CSV
+            </Button>
+          ) : null}
         </div>
-        <div className="grid min-w-0 gap-2 border-y border-slate-100 py-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="grid min-w-0 gap-3 border-b border-slate-200 py-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-end">
           <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
             Search student
             <Input
@@ -536,67 +578,113 @@ export function ExaminationResultsPage() {
           </label>
         </div>
         {workspace.results.items.length ? (
-          <div className="min-w-0 space-y-3">
-            <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 xl:hidden">
+          <div className="min-w-0">
+            <div className="hidden grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(90px,0.65fr))_auto] gap-4 border-b border-slate-200 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 lg:grid">
+              <span>Student</span>
+              <span>Overall</span>
+              <span>Grade</span>
+              <span>GPA</span>
+              <span>Result</span>
+              <span className="text-right">Action</span>
+            </div>
+            <div className="divide-y divide-slate-200">
               {workspace.results.items.map((result) => (
-                <article key={result.id} className="space-y-3 p-3">
-                  <header className="flex min-w-0 items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="break-words font-semibold text-slate-900">
-                        {result.studentName}
-                      </h3>
-                      <p className="mt-1 break-words text-xs text-slate-500">
-                        Register number: {result.registrationNumber}
-                      </p>
+                <article key={result.id} className="min-w-0 py-4">
+                  <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(90px,0.65fr))_auto] lg:items-center lg:gap-4">
+                    <div className="flex min-w-0 items-center justify-between gap-3 lg:block">
+                      <div className="min-w-0">
+                        <h3 className="break-words font-semibold text-slate-900">
+                          {result.studentName}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {result.subjects.length}{" "}
+                          {result.subjects.length === 1 ? "subject" : "subjects"}
+                        </p>
+                      </div>
+                      <Badge className="shrink-0 lg:hidden" variant={statusVariant(result.status)}>
+                        {statusLabel(result.status)}
+                      </Badge>
                     </div>
-                    <Badge className="shrink-0" variant={statusVariant(result.status)}>
-                      {statusLabel(result.status)}
-                    </Badge>
-                  </header>
-                  <dl className="grid grid-cols-3 gap-2 border-y border-slate-100 py-2">
-                    <div className="min-w-0">
-                      <dt className="text-[11px] text-slate-500">Overall</dt>
-                      <dd className="break-words text-sm font-semibold text-slate-900">
-                        {moneyPercent(result.percentage)}
-                      </dd>
+                    <div className="grid grid-cols-3 gap-3 border-y border-slate-100 py-2 lg:contents lg:border-0 lg:py-0">
+                      <div>
+                        <p className="text-[11px] text-slate-500 lg:hidden">Overall</p>
+                        <p className="text-sm font-semibold tabular-nums text-slate-900">
+                          {moneyPercent(result.percentage)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-slate-500 lg:hidden">Grade</p>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {result.grade ?? "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-slate-500 lg:hidden">GPA</p>
+                        <p className="text-sm font-semibold tabular-nums text-slate-900">
+                          {result.gradePointAverage ?? "—"}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <dt className="text-[11px] text-slate-500">Grade</dt>
-                      <dd className="break-words text-sm font-semibold text-slate-900">
-                        {result.grade ?? "—"}
-                      </dd>
+                    <div className="hidden lg:block">
+                      <Badge variant={statusVariant(result.status)}>
+                        {statusLabel(result.status)}
+                      </Badge>
                     </div>
-                    <div className="min-w-0">
-                      <dt className="text-[11px] text-slate-500">GPA</dt>
-                      <dd className="break-words text-sm font-semibold text-slate-900">
-                        {result.gradePointAverage ?? "—"}
-                      </dd>
+                    <div className="hidden text-right lg:block">
+                      {workspace.canRequestCorrection ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openCorrection(result)}
+                          disabled={busy || !event.papers.length}
+                        >
+                          Request correction
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-slate-400">—</span>
+                      )}
                     </div>
-                  </dl>
-                  <details className="min-w-0">
-                    <summary className="cursor-pointer text-sm font-medium text-brand-700">
+                  </div>
+                  <details className="mt-3 min-w-0">
+                    <summary className="w-fit cursor-pointer text-sm font-medium text-brand-700 hover:text-brand-800">
                       View subject details ({result.subjects.length})
                     </summary>
-                    <ul className="mt-2 space-y-2">
+                    <div className="mt-3 overflow-hidden rounded-xl bg-slate-50">
+                      <div className="hidden grid-cols-[minmax(0,1fr)_100px_100px_100px] gap-3 border-b border-slate-200 bg-slate-100 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500 sm:grid">
+                        <span>Subject</span>
+                        <span className="text-right">Status</span>
+                        <span className="text-right">Score</span>
+                        <span className="text-right">Grade</span>
+                      </div>
                       {result.subjects.map((subject) => (
-                        <li
+                        <div
                           key={subject.subjectOfferingId}
-                          className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600"
+                          className="grid min-w-0 gap-1 border-b border-slate-200 px-3 py-2.5 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_100px_100px_100px] sm:items-center sm:gap-3"
                         >
-                          <span className="min-w-0 flex-1 break-words">
-                            {subject.subjectName} · {statusLabel(subject.status)}
+                          <span className="break-words text-sm font-medium text-slate-700">
+                            {subject.subjectName}
                           </span>
-                          <span className="shrink-0">
+                          <span className="text-xs text-slate-500 sm:text-right">
+                            <span className="mr-1 text-slate-500 sm:hidden">Status:</span>
+                            {statusLabel(subject.status)}
+                          </span>
+                          <span className="text-xs text-slate-700 sm:text-right">
+                            <span className="mr-1 text-slate-500 sm:hidden">Score:</span>
                             {moneyPercent(subject.percentage)}
-                            {subject.grade ? ` · ${subject.grade}` : ""}
                           </span>
-                        </li>
+                          <span className="text-xs font-medium text-slate-700 sm:text-right">
+                            <span className="mr-1 font-normal text-slate-500 sm:hidden">
+                              Grade:
+                            </span>
+                            {subject.grade ?? "—"}
+                          </span>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </details>
                   {workspace.canRequestCorrection ? (
                     <Button
-                      className="w-full"
+                      className="mt-3 lg:hidden"
                       size="sm"
                       variant="outline"
                       onClick={() => openCorrection(result)}
@@ -607,83 +695,6 @@ export function ExaminationResultsPage() {
                   ) : null}
                 </article>
               ))}
-            </div>
-            <div className="hidden overflow-hidden rounded-lg border border-slate-200 xl:block">
-              <div className="overflow-x-auto">
-                <Table className="min-w-[960px]">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student</TableHead>
-                      <TableHead>Subjects</TableHead>
-                      <TableHead>Overall</TableHead>
-                      <TableHead>Grade / GPA</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {workspace.results.items.map((result) => (
-                      <TableRow key={result.id}>
-                        <TableCell>
-                          <div className="font-medium text-slate-900">{result.studentName}</div>
-                          <div className="mt-1 text-xs text-slate-500">
-                            Register no. {result.registrationNumber}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <details className="max-w-md">
-                            <summary className="cursor-pointer text-sm font-medium text-brand-700">
-                              View subjects ({result.subjects.length})
-                            </summary>
-                            <ul className="mt-2 space-y-1 text-xs text-slate-600">
-                              {result.subjects.map((subject) => (
-                                <li
-                                  key={subject.subjectOfferingId}
-                                  className="flex min-w-0 flex-wrap justify-between gap-3"
-                                >
-                                  <span className="min-w-0 flex-1 break-words">
-                                    {subject.subjectName} · {statusLabel(subject.status)}
-                                  </span>
-                                  <span>
-                                    {moneyPercent(subject.percentage)}{" "}
-                                    {subject.grade ? `· ${subject.grade}` : ""}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        </TableCell>
-                        <TableCell>{moneyPercent(result.percentage)}</TableCell>
-                        <TableCell>
-                          {result.grade ?? "—"}
-                          {result.gradePointAverage == null
-                            ? ""
-                            : ` · GPA ${result.gradePointAverage}`}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={statusVariant(result.status)}>
-                            {statusLabel(result.status)}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {workspace.canRequestCorrection ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openCorrection(result)}
-                              disabled={busy || !event.papers.length}
-                            >
-                              Request correction
-                            </Button>
-                          ) : (
-                            <span className="text-xs text-slate-400">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
             </div>
             <ServerPagination
               page={page}
@@ -705,23 +716,31 @@ export function ExaminationResultsPage() {
       </section>
 
       {workspace.corrections.length ? (
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="font-semibold text-slate-900">Post-publication correction cases</h2>
-          <div className="divide-y divide-slate-100">
+        <section className="min-w-0 border-t border-slate-200 pt-5">
+          <h2 className="text-lg font-semibold text-slate-950">Post-publication corrections</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Requests to amend marks after results have been published.
+          </p>
+          <div className="mt-3 divide-y divide-slate-200">
             {workspace.corrections.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <div className="font-medium text-slate-900">{item.studentName}</div>
-                  <div className="mt-1 text-xs text-slate-500">
+              <div
+                key={item.id}
+                className="flex min-w-0 flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="break-words font-medium text-slate-900">{item.studentName}</div>
+                  <div className="mt-1 break-words text-sm text-slate-600">
                     {event.papers.find((paper) => paper.id === item.paperId)?.subjectName ??
                       "Examination paper"}{" "}
                     · {item.reason}
                   </div>
                   {item.decisionReason ? (
-                    <div className="mt-1 text-xs text-slate-500">Review: {item.decisionReason}</div>
+                    <div className="mt-1 break-words text-xs text-slate-500">
+                      Review: {item.decisionReason}
+                    </div>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <Badge variant={statusVariant(item.status)}>{statusLabel(item.status)}</Badge>
                   {canReview &&
                   item.status === "REQUESTED" &&
