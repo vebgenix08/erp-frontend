@@ -80,12 +80,6 @@ export function ChildOverviewPage() {
                 </div>
 
                 <div className="mt-5 flex items-center justify-between">
-                  <div className="text-[11px] text-slate-500">
-                    Admission:{" "}
-                    <span className="font-mono font-medium text-slate-700">
-                      {child.admissionNumber}
-                    </span>
-                  </div>
                   <Button
                     size="sm"
                     onClick={() => selectStudent(child.studentRef)}

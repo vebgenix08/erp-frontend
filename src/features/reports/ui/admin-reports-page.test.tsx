@@ -132,7 +132,6 @@ describe("AdminReportsPage", () => {
         {
           id: "student-1",
           admissionApplicationId: "application-1",
-          admissionNumber: "A001",
           registrationNumber: "R001",
           name: "Ananya Rao",
           phone: "9000000000",
@@ -249,7 +248,6 @@ describe("AdminReportsPage", () => {
           documentType: "BONAFIDE_CERTIFICATE",
           studentId: "student-1",
           studentName: "Ananya Rao",
-          admissionNumber: "ADM/2026/0001",
           registrationNumber: "REG/2026/0001",
           campusId: "campus-1",
           academicYearId: "year-1",

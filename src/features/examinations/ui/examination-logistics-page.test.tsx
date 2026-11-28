@@ -116,7 +116,6 @@ const generatedWorkspace = {
         candidateId: "candidate-1",
         studentId: "student-1",
         studentName: "Aarav Bhat",
-        admissionNumber: "ADM/26-27/0001",
         registrationNumber: "REG/26-27/0001",
         classId: "class-1",
         sectionId: "section-a",

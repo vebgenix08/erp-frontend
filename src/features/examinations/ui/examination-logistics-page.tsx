@@ -371,7 +371,6 @@ export function ExaminationLogisticsPage() {
                 <p className="mt-2 text-sm">
                   Candidate: <strong>{seat.studentName}</strong>
                 </p>
-                <p className="text-sm">Admission no.: {seat.admissionNumber}</p>
                 <p className="text-sm">Registration no.: {seat.registrationNumber}</p>
                 <p className="text-sm">Roll no.: {seat.rollNumber || "—"}</p>
                 <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-300 pt-2 text-sm">
@@ -753,7 +752,7 @@ export function ExaminationLogisticsPage() {
                 id="exam-seat-search"
                 value={searchInput}
                 onChange={(changeEvent) => setSearchInput(changeEvent.target.value)}
-                placeholder="Name or admission no."
+                placeholder="Name or roll number"
                 className="w-56"
               />
               <Button variant="outline" type="submit" disabled={loading}>
@@ -767,7 +766,6 @@ export function ExaminationLogisticsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Candidate</TableHead>
-                    <TableHead>Admission no.</TableHead>
                     <TableHead>Roll no.</TableHead>
                     <TableHead>Room</TableHead>
                     <TableHead>Seat</TableHead>
@@ -777,7 +775,6 @@ export function ExaminationLogisticsPage() {
                   {workspace.seats.items.map((seat) => (
                     <TableRow key={seat.id}>
                       <TableCell className="font-medium">{seat.studentName}</TableCell>
-                      <TableCell>{seat.admissionNumber}</TableCell>
                       <TableCell>{seat.rollNumber || "—"}</TableCell>
                       <TableCell>{seat.roomName}</TableCell>
                       <TableCell className="font-semibold">{seat.seatLabel}</TableCell>

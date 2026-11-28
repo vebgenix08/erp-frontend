@@ -185,7 +185,6 @@ export interface FinanceReceiptTemplateData {
   student: {
     name: string;
     dateOfBirth?: string;
-    admissionNumber: string;
     registrationNumber: string;
     className: string;
     sectionName: string;

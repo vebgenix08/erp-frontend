@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import {
@@ -107,8 +107,10 @@ describe("ExaminationReportCenterPage", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Examination Reports")).toBeTruthy();
-    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
-      /Mid-Year Examination/,
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
     );
     expect(screen.getByText("Examination Capacity Plan")).toBeTruthy();
     expect(screen.getByText("Room Utilization")).toBeTruthy();
@@ -126,8 +128,10 @@ describe("ExaminationReportCenterPage", () => {
         <ExaminationReportCenterPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
-      /Mid-Year Examination/,
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
     );
     const generateButtons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(generateButtons[1]!);
@@ -169,8 +173,10 @@ describe("ExaminationReportCenterPage", () => {
         <ExaminationReportCenterPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
-      /Mid-Year Examination/,
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
     );
     const buttons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(buttons[5]!);
@@ -184,8 +190,10 @@ describe("ExaminationReportCenterPage", () => {
         <ExaminationReportCenterPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
-      /Mid-Year Examination/,
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
     );
     const buttons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(buttons[2]!);

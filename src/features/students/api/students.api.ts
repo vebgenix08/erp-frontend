@@ -2,7 +2,7 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type { Student } from "../model/student.types";
 
 const fields =
-  "id admissionApplicationId admissionNumber registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt }";
+  "id admissionApplicationId registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt }";
 export async function listStudents(filter: {
   campusId?: string;
   academicYearId?: string;
@@ -32,7 +32,7 @@ export interface StudentPage {
   pageSize: number;
   total: number;
   totalPages: number;
-  sortBy: "name" | "admissionNumber" | "registrationNumber" | "createdAt";
+  sortBy: "name" | "registrationNumber" | "createdAt";
   sortDirection: "ASC" | "DESC";
 }
 export interface StudentPageFilter {

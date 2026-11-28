@@ -19,7 +19,7 @@ export async function getTeacherSectionExaminationWorkspace(input: {
     { teacherSectionExaminationWorkspace: TeacherSectionExaminationWorkspaceResult },
     { input: typeof input }
   >(
-    `query TeacherSectionExaminationWorkspace($input:TeacherSectionExaminationWorkspaceInput!){teacherSectionExaminationWorkspace(input:$input){section{id name classId className campusId} events{id name status startDate endDate paperCount} eventId papers{id subjectName examDate maximumMarks sheetStatus} candidates{items{candidateId studentId studentName admissionNumber registrationNumber rollNumber papers{paperId attendanceStatus evaluationStatus score maximumMarks} publishedResult{percentage grade gradePointAverage status}} page pageSize total totalPages}}}`,
+    `query TeacherSectionExaminationWorkspace($input:TeacherSectionExaminationWorkspaceInput!){teacherSectionExaminationWorkspace(input:$input){section{id name classId className campusId} events{id name status startDate endDate paperCount} eventId papers{id subjectName examDate maximumMarks sheetStatus} candidates{items{candidateId studentId studentName registrationNumber rollNumber papers{paperId attendanceStatus evaluationStatus score maximumMarks} publishedResult{percentage grade gradePointAverage status}} page pageSize total totalPages}}}`,
     { input },
   );
   return result.teacherSectionExaminationWorkspace;
@@ -33,7 +33,7 @@ export async function getTeacherSectionWorkspace(input: {
     { teacherSectionWorkspace: TeacherSectionWorkspaceResult },
     { input: typeof input }
   >(
-    `query TeacherSectionWorkspace($input:TeacherSectionWorkspaceInput!){teacherSectionWorkspace(input:$input){section{id name classId className campusId} availableSections{id name className campusId} summary{totalStudents presentToday absentToday attendanceSessionsToday openFollowUps marksSheetsSubmitted marksSheetsPending} students{studentId studentName admissionNumber registrationNumber rollNumber guardianName guardianPhone attendanceStatusToday openFollowUps} timetable{id dayOfWeek startTime endTime subjectName teacherName} followUps{id studentId followUpType summary nextAction followUpDate visibility status version updatedAt}}}`,
+    `query TeacherSectionWorkspace($input:TeacherSectionWorkspaceInput!){teacherSectionWorkspace(input:$input){section{id name classId className campusId} availableSections{id name className campusId} summary{totalStudents presentToday absentToday attendanceSessionsToday openFollowUps marksSheetsSubmitted marksSheetsPending} students{studentId studentName registrationNumber rollNumber guardianName guardianPhone attendanceStatusToday openFollowUps} timetable{id dayOfWeek startTime endTime subjectName teacherName} followUps{id studentId followUpType summary nextAction followUpDate visibility status version updatedAt}}}`,
     { input },
   );
   return result.teacherSectionWorkspace;

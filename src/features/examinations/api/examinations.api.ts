@@ -118,7 +118,7 @@ export async function getExaminationAttendance(input: {
     { examinationAttendanceWorkspace: ExaminationAttendanceWorkspace },
     { input: typeof input }
   >(
-    `query ExaminationAttendanceWorkspace($input:ExaminationAttendanceWorkspaceInput!){examinationAttendanceWorkspace(input:$input){eventId paperId eventStatus canMark candidates{items{id studentId studentName admissionNumber registrationNumber classId sectionId rollNumber roomCode seatLabel attendance{${attendanceRecordFields}}} page pageSize total totalPages} summary{candidateCount recordedCount pendingCount counts{status count}}}}`,
+    `query ExaminationAttendanceWorkspace($input:ExaminationAttendanceWorkspaceInput!){examinationAttendanceWorkspace(input:$input){eventId paperId eventStatus canMark candidates{items{id studentId studentName registrationNumber classId sectionId rollNumber roomCode seatLabel attendance{${attendanceRecordFields}}} page pageSize total totalPages} summary{candidateCount recordedCount pendingCount counts{status count}}}}`,
     { input },
   );
   return result.examinationAttendanceWorkspace;
@@ -151,7 +151,7 @@ export async function getExaminationMarks(input: {
     { examinationMarksWorkspace: ExaminationMarksWorkspace },
     { input: typeof input }
   >(
-    `query ExaminationMarksWorkspace($input:ExaminationMarksWorkspaceInput!){examinationMarksWorkspace(input:$input){eventId paperId eventStatus paperMaximumMarks passingMarks decimalPlaces schemeComponentId canEdit canSubmit canReview candidates{items{id studentId studentName admissionNumber registrationNumber rollNumber attendanceStatus mark{${examinationMarkFields}}} page pageSize total totalPages} summary{candidateCount enteredCount missingCount counts{status count}} sheet{${examinationMarkSheetFields}}}}`,
+    `query ExaminationMarksWorkspace($input:ExaminationMarksWorkspaceInput!){examinationMarksWorkspace(input:$input){eventId paperId eventStatus paperMaximumMarks passingMarks decimalPlaces schemeComponentId canEdit canSubmit canReview candidates{items{id studentId studentName registrationNumber rollNumber attendanceStatus mark{${examinationMarkFields}}} page pageSize total totalPages} summary{candidateCount enteredCount missingCount counts{status count}} sheet{${examinationMarkSheetFields}}}}`,
     { input },
   );
   return result.examinationMarksWorkspace;
@@ -290,7 +290,7 @@ export async function transitionExaminationScheme(input: {
 const resultRunFields =
   "id eventId campusId academicYearId resultVersion schemeId schemeVersion status candidateCount passedCount failedCount withheldCount resultHash sourceMarkVersions{paperId sheetVersion markCount} approvalRoles calculatedBy calculatedAt approvedAt publishedBy publishedAt correctionCaseId reason version createdAt updatedAt";
 const correctionFields =
-  "id eventId campusId candidateId studentId studentName admissionNumber paperId markId markSheetId requestedBy requestedAt reason status appliedMarkStatus appliedScore applicationReason decidedBy decidedAt decisionReason appliedBy appliedAt markVersionBefore markVersionAfter markSheetVersionBefore markSheetVersionAfter history{action actorId occurredAt reason} version createdAt updatedAt";
+  "id eventId campusId candidateId studentId studentName paperId markId markSheetId requestedBy requestedAt reason status appliedMarkStatus appliedScore applicationReason decidedBy decidedAt decisionReason appliedBy appliedAt markVersionBefore markVersionAfter markSheetVersionBefore markSheetVersionAfter history{action actorId occurredAt reason} version createdAt updatedAt";
 
 export async function getExaminationResults(input: {
   eventId: string;
@@ -303,7 +303,7 @@ export async function getExaminationResults(input: {
     { examinationResultsWorkspace: ExaminationResultsWorkspace },
     { input: typeof input }
   >(
-    `query ExaminationResultsWorkspace($input:ExaminationResultsWorkspaceInput!){examinationResultsWorkspace(input:$input){eventId eventStatus run{${resultRunFields}} approvals{id eventId runId resultVersion sequence role status actorId actedAt reason version createdAt updatedAt} results{items{id eventId runId resultVersion candidateId studentId studentName admissionNumber registrationNumber rollNumber subjects{subjectOfferingId subjectName credits percentage grade gradePoint status components{componentId componentCode componentName status score maximumMarks percentage passed}} percentage grade gradePointAverage status calculatedAt} page pageSize total totalPages} corrections{${correctionFields}} canCalculate canApprove canPublish canRequestCorrection}}`,
+    `query ExaminationResultsWorkspace($input:ExaminationResultsWorkspaceInput!){examinationResultsWorkspace(input:$input){eventId eventStatus run{${resultRunFields}} approvals{id eventId runId resultVersion sequence role status actorId actedAt reason version createdAt updatedAt} results{items{id eventId runId resultVersion candidateId studentId studentName registrationNumber rollNumber subjects{subjectOfferingId subjectName credits percentage grade gradePoint status components{componentId componentCode componentName status score maximumMarks percentage passed}} percentage grade gradePointAverage status calculatedAt} page pageSize total totalPages} corrections{${correctionFields}} canCalculate canApprove canPublish canRequestCorrection}}`,
     { input },
   );
   return result.examinationResultsWorkspace;
@@ -423,7 +423,7 @@ export async function applyExaminationCorrection(input: {
 const rosterFields =
   "id eventId campusId academicYearId status version candidateCount frozenBy frozenAt history{version action actorId occurredAt reason} updatedAt";
 const candidateFields =
-  "id eventId enrollmentId studentId campusId academicYearId programId classId sectionId studentName admissionNumber registrationNumber rollNumber status version history{version action actorId occurredAt reason} createdAt updatedAt";
+  "id eventId enrollmentId studentId campusId academicYearId programId classId sectionId studentName registrationNumber rollNumber status version history{version action actorId occurredAt reason} createdAt updatedAt";
 
 export async function getExaminationRoster(input: {
   eventId: string;
@@ -478,7 +478,7 @@ export async function amendExaminationRoster(input: {
 const logisticsFields =
   "id eventId paperId campusId roomIds invigilatorEmployeeIds evaluatorEmployeeIds version candidateCount rosterVersion seatingGeneration seatingRoomIds seatingGeneratedBy seatingGeneratedAt history{version action actorId occurredAt reason} createdBy createdAt updatedBy updatedAt";
 const seatFields =
-  "id eventId paperId candidateId studentId studentName admissionNumber registrationNumber classId sectionId rollNumber roomId roomCode roomName seatLabel createdAt";
+  "id eventId paperId candidateId studentId studentName registrationNumber classId sectionId rollNumber roomId roomCode roomName seatLabel createdAt";
 
 export async function getExaminationLogistics(input: {
   eventId: string;

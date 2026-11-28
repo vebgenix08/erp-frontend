@@ -4,7 +4,6 @@ export interface PortalStudentSummary {
   studentId: string;
   studentRef: string;
   fullName: string;
-  admissionNumber: string;
   rollNumber: string;
   className: string;
   sectionName: string;

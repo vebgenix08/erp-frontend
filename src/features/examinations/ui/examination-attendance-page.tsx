@@ -358,7 +358,7 @@ export function ExaminationAttendancePage() {
                         <div className="font-medium text-slate-900">{candidate.studentName}</div>
                         <div className="text-xs text-slate-500">
                           {candidate.rollNumber ? `Roll ${candidate.rollNumber} · ` : ""}
-                          {candidate.admissionNumber}
+                          Reg. {candidate.registrationNumber}
                         </div>
                       </TableCell>
                       <TableCell>{candidate.registrationNumber}</TableCell>

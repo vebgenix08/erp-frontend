@@ -102,7 +102,6 @@ const examWorkspace = {
         candidateId: "candidate-aarav",
         studentId: "student-aarav",
         studentName: "Aarav Sharma",
-        admissionNumber: "ADM/2026/0010",
         registrationNumber: "REG/2026/0010",
         rollNumber: "8A-01",
         papers: [

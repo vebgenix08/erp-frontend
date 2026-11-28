@@ -221,7 +221,6 @@ export function ExaminationMarksPage() {
       sheet.columns = [
         { header: "Candidate ID", key: "candidateId", width: 42 },
         { header: "Student name", key: "studentName", width: 28 },
-        { header: "Admission number", key: "admissionNumber", width: 24 },
         { header: "Register number", key: "registrationNumber", width: 24 },
         { header: "Attendance status", key: "attendanceStatus", width: 22 },
         { header: "Marks status", key: "status", width: 18 },
@@ -233,7 +232,6 @@ export function ExaminationMarksPage() {
         rows.map((candidate) => ({
           candidateId: candidate.id,
           studentName: candidate.studentName,
-          admissionNumber: candidate.admissionNumber,
           registrationNumber: candidate.registrationNumber,
           attendanceStatus: candidate.attendanceStatus,
           status: candidate.mark?.status ?? "",
@@ -245,7 +243,7 @@ export function ExaminationMarksPage() {
       sheet.views = [{ state: "frozen", ySplit: 1 }];
       sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
       sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A8A" } };
-      sheet.autoFilter = "A1:I1";
+      sheet.autoFilter = "A1:H1";
       const guide = workbook.addWorksheet("Instructions");
       guide.addRows([
         ["Examination marks workbook"],
@@ -727,8 +725,7 @@ export function ExaminationMarksPage() {
                       <TableCell>
                         <div className="font-medium text-slate-900">{candidate.studentName}</div>
                         <div className="text-xs text-slate-500">
-                          {candidate.admissionNumber}
-                          {candidate.rollNumber ? ` · Roll ${candidate.rollNumber}` : ""}
+                          {candidate.rollNumber ? `Roll ${candidate.rollNumber}` : ""}
                         </div>
                       </TableCell>
                       <TableCell>{candidate.registrationNumber}</TableCell>

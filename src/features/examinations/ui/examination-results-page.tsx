@@ -65,7 +65,6 @@ const quoteCsv = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""
 interface CorrectionForm {
   candidateId: string;
   candidateName: string;
-  admissionNumber: string;
   paperId: string;
   eligiblePaperIds: string[];
 }
@@ -254,7 +253,6 @@ export function ExaminationResultsPage() {
       const rows = all.flatMap((result) =>
         result.subjects.map((subject) => [
           result.studentName,
-          result.admissionNumber,
           result.registrationNumber,
           subject.subjectName,
           subject.percentage ?? "",
@@ -270,7 +268,6 @@ export function ExaminationResultsPage() {
       const csv = [
         [
           "Student",
-          "Admission number",
           "Registration number",
           "Subject",
           "Subject %",
@@ -310,7 +307,6 @@ export function ExaminationResultsPage() {
     setCorrectionTarget({
       candidateId: result.candidateId,
       candidateName: result.studentName,
-      admissionNumber: result.admissionNumber,
       paperId: eligiblePapers[0]?.id ?? "",
       eligiblePaperIds: eligiblePapers.map((paper) => paper.id),
     });
@@ -512,7 +508,7 @@ export function ExaminationResultsPage() {
         <div className="flex flex-wrap gap-2 border-y border-slate-100 py-3">
           <Input
             aria-label="Search result candidates"
-            placeholder="Search student or admission number"
+            placeholder="Search student name"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="min-w-64 flex-1"
@@ -552,7 +548,7 @@ export function ExaminationResultsPage() {
                     <TableCell>
                       <div className="font-medium text-slate-900">{result.studentName}</div>
                       <div className="mt-1 text-xs text-slate-500">
-                        {result.admissionNumber} · {result.registrationNumber}
+                        Register no. {result.registrationNumber}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -632,9 +628,7 @@ export function ExaminationResultsPage() {
             {workspace.corrections.map((item) => (
               <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
-                  <div className="font-medium text-slate-900">
-                    {item.studentName} · {item.admissionNumber}
-                  </div>
+                  <div className="font-medium text-slate-900">{item.studentName}</div>
                   <div className="mt-1 text-xs text-slate-500">
                     {event.papers.find((paper) => paper.id === item.paperId)?.subjectName ??
                       "Examination paper"}{" "}
@@ -719,7 +713,6 @@ export function ExaminationResultsPage() {
           {correctionTarget ? (
             <div className="rounded-lg bg-slate-50 p-3 text-sm">
               <div className="font-semibold">{correctionTarget.candidateName}</div>
-              <div className="text-xs text-slate-500">{correctionTarget.admissionNumber}</div>
             </div>
           ) : null}
           <div>
@@ -833,7 +826,7 @@ export function ExaminationResultsPage() {
         <form onSubmit={(formEvent) => void submitCorrection(formEvent)} className="space-y-4">
           {applyTarget ? (
             <div className="rounded-lg bg-slate-50 p-3 text-sm font-semibold">
-              {applyTarget.studentName} · {applyTarget.admissionNumber}
+              {applyTarget.studentName}
             </div>
           ) : null}
           <div>

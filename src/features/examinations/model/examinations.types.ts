@@ -227,7 +227,6 @@ export interface ExaminationCandidate {
   classId: string;
   sectionId?: string | null;
   studentName: string;
-  admissionNumber: string;
   registrationNumber: string;
   rollNumber?: string | null;
   status: ExaminationCandidateStatus;
@@ -333,7 +332,6 @@ export interface ExaminationSeat {
   candidateId: string;
   studentId: string;
   studentName: string;
-  admissionNumber: string;
   registrationNumber: string;
   classId: string;
   sectionId?: string | null;
@@ -387,7 +385,6 @@ export interface ExaminationAttendanceCandidate {
   id: string;
   studentId: string;
   studentName: string;
-  admissionNumber: string;
   registrationNumber: string;
   classId: string;
   sectionId?: string | null;
@@ -502,7 +499,6 @@ export interface ExaminationMarksWorkspace {
       id: string;
       studentId: string;
       studentName: string;
-      admissionNumber: string;
       registrationNumber: string;
       rollNumber?: string | null;
       attendanceStatus: string;
@@ -605,7 +601,6 @@ export interface ExaminationResult {
   candidateId: string;
   studentId: string;
   studentName: string;
-  admissionNumber: string;
   registrationNumber: string;
   rollNumber?: string | null;
   subjects: ExaminationSubjectResult[];
@@ -671,7 +666,6 @@ export interface ExaminationCorrectionCase {
   candidateId: string;
   studentId: string;
   studentName: string;
-  admissionNumber: string;
   paperId: string;
   markId: string;
   markSheetId: string;

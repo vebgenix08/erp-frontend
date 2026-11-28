@@ -158,12 +158,6 @@ export function StudentFeesPage() {
                 <span className="font-bold text-slate-900">{selectedStudent.fullName}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-100">
-                <span className="text-slate-500">Admission No:</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {selectedStudent.admissionNumber}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-slate-100">
                 <span className="text-slate-500">Class & Section:</span>
                 <span className="font-bold text-slate-900">
                   {selectedStudent.className} ({selectedStudent.sectionName})

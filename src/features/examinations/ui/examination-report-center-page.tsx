@@ -564,7 +564,6 @@ export function ExaminationReportCenterPage() {
             );
             return resultPages.map((result) => ({
               candidate: result.studentName,
-              admissionNumber: result.admissionNumber,
               examination: summary.name,
               date: formatExamDate(summary.startDate),
               examinationDates: formatExamDateRange(summary.startDate, summary.endDate),
@@ -929,7 +928,6 @@ export function ExaminationReportCenterPage() {
                 return seats.map((seat) => ({
                   paper: subject,
                   candidate: seat.studentName,
-                  admissionNumber: seat.admissionNumber,
                   classSection: classSection(
                     seat.classId,
                     seat.sectionId,
@@ -951,7 +949,6 @@ export function ExaminationReportCenterPage() {
           );
           rows = candidates.map((candidate) => ({
             candidate: candidate.studentName,
-            admissionNumber: candidate.admissionNumber,
             registrationNumber: candidate.registrationNumber,
             rollNumber: text(candidate.rollNumber),
             classSection: classSection(
@@ -981,7 +978,6 @@ export function ExaminationReportCenterPage() {
                 paper: subject,
                 examDate: formatExamDate(paper.examDate),
                 candidate: candidate.studentName,
-                admissionNumber: candidate.admissionNumber,
                 rollNumber: text(candidate.rollNumber),
                 classSection: classSection(
                   candidate.classId,
@@ -1074,7 +1070,6 @@ export function ExaminationReportCenterPage() {
                   .map((candidate) => ({
                     paper: paperName(paper.id),
                     candidate: candidate.studentName,
-                    admissionNumber: candidate.admissionNumber,
                     rollNumber: text(candidate.rollNumber),
                     attendance: statusText(candidate.attendanceStatus),
                     markStatus: "Missing",
@@ -1166,7 +1161,6 @@ export function ExaminationReportCenterPage() {
             rows = resultPages.flatMap((result) =>
               result.subjects.map((subject) => ({
                 candidate: result.studentName,
-                admissionNumber: result.admissionNumber,
                 classSection: classSection(
                   candidateById.get(result.candidateId)?.classId,
                   candidateById.get(result.candidateId)?.sectionId,
@@ -1183,7 +1177,6 @@ export function ExaminationReportCenterPage() {
             rows = resultPages.flatMap((result) =>
               result.subjects.map((subject) => ({
                 candidate: result.studentName,
-                admissionNumber: result.admissionNumber,
                 classSection: classSection(
                   candidateById.get(result.candidateId)?.classId,
                   candidateById.get(result.candidateId)?.sectionId,
@@ -1205,7 +1198,6 @@ export function ExaminationReportCenterPage() {
           } else if (definition.id === "student-progress") {
             rows = resultPages.map((result) => ({
               candidate: result.studentName,
-              admissionNumber: result.admissionNumber,
               classSection: classSection(
                 candidateById.get(result.candidateId)?.classId,
                 candidateById.get(result.candidateId)?.sectionId,
@@ -1220,7 +1212,6 @@ export function ExaminationReportCenterPage() {
           } else if (definition.id === "pass-fail") {
             rows = resultPages.map((result) => ({
               candidate: result.studentName,
-              admissionNumber: result.admissionNumber,
               rollNumber: text(result.rollNumber),
               percentage: result.percentage ?? "—",
               grade: text(result.grade),
@@ -1330,7 +1321,6 @@ export function ExaminationReportCenterPage() {
             if (definition.id === "corrections") {
               rows = workspace.corrections.map((item) => ({
                 candidate: item.studentName,
-                admissionNumber: item.admissionNumber,
                 paper: paperName(item.paperId),
                 requestedAt: new Date(item.requestedAt).toLocaleString("en-IN"),
                 reason: item.reason,

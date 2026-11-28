@@ -15,7 +15,6 @@ export interface SectionFollowUp {
 export interface SectionStudent {
   studentId: string;
   studentName: string;
-  admissionNumber: string;
   registrationNumber: string;
   rollNumber?: string;
   guardianName: string;
@@ -71,7 +70,6 @@ export interface TeacherSectionExaminationWorkspaceResult {
       candidateId: string;
       studentId: string;
       studentName: string;
-      admissionNumber: string;
       registrationNumber: string;
       rollNumber?: string;
       papers: Array<{

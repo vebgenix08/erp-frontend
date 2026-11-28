@@ -779,10 +779,6 @@ export function StudentProfile() {
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
                 <span>
-                  Admission No.{" "}
-                  <strong className="text-slate-900">{student.admissionNumber}</strong>
-                </span>
-                <span>
                   Roll No.{" "}
                   <strong className="text-slate-900">
                     {student.enrollment.rollNumber || "Not assigned"}

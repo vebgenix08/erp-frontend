@@ -9,7 +9,6 @@ export interface StudentDocument {
   documentType: StudentDocumentType;
   studentId: string;
   studentName: string;
-  admissionNumber: string;
   registrationNumber: string;
   campusId: string;
   academicYearId: string;

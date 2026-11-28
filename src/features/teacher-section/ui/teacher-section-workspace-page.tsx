@@ -450,9 +450,6 @@ export function TeacherSectionWorkspacePage() {
                                 <strong className="block text-slate-900">
                                   {candidate.studentName}
                                 </strong>
-                                <small className="text-slate-500">
-                                  {candidate.admissionNumber}
-                                </small>
                               </td>
                               <td className="p-3">{candidate.rollNumber ?? "—"}</td>
                               {examData.papers.map((paper) => {

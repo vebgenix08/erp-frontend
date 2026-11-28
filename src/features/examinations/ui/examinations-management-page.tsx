@@ -988,7 +988,7 @@ export function ExaminationsManagementPage() {
                   <Input
                     aria-label="Search candidates"
                     className="min-w-56 flex-1"
-                    placeholder="Search name or admission number"
+                    placeholder="Search name, register number, or roll number"
                     value={rosterSearch}
                     onChange={(event) => {
                       setRosterSearch(event.target.value);
@@ -1020,7 +1020,6 @@ export function ExaminationsManagementPage() {
                         <TableRow>
                           <TableHead>Candidate</TableHead>
                           <TableHead>Class / section</TableHead>
-                          <TableHead>Admission no.</TableHead>
                           <TableHead>Roll no.</TableHead>
                           <TableHead>Status</TableHead>
                           <TableHead className="text-right">Action</TableHead>
@@ -1041,7 +1040,6 @@ export function ExaminationsManagementPage() {
                                 ? ` · ${sectionMap.get(candidate.sectionId)?.name ?? "Section"}`
                                 : ""}
                             </TableCell>
-                            <TableCell>{candidate.admissionNumber}</TableCell>
                             <TableCell>{candidate.rollNumber || "—"}</TableCell>
                             <TableCell>
                               <Badge
@@ -1614,7 +1612,10 @@ export function ExaminationsManagementPage() {
                     <span>
                       <strong>{student.name}</strong>
                       <span className="ml-2 text-xs text-slate-500">
-                        {student.admissionNumber} · {scope || "Class not set"}
+                        {student.enrollment.rollNumber
+                          ? `Roll ${student.enrollment.rollNumber} · `
+                          : ""}
+                        {scope || "Class not set"}
                       </span>
                     </span>
                   </label>

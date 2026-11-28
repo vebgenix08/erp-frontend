@@ -48,12 +48,6 @@ export function StudentProfilePage() {
 
             <div className="mt-6 space-y-2 border-t border-white/10 pt-4 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-400">Admission No:</span>
-                <span className="font-mono font-bold text-white">
-                  {selectedStudent.admissionNumber}
-                </span>
-              </div>
-              <div className="flex justify-between">
                 <span className="text-slate-400">Roll Number:</span>
                 <span className="font-bold text-white">{selectedStudent.rollNumber}</span>
               </div>
