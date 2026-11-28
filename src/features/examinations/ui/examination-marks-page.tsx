@@ -569,7 +569,7 @@ export function ExaminationMarksPage() {
 
   return (
     <main
-      className="mx-auto w-full max-w-[1480px] space-y-5 p-4 sm:p-6"
+      className="mx-auto w-full max-w-[1480px] min-w-0 space-y-5"
       aria-label="Examination marks"
     >
       <Link

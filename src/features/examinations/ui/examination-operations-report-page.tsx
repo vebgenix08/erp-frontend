@@ -21,6 +21,12 @@ export function ExaminationOperationsReportPage() {
   const { eventId = "" } = useParams();
   const { session } = useSession();
   const canRead = hasSessionPermission(session, "academics.examination.read");
+  const roleCodes = [session?.user?.role, ...(session?.user?.roles ?? []).map((role) => role.code)]
+    .filter((role): role is string => Boolean(role))
+    .map((role) => role.trim().toUpperCase());
+  const backPath = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role))
+    ? "/admin/examinations"
+    : "/workspace/formal-examinations";
   const [report, setReport] = useState<ExaminationOperationsReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,13 +111,13 @@ export function ExaminationOperationsReportPage() {
 
   return (
     <main
-      className="mx-auto w-full min-w-0 max-w-[1450px] space-y-5 p-4 sm:p-6"
+      className="mx-auto w-full min-w-0 max-w-[1450px] space-y-5"
       aria-label="Examination operations report"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link
-            to="/admin/examinations"
+            to={backPath}
             className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
           >
             <ArrowLeft size={15} /> Examinations

@@ -89,7 +89,11 @@ interface CorrectionForm {
 export function ExaminationResultsPage() {
   const { eventId = "" } = useParams();
   const { session } = useSession();
-  const isAdmin = ["TENANT_ADMIN", "ADMIN"].includes(session?.user.role ?? "");
+  const roleCodes = [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
+    .filter((role): role is string => Boolean(role))
+    .map((role) => role.trim().toUpperCase());
+  const isAdmin = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role));
+  const backPath = isAdmin ? "/admin/examinations" : "/workspace/formal-examinations";
   const canReview = isAdmin || hasSessionPermission(session, "academics.marks.approve");
   const canApplyCorrection =
     isAdmin || hasSessionPermission(session, "academics.examination.evaluate");
@@ -361,7 +365,7 @@ export function ExaminationResultsPage() {
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link
-            to={isAdmin ? "/admin/examinations" : "/examinations/results"}
+            to={backPath}
             className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900"
           >
             <ArrowLeft size={15} /> Examinations

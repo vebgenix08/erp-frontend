@@ -105,7 +105,7 @@ export function ExaminationResultsQueuePage() {
 
   return (
     <main
-      className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6"
+      className="mx-auto w-full min-w-0 max-w-[1500px] space-y-5"
       aria-label="Examination results queue"
     >
       <header className="flex flex-wrap items-start justify-between gap-4">

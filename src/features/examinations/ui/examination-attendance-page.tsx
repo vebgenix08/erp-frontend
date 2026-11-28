@@ -26,6 +26,7 @@ import type {
   ExaminationEvent,
 } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { ExaminationSelect } from "./examination-select";
 
 type AttendanceDraft = {
@@ -248,7 +249,10 @@ export function ExaminationAttendancePage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6" aria-label="Examination attendance">
+    <main
+      className="mx-auto w-full min-w-0 max-w-7xl space-y-5"
+      aria-label="Examination attendance"
+    >
       <Link
         to={attendanceLink}
         className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900"
@@ -258,7 +262,7 @@ export function ExaminationAttendancePage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {event.name} · {formatExamDate(paper.examDate)} · {paper.startTime}
+            {event.name} · {formatExamDate(paper.examDate)} · {formatClockTime(paper.startTime)}
           </p>
           <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-slate-900">
             <ClipboardCheck className="text-brand-600" /> Exam attendance

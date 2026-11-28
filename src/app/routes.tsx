@@ -11,6 +11,10 @@ const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), 
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
 const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
+const ExaminationWorkspaceLayout = lazyComponent(
+  () => import("./layouts/examination-workspace-layout"),
+  "ExaminationWorkspaceLayout",
+);
 const LoginPage = lazyComponent(() => import("../pages/auth/login-page"), "LoginPage");
 const PrivacyPolicyPage = lazyComponent(
   () => import("../pages/legal/privacy-policy-page"),
@@ -388,23 +392,25 @@ export function AppRoutes() {
         </Route>
         <Route element={<ProtectedRoutes enforceMobileAccess />}>
           <Route path="/workspace-unavailable" element={<WorkspaceUnavailablePage />} />
-          <Route
-            path="/examinations/events/:eventId/papers/:paperId/attendance"
-            element={<ExaminationAttendancePage />}
-          />
-          <Route
-            path="/examinations/events/:eventId/papers/:paperId/marks"
-            element={<ExaminationMarksPage />}
-          />
-          <Route
-            path="/examinations/events/:eventId/results"
-            element={<ExaminationResultsPage />}
-          />
-          <Route path="/examinations/results" element={<ExaminationResultsQueuePage />} />
-          <Route
-            path="/examinations/events/:eventId/report"
-            element={<ExaminationOperationsReportPage />}
-          />
+          <Route element={<ExaminationWorkspaceLayout />}>
+            <Route
+              path="/examinations/events/:eventId/papers/:paperId/attendance"
+              element={<ExaminationAttendancePage />}
+            />
+            <Route
+              path="/examinations/events/:eventId/papers/:paperId/marks"
+              element={<ExaminationMarksPage />}
+            />
+            <Route
+              path="/examinations/events/:eventId/results"
+              element={<ExaminationResultsPage />}
+            />
+            <Route path="/examinations/results" element={<ExaminationResultsQueuePage />} />
+            <Route
+              path="/examinations/events/:eventId/report"
+              element={<ExaminationOperationsReportPage />}
+            />
+          </Route>
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
               <Route path="/platform/dashboard" element={<PlatformDashboardPage />} />

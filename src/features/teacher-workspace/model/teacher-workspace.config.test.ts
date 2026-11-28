@@ -37,6 +37,10 @@ describe("teacher workspace navigation", () => {
     expect(findTeacherPage("unknown-route").id).toBe("dashboard");
   });
 
+  it("uses the formal examinations navigation context for event detail pages", () => {
+    expect(findTeacherPage("formal-examinations").id).toBe("formal_examinations");
+  });
+
   it("shows only employee-level pages before teaching or responsibility assignment", () => {
     expect(visiblePageIds(capabilities())).toEqual(["dashboard", "profile"]);
   });

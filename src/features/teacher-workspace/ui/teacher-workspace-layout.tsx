@@ -66,7 +66,9 @@ function TeacherWorkspaceShell() {
   const memberPhoto = useMemberProfilePhoto(
     workspace?.teacher.profilePhotoFileId ?? session?.user.profilePhotoFileId,
   );
-  const resolvedPageSlug = pageSlug ?? location.pathname.split("/")[2];
+  const resolvedPageSlug = location.pathname.startsWith("/examinations/")
+    ? "formal-examinations"
+    : (pageSlug ?? location.pathname.split("/")[2]);
 
   const roleCodes = useMemo(
     () =>
@@ -569,7 +571,10 @@ function TeacherWorkspaceShell() {
           {/* Page Content Body */}
           <div
             aria-label="Page content"
-            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain"
+            className={cn(
+              "app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain",
+              location.pathname.startsWith("/examinations/") && "p-5 md:p-6",
+            )}
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>

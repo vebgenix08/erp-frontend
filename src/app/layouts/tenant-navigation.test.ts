@@ -29,4 +29,14 @@ describe("tenant sidebar route highlighting", () => {
       ),
     ).toBe(true);
   });
+
+  it("keeps examination management active on the shared event workspace routes", () => {
+    expect(
+      isTenantSidebarLinkActive(
+        "/admin/examinations",
+        "/examinations/events/event-1/papers/paper-1/marks",
+        false,
+      ),
+    ).toBe(true);
+  });
 });
