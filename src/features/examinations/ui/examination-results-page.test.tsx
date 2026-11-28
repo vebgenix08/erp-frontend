@@ -185,4 +185,24 @@ describe("ExaminationResultsPage", () => {
     expect(screen.getAllByText("76.00%").length).toBeGreaterThan(0);
     expect(screen.queryByText("REG/26-27/0001")).toBeNull();
   });
+
+  it("labels published data correctly and omits GPA when the scheme has none", async () => {
+    const result = workspace.results.items[0];
+    if (!result) throw new Error("The fixture needs one candidate result.");
+    const resultWithoutGpa = { ...result, gradePointAverage: null };
+    vi.mocked(getExaminationResults).mockResolvedValueOnce({
+      ...workspace,
+      canRequestCorrection: true,
+      results: { ...workspace.results, items: [resultWithoutGpa] },
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("Published result · 1 candidate")).toBeTruthy();
+    expect(screen.queryByText("GPA")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: /Request correction for Aarav Bhat/ }),
+    ).toHaveLength(2);
+    expect(screen.getByText("Action", { exact: true })).toBeTruthy();
+  });
 });

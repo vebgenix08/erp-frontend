@@ -6,6 +6,7 @@ import {
   Filter,
   PencilLine,
   RefreshCw,
+  Search,
   ShieldCheck,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -97,6 +98,7 @@ export function ExaminationResultsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PASS" | "FAIL" | "WITHHELD">("ALL");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -116,6 +118,11 @@ export function ExaminationResultsPage() {
   );
   const [applyScore, setApplyScore] = useState("");
   const [applyReason, setApplyReason] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   const load = useCallback(async () => {
     if (!eventId) return;
@@ -338,6 +345,16 @@ export function ExaminationResultsPage() {
         description="Return to the examination list and open a valid event."
       />
     );
+
+  const showGpa = workspace.results.items.some((result) => result.gradePointAverage != null);
+  const candidateCountLabel = `${workspace.results.total.toLocaleString("en-IN")} candidate${workspace.results.total === 1 ? "" : "s"}`;
+  const resultGridColumns = showGpa
+    ? workspace.canRequestCorrection
+      ? "lg:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(90px,0.65fr))_auto]"
+      : "lg:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(90px,0.65fr))]"
+    : workspace.canRequestCorrection
+      ? "lg:grid-cols-[minmax(0,1.8fr)_repeat(3,minmax(90px,0.65fr))_auto]"
+      : "lg:grid-cols-[minmax(0,1.8fr)_repeat(3,minmax(90px,0.65fr))]";
 
   return (
     <section className="mx-auto w-full max-w-[1480px] min-w-0 space-y-5">
@@ -567,7 +584,9 @@ export function ExaminationResultsPage() {
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-slate-950">Candidate results</h2>
             <p className="mt-1 text-sm text-slate-500">
-              Latest calculation · {workspace.results.total} candidates
+              {workspace.run?.status === "PUBLISHED" ? "Published result" : "Latest calculation"}
+              {" · "}
+              {candidateCountLabel}
               {workspace.run?.status !== "PUBLISHED" ? " · Not visible to students or parents" : ""}
             </p>
           </div>
@@ -580,13 +599,19 @@ export function ExaminationResultsPage() {
         <div className="grid min-w-0 gap-3 border-b border-slate-200 py-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-end">
           <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
             Search student
-            <Input
-              aria-label="Search result candidates"
-              placeholder="Student name"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="h-10 min-w-0"
-            />
+            <div className="relative">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                aria-label="Search result candidates"
+                placeholder="Student name"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                className="h-10 min-w-0 pl-9"
+              />
+            </div>
           </label>
           <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
             Result status
@@ -609,18 +634,22 @@ export function ExaminationResultsPage() {
         </div>
         {workspace.results.items.length ? (
           <div className="min-w-0">
-            <div className="hidden grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(90px,0.65fr))_auto] gap-4 border-b border-slate-200 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 lg:grid">
+            <div
+              className={`hidden ${resultGridColumns} gap-4 border-b border-slate-200 py-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500 lg:grid`}
+            >
               <span>Student</span>
               <span>Overall</span>
               <span>Grade</span>
-              <span>GPA</span>
+              {showGpa ? <span>GPA</span> : null}
               <span>Result</span>
-              <span className="text-right">Action</span>
+              {workspace.canRequestCorrection ? <span className="text-right">Action</span> : null}
             </div>
             <div className="divide-y divide-slate-200">
               {workspace.results.items.map((result) => (
                 <article key={result.id} className="min-w-0 py-4">
-                  <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.8fr)_repeat(4,minmax(90px,0.65fr))_auto] lg:items-center lg:gap-4">
+                  <div
+                    className={`grid min-w-0 gap-3 ${resultGridColumns} lg:items-center lg:gap-4`}
+                  >
                     <div className="flex min-w-0 items-center justify-between gap-3 lg:block">
                       <div className="min-w-0">
                         <h3 className="break-words font-semibold text-slate-900">
@@ -635,7 +664,9 @@ export function ExaminationResultsPage() {
                         {statusLabel(result.status)}
                       </Badge>
                     </div>
-                    <div className="grid grid-cols-3 gap-3 border-y border-slate-100 py-2 lg:contents lg:border-0 lg:py-0">
+                    <div
+                      className={`grid ${showGpa ? "grid-cols-3" : "grid-cols-2"} gap-3 border-y border-slate-100 py-2 lg:contents lg:border-0 lg:py-0`}
+                    >
                       <div>
                         <p className="text-[11px] text-slate-500 lg:hidden">Overall</p>
                         <p className="text-sm font-semibold tabular-nums text-slate-900">
@@ -648,20 +679,22 @@ export function ExaminationResultsPage() {
                           {result.grade ?? "—"}
                         </p>
                       </div>
-                      <div>
-                        <p className="text-[11px] text-slate-500 lg:hidden">GPA</p>
-                        <p className="text-sm font-semibold tabular-nums text-slate-900">
-                          {result.gradePointAverage ?? "—"}
-                        </p>
-                      </div>
+                      {showGpa ? (
+                        <div>
+                          <p className="text-[11px] text-slate-500 lg:hidden">GPA</p>
+                          <p className="text-sm font-semibold tabular-nums text-slate-900">
+                            {result.gradePointAverage ?? "—"}
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
                     <div className="hidden lg:block">
                       <Badge variant={statusVariant(result.status)}>
                         {statusLabel(result.status)}
                       </Badge>
                     </div>
-                    <div className="hidden text-right lg:block">
-                      {workspace.canRequestCorrection ? (
+                    {workspace.canRequestCorrection ? (
+                      <div className="hidden text-right lg:block">
                         <Button
                           size="sm"
                           variant="ghost"
@@ -671,12 +704,10 @@ export function ExaminationResultsPage() {
                           aria-label={`Request correction for ${result.studentName}`}
                           title={`Request correction for ${result.studentName}`}
                         >
-                          <PencilLine size={14} /> Correct
+                          <PencilLine size={14} /> Request correction
                         </Button>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </div>
+                      </div>
+                    ) : null}
                   </div>
                   <details className="mt-3 min-w-0">
                     <summary className="w-fit cursor-pointer text-sm font-medium text-brand-700 hover:text-brand-800">
