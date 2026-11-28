@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
@@ -162,6 +163,7 @@ describe("ExaminationLogisticsPage", () => {
   afterEach(() => cleanup());
 
   it("creates a campus-scoped examination room from the seating workflow", async () => {
+    const user = userEvent.setup();
     const emptyRooms = { ...emptyWorkspace, rooms: [] };
     vi.mocked(getExaminationLogistics).mockReset().mockResolvedValue(emptyRooms);
     render(
@@ -184,9 +186,8 @@ describe("ExaminationLogisticsPage", () => {
     fireEvent.change(dialog.getByLabelText("Room name"), {
       target: { value: "Development QA Examination Hall" },
     });
-    fireEvent.change(dialog.getByLabelText("Room type"), {
-      target: { value: "AUDITORIUM" },
-    });
+    await user.click(dialog.getByLabelText("Room type"));
+    await user.click(await screen.findByRole("option", { name: "Auditorium" }));
     fireEvent.change(dialog.getByLabelText("Seat capacity"), { target: { value: "160" } });
     fireEvent.click(dialog.getByRole("button", { name: "Add room" }));
 

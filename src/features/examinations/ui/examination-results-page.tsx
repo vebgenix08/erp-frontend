@@ -1,4 +1,12 @@
-import { ArrowLeft, Download, FileCheck2, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Download,
+  FileCheck2,
+  Filter,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useSession } from "../../session/model/session-provider";
@@ -35,6 +43,7 @@ import type {
   ExaminationResultsWorkspace,
 } from "../model/examinations.types";
 import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 const statusLabel = (status: string) =>
   status
@@ -80,6 +89,7 @@ export function ExaminationResultsPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [correctionTarget, setCorrectionTarget] = useState<CorrectionForm | null>(null);
   const [correctionReason, setCorrectionReason] = useState("");
+  const [correctionError, setCorrectionError] = useState<string | null>(null);
   const [decisionTarget, setDecisionTarget] = useState<
     ExaminationCorrectionCase | "RESULT_RUN" | null
   >(null);
@@ -146,6 +156,10 @@ export function ExaminationResultsPage() {
   const submitCorrectionRequest = async (formEvent: FormEvent<HTMLFormElement>) => {
     formEvent.preventDefault();
     if (!correctionTarget || !correctionReason.trim()) return;
+    if (!correctionTarget.paperId) {
+      setCorrectionError("Choose the examination paper that needs correction.");
+      return;
+    }
     await perform(async () => {
       await openExaminationCorrection({
         eventId,
@@ -155,6 +169,7 @@ export function ExaminationResultsPage() {
       });
       setCorrectionTarget(null);
       setCorrectionReason("");
+      setCorrectionError(null);
     }, "Correction case submitted for independent review.");
   };
 
@@ -288,6 +303,7 @@ export function ExaminationResultsPage() {
   };
 
   const openCorrection = (result: ExaminationResult) => {
+    setCorrectionError(null);
     const eligiblePapers = (event?.papers ?? []).filter((paper) =>
       result.subjects.some((subject) => subject.subjectOfferingId === paper.subjectOfferingId),
     );
@@ -501,17 +517,21 @@ export function ExaminationResultsPage() {
             onChange={(event) => setSearch(event.target.value)}
             className="min-w-64 flex-1"
           />
-          <select
+          <ExaminationSelect
             aria-label="Filter by result status"
+            className="min-w-40"
+            compact
+            icon={<Filter size={15} />}
+            menuLabel="Candidate result"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
-          >
-            <option value="ALL">All results</option>
-            <option value="PASS">Pass</option>
-            <option value="FAIL">Fail</option>
-            <option value="WITHHELD">Withheld</option>
-          </select>
+            onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
+            options={[
+              { value: "ALL", label: "All results" },
+              { value: "PASS", label: "Pass" },
+              { value: "FAIL", label: "Fail" },
+              { value: "WITHHELD", label: "Withheld" },
+            ]}
+          />
         </div>
         {workspace.results.items.length ? (
           <div className="overflow-hidden rounded-lg border border-slate-200">
@@ -684,7 +704,11 @@ export function ExaminationResultsPage() {
 
       <Modal
         open={Boolean(correctionTarget)}
-        onClose={() => !busy && setCorrectionTarget(null)}
+        onClose={() => {
+          if (busy) return;
+          setCorrectionTarget(null);
+          setCorrectionError(null);
+        }}
         title="Request a result correction"
         description="A second authorized reviewer must approve this case before a mark can be changed. The published result remains intact."
       >
@@ -700,26 +724,36 @@ export function ExaminationResultsPage() {
           ) : null}
           <div>
             <Label htmlFor="correction-paper">Paper</Label>
-            <select
+            <ExaminationSelect
               id="correction-paper"
               required
+              className="mt-1 w-full"
+              icon={<BookOpen size={16} />}
+              menuLabel="Eligible examination papers"
+              placeholder="Choose a paper"
               value={correctionTarget?.paperId ?? ""}
-              onChange={(formEvent) =>
+              onValueChange={(value) => {
+                setCorrectionError(null);
                 setCorrectionTarget((current) =>
-                  current ? { ...current, paperId: formEvent.target.value } : current,
-                )
-              }
-              className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-            >
-              {event.papers
-                .filter((paper) => correctionTarget?.eligiblePaperIds.includes(paper.id))
-                .map((paper) => (
-                  <option key={paper.id} value={paper.id}>
-                    {paper.subjectName ?? "Subject paper"} · {formatExamDate(paper.examDate)}
-                  </option>
-                ))}
-            </select>
+                  current ? { ...current, paperId: value } : current,
+                );
+              }}
+              options={[
+                { value: "", label: "Choose a paper" },
+                ...event.papers
+                  .filter((paper) => correctionTarget?.eligiblePaperIds.includes(paper.id))
+                  .map((paper) => ({
+                    value: paper.id,
+                    label: `${paper.subjectName ?? "Subject paper"} · ${formatExamDate(paper.examDate)}`,
+                  })),
+              ]}
+            />
           </div>
+          {correctionError ? (
+            <p role="alert" className="text-sm text-rose-700">
+              {correctionError}
+            </p>
+          ) : null}
           <div>
             <Label htmlFor="correction-reason">Reason and supporting detail</Label>
             <textarea
@@ -736,7 +770,10 @@ export function ExaminationResultsPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setCorrectionTarget(null)}
+              onClick={() => {
+                setCorrectionTarget(null);
+                setCorrectionError(null);
+              }}
               disabled={busy}
             >
               Cancel
@@ -801,18 +838,21 @@ export function ExaminationResultsPage() {
           ) : null}
           <div>
             <Label htmlFor="corrected-mark-status">Corrected status</Label>
-            <select
+            <ExaminationSelect
               id="corrected-mark-status"
+              className="mt-1 w-full"
+              icon={<FileCheck2 size={16} />}
+              menuLabel="Correction outcome"
               value={applyStatus}
               disabled={applyTarget?.status === "APPLYING"}
-              onChange={(formEvent) => setApplyStatus(formEvent.target.value as typeof applyStatus)}
-              className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-            >
-              <option value="RECORDED">Recorded mark</option>
-              <option value="ABSENT">Absent</option>
-              <option value="EXEMPT">Exempt</option>
-              <option value="WITHHELD">Withheld</option>
-            </select>
+              onValueChange={(value) => setApplyStatus(value as typeof applyStatus)}
+              options={[
+                { value: "RECORDED", label: "Recorded mark" },
+                { value: "ABSENT", label: "Absent" },
+                { value: "EXEMPT", label: "Exempt" },
+                { value: "WITHHELD", label: "Withheld" },
+              ]}
+            />
           </div>
           {applyStatus === "RECORDED" ? (
             <div>

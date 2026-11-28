@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import {
   getExaminationAttendance,
@@ -127,16 +128,18 @@ describe("ExaminationAttendancePage", () => {
   it("does not silently mark unrecorded candidates present", async () => {
     renderPage();
     const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
-    expect(within(row).getByRole("combobox", { name: "Attendance for Aarav Bhat" })).toHaveValue(
-      "",
-    );
+    expect(
+      within(row).getByRole("combobox", { name: "Attendance for Aarav Bhat" }),
+    ).toHaveTextContent("Not marked");
     expect(screen.getByText("Not recorded")).toBeTruthy();
   });
 
   it("records exam attendance with late minutes and the roster version", async () => {
+    const user = userEvent.setup();
     renderPage();
     const status = await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" });
-    fireEvent.change(status, { target: { value: "LATE" } });
+    await user.click(status);
+    await user.click(await screen.findByRole("option", { name: "Late" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "Late minutes for Aarav Bhat" }), {
       target: { value: "7" },
     });
@@ -160,10 +163,10 @@ describe("ExaminationAttendancePage", () => {
   });
 
   it("shows the missing late-arrival minutes before submitting", async () => {
+    const user = userEvent.setup();
     renderPage();
-    fireEvent.change(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }), {
-      target: { value: "LATE" },
-    });
+    await user.click(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }));
+    await user.click(await screen.findByRole("option", { name: "Late" }));
     fireEvent.click(screen.getByRole("button", { name: "Save marked rows" }));
 
     expect(await screen.findByText("Enter late minutes from 1 to 120.")).toBeTruthy();
@@ -171,10 +174,10 @@ describe("ExaminationAttendancePage", () => {
   });
 
   it("requires a note for an exempt candidate before submitting", async () => {
+    const user = userEvent.setup();
     renderPage();
-    fireEvent.change(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }), {
-      target: { value: "EXEMPT" },
-    });
+    await user.click(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }));
+    await user.click(await screen.findByRole("option", { name: "Exempt" }));
     fireEvent.click(screen.getByRole("button", { name: "Save marked rows" }));
 
     expect(await screen.findByText("Add a note for this attendance status.")).toBeTruthy();
@@ -182,6 +185,7 @@ describe("ExaminationAttendancePage", () => {
   });
 
   it("requires a reason before correcting saved attendance", async () => {
+    const user = userEvent.setup();
     vi.mocked(getExaminationAttendance).mockResolvedValue({
       ...workspace,
       candidates: {
@@ -203,9 +207,8 @@ describe("ExaminationAttendancePage", () => {
       },
     } as unknown as typeof workspace);
     renderPage();
-    fireEvent.change(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }), {
-      target: { value: "ABSENT" },
-    });
+    await user.click(await screen.findByRole("combobox", { name: "Attendance for Aarav Bhat" }));
+    await user.click(await screen.findByRole("option", { name: "Absent" }));
     fireEvent.click(screen.getByRole("button", { name: "Save marked rows" }));
 
     expect(

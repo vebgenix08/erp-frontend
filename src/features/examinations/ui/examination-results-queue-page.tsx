@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardCheck, RefreshCw } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Filter, RefreshCw } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSession } from "../../session/model/session-provider";
@@ -21,6 +21,7 @@ import {
 import { listExaminationEvents } from "../api/examinations.api";
 import type { ExaminationEventStatus } from "../model/examinations.types";
 import { formatExamDateRange } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 type ResultEventFilter = "ALL" | "EVALUATION_PENDING" | "RESULTS_APPROVED" | "RESULTS_PUBLISHED";
 const resultStatuses: ExaminationEventStatus[] = [
@@ -148,17 +149,21 @@ export function ExaminationResultsQueuePage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-            <select
+            <ExaminationSelect
               aria-label="Filter examination result stage"
-              className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              className="min-w-56"
+              compact
+              icon={<Filter size={15} />}
+              menuLabel="Result workflow stage"
               value={status}
-              onChange={(event) => setStatus(event.target.value as ResultEventFilter)}
-            >
-              <option value="EVALUATION_PENDING">Calculation or approval</option>
-              <option value="RESULTS_APPROVED">Approved for publication</option>
-              <option value="RESULTS_PUBLISHED">Published results</option>
-              <option value="ALL">All examination events</option>
-            </select>
+              onValueChange={(value) => setStatus(value as ResultEventFilter)}
+              options={[
+                { value: "EVALUATION_PENDING", label: "Calculation or approval" },
+                { value: "RESULTS_APPROVED", label: "Approved for publication" },
+                { value: "RESULTS_PUBLISHED", label: "Published results" },
+                { value: "ALL", label: "All examination events" },
+              ]}
+            />
           </div>
           {events.length ? (
             <div className="overflow-x-auto">

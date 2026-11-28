@@ -1,4 +1,12 @@
-import { Download, FileBarChart2, FileSpreadsheet, Printer, Search } from "lucide-react";
+import {
+  CalendarDays,
+  Download,
+  FileBarChart2,
+  FileSpreadsheet,
+  Filter,
+  Printer,
+  Search,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { hasSessionPermission } from "../../session/api/session.api";
@@ -36,6 +44,7 @@ import {
 } from "../api/examinations.api";
 import type { ExaminationEvent } from "../model/examinations.types";
 import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 type ReportRow = Record<string, string | number>;
 type ReportCategory = "Operations" | "Academic" | "Results" | "Governance";
@@ -1473,23 +1482,27 @@ export function ExaminationReportCenterPage() {
       <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-[minmax(260px,1fr)_minmax(280px,2fr)]">
         <label className="grid gap-1.5 text-sm font-medium text-slate-700">
           Examination
-          <select
+          <ExaminationSelect
             aria-label="Select examination"
-            className="h-10 rounded-lg border border-slate-300 bg-white px-3 font-normal"
+            className="w-full"
+            icon={<CalendarDays size={16} />}
+            menuLabel="Examination schedule"
+            placeholder="No examinations available"
             value={eventId}
-            onChange={(change) => {
-              setEventId(change.target.value);
+            onValueChange={(value) => {
+              setEventId(value);
               setGenerated(null);
             }}
             disabled={loadingEvents || events.length === 0}
-          >
-            {events.length ? null : <option value="">No examinations available</option>}
-            {events.map((event) => (
-              <option key={event.id} value={event.id}>
-                {event.name} · {formatExamDateRange(event.startDate, event.endDate)}
-              </option>
-            ))}
-          </select>
+            options={
+              events.length
+                ? events.map((event) => ({
+                    value: event.id,
+                    label: `${event.name} · ${formatExamDateRange(event.startDate, event.endDate)}`,
+                  }))
+                : [{ value: "", label: "No examinations available", disabled: true }]
+            }
+          />
         </label>
         <div className="flex items-end text-sm text-slate-500">
           {loadingEvents
@@ -1638,26 +1651,30 @@ export function ExaminationReportCenterPage() {
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <select
+              <ExaminationSelect
                 aria-label="Filter report status"
-                className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                className="min-w-40"
+                compact
+                icon={<Filter size={15} />}
+                menuLabel="Report row status"
                 value={statusFilter}
-                onChange={(change) => setStatusFilter(change.target.value)}
-              >
-                <option value="ALL">All statuses</option>
-                <option value="PRESENT">Present</option>
-                <option value="ABSENT">Absent</option>
-                <option value="LATE">Late</option>
-                <option value="PASS">Pass</option>
-                <option value="FAIL">Fail</option>
-                <option value="PENDING">Pending</option>
-                <option value="PUBLISHED">Published</option>
-                <option value="DELAYED">Delayed</option>
-                <option value="RETURNED">Returned</option>
-                <option value="CLEAR">Clear</option>
-                <option value="NEEDS REVIEW">Needs review</option>
-                <option value="RECONCILED">Reconciled</option>
-              </select>
+                onValueChange={setStatusFilter}
+                options={[
+                  { value: "ALL", label: "All statuses" },
+                  { value: "PRESENT", label: "Present" },
+                  { value: "ABSENT", label: "Absent" },
+                  { value: "LATE", label: "Late" },
+                  { value: "PASS", label: "Pass" },
+                  { value: "FAIL", label: "Fail" },
+                  { value: "PENDING", label: "Pending" },
+                  { value: "PUBLISHED", label: "Published" },
+                  { value: "DELAYED", label: "Delayed" },
+                  { value: "RETURNED", label: "Returned" },
+                  { value: "CLEAR", label: "Clear" },
+                  { value: "NEEDS REVIEW", label: "Needs review" },
+                  { value: "RECONCILED", label: "Reconciled" },
+                ]}
+              />
               <label className="flex items-center gap-1 text-xs text-slate-500">
                 From
                 <Input

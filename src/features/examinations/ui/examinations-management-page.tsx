@@ -1,5 +1,7 @@
 import {
   ArrowRight,
+  BookOpen,
+  Building2,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -7,11 +9,13 @@ import {
   ClipboardList,
   FilePlus2,
   FileBarChart2,
+  Filter,
   LockKeyhole,
   Pencil,
   Plus,
   RefreshCw,
   Trash2,
+  UsersRound,
 } from "lucide-react";
 import {
   useCallback,
@@ -79,6 +83,7 @@ import type {
   SaveExaminationEventInput,
 } from "../model/examinations.types";
 import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 type OfferingOption = SubjectOffering & { classId?: string };
 interface PaperForm {
@@ -399,6 +404,22 @@ export function ExaminationsManagementPage() {
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCampus || !selectedAcademicYear) return;
+    if (!form.papers.length) {
+      setFormError("Add at least one subject paper to this examination.");
+      return;
+    }
+    if (form.papers.some((paper) => !paper.subjectOfferingId)) {
+      setFormError("Choose a subject paper for every scheduled paper.");
+      return;
+    }
+    if (
+      form.papers.some(
+        (paper) => Boolean(selectedFormScheme?.components.length) && !paper.schemeComponentId,
+      )
+    ) {
+      setFormError("Choose a result component for every paper in this examination.");
+      return;
+    }
     setBusy(true);
     setFormError(null);
     const payload: SaveExaminationEventInput = {
@@ -670,33 +691,33 @@ export function ExaminationsManagementPage() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <select
+        <ExaminationSelect
           aria-label="Examination status"
-          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm sm:w-auto"
+          className="w-full sm:w-auto sm:min-w-48"
+          compact
+          icon={<Filter size={15} />}
+          menuLabel="Examination status"
           value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-        >
-          <option value="ALL">All statuses</option>
-          {(
-            [
-              "DRAFT",
-              "PLANNED",
-              "VALIDATED",
-              "PUBLISHED",
-              "IN_PROGRESS",
-              "EVALUATION_PENDING",
-              "RESULTS_APPROVED",
-              "RESULTS_PUBLISHED",
-              "CLOSED",
-              "ARCHIVED",
-              "CANCELLED",
-            ] as ExaminationEventStatus[]
-          ).map((status) => (
-            <option key={status} value={status}>
-              {statusLabel(status)}
-            </option>
-          ))}
-        </select>
+          onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
+          options={[
+            { value: "ALL", label: "All statuses" },
+            ...(
+              [
+                "DRAFT",
+                "PLANNED",
+                "VALIDATED",
+                "PUBLISHED",
+                "IN_PROGRESS",
+                "EVALUATION_PENDING",
+                "RESULTS_APPROVED",
+                "RESULTS_PUBLISHED",
+                "CLOSED",
+                "ARCHIVED",
+                "CANCELLED",
+              ] as ExaminationEventStatus[]
+            ).map((status) => ({ value: status, label: statusLabel(status) })),
+          ]}
+        />
         <Button
           className="w-full sm:w-auto"
           variant="outline"
@@ -974,19 +995,23 @@ export function ExaminationsManagementPage() {
                       setRosterPage(1);
                     }}
                   />
-                  <select
+                  <ExaminationSelect
                     aria-label="Candidate status"
-                    className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="min-w-48"
+                    compact
+                    icon={<UsersRound size={15} />}
+                    menuLabel="Candidate roster"
                     value={rosterStatus}
-                    onChange={(event) => {
-                      setRosterStatus(event.target.value as typeof rosterStatus);
+                    onValueChange={(value) => {
+                      setRosterStatus(value as typeof rosterStatus);
                       setRosterPage(1);
                     }}
-                  >
-                    <option value="ACTIVE">Active candidates</option>
-                    <option value="WITHDRAWN">Withdrawn candidates</option>
-                    <option value="ALL">All candidates</option>
-                  </select>
+                    options={[
+                      { value: "ACTIVE", label: "Active candidates" },
+                      { value: "WITHDRAWN", label: "Withdrawn candidates" },
+                      { value: "ALL", label: "All candidates" },
+                    ]}
+                  />
                 </div>
                 {rosterWorkspace.candidates.items.length ? (
                   <div className="overflow-x-auto rounded-lg border border-slate-200">
@@ -1223,62 +1248,57 @@ export function ExaminationsManagementPage() {
             </div>
             <div>
               <Label htmlFor="exam-type">Examination authority</Label>
-              <select
+              <ExaminationSelect
                 id="exam-type"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                className="w-full"
+                icon={<Building2 size={16} />}
+                menuLabel="Examination authority"
                 value={form.eventType}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    eventType: event.target.value as ExaminationEventType,
+                    eventType: value as ExaminationEventType,
                   }))
                 }
-              >
-                {eventTypes.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                options={eventTypes.map(([value, label]) => ({ value, label }))}
+              />
             </div>
             <div>
               <Label htmlFor="exam-mode">Conduct mode</Label>
-              <select
+              <ExaminationSelect
                 id="exam-mode"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                className="w-full"
+                icon={<CalendarDays size={16} />}
+                menuLabel="Conduct mode"
                 value={form.mode}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    mode: event.target.value as ExaminationMode,
+                    mode: value as ExaminationMode,
                   }))
                 }
-              >
-                {modes.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                options={modes.map(([value, label]) => ({ value, label }))}
+              />
             </div>
             <div>
               <Label htmlFor="exam-scheme">Result scheme</Label>
-              <select
+              <ExaminationSelect
                 id="exam-scheme"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                className="w-full"
+                icon={<BookOpen size={16} />}
+                menuLabel="Result calculation scheme"
+                placeholder="Choose an active result scheme"
                 value={form.examinationSchemeId}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => {
-                    const selectedScheme = schemes.find(
-                      (scheme) => scheme.id === event.target.value,
-                    );
+                    const selectedScheme = schemes.find((scheme) => scheme.id === value);
                     const automaticComponent =
                       selectedScheme?.components.length === 1
                         ? (selectedScheme.components[0]?.id ?? "")
                         : "";
                     return {
                       ...current,
-                      examinationSchemeId: event.target.value,
+                      examinationSchemeId: value,
                       papers: current.papers.map((paper) => ({
                         ...paper,
                         schemeComponentId: automaticComponent,
@@ -1286,23 +1306,20 @@ export function ExaminationsManagementPage() {
                     };
                   })
                 }
-              >
-                <option value="">Choose an active result scheme</option>
-                {schemes
-                  .filter(
-                    (scheme) =>
-                      !scheme.programId ||
-                      (form.programIds.length === 1 && form.programIds[0] === scheme.programId),
-                  )
-                  .map((scheme) => (
-                    <option key={scheme.id} value={scheme.id}>
-                      {scheme.name}
-                      {scheme.programId
-                        ? ` · ${programMap.get(scheme.programId)?.name ?? "Programme"}`
-                        : " · Campus default"}
-                    </option>
-                  ))}
-              </select>
+                options={[
+                  { value: "", label: "Choose an active result scheme" },
+                  ...schemes
+                    .filter(
+                      (scheme) =>
+                        !scheme.programId ||
+                        (form.programIds.length === 1 && form.programIds[0] === scheme.programId),
+                    )
+                    .map((scheme) => ({
+                      value: scheme.id,
+                      label: `${scheme.name}${scheme.programId ? ` · ${programMap.get(scheme.programId)?.name ?? "Programme"}` : " · Campus default"}`,
+                    })),
+                ]}
+              />
               <p className="mt-1 text-xs text-slate-500">
                 An active scheme is required before validating or publishing.{" "}
                 <Link
@@ -1398,45 +1415,44 @@ export function ExaminationsManagementPage() {
               <div key={paper.id} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-6">
                 <div className="sm:col-span-3">
                   <Label htmlFor={`paper-subject-${index}`}>Subject paper</Label>
-                  <select
+                  <ExaminationSelect
                     id={`paper-subject-${index}`}
                     required
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                    className="w-full"
+                    icon={<BookOpen size={16} />}
+                    menuLabel="Available subject papers"
+                    placeholder="Select subject offering"
                     value={paper.subjectOfferingId}
-                    onChange={(event) =>
-                      updatePaper(index, "subjectOfferingId", event.target.value)
-                    }
-                  >
-                    <option value="">Select subject offering</option>
-                    {usableOfferings.map((offering) => (
-                      <option key={offering.id} value={offering.id}>
-                        {offering.subjectName}
-                        {offering.sectionId
-                          ? ` · ${sectionMap.get(offering.sectionId)?.name ?? "Section"}`
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(value) => updatePaper(index, "subjectOfferingId", value)}
+                    options={[
+                      { value: "", label: "Select subject offering" },
+                      ...usableOfferings.map((offering) => ({
+                        value: offering.id,
+                        label: `${offering.subjectName}${offering.sectionId ? ` · ${sectionMap.get(offering.sectionId)?.name ?? "Section"}` : ""}`,
+                      })),
+                    ]}
+                  />
                 </div>
                 <div className="sm:col-span-3">
                   <Label htmlFor={`paper-component-${index}`}>Result component</Label>
-                  <select
+                  <ExaminationSelect
                     id={`paper-component-${index}`}
                     required={Boolean(selectedFormScheme?.components.length)}
                     disabled={!selectedFormScheme?.components.length}
-                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-100"
+                    className="w-full"
+                    icon={<ClipboardList size={16} />}
+                    menuLabel="Result scheme component"
+                    placeholder="Choose component"
                     value={paper.schemeComponentId}
-                    onChange={(event) =>
-                      updatePaper(index, "schemeComponentId", event.target.value)
-                    }
-                  >
-                    <option value="">Choose component</option>
-                    {(selectedFormScheme?.components ?? []).map((component) => (
-                      <option key={component.id} value={component.id}>
-                        {component.name} · {component.maximumMarks} marks
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(value) => updatePaper(index, "schemeComponentId", value)}
+                    options={[
+                      { value: "", label: "Choose component" },
+                      ...(selectedFormScheme?.components ?? []).map((component) => ({
+                        value: component.id,
+                        label: `${component.name} · ${component.maximumMarks} marks`,
+                      })),
+                    ]}
+                  />
                   <p className="mt-1 text-xs text-slate-500">
                     Maps this paper to the institution's configured calculation rule.
                   </p>

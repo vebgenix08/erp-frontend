@@ -155,10 +155,10 @@ describe("ExaminationMarksPage", () => {
   it("keeps an unentered mark blank and records zero only when entered", async () => {
     renderPage();
     const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
-    expect(within(row).getByRole("combobox", { name: "Marks status for Aarav Bhat" })).toHaveValue(
-      "",
-    );
-    fireEvent.change(within(row).getByRole("combobox"), { target: { value: "RECORDED" } });
+    const status = within(row).getByRole("combobox", { name: "Marks status for Aarav Bhat" });
+    expect(status).toHaveTextContent("Not recorded");
+    await userEvent.setup().click(status);
+    await userEvent.setup().click(await screen.findByRole("option", { name: "Recorded" }));
     fireEvent.change(within(row).getByRole("spinbutton", { name: "Marks for Aarav Bhat" }), {
       target: { value: "0" },
     });

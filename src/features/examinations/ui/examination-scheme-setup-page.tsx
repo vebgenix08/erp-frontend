@@ -1,4 +1,4 @@
-import { Check, Pencil, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { BookOpen, Check, Filter, Pencil, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { listPrograms } from "../../academic-structure/api/academic-structure.api";
 import type { Program } from "../../academic-structure/model/academic-structure.types";
@@ -38,6 +38,7 @@ import type {
   ExaminationSchemeStatus,
   SaveExaminationSchemeInput,
 } from "../model/examinations.types";
+import { ExaminationSelect } from "./examination-select";
 
 type SchemeComponentForm = {
   id: string;
@@ -203,6 +204,10 @@ export function ExaminationSchemeSetupPage() {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCampus || !selectedAcademicYear) return;
+    if (!form.resultAggregation) {
+      setFormError("Choose how subject results are combined before saving the scheme.");
+      return;
+    }
     setBusy(true);
     setFormError(null);
     const payload: SaveExaminationSchemeInput = {
@@ -343,17 +348,21 @@ export function ExaminationSchemeSetupPage() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <select
+        <ExaminationSelect
           aria-label="Scheme status"
+          className="w-full sm:w-auto sm:min-w-44"
+          compact
+          icon={<Filter size={15} />}
+          menuLabel="Result scheme status"
           value={status}
-          onChange={(event) => setStatus(event.target.value as typeof status)}
-          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm sm:w-auto"
-        >
-          <option value="ALL">All statuses</option>
-          <option value="DRAFT">Draft</option>
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
-        </select>
+          onValueChange={(value) => setStatus(value as typeof status)}
+          options={[
+            { value: "ALL", label: "All statuses" },
+            { value: "DRAFT", label: "Draft" },
+            { value: "ACTIVE", label: "Active" },
+            { value: "INACTIVE", label: "Inactive" },
+          ]}
+        />
         <Button
           className="w-full sm:w-auto"
           variant="outline"
@@ -503,76 +512,84 @@ export function ExaminationSchemeSetupPage() {
             </div>
             <div>
               <Label htmlFor="scheme-program">Programme scope</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-program"
+                className="w-full"
+                icon={<BookOpen size={16} />}
+                menuLabel="Programme scope"
+                placeholder="Campus default (all programmes)"
                 value={form.programId}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, programId: event.target.value }))
-                }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="">Campus default (all programmes)</option>
-                {programs.map((program) => (
-                  <option key={program.id} value={program.id}>
-                    {program.name}
-                  </option>
-                ))}
-              </select>
+                onValueChange={(value) => setForm((current) => ({ ...current, programId: value }))}
+                options={[
+                  { value: "", label: "Campus default (all programmes)" },
+                  ...programs.map((program) => ({ value: program.id, label: program.name })),
+                ]}
+              />
             </div>
             <div>
               <Label htmlFor="scheme-model">Result model</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-model"
+                className="w-full"
+                icon={<BookOpen size={16} />}
+                menuLabel="Result model"
                 value={form.scoringModel}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    scoringModel: event.target.value as ExaminationScoringModel,
+                    scoringModel: value as ExaminationScoringModel,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="MARKS">Marks and grades</option>
-                <option value="CREDITS">Credits and grades</option>
-                <option value="PASS_FAIL">Pass or fail</option>
-              </select>
+                options={[
+                  { value: "MARKS", label: "Marks and grades" },
+                  { value: "CREDITS", label: "Credits and grades" },
+                  { value: "PASS_FAIL", label: "Pass or fail" },
+                ]}
+              />
             </div>
             <div>
               <Label htmlFor="scheme-pass-rule">Pass rule</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-pass-rule"
+                className="w-full"
+                icon={<ShieldCheck size={16} />}
+                menuLabel="Passing rule"
                 value={form.passRule}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    passRule: event.target.value as ExaminationPassRule,
+                    passRule: value as ExaminationPassRule,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="OVERALL">Overall threshold</option>
-                <option value="EACH_COMPONENT">Pass every required component</option>
-              </select>
+                options={[
+                  { value: "OVERALL", label: "Overall threshold" },
+                  { value: "EACH_COMPONENT", label: "Pass every required component" },
+                ]}
+              />
             </div>
             <div>
               <Label htmlFor="scheme-result-aggregation">Overall calculation</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-result-aggregation"
                 required
+                className="w-full"
+                icon={<BookOpen size={16} />}
+                menuLabel="Overall result calculation"
+                placeholder="Choose how subjects are combined"
                 value={form.resultAggregation}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    resultAggregation: event.target.value as ExaminationResultAggregation | "",
+                    resultAggregation: value as ExaminationResultAggregation | "",
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="">Choose how subjects are combined</option>
-                <option value="EQUAL_SUBJECT">Average each subject equally</option>
-                <option value="TOTAL_MARKS">Combine obtained and maximum marks</option>
-                <option value="CREDIT_WEIGHTED">Weight subjects by course credits</option>
-              </select>
+                options={[
+                  { value: "", label: "Choose how subjects are combined" },
+                  { value: "EQUAL_SUBJECT", label: "Average each subject equally" },
+                  { value: "TOTAL_MARKS", label: "Combine obtained and maximum marks" },
+                  { value: "CREDIT_WEIGHTED", label: "Weight subjects by course credits" },
+                ]}
+              />
               <p className="mt-1 text-xs text-slate-500">
                 Choose the institution's approved rule. Credit-weighted calculation requires credits
                 on every subject.
@@ -609,60 +626,69 @@ export function ExaminationSchemeSetupPage() {
             </div>
             <div>
               <Label htmlFor="scheme-rounding">Rounding rule</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-rounding"
+                className="w-full"
+                icon={<BookOpen size={16} />}
+                menuLabel="Rounding rule"
                 value={form.roundingMode}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    roundingMode: event.target.value as ExaminationRoundingMode,
+                    roundingMode: value as ExaminationRoundingMode,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="HALF_UP">Half up</option>
-                <option value="HALF_EVEN">Half to even</option>
-                <option value="DOWN">Round down</option>
-                <option value="UP">Round up</option>
-              </select>
+                options={[
+                  { value: "HALF_UP", label: "Half up" },
+                  { value: "HALF_EVEN", label: "Half to even" },
+                  { value: "DOWN", label: "Round down" },
+                  { value: "UP", label: "Round up" },
+                ]}
+              />
             </div>
             <div>
               <Label htmlFor="scheme-absent-treatment">Absent candidate result</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-absent-treatment"
+                className="w-full"
+                icon={<ShieldCheck size={16} />}
+                menuLabel="Absent candidate policy"
                 value={form.absentTreatment}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    absentTreatment: event.target.value as ExaminationAbsentTreatment,
+                    absentTreatment: value as ExaminationAbsentTreatment,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="WITHHOLD">Withhold result until reviewed</option>
-                <option value="ZERO">Count as zero marks</option>
-              </select>
+                options={[
+                  { value: "WITHHOLD", label: "Withhold result until reviewed" },
+                  { value: "ZERO", label: "Count as zero marks" },
+                ]}
+              />
               <p className="mt-1 text-xs text-slate-500">
                 This follows the institution's configured policy. Withheld is the safe default.
               </p>
             </div>
             <div>
               <Label htmlFor="scheme-exempt-treatment">Exempt candidate result</Label>
-              <select
+              <ExaminationSelect
                 id="scheme-exempt-treatment"
+                className="w-full"
+                icon={<ShieldCheck size={16} />}
+                menuLabel="Exempt candidate policy"
                 value={form.exemptTreatment}
-                onChange={(event) =>
+                onValueChange={(value) =>
                   setForm((current) => ({
                     ...current,
-                    exemptTreatment: event.target.value as ExaminationExemptTreatment,
+                    exemptTreatment: value as ExaminationExemptTreatment,
                   }))
                 }
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="WITHHOLD">Withhold result until reviewed</option>
-                <option value="EXCLUDE">Exclude the exempt component</option>
-                <option value="ZERO">Count as zero marks</option>
-              </select>
+                options={[
+                  { value: "WITHHOLD", label: "Withhold result until reviewed" },
+                  { value: "EXCLUDE", label: "Exclude the exempt component" },
+                  { value: "ZERO", label: "Count as zero marks" },
+                ]}
+              />
             </div>
           </div>
 

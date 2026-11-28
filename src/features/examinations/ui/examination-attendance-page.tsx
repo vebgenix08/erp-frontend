@@ -26,6 +26,7 @@ import type {
   ExaminationEvent,
 } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 type AttendanceDraft = {
   status: ExaminationAttendanceStatus | "";
@@ -368,23 +369,20 @@ export function ExaminationAttendancePage() {
                       </TableCell>
                       <TableCell>
                         {workspace.canMark ? (
-                          <select
+                          <ExaminationSelect
                             aria-label={`Attendance for ${candidate.studentName}`}
-                            className="h-9 min-w-40 rounded-md border border-slate-300 bg-white px-2 text-sm"
+                            className="min-w-40"
+                            compact
+                            menuLabel="Attendance status"
+                            placeholder="Not marked"
                             value={draft.status}
-                            onChange={(change) =>
+                            onValueChange={(value) =>
                               updateDraft(candidate.id, {
-                                status: change.target.value as AttendanceDraft["status"],
+                                status: value as AttendanceDraft["status"],
                               })
                             }
-                          >
-                            <option value="">Not marked</option>
-                            {attendanceOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={[{ value: "", label: "Not marked" }, ...attendanceOptions]}
+                          />
                         ) : (
                           <span>{statusLabel(candidate.attendance?.status)}</span>
                         )}

@@ -41,6 +41,7 @@ import type {
   SaveExaminationMarksInput,
 } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 type MarkDraft = {
   status: ExaminationMarkStatus | "";
@@ -734,23 +735,20 @@ export function ExaminationMarksPage() {
                       <TableCell>{candidate.attendanceStatus.replaceAll("_", " ")}</TableCell>
                       <TableCell>
                         {editing ? (
-                          <select
+                          <ExaminationSelect
                             aria-label={`Marks status for ${candidate.studentName}`}
-                            className="h-9 min-w-36 rounded-md border border-slate-300 bg-white px-2 text-sm"
+                            className="min-w-36"
+                            compact
+                            menuLabel="Marks status"
+                            placeholder="Not recorded"
                             value={draft.status}
-                            onChange={(change) =>
+                            onValueChange={(value) =>
                               updateDraft(candidate, {
-                                status: change.target.value as MarkDraft["status"],
+                                status: value as MarkDraft["status"],
                               })
                             }
-                          >
-                            <option value="">Not recorded</option>
-                            {statusOptions.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={[{ value: "", label: "Not recorded" }, ...statusOptions]}
+                          />
                         ) : (
                           <span>{statusLabel(candidate.mark?.status)}</span>
                         )}

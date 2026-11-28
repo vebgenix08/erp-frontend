@@ -107,7 +107,9 @@ describe("ExaminationReportCenterPage", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Examination Reports")).toBeTruthy();
-    expect(await screen.findByRole("option", { name: /Mid-Year Examination/ })).toBeTruthy();
+    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+      /Mid-Year Examination/,
+    );
     expect(screen.getByText("Examination Capacity Plan")).toBeTruthy();
     expect(screen.getByText("Room Utilization")).toBeTruthy();
     expect(screen.getByText("Invigilation Roster")).toBeTruthy();
@@ -124,7 +126,9 @@ describe("ExaminationReportCenterPage", () => {
         <ExaminationReportCenterPage />
       </MemoryRouter>,
     );
-    await screen.findByRole("option", { name: /Mid-Year Examination/ });
+    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+      /Mid-Year Examination/,
+    );
     const generateButtons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(generateButtons[1]!);
     expect((await screen.findAllByText("Paper / Session Schedule")).length).toBeGreaterThan(0);
@@ -165,7 +169,9 @@ describe("ExaminationReportCenterPage", () => {
         <ExaminationReportCenterPage />
       </MemoryRouter>,
     );
-    await screen.findByRole("option", { name: /Mid-Year Examination/ });
+    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+      /Mid-Year Examination/,
+    );
     const buttons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(buttons[5]!);
     expect(await screen.findByText("Capacity covered")).toBeTruthy();
@@ -178,7 +184,9 @@ describe("ExaminationReportCenterPage", () => {
         <ExaminationReportCenterPage />
       </MemoryRouter>,
     );
-    await screen.findByRole("option", { name: /Mid-Year Examination/ });
+    expect(await screen.findByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+      /Mid-Year Examination/,
+    );
     const buttons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(buttons[2]!);
     expect(await screen.findByText("No schedule or setup conflicts were reported.")).toBeTruthy();

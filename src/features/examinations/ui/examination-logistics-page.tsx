@@ -51,6 +51,7 @@ import type {
   ExaminationSeat,
 } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
+import { ExaminationSelect } from "./examination-select";
 
 const pageSizeDefault = 50;
 
@@ -674,25 +675,28 @@ export function ExaminationLogisticsPage() {
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="exam-room-type">Room type</Label>
-                    <select
+                    <ExaminationSelect
                       id="exam-room-type"
+                      className="w-full"
+                      icon={<MapPin size={16} />}
+                      menuLabel="Room category"
                       value={roomForm.roomType}
-                      onChange={(changeEvent) =>
+                      onValueChange={(value) =>
                         setRoomForm((current) => ({
                           ...current,
-                          roomType: changeEvent.target.value,
+                          roomType: value,
                         }))
                       }
-                      className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"
-                    >
-                      <option value="CLASSROOM">Classroom</option>
-                      <option value="LAB">Laboratory</option>
-                      <option value="COMPUTER_LAB">Computer laboratory</option>
-                      <option value="AUDITORIUM">Auditorium</option>
-                      <option value="SEMINAR_HALL">Seminar hall</option>
-                      <option value="PLAYGROUND">Playground</option>
-                      <option value="OTHER">Other</option>
-                    </select>
+                      options={[
+                        { value: "CLASSROOM", label: "Classroom" },
+                        { value: "LAB", label: "Laboratory" },
+                        { value: "COMPUTER_LAB", label: "Computer laboratory" },
+                        { value: "AUDITORIUM", label: "Auditorium" },
+                        { value: "SEMINAR_HALL", label: "Seminar hall" },
+                        { value: "PLAYGROUND", label: "Playground" },
+                        { value: "OTHER", label: "Other" },
+                      ]}
+                    />
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="exam-room-capacity">Seat capacity</Label>

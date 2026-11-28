@@ -198,7 +198,8 @@ describe("ExaminationsManagementPage", () => {
     });
     await user.click(dialog.getByLabelText(/Bachelor of Arts/));
     await user.click(dialog.getByLabelText("Year 1"));
-    await user.selectOptions(dialog.getByLabelText("Subject paper"), "offering-1");
+    await user.click(dialog.getByLabelText("Subject paper"));
+    await user.click(await screen.findByRole("option", { name: /Applied Mathematics/ }));
     fireEvent.change(dialog.getByLabelText("Date"), { target: { value: "2026-12-01" } });
     await user.click(dialog.getByRole("button", { name: "Save draft" }));
 
