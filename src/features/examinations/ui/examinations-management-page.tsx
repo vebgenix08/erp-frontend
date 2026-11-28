@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   Building2,
@@ -26,6 +27,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   listClasses,
   listPrograms,
@@ -44,7 +46,6 @@ import { useSession } from "../../session/model/session-provider";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
-import { Link } from "react-router-dom";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -159,6 +160,8 @@ const modes: Array<[ExaminationMode, string]> = [
 const pageSize = 25;
 
 export function ExaminationsManagementPage() {
+  const navigate = useNavigate();
+  const { eventId: routeEventId } = useParams();
   const { session } = useSession();
   const { selectedCampus, loading: campusLoading } = useSelectedCampus();
   const { selectedAcademicYear, loading: yearLoading } = useSelectedAcademicYear();
@@ -180,6 +183,11 @@ export function ExaminationsManagementPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | ExaminationEventStatus>("ALL");
+  const [eventTypeFilter, setEventTypeFilter] = useState<"ALL" | ExaminationEventType>("ALL");
+  const [modeFilter, setModeFilter] = useState<"ALL" | ExaminationMode>("ALL");
+  const [classFilter, setClassFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [selected, setSelected] = useState<ExaminationEvent | null>(null);
   const [rosterWorkspace, setRosterWorkspace] = useState<ExaminationRosterWorkspace | null>(null);
@@ -207,6 +215,7 @@ export function ExaminationsManagementPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const eventRequestId = useRef(0);
+  const eventDetailRequestId = useRef(0);
   const referenceRequestId = useRef(0);
   const rosterRequestId = useRef(0);
 
@@ -229,9 +238,31 @@ export function ExaminationsManagementPage() {
       return offeringClassId ? form.classIds.includes(offeringClassId) : false;
     });
   }, [form.classIds, offerings, sectionMap]);
+  const hasActiveFilters = Boolean(
+    search ||
+      statusFilter !== "ALL" ||
+      eventTypeFilter !== "ALL" ||
+      modeFilter !== "ALL" ||
+      classFilter ||
+      dateFrom ||
+      dateTo,
+  );
 
   const loadEvents = useCallback(async () => {
     const requestId = ++eventRequestId.current;
+    if (routeEventId) {
+      setEvents([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setEvents([]);
+      setTotal(0);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     if (!selectedCampus || !selectedAcademicYear) {
       setEvents([]);
       setTotal(0);
@@ -245,6 +276,11 @@ export function ExaminationsManagementPage() {
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
         ...(statusFilter === "ALL" ? {} : { status: statusFilter }),
+        ...(eventTypeFilter === "ALL" ? {} : { eventType: eventTypeFilter }),
+        ...(modeFilter === "ALL" ? {} : { mode: modeFilter }),
+        ...(classFilter ? { classId: classFilter } : {}),
+        ...(dateFrom ? { dateFrom } : {}),
+        ...(dateTo ? { dateTo } : {}),
         ...(deferredSearch ? { search: deferredSearch } : {}),
         page,
         pageSize: pageSizeState,
@@ -258,7 +294,42 @@ export function ExaminationsManagementPage() {
     } finally {
       if (requestId === eventRequestId.current) setLoading(false);
     }
-  }, [deferredSearch, page, pageSizeState, selectedAcademicYear, selectedCampus, statusFilter]);
+  }, [
+    classFilter,
+    dateFrom,
+    dateTo,
+    deferredSearch,
+    eventTypeFilter,
+    modeFilter,
+    page,
+    pageSizeState,
+    routeEventId,
+    selectedAcademicYear,
+    selectedCampus,
+    statusFilter,
+  ]);
+
+  const loadEventById = useCallback(async (id: string) => {
+    const requestId = ++eventDetailRequestId.current;
+    setSelected(null);
+    setOpeningEvent(true);
+    setError(null);
+    setRosterWorkspace(null);
+    setRosterError(null);
+    setRosterLoading(false);
+    setIssues([]);
+    try {
+      const workspace = await getExaminationEvent(id);
+      if (requestId !== eventDetailRequestId.current) return;
+      setSelected(workspace.event);
+      setIssues(workspace.issues);
+    } catch (value) {
+      if (requestId === eventDetailRequestId.current)
+        setError(value instanceof Error ? value.message : "Could not load examination details");
+    } finally {
+      if (requestId === eventDetailRequestId.current) setOpeningEvent(false);
+    }
+  }, []);
 
   const loadReferences = useCallback(async () => {
     const requestId = ++referenceRequestId.current;
@@ -340,30 +411,37 @@ export function ExaminationsManagementPage() {
     setRosterError(null);
     setRosterLoading(false);
   }, [selectedAcademicYear?.id, selectedCampus?.id]);
-  useEffect(() => setPage(1), [search, statusFilter, selectedCampus?.id, selectedAcademicYear?.id]);
-
-  const openEvent = async (event: ExaminationEvent) => {
-    // The paged list returns ExaminationEventSummary rows without `papers`.
-    // Do not render one as a full event while the detail request is in flight.
-    setSelected(Array.isArray(event.papers) ? event : null);
-    setOpeningEvent(true);
-    setError(null);
-    setRosterWorkspace(null);
-    setRosterLoading(Array.isArray(event.papers));
-    setRosterError(null);
-    setRosterPage(1);
-    setRosterSearch("");
-    setRosterStatus("ACTIVE");
-    setIssues([]);
-    try {
-      const workspace = await getExaminationEvent(event.id);
-      setSelected(workspace.event);
-      setIssues(workspace.issues);
-    } catch (value) {
-      setError(value instanceof Error ? value.message : "Could not load examination details");
-    } finally {
-      setOpeningEvent(false);
+  useEffect(() => {
+    setPage(1);
+  }, [
+    search,
+    statusFilter,
+    eventTypeFilter,
+    modeFilter,
+    classFilter,
+    dateFrom,
+    dateTo,
+    selectedCampus?.id,
+    selectedAcademicYear?.id,
+  ]);
+  useEffect(() => {
+    if (routeEventId) {
+      setRosterPage(1);
+      setRosterSearch("");
+      setRosterStatus("ACTIVE");
+      void loadEventById(routeEventId);
+      return;
     }
+    eventDetailRequestId.current += 1;
+    setSelected(null);
+    setIssues([]);
+    setRosterWorkspace(null);
+    setRosterError(null);
+    setOpeningEvent(false);
+  }, [loadEventById, routeEventId]);
+
+  const openEvent = (event: ExaminationEvent) => {
+    navigate("/admin/examinations/" + event.id);
   };
 
   const startCreate = () => {
@@ -450,7 +528,11 @@ export function ExaminationsManagementPage() {
       setFormOpen(false);
       setSuccess(form.id ? "Examination draft updated." : "Examination draft created.");
       await loadEvents();
-      await openEvent(saved);
+      if (routeEventId === saved.id) {
+        await loadEventById(saved.id);
+      } else {
+        navigate("/admin/examinations/" + saved.id);
+      }
     } catch (value) {
       setFormError(value instanceof Error ? value.message : "Could not save this examination");
     } finally {
@@ -476,12 +558,12 @@ export function ExaminationsManagementPage() {
       setCancelReason("");
       setSuccess(`Examination moved to ${statusLabel(updated.status)}.`);
       await loadEvents();
-      if (["PLAN", "VALIDATE", "COMPLETE_CONDUCT"].includes(action)) await openEvent(updated);
+      await loadEventById(updated.id);
     } catch (value) {
       setError(
         value instanceof Error ? value.message : "This examination action could not be completed",
       );
-      if (selected) await openEvent(selected);
+      if (selected) await loadEventById(selected.id);
     } finally {
       setBusy(false);
     }
@@ -496,6 +578,7 @@ export function ExaminationsManagementPage() {
       setSelected(null);
       setSuccess("Draft examination deleted.");
       await loadEvents();
+      navigate("/admin/examinations");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Could not delete this draft");
     } finally {
@@ -626,8 +709,7 @@ export function ExaminationsManagementPage() {
     }));
   };
 
-  if (campusLoading || yearLoading || (loading && !events.length))
-    return <LoadingState label="Loading examination management" />;
+  if (campusLoading || yearLoading) return <LoadingState label="Loading examination management" />;
   if (!canRead && !canManage)
     return (
       <ErrorState message="Your account does not have access to formal examination management." />
@@ -641,30 +723,39 @@ export function ExaminationsManagementPage() {
     );
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Examination management</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Formal on-campus, online, board and university examinations for {selectedCampus.name} ·{" "}
-            {selectedAcademicYear.name}. Teacher class tests and assignments stay in the teacher
-            assessment workflow.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link to="/admin/examinations/reports">Examination reports</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/admin/examinations/schemes">Examination schemes</Link>
-          </Button>
-          {canManage ? (
-            <Button onClick={startCreate}>
-              <Plus /> New examination
+    <section className="min-w-0 space-y-5">
+      {!routeEventId ? (
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Examination management</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Formal on-campus, online, board and university examinations for {selectedCampus.name}{" "}
+              · {selectedAcademicYear.name}. Teacher class tests and assignments stay in the teacher
+              assessment workflow.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link to="/admin/examinations/reports">Examination reports</Link>
             </Button>
-          ) : null}
-        </div>
-      </header>
+            <Button asChild variant="outline">
+              <Link to="/admin/examinations/schemes">Examination schemes</Link>
+            </Button>
+            {canManage ? (
+              <Button onClick={startCreate}>
+                <Plus /> New examination
+              </Button>
+            ) : null}
+          </div>
+        </header>
+      ) : (
+        <Link
+          to="/admin/examinations"
+          className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft size={15} /> Back to examination management
+        </Link>
+      )}
 
       {error ? (
         <div
@@ -683,140 +774,252 @@ export function ExaminationsManagementPage() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3 border-y border-slate-200 bg-white py-3">
-        <Input
-          className="w-full min-w-0 flex-1 sm:w-auto sm:min-w-56"
-          aria-label="Search examinations"
-          placeholder="Search examination name"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <ExaminationSelect
-          aria-label="Examination status"
-          className="w-full sm:w-auto sm:min-w-48"
-          compact
-          icon={<Filter size={15} />}
-          menuLabel="Examination status"
-          value={statusFilter}
-          onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
-          options={[
-            { value: "ALL", label: "All statuses" },
-            ...(
-              [
-                "DRAFT",
-                "PLANNED",
-                "VALIDATED",
-                "PUBLISHED",
-                "IN_PROGRESS",
-                "EVALUATION_PENDING",
-                "RESULTS_APPROVED",
-                "RESULTS_PUBLISHED",
-                "CLOSED",
-                "ARCHIVED",
-                "CANCELLED",
-              ] as ExaminationEventStatus[]
-            ).map((status) => ({ value: status, label: statusLabel(status) })),
-          ]}
-        />
-        <Button
-          className="w-full sm:w-auto"
-          variant="outline"
-          onClick={() => void loadEvents()}
-          disabled={loading}
-        >
-          <RefreshCw /> Refresh
-        </Button>
-      </div>
-
-      {loading && events.length ? (
-        <p className="text-xs text-slate-500">Updating examinations…</p>
-      ) : null}
-      {events.length ? (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <Table className="min-w-[900px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Examination</TableHead>
-                <TableHead>Type / mode</TableHead>
-                <TableHead>Schedule</TableHead>
-                <TableHead>Papers</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Action</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {events.map((event) => (
-                <TableRow key={event.id}>
-                  <TableCell className="min-w-[220px]">
-                    <button
-                      type="button"
-                      onClick={() => void openEvent(event)}
-                      className="text-left font-semibold text-slate-900 hover:text-brand-700"
-                    >
-                      {event.name}
-                    </button>
-                    <div className="mt-1 text-xs text-slate-500">
-                      {programNames(event.programIds, programMap, event.classIds, classMap)}
-                    </div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div>{eventTypeLabel(event.eventType)}</div>
-                    <div className="mt-1 text-xs text-slate-500">{modeLabel(event.mode)}</div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {formatExamDateRange(event.startDate, event.endDate)}
-                  </TableCell>
-                  <TableCell>{event.paperCount}</TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <Badge variant={statusVariant(event.status)}>{statusLabel(event.status)}</Badge>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
-                    <div className="inline-flex gap-2">
-                      <Button asChild variant="outline" size="sm">
-                        <Link to={`/examinations/events/${event.id}/report`}>
-                          <FileBarChart2 /> Report
-                        </Link>
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => void openEvent(event)}>
-                        Open <ArrowRight />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <ServerPagination
-            page={page}
-            pageSize={pageSizeState}
-            total={total}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSizeState(size);
-              setPage(1);
-            }}
-          />
-        </div>
-      ) : error ? (
-        <ErrorState message={error} retry={() => void loadEvents()} />
-      ) : (
-        <EmptyState
-          title="No formal examinations yet"
-          description="Create a draft, add paper sessions, validate conflicts, then publish the examination timetable."
-          action={
-            canManage ? (
-              <Button onClick={startCreate}>
-                <FilePlus2 /> Create examination
+      {!routeEventId ? (
+        <>
+          <div className="grid min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 xl:grid-cols-4">
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600 sm:col-span-2">
+              Search
+              <Input
+                className="h-10 min-w-0"
+                aria-label="Search examinations"
+                placeholder="Examination name"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              Status
+              <ExaminationSelect
+                aria-label="Examination status"
+                className="w-full min-w-0"
+                compact
+                icon={<Filter size={15} />}
+                menuLabel="Examination status"
+                value={statusFilter}
+                onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
+                options={[
+                  { value: "ALL", label: "All statuses" },
+                  ...(
+                    [
+                      "DRAFT",
+                      "PLANNED",
+                      "VALIDATED",
+                      "PUBLISHED",
+                      "IN_PROGRESS",
+                      "EVALUATION_PENDING",
+                      "RESULTS_APPROVED",
+                      "RESULTS_PUBLISHED",
+                      "CLOSED",
+                      "ARCHIVED",
+                      "CANCELLED",
+                    ] as ExaminationEventStatus[]
+                  ).map((status) => ({ value: status, label: statusLabel(status) })),
+                ]}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              Examination type
+              <ExaminationSelect
+                aria-label="Examination type"
+                className="w-full min-w-0"
+                compact
+                value={eventTypeFilter}
+                onValueChange={(value) => setEventTypeFilter(value as typeof eventTypeFilter)}
+                options={[
+                  { value: "ALL", label: "All types" },
+                  ...eventTypes.map(([value, label]) => ({ value, label })),
+                ]}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              Mode
+              <ExaminationSelect
+                aria-label="Examination mode"
+                className="w-full min-w-0"
+                compact
+                value={modeFilter}
+                onValueChange={(value) => setModeFilter(value as typeof modeFilter)}
+                options={[
+                  { value: "ALL", label: "All modes" },
+                  ...modes.map(([value, label]) => ({ value, label })),
+                ]}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              Class
+              <ExaminationSelect
+                aria-label="Examination class"
+                className="w-full min-w-0"
+                compact
+                value={classFilter || "ALL"}
+                onValueChange={(value) => setClassFilter(value === "ALL" ? "" : value)}
+                options={[
+                  { value: "ALL", label: "All classes" },
+                  ...classes.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              From
+              <Input
+                aria-label="Examination date from"
+                className="h-10 min-w-0"
+                type="date"
+                value={dateFrom}
+                onChange={(event) => setDateFrom(event.target.value)}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              To
+              <Input
+                aria-label="Examination date to"
+                className="h-10 min-w-0"
+                type="date"
+                value={dateTo}
+                onChange={(event) => setDateTo(event.target.value)}
+              />
+            </label>
+            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-4">
+              {search ||
+              statusFilter !== "ALL" ||
+              eventTypeFilter !== "ALL" ||
+              modeFilter !== "ALL" ||
+              classFilter ||
+              dateFrom ||
+              dateTo ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearch("");
+                    setStatusFilter("ALL");
+                    setEventTypeFilter("ALL");
+                    setModeFilter("ALL");
+                    setClassFilter("");
+                    setDateFrom("");
+                    setDateTo("");
+                    setPage(1);
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : null}
+              <Button variant="outline" onClick={() => void loadEvents()} disabled={loading}>
+                <RefreshCw /> Refresh
               </Button>
-            ) : undefined
-          }
-        />
-      )}
-
-      {openingEvent ? (
-        <p role="status" className="text-sm text-slate-500">
-          Loading examination details…
-        </p>
+              <span className="ml-auto pb-2 text-xs text-slate-500">
+                {total.toLocaleString()} examination{total === 1 ? "" : "s"}
+              </span>
+            </div>
+          </div>
+          {dateFrom && dateTo && dateFrom > dateTo ? (
+            <p role="alert" className="text-sm text-rose-700">
+              The end date must be on or after the start date.
+            </p>
+          ) : null}
+          {loading && events.length ? (
+            <p role="status" className="text-xs text-slate-500">
+              Updating examinations…
+            </p>
+          ) : null}
+          {loading && !events.length ? (
+            <LoadingState label="Loading examinations" />
+          ) : events.length ? (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <Table className="min-w-[900px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Examination</TableHead>
+                    <TableHead>Type / mode</TableHead>
+                    <TableHead>Schedule</TableHead>
+                    <TableHead>Papers</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {events.map((event) => (
+                    <TableRow key={event.id}>
+                      <TableCell className="min-w-[220px]">
+                        <button
+                          type="button"
+                          onClick={() => void openEvent(event)}
+                          className="text-left font-semibold text-slate-900 hover:text-brand-700"
+                        >
+                          {event.name}
+                        </button>
+                        <div className="mt-1 text-xs text-slate-500">
+                          {programNames(event.programIds, programMap, event.classIds, classMap)}
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div>{eventTypeLabel(event.eventType)}</div>
+                        <div className="mt-1 text-xs text-slate-500">{modeLabel(event.mode)}</div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatExamDateRange(event.startDate, event.endDate)}
+                      </TableCell>
+                      <TableCell>{event.paperCount}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={statusVariant(event.status)}>
+                          {statusLabel(event.status)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right">
+                        <div className="inline-flex gap-2">
+                          <Button asChild variant="outline" size="sm">
+                            <Link to={`/examinations/events/${event.id}/report`}>
+                              <FileBarChart2 /> Report
+                            </Link>
+                          </Button>
+                          <Button variant="outline" size="sm" onClick={() => void openEvent(event)}>
+                            Open <ArrowRight />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <ServerPagination
+                page={page}
+                pageSize={pageSizeState}
+                total={total}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSizeState(size);
+                  setPage(1);
+                }}
+              />
+            </div>
+          ) : error ? (
+            <ErrorState message={error} retry={() => void loadEvents()} />
+          ) : (
+            <EmptyState
+              title={
+                hasActiveFilters
+                  ? "No examinations match these filters"
+                  : "No formal examinations yet"
+              }
+              description={
+                hasActiveFilters
+                  ? "Clear or adjust the filters to see other examinations."
+                  : "Create a draft, add paper sessions, validate conflicts, then publish the examination timetable."
+              }
+              action={
+                canManage ? (
+                  <Button onClick={startCreate}>
+                    <FilePlus2 /> Create examination
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+        </>
+      ) : openingEvent && !selected ? (
+        <LoadingState label="Loading examination details" />
       ) : null}
 
       {selected ? (

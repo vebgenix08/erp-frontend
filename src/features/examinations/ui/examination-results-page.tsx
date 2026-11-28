@@ -324,7 +324,7 @@ export function ExaminationResultsPage() {
     );
 
   return (
-    <section className="space-y-5">
+    <section className="min-w-0 space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link
@@ -497,7 +497,7 @@ export function ExaminationResultsPage() {
         />
       )}
 
-      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+      <section className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4">
         <div>
           <h2 className="font-semibold text-slate-900">Candidate result report</h2>
           <p className="mt-1 text-xs text-slate-500">
@@ -505,103 +505,186 @@ export function ExaminationResultsPage() {
             this version is published.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 border-y border-slate-100 py-3">
-          <Input
-            aria-label="Search result candidates"
-            placeholder="Search student name"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            className="min-w-64 flex-1"
-          />
-          <ExaminationSelect
-            aria-label="Filter by result status"
-            className="min-w-40"
-            compact
-            icon={<Filter size={15} />}
-            menuLabel="Candidate result"
-            value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
-            options={[
-              { value: "ALL", label: "All results" },
-              { value: "PASS", label: "Pass" },
-              { value: "FAIL", label: "Fail" },
-              { value: "WITHHELD", label: "Withheld" },
-            ]}
-          />
+        <div className="grid min-w-0 gap-2 border-y border-slate-100 py-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+            Search student
+            <Input
+              aria-label="Search result candidates"
+              placeholder="Student name"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="h-10 min-w-0"
+            />
+          </label>
+          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+            Result status
+            <ExaminationSelect
+              aria-label="Filter by result status"
+              className="w-full min-w-0"
+              compact
+              icon={<Filter size={15} />}
+              menuLabel="Candidate result"
+              value={statusFilter}
+              onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
+              options={[
+                { value: "ALL", label: "All results" },
+                { value: "PASS", label: "Pass" },
+                { value: "FAIL", label: "Fail" },
+                { value: "WITHHELD", label: "Withheld" },
+              ]}
+            />
+          </label>
         </div>
         {workspace.results.items.length ? (
-          <div className="overflow-hidden rounded-lg border border-slate-200">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Student</TableHead>
-                  <TableHead>Subjects</TableHead>
-                  <TableHead>Overall</TableHead>
-                  <TableHead>Grade / GPA</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {workspace.results.items.map((result) => (
-                  <TableRow key={result.id}>
-                    <TableCell>
-                      <div className="font-medium text-slate-900">{result.studentName}</div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        Register no. {result.registrationNumber}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <details className="max-w-md">
-                        <summary className="cursor-pointer text-sm">
-                          {result.subjects.length} subjects
-                        </summary>
-                        <ul className="mt-2 space-y-1 text-xs text-slate-600">
-                          {result.subjects.map((subject) => (
-                            <li
-                              key={subject.subjectOfferingId}
-                              className="flex justify-between gap-3"
-                            >
-                              <span>
-                                {subject.subjectName} · {statusLabel(subject.status)}
-                              </span>
-                              <span>
-                                {moneyPercent(subject.percentage)}{" "}
-                                {subject.grade ? `· ${subject.grade}` : ""}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    </TableCell>
-                    <TableCell>{moneyPercent(result.percentage)}</TableCell>
-                    <TableCell>
-                      {result.grade ?? "—"}
-                      {result.gradePointAverage == null ? "" : ` · GPA ${result.gradePointAverage}`}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant(result.status)}>
-                        {statusLabel(result.status)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {workspace.canRequestCorrection ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openCorrection(result)}
-                          disabled={busy || !event.papers.length}
+          <div className="min-w-0 space-y-3">
+            <div className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 xl:hidden">
+              {workspace.results.items.map((result) => (
+                <article key={result.id} className="space-y-3 p-3">
+                  <header className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="break-words font-semibold text-slate-900">
+                        {result.studentName}
+                      </h3>
+                      <p className="mt-1 break-words text-xs text-slate-500">
+                        Register number: {result.registrationNumber}
+                      </p>
+                    </div>
+                    <Badge className="shrink-0" variant={statusVariant(result.status)}>
+                      {statusLabel(result.status)}
+                    </Badge>
+                  </header>
+                  <dl className="grid grid-cols-3 gap-2 border-y border-slate-100 py-2">
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-slate-500">Overall</dt>
+                      <dd className="break-words text-sm font-semibold text-slate-900">
+                        {moneyPercent(result.percentage)}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-slate-500">Grade</dt>
+                      <dd className="break-words text-sm font-semibold text-slate-900">
+                        {result.grade ?? "—"}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-slate-500">GPA</dt>
+                      <dd className="break-words text-sm font-semibold text-slate-900">
+                        {result.gradePointAverage ?? "—"}
+                      </dd>
+                    </div>
+                  </dl>
+                  <details className="min-w-0">
+                    <summary className="cursor-pointer text-sm font-medium text-brand-700">
+                      View subject details ({result.subjects.length})
+                    </summary>
+                    <ul className="mt-2 space-y-2">
+                      {result.subjects.map((subject) => (
+                        <li
+                          key={subject.subjectOfferingId}
+                          className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600"
                         >
-                          Request correction
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-slate-400">—</span>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                          <span className="min-w-0 flex-1 break-words">
+                            {subject.subjectName} · {statusLabel(subject.status)}
+                          </span>
+                          <span className="shrink-0">
+                            {moneyPercent(subject.percentage)}
+                            {subject.grade ? ` · ${subject.grade}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                  {workspace.canRequestCorrection ? (
+                    <Button
+                      className="w-full"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openCorrection(result)}
+                      disabled={busy || !event.papers.length}
+                    >
+                      Request correction
+                    </Button>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-hidden rounded-lg border border-slate-200 xl:block">
+              <div className="overflow-x-auto">
+                <Table className="min-w-[960px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Student</TableHead>
+                      <TableHead>Subjects</TableHead>
+                      <TableHead>Overall</TableHead>
+                      <TableHead>Grade / GPA</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {workspace.results.items.map((result) => (
+                      <TableRow key={result.id}>
+                        <TableCell>
+                          <div className="font-medium text-slate-900">{result.studentName}</div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            Register no. {result.registrationNumber}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <details className="max-w-md">
+                            <summary className="cursor-pointer text-sm font-medium text-brand-700">
+                              View subjects ({result.subjects.length})
+                            </summary>
+                            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+                              {result.subjects.map((subject) => (
+                                <li
+                                  key={subject.subjectOfferingId}
+                                  className="flex min-w-0 flex-wrap justify-between gap-3"
+                                >
+                                  <span className="min-w-0 flex-1 break-words">
+                                    {subject.subjectName} · {statusLabel(subject.status)}
+                                  </span>
+                                  <span>
+                                    {moneyPercent(subject.percentage)}{" "}
+                                    {subject.grade ? `· ${subject.grade}` : ""}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        </TableCell>
+                        <TableCell>{moneyPercent(result.percentage)}</TableCell>
+                        <TableCell>
+                          {result.grade ?? "—"}
+                          {result.gradePointAverage == null
+                            ? ""
+                            : ` · GPA ${result.gradePointAverage}`}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={statusVariant(result.status)}>
+                            {statusLabel(result.status)}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {workspace.canRequestCorrection ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openCorrection(result)}
+                              disabled={busy || !event.papers.length}
+                            >
+                              Request correction
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
             <ServerPagination
               page={page}
               pageSize={pageSize}

@@ -3,6 +3,8 @@ import type {
   ExaminationEvent,
   ExaminationEventPage,
   ExaminationEventStatus,
+  ExaminationEventType,
+  ExaminationMode,
   ExaminationLogistics,
   ExaminationLogisticsWorkspace,
   ExaminationRosterWorkspace,
@@ -44,6 +46,11 @@ export async function listExaminationEvents(input: {
   campusId: string;
   academicYearId: string;
   status?: ExaminationEventStatus;
+  eventType?: ExaminationEventType;
+  mode?: ExaminationMode;
+  classId?: string;
+  dateFrom?: string;
+  dateTo?: string;
   search?: string;
   page: number;
   pageSize: number;

@@ -63,7 +63,7 @@ export function ExaminationSelect({
         aria-label={ariaLabel}
         aria-required={required || undefined}
         className={cn(
-          "h-11 rounded-xl border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800 shadow-sm",
+          "h-11 w-full min-w-0 rounded-xl border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-800 shadow-sm",
           "hover:border-indigo-300 hover:bg-indigo-50/30",
           "focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100",
           compact && "h-10 px-3 text-xs",
@@ -75,7 +75,7 @@ export function ExaminationSelect({
             {icon}
           </span>
         ) : null}
-        <SelectValue placeholder={placeholder} />
+        <SelectValue className="min-w-0 flex-1 text-left" placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent
         align="start"

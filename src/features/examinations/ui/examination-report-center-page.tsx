@@ -1,5 +1,7 @@
 import {
   CalendarDays,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileBarChart2,
   FileSpreadsheet,
@@ -388,6 +390,8 @@ export function ExaminationReportCenterPage() {
   const [eventId, setEventId] = useState("");
   const [reportId, setReportId] = useState(reportDefinitions[0]!.id);
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
+  const [catalogueSearch, setCatalogueSearch] = useState("");
+  const [openCategories, setOpenCategories] = useState<Set<ReportCategory>>(() => new Set());
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [dateFrom, setDateFrom] = useState("");
@@ -433,6 +437,47 @@ export function ExaminationReportCenterPage() {
         "corrections",
         "delayed-submissions",
       ].includes(definition.id),
+  );
+  const filteredDefinitions = visibleDefinitions.filter((definition) => {
+    const needle = catalogueSearch.trim().toLocaleLowerCase();
+    return (
+      !needle ||
+      definition.name.toLocaleLowerCase().includes(needle) ||
+      definition.description.toLocaleLowerCase().includes(needle) ||
+      definition.category.toLocaleLowerCase().includes(needle)
+    );
+  });
+  const renderReportRow = (definition: ReportDefinition, showCategory = false) => (
+    <div
+      key={definition.id}
+      className="grid min-w-0 gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:pl-8"
+    >
+      <div className="min-w-0">
+        {showCategory ? (
+          <Badge variant="secondary" className="mb-1">
+            {definition.category}
+          </Badge>
+        ) : null}
+        <h3 className="break-words text-sm font-medium text-slate-800">{definition.name}</h3>
+        <p className="mt-0.5 break-words text-xs leading-5 text-slate-500">
+          {definition.description}
+        </p>
+      </div>
+      <Button
+        className="w-full sm:w-auto"
+        size="sm"
+        variant={generated?.definition.id === definition.id ? "default" : "outline"}
+        disabled={generating || loadingEvents || (definition.needsEvent && !eventId)}
+        onClick={() => void generate(definition)}
+      >
+        {generating && reportId === definition.id ? (
+          <span className="animate-spin">◌</span>
+        ) : (
+          <FileBarChart2 size={15} />
+        )}
+        {generated?.definition.id === definition.id ? "Regenerate" : "Generate"}
+      </Button>
+    </div>
   );
   const visibleRows = useMemo(() => {
     if (!generated) return [];
@@ -1451,7 +1496,10 @@ export function ExaminationReportCenterPage() {
     );
 
   return (
-    <main className="mx-auto max-w-[1500px] space-y-5 p-4 sm:p-6" aria-label="Examination reports">
+    <main
+      className="mx-auto w-full min-w-0 max-w-[1500px] space-y-5 p-4 sm:p-6"
+      aria-label="Examination reports"
+    >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/admin/examinations" className="text-sm text-slate-500 hover:text-slate-900">
@@ -1469,12 +1517,12 @@ export function ExaminationReportCenterPage() {
         <Badge variant="secondary">{visibleDefinitions.length} report types</Badge>
       </header>
 
-      <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-[minmax(260px,1fr)_minmax(280px,2fr)]">
-        <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium text-slate-700">
           Examination
           <ExaminationSelect
             aria-label="Select examination"
-            className="w-full"
+            className="w-full min-w-0 max-w-full"
             icon={<CalendarDays size={16} />}
             menuLabel="Examination schedule"
             placeholder="No examinations available"
@@ -1494,71 +1542,100 @@ export function ExaminationReportCenterPage() {
             }
           />
         </label>
-        <div className="flex items-end text-sm text-slate-500">
+        <p className="mt-2 break-words text-sm text-slate-500">
           {loadingEvents
             ? "Loading examination list…"
             : `${events.length} examination${events.length === 1 ? "" : "s"} in this academic year`}
-        </div>
+        </p>
       </section>
 
       {error ? <ErrorState message={error} /> : null}
       {loadingEvents ? <LoadingState label="Loading examinations" /> : null}
 
       <section
-        className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+        className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white"
         aria-label="Report catalogue"
       >
-        <div className="border-b border-slate-200 px-4 py-3">
+        <header className="border-b border-slate-200 px-4 py-3">
           <h2 className="font-semibold text-slate-900">Available reports</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Select a report type below, then choose Generate. Each report shows a different view of
-            the selected examination. Access to candidate-level results follows examination
-            permissions.
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Find a report by name or purpose. Open a group to see its reports; report data is
+            generated only when you select Generate.
+          </p>
+        </header>
+        <div className="grid min-w-0 gap-2 border-b border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+            Search reports
+            <Input
+              aria-label="Search reports"
+              className="h-10 min-w-0"
+              value={catalogueSearch}
+              onChange={(change) => setCatalogueSearch(change.target.value)}
+              placeholder="Name, category, or purpose"
+            />
+          </label>
+          <p className="pb-2 text-xs text-slate-500">
+            {filteredDefinitions.length} of {visibleDefinitions.length} report types
           </p>
         </div>
-        {categories.map((category, index) => (
-          <details
-            key={category}
-            open={index === 0}
-            className="border-b border-slate-200 last:border-0"
-          >
-            <summary className="cursor-pointer list-none px-4 py-3 font-medium text-slate-800 hover:bg-slate-50">
-              <span className="mr-2 inline-block text-slate-500">›</span>
-              {category}
-              <span className="ml-2 text-xs font-normal text-slate-500">
-                {visibleDefinitions.filter((item) => item.category === category).length} reports
-              </span>
-            </summary>
-            <div className="divide-y divide-slate-100 border-t border-slate-100">
-              {visibleDefinitions
-                .filter((item) => item.category === category)
-                .map((definition) => (
-                  <div
-                    key={definition.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 pl-8"
-                  >
-                    <div>
-                      <h3 className="text-sm font-medium text-slate-800">{definition.name}</h3>
-                      <p className="mt-0.5 text-xs text-slate-500">{definition.description}</p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant={generated?.definition.id === definition.id ? "default" : "outline"}
-                      disabled={generating || loadingEvents || (definition.needsEvent && !eventId)}
-                      onClick={() => void generate(definition)}
-                    >
-                      {generating && reportId === definition.id ? (
-                        <span className="animate-spin">◌</span>
-                      ) : (
-                        <FileBarChart2 size={15} />
-                      )}
-                      {generated?.definition.id === definition.id ? "Regenerate" : "Generate"}
-                    </Button>
-                  </div>
-                ))}
+        {catalogueSearch.trim() ? (
+          filteredDefinitions.length ? (
+            <div className="divide-y divide-slate-100">
+              {filteredDefinitions.map((definition) => renderReportRow(definition, true))}
             </div>
-          </details>
-        ))}
+          ) : (
+            <div className="p-6">
+              <EmptyState
+                title="No reports match this search"
+                description="Try another report name, category, or keyword."
+              />
+            </div>
+          )
+        ) : (
+          <div className="divide-y divide-slate-200">
+            {categories.map((category) => {
+              const definitions = visibleDefinitions.filter((item) => item.category === category);
+              if (!definitions.length) return null;
+              const expanded = openCategories.has(category);
+              return (
+                <section key={category}>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={"report-category-" + category.toLowerCase()}
+                    onClick={() =>
+                      setOpenCategories((current) => {
+                        const next = new Set(current);
+                        if (next.has(category)) next.delete(category);
+                        else next.add(category);
+                        return next;
+                      })
+                    }
+                    className="flex w-full min-w-0 items-center gap-2 px-4 py-3 text-left font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+                  >
+                    {expanded ? (
+                      <ChevronDown size={17} className="shrink-0 text-slate-500" />
+                    ) : (
+                      <ChevronRight size={17} className="shrink-0 text-slate-500" />
+                    )}
+                    <span className="min-w-0 flex-1 break-words">{category}</span>
+                    <span className="shrink-0 text-xs font-normal text-slate-500">
+                      {definitions.length} reports
+                    </span>
+                  </button>
+                  {expanded ? (
+                    <div
+                      id={"report-category-" + category.toLowerCase()}
+                      className="divide-y divide-slate-100 border-t border-slate-100"
+                    >
+                      {definitions.map((definition) => renderReportRow(definition))}
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {generating ? <LoadingState label={`Generating ${selectedDefinition.name}`} /> : null}
@@ -1626,73 +1703,79 @@ export function ExaminationReportCenterPage() {
               </Button>
             </div>
           </header>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-3">
-            <label className="relative w-full sm:max-w-sm">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                size={16}
-              />
-              <Input
-                aria-label="Search generated report"
-                className="pl-9"
-                value={search}
-                onChange={(change) => setSearch(change.target.value)}
-                placeholder="Search report rows"
-              />
+          <div className="grid min-w-0 gap-3 border-b border-slate-100 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              Search report rows
+              <div className="relative min-w-0">
+                <Search
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={16}
+                />
+                <Input
+                  aria-label="Search generated report"
+                  className="h-10 min-w-0 pl-9"
+                  value={search}
+                  onChange={(change) => setSearch(change.target.value)}
+                  placeholder="Search this report"
+                />
+              </div>
             </label>
-            <div className="flex flex-wrap gap-2">
-              <ExaminationSelect
-                aria-label="Filter report status"
-                className="min-w-40"
-                compact
-                icon={<Filter size={15} />}
-                menuLabel="Report row status"
-                value={statusFilter}
-                onValueChange={setStatusFilter}
-                options={[
-                  { value: "ALL", label: "All statuses" },
-                  { value: "PRESENT", label: "Present" },
-                  { value: "ABSENT", label: "Absent" },
-                  { value: "LATE", label: "Late" },
-                  { value: "PASS", label: "Pass" },
-                  { value: "FAIL", label: "Fail" },
-                  { value: "PENDING", label: "Pending" },
-                  { value: "PUBLISHED", label: "Published" },
-                  { value: "DELAYED", label: "Delayed" },
-                  { value: "RETURNED", label: "Returned" },
-                  { value: "CLEAR", label: "Clear" },
-                  { value: "NEEDS REVIEW", label: "Needs review" },
-                  { value: "RECONCILED", label: "Reconciled" },
-                ]}
-              />
-              <label className="flex items-center gap-1 text-xs text-slate-500">
+            <div className="grid min-w-0 gap-2 sm:grid-cols-3">
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Status
+                <ExaminationSelect
+                  aria-label="Filter report status"
+                  className="w-full min-w-0"
+                  compact
+                  icon={<Filter size={15} />}
+                  menuLabel="Report row status"
+                  value={statusFilter}
+                  onValueChange={setStatusFilter}
+                  options={[
+                    { value: "ALL", label: "All statuses" },
+                    { value: "PRESENT", label: "Present" },
+                    { value: "ABSENT", label: "Absent" },
+                    { value: "LATE", label: "Late" },
+                    { value: "PASS", label: "Pass" },
+                    { value: "FAIL", label: "Fail" },
+                    { value: "PENDING", label: "Pending" },
+                    { value: "PUBLISHED", label: "Published" },
+                    { value: "DELAYED", label: "Delayed" },
+                    { value: "RETURNED", label: "Returned" },
+                    { value: "CLEAR", label: "Clear" },
+                    { value: "NEEDS REVIEW", label: "Needs review" },
+                    { value: "RECONCILED", label: "Reconciled" },
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
                 From
                 <Input
                   aria-label="Report date from"
                   type="date"
-                  className="h-9 w-[145px]"
+                  className="h-10 min-w-0"
                   value={dateFrom}
                   onChange={(change) => setDateFrom(change.target.value)}
                 />
               </label>
-              <label className="flex items-center gap-1 text-xs text-slate-500">
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
                 To
                 <Input
                   aria-label="Report date to"
                   type="date"
-                  className="h-9 w-[145px]"
+                  className="h-10 min-w-0"
                   value={dateTo}
                   onChange={(change) => setDateTo(change.target.value)}
                 />
               </label>
             </div>
-            <span className="text-xs text-slate-500">
-              Showing {visibleRows.length} of {generated.rows.length}
-            </span>
+            <p className="text-xs text-slate-500 lg:col-span-2">
+              Showing {visibleRows.length} of {generated.rows.length} records
+            </p>
           </div>
           {visibleRows.length ? (
             <div className="overflow-x-auto">
-              <Table>
+              <Table className="min-w-max">
                 <TableHeader>
                   <TableRow>
                     {columns.map((key) => (
@@ -1708,7 +1791,10 @@ export function ExaminationReportCenterPage() {
                   {visibleRows.map((row, index) => (
                     <TableRow key={`${generated.definition.id}-${index}`}>
                       {columns.map((key) => (
-                        <TableCell key={key} className="max-w-[360px] whitespace-nowrap">
+                        <TableCell
+                          key={key}
+                          className="max-w-[360px] whitespace-normal break-words align-top"
+                        >
                           {text(row[key])}
                         </TableCell>
                       ))}

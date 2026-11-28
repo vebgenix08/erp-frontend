@@ -105,7 +105,7 @@ export function ExaminationOperationsReportPage() {
 
   return (
     <main
-      className="mx-auto max-w-[1450px] space-y-5 p-4 sm:p-6"
+      className="mx-auto w-full min-w-0 max-w-[1450px] space-y-5 p-4 sm:p-6"
       aria-label="Examination operations report"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -221,83 +221,164 @@ export function ExaminationOperationsReportPage() {
             ) : null}
           </section>
 
-          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white">
             <div className="border-b border-slate-100 p-4">
               <h2 className="font-semibold text-slate-900">Paper readiness and operations</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Counts are scoped to candidates eligible for each paper.
               </p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1150px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="p-3">Paper</th>
-                    <th className="p-3">Attendance</th>
-                    <th className="p-3">Marks</th>
-                    <th className="p-3">Mark sheet</th>
-                    <th className="p-3">Rooms / capacity</th>
-                    <th className="p-3">Seats</th>
-                    <th className="p-3">Invigilators</th>
-                    <th className="p-3">Evaluators</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+            {report.papers.length ? (
+              <>
+                <div className="divide-y divide-slate-100 xl:hidden">
                   {report.papers.map((paper) => (
-                    <tr key={paper.paperId}>
-                      <td className="p-3">
-                        <strong className="block">{paper.subjectName}</strong>
-                        <small className="text-slate-500">
-                          {formatExamDate(paper.examDate)} · {paper.startTime} ·{" "}
-                          {paper.candidateCount} candidates
-                        </small>
-                      </td>
-                      <td className="p-3">
-                        {paper.attendanceRecorded} / {paper.candidateCount}
-                        <small className="block text-slate-500">
-                          {paper.attendanceCounts
-                            .map((item) => `${statusLabel(item.status)} ${item.count}`)
-                            .join(" · ") || "Not submitted"}
-                        </small>
-                      </td>
-                      <td className="p-3">
-                        {paper.marksRecorded} / {paper.candidateCount}
-                        <small className="block text-slate-500">
-                          {paper.markCounts
-                            .map((item) => `${statusLabel(item.status)} ${item.count}`)
-                            .join(" · ") || "Not entered"}
-                        </small>
-                      </td>
-                      <td className="p-3">
+                    <article key={paper.paperId} className="space-y-3 p-4">
+                      <header className="flex min-w-0 items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="break-words font-semibold text-slate-900">
+                            {paper.subjectName}
+                          </h3>
+                          <p className="mt-1 break-words text-xs leading-5 text-slate-500">
+                            {formatExamDate(paper.examDate)} · {paper.startTime} ·{" "}
+                            {paper.candidateCount} candidates
+                          </p>
+                        </div>
                         <Badge
+                          className="shrink-0"
                           variant={paper.markSheetStatus === "APPROVED" ? "success" : "secondary"}
                         >
                           {statusLabel(paper.markSheetStatus)}
                         </Badge>
-                      </td>
-                      <td className="p-3">
-                        {paper.assignedRooms} / {paper.roomCapacity}
-                      </td>
-                      <td className="p-3">
-                        {paper.seatingAssigned}
-                        {report.event.mode === "ON_CAMPUS"
-                          ? paper.seatingCurrent
-                            ? " · Current"
-                            : " · Needs refresh"
-                          : ""}
-                      </td>
-                      <td className="p-3">{paper.invigilators}</td>
-                      <td className="p-3">{paper.evaluators}</td>
-                    </tr>
+                      </header>
+                      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-sm">
+                        <div className="min-w-0">
+                          <dt className="text-xs font-medium text-slate-500">Attendance</dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900">
+                            {paper.attendanceRecorded} / {paper.candidateCount}
+                          </dd>
+                          <dd className="break-words text-xs text-slate-500">
+                            {paper.attendanceCounts
+                              .map((item) => `${statusLabel(item.status)} ${item.count}`)
+                              .join(" · ") || "Not submitted"}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs font-medium text-slate-500">Marks recorded</dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900">
+                            {paper.marksRecorded} / {paper.candidateCount}
+                          </dd>
+                          <dd className="break-words text-xs text-slate-500">
+                            {paper.markCounts
+                              .map((item) => `${statusLabel(item.status)} ${item.count}`)
+                              .join(" · ") || "Not entered"}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs font-medium text-slate-500">Rooms / capacity</dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900">
+                            {paper.assignedRooms} / {paper.roomCapacity}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs font-medium text-slate-500">Seats assigned</dt>
+                          <dd className="mt-0.5 break-words font-semibold text-slate-900">
+                            {paper.seatingAssigned}
+                            {report.event.mode === "ON_CAMPUS"
+                              ? paper.seatingCurrent
+                                ? " · Current"
+                                : " · Needs refresh"
+                              : ""}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-slate-500">Invigilators</dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900">
+                            {paper.invigilators}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs font-medium text-slate-500">Evaluators</dt>
+                          <dd className="mt-0.5 font-semibold text-slate-900">
+                            {paper.evaluators}
+                          </dd>
+                        </div>
+                      </dl>
+                    </article>
                   ))}
-                </tbody>
-              </table>
-              {!report.papers.length ? (
-                <p className="p-10 text-center text-sm text-slate-500">
-                  This examination has no papers configured.
-                </p>
-              ) : null}
-            </div>
+                </div>
+                <div className="hidden overflow-x-auto xl:block">
+                  <table className="w-full min-w-[1150px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                      <tr>
+                        <th className="p-3">Paper</th>
+                        <th className="p-3">Attendance</th>
+                        <th className="p-3">Marks</th>
+                        <th className="p-3">Mark sheet</th>
+                        <th className="p-3">Rooms / capacity</th>
+                        <th className="p-3">Seats</th>
+                        <th className="p-3">Invigilators</th>
+                        <th className="p-3">Evaluators</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {report.papers.map((paper) => (
+                        <tr key={paper.paperId}>
+                          <td className="min-w-[180px] p-3">
+                            <strong className="block">{paper.subjectName}</strong>
+                            <small className="text-slate-500">
+                              {formatExamDate(paper.examDate)} · {paper.startTime} ·{" "}
+                              {paper.candidateCount} candidates
+                            </small>
+                          </td>
+                          <td className="min-w-[130px] p-3">
+                            {paper.attendanceRecorded} / {paper.candidateCount}
+                            <small className="block text-slate-500">
+                              {paper.attendanceCounts
+                                .map((item) => `${statusLabel(item.status)} ${item.count}`)
+                                .join(" · ") || "Not submitted"}
+                            </small>
+                          </td>
+                          <td className="min-w-[130px] p-3">
+                            {paper.marksRecorded} / {paper.candidateCount}
+                            <small className="block text-slate-500">
+                              {paper.markCounts
+                                .map((item) => `${statusLabel(item.status)} ${item.count}`)
+                                .join(" · ") || "Not entered"}
+                            </small>
+                          </td>
+                          <td className="p-3">
+                            <Badge
+                              variant={
+                                paper.markSheetStatus === "APPROVED" ? "success" : "secondary"
+                              }
+                            >
+                              {statusLabel(paper.markSheetStatus)}
+                            </Badge>
+                          </td>
+                          <td className="p-3">
+                            {paper.assignedRooms} / {paper.roomCapacity}
+                          </td>
+                          <td className="p-3">
+                            {paper.seatingAssigned}
+                            {report.event.mode === "ON_CAMPUS"
+                              ? paper.seatingCurrent
+                                ? " · Current"
+                                : " · Needs refresh"
+                              : ""}
+                          </td>
+                          <td className="p-3">{paper.invigilators}</td>
+                          <td className="p-3">{paper.evaluators}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <p className="p-10 text-center text-sm text-slate-500">
+                This examination has no papers configured.
+              </p>
+            )}
           </section>
         </>
       ) : null}
@@ -315,10 +396,10 @@ function Metric({
   detail: string;
 }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-4">
+    <div className="min-w-0 rounded-lg border border-slate-200 p-4">
       <span className="text-xs font-semibold uppercase text-slate-500">{label}</span>
-      <strong className="mt-2 block text-xl text-slate-900">{value}</strong>
-      <small className="mt-1 block text-xs text-slate-500">{detail}</small>
+      <strong className="mt-2 block break-words text-xl text-slate-900">{value}</strong>
+      <small className="mt-1 block break-words text-xs text-slate-500">{detail}</small>
     </div>
   );
 }

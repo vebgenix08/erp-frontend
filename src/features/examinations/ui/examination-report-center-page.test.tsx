@@ -112,12 +112,13 @@ describe("ExaminationReportCenterPage", () => {
         /Mid-Year Examination/,
       ),
     );
-    expect(screen.getByText("Examination Capacity Plan")).toBeTruthy();
-    expect(screen.getByText("Room Utilization")).toBeTruthy();
-    expect(screen.getByText("Invigilation Roster")).toBeTruthy();
-    expect(screen.getByText("Attendance Reconciliation")).toBeTruthy();
-    expect(screen.getByText("Returned Mark Sheets")).toBeTruthy();
-    expect(screen.queryByText("Result Version History")).toBeNull();
+    for (const category of ["Operations", "Academic", "Results", "Governance"]) {
+      expect(screen.getByRole("button", { name: new RegExp(category) })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+    }
+    expect(screen.queryByText("Examination Capacity Plan")).toBeNull();
     expect(generateExaminationOperationsReport).not.toHaveBeenCalled();
     expect(getExaminationEvent).not.toHaveBeenCalled();
   });
@@ -133,6 +134,7 @@ describe("ExaminationReportCenterPage", () => {
         /Mid-Year Examination/,
       ),
     );
+    fireEvent.click(screen.getByRole("button", { name: /Operations/ }));
     const generateButtons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(generateButtons[1]!);
     expect((await screen.findAllByText("Paper / Session Schedule")).length).toBeGreaterThan(0);
@@ -178,6 +180,7 @@ describe("ExaminationReportCenterPage", () => {
         /Mid-Year Examination/,
       ),
     );
+    fireEvent.click(screen.getByRole("button", { name: /Operations/ }));
     const buttons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(buttons[5]!);
     expect(await screen.findByText("Capacity covered")).toBeTruthy();
@@ -195,9 +198,29 @@ describe("ExaminationReportCenterPage", () => {
         /Mid-Year Examination/,
       ),
     );
+    fireEvent.click(screen.getByRole("button", { name: /Operations/ }));
     const buttons = await screen.findAllByRole("button", { name: "Generate" });
     fireEvent.click(buttons[2]!);
     expect(await screen.findByText("No schedule or setup conflicts were reported.")).toBeTruthy();
     expect(screen.queryByText("event-1")).toBeNull();
+  });
+
+  it("searches reports across collapsed groups", async () => {
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Search reports" }), {
+      target: { value: "Room Utilization" },
+    });
+    expect(await screen.findByText("Room Utilization")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Generate/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Operations/ })).toBeNull();
   });
 });

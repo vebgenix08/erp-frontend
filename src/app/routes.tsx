@@ -439,6 +439,7 @@ export function AppRoutes() {
               <Route path="/admin/examinations" element={<AdminExaminationsPage />} />
               <Route path="/admin/examinations/schemes" element={<AdminExaminationSchemesPage />} />
               <Route path="/admin/examinations/reports" element={<ExaminationReportCenterPage />} />
+              <Route path="/admin/examinations/:eventId" element={<AdminExaminationsPage />} />
               <Route
                 path="/admin/examinations/:eventId/papers/:paperId/logistics"
                 element={<AdminExaminationLogisticsPage />}

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   listClasses,
@@ -86,6 +86,17 @@ const createdEvent = {
   createdAt: "2026-11-23T10:00:00Z",
   updatedAt: "2026-11-23T10:00:00Z",
 };
+
+function renderManagement(initialEntries = ["/admin/examinations"]) {
+  return render(
+    <MemoryRouter initialEntries={initialEntries}>
+      <Routes>
+        <Route path="/admin/examinations" element={<ExaminationsManagementPage />} />
+        <Route path="/admin/examinations/:eventId" element={<ExaminationsManagementPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
 
 describe("ExaminationsManagementPage", () => {
   beforeEach(() => {
@@ -180,11 +191,7 @@ describe("ExaminationsManagementPage", () => {
 
   it("creates a formal exam draft with selected campus, year, class, subject and paper schedule", async () => {
     const user = userEvent.setup();
-    render(
-      <MemoryRouter>
-        <ExaminationsManagementPage />
-      </MemoryRouter>,
-    );
+    renderManagement();
     await user.click(await screen.findByRole("button", { name: "Create examination" }));
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Examination name"), {
@@ -217,6 +224,38 @@ describe("ExaminationsManagementPage", () => {
       }),
     );
     expect(await screen.findByText("Examination draft created.")).toBeInTheDocument();
+  });
+
+  it("sends type, mode, class and date filters to the server-paginated list", async () => {
+    const user = userEvent.setup();
+    renderManagement();
+
+    await user.click(await screen.findByRole("combobox", { name: "Examination type" }));
+    await user.click(await screen.findByRole("option", { name: "Board examination" }));
+    await user.click(screen.getByRole("combobox", { name: "Examination mode" }));
+    await user.click(await screen.findByRole("option", { name: "Online" }));
+    await user.click(screen.getByRole("combobox", { name: "Examination class" }));
+    await user.click(await screen.findByRole("option", { name: "Year 1" }));
+    fireEvent.change(screen.getByLabelText("Examination date from"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Examination date to"), {
+      target: { value: "2026-12-20" },
+    });
+
+    await waitFor(() =>
+      expect(listExaminationEvents).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          eventType: "BOARD",
+          mode: "ONLINE",
+          classId: "class-1",
+          dateFrom: "2026-12-01",
+          dateTo: "2026-12-20",
+          page: 1,
+          pageSize: 25,
+        }),
+      ),
+    );
   });
 
   it("requires a candidate roster freeze before showing timetable publication", async () => {
@@ -257,11 +296,7 @@ describe("ExaminationsManagementPage", () => {
         },
         candidates: { items: [], page: 1, pageSize: 25, total: 2, totalPages: 1 },
       });
-    render(
-      <MemoryRouter>
-        <ExaminationsManagementPage />
-      </MemoryRouter>,
-    );
+    renderManagement();
     await user.click(await screen.findByRole("button", { name: "Open" }));
     expect(
       await screen.findByRole("button", { name: "Freeze candidate roster" }),
@@ -312,11 +347,7 @@ describe("ExaminationsManagementPage", () => {
         resolveRoster = resolve;
       }),
     );
-    render(
-      <MemoryRouter>
-        <ExaminationsManagementPage />
-      </MemoryRouter>,
-    );
+    renderManagement();
 
     await user.click(await screen.findByRole("button", { name: "Open" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -367,11 +398,7 @@ describe("ExaminationsManagementPage", () => {
       canManage: true,
     });
     vi.mocked(getExaminationRoster).mockRejectedValueOnce(new Error("Network unavailable"));
-    render(
-      <MemoryRouter>
-        <ExaminationsManagementPage />
-      </MemoryRouter>,
-    );
+    renderManagement();
 
     await user.click(await screen.findByRole("button", { name: "Open" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -409,14 +436,14 @@ describe("ExaminationsManagementPage", () => {
         resolveWorkspace = resolve;
       }),
     );
-    render(
-      <MemoryRouter>
-        <ExaminationsManagementPage />
-      </MemoryRouter>,
-    );
+    renderManagement();
 
     await user.click(await screen.findByRole("button", { name: "Open" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Loading examination details…");
+    expect(await screen.findByText("Loading examination details")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Back to examination management/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Search examinations" })).not.toBeInTheDocument();
     expect(screen.queryByText("Papers and sessions (1)")).not.toBeInTheDocument();
 
     resolveWorkspace({ event: createdEvent, issues: [], canManage: true });

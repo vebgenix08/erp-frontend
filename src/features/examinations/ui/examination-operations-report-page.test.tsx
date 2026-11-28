@@ -87,7 +87,7 @@ describe("ExaminationOperationsReportPage", () => {
     expect(generateExaminationOperationsReport).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(await screen.findByText("Term 1 Examination")).toBeTruthy();
-    expect(screen.getByText("Physics")).toBeTruthy();
+    expect(screen.getAllByText("Physics").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("25 / 32").length).toBeGreaterThanOrEqual(2);
     expect(generateExaminationOperationsReport).toHaveBeenCalledWith("event-1");
   });
