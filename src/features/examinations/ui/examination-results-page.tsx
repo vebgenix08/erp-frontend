@@ -317,7 +317,7 @@ export function ExaminationResultsPage() {
 
   return (
     <section className="min-w-0 space-y-6">
-      <header className="flex flex-col gap-5 border-b border-slate-200 pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <header className="flex flex-col gap-5 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <Link
             to={isAdmin ? "/admin/examinations" : "/examinations/results"}
