@@ -43,6 +43,7 @@ export interface TeacherNavigationGroup {
 export interface TeacherWorkspaceCapabilities {
   hasEmployee: boolean;
   hasTeachingAssignments: boolean;
+  hasFormalExaminationAccess: boolean;
   responsibilityTypes: ReadonlySet<string>;
   roleCodes: ReadonlySet<string>;
 }

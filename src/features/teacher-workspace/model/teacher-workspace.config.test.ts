@@ -9,6 +9,7 @@ import type { TeacherWorkspaceCapabilities } from "./teacher-workspace.types";
 function capabilities(
   input: Partial<{
     hasTeachingAssignments: boolean;
+    hasFormalExaminationAccess: boolean;
     responsibilityTypes: string[];
     roleCodes: string[];
   }> = {},
@@ -16,6 +17,7 @@ function capabilities(
   return {
     hasEmployee: true,
     hasTeachingAssignments: input.hasTeachingAssignments ?? false,
+    hasFormalExaminationAccess: input.hasFormalExaminationAccess ?? false,
     responsibilityTypes: new Set(input.responsibilityTypes ?? []),
     roleCodes: new Set(input.roleCodes ?? ["TEACHER"]),
   };
@@ -43,6 +45,17 @@ describe("teacher workspace navigation", () => {
 
   it("shows only employee-level pages before teaching or responsibility assignment", () => {
     expect(visiblePageIds(capabilities())).toEqual(["dashboard", "profile"]);
+  });
+
+  it("shows the exam work queue to an evaluator with no regular teaching assignment", () => {
+    const ids = visiblePageIds(capabilities({ hasFormalExaminationAccess: true }));
+    expect(ids).toContain("formal_examinations");
+    expect(ids).not.toContain("schedule");
+    expect(ids).not.toContain("classes");
+  });
+
+  it("keeps the exam work queue hidden when the role has no examination permission", () => {
+    expect(visiblePageIds(capabilities())).not.toContain("formal_examinations");
   });
 
   it("shows no workspace navigation without an authoritative employee record", () => {

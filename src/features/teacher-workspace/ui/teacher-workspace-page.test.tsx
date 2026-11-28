@@ -248,6 +248,7 @@ function renderPage(
   const capabilities = {
     hasEmployee: state.hasEmployee ?? true,
     hasTeachingAssignments: Boolean(workspace?.assignments.length),
+    hasFormalExaminationAccess: false,
     responsibilityTypes: new Set(
       workspace?.responsibilities.map((item) => item.responsibilityType) ?? [],
     ),

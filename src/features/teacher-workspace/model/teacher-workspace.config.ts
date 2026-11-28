@@ -343,7 +343,6 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         "workflow",
         "teaching",
         {
-          ...teachingAccess,
           ...roleAccess(
             "TEACHER",
             "CLASS_TEACHER",
@@ -618,6 +617,7 @@ export function canAccessTeacherPage(
   capabilities: TeacherWorkspaceCapabilities,
 ) {
   if (!capabilities.hasEmployee) return false;
+  if (page.id === "formal_examinations" && !capabilities.hasFormalExaminationAccess) return false;
   if (page.requiresTeachingAssignment && !capabilities.hasTeachingAssignments) return false;
   if (
     page.requiredResponsibilityTypes?.length &&

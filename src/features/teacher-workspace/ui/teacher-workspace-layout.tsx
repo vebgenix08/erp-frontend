@@ -24,7 +24,7 @@ import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-cont
 import type { TeacherInstitutionMode } from "../model/teacher-workspace.types";
 import { getTeacherWorkloadWorkspace } from "../../teacher-workload/api/teacher-workload.api";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
-import { getSessionDashboardPath } from "../../session/api/session.api";
+import { getSessionDashboardPath, hasSessionPermission } from "../../session/api/session.api";
 import { useMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
 import { invalidateRequestCache } from "../../../shared/api/request-coordinator";
@@ -90,10 +90,13 @@ function TeacherWorkspaceShell() {
     () => ({
       hasEmployee: Boolean(workspace?.teacher.id),
       hasTeachingAssignments: Boolean(workspace?.assignments.length),
+      hasFormalExaminationAccess:
+        hasSessionPermission(session, "academics.examination.evaluate") ||
+        hasSessionPermission(session, "academics.marks.approve"),
       responsibilityTypes,
       roleCodes,
     }),
-    [responsibilityTypes, roleCodes, workspace?.assignments.length, workspace?.teacher.id],
+    [responsibilityTypes, roleCodes, session, workspace?.assignments.length, workspace?.teacher.id],
   );
 
   const visibleNavigation = useMemo(
