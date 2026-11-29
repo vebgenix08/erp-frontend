@@ -469,10 +469,7 @@ function TenantWorkspace() {
                 </span>
                 <div className="hidden md:flex flex-col text-left min-w-0">
                   <span className="text-[11px] font-bold text-slate-800 leading-none truncate max-w-[130px]">
-                    {userEmail.split("@")[0]}
-                  </span>
-                  <span className="text-[9px] font-semibold text-slate-400 leading-tight mt-0.5">
-                    Tenant Admin
+                    {userName}
                   </span>
                 </div>
               </NavLink>

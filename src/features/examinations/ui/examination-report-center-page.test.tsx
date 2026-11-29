@@ -65,7 +65,7 @@ const eventPage: ExaminationEventPage = {
       eventType: "INSTITUTION",
       mode: "ON_CAMPUS",
       programIds: [],
-      classIds: [],
+      classIds: ["class-2"],
       papers: [],
       startDate: "2026-12-02",
       endDate: "2026-12-03",
@@ -205,6 +205,34 @@ describe("ExaminationReportCenterPage", () => {
     expect(await screen.findByText("9:00 AM")).toBeTruthy();
     expect(getExaminationEvent).toHaveBeenCalledWith("event-1");
     expect(generateExaminationOperationsReport).not.toHaveBeenCalled();
+  });
+
+  it("keeps class-wide examination schedule rows visible through the separate section filter", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: /Operations/ }));
+    await user.click((await screen.findAllByRole("button", { name: "Generate" }))[0]!);
+    expect(await screen.findByText("Showing 1 of 1 records")).toBeTruthy();
+    expect(screen.getAllByText("All sections").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("combobox", { name: "Filter report class" }));
+    await user.click(await screen.findByRole("option", { name: "Grade 2" }));
+    expect(screen.getByText("Showing 1 of 1 records")).toBeTruthy();
+
+    await user.click(screen.getByRole("combobox", { name: "Filter report section" }));
+    await user.click(await screen.findByRole("option", { name: "Section A" }));
+    expect(screen.getByText("Showing 1 of 1 records")).toBeTruthy();
+    expect(screen.getByText("Mid-Year Examination")).toBeTruthy();
   });
 
   it("filters candidate reports by class and then by that class's sections", async () => {

@@ -72,7 +72,15 @@ interface GeneratedReport {
 }
 type EventSummary = Pick<
   ExaminationEvent,
-  "id" | "name" | "eventType" | "mode" | "startDate" | "endDate" | "paperCount" | "status"
+  | "id"
+  | "name"
+  | "eventType"
+  | "mode"
+  | "startDate"
+  | "endDate"
+  | "paperCount"
+  | "status"
+  | "classIds"
 >;
 
 const reportDefinitions: ReportDefinition[] = [
@@ -569,7 +577,9 @@ export function ExaminationReportCenterPage() {
       )
         return false;
       if (classFilter && row.__classId !== classFilter) return false;
-      if (sectionFilter && row.__sectionId !== sectionFilter) return false;
+      // Event-level reports apply to the selected class as a whole. They have no
+      // section-specific row, so a section filter retains that class-level record.
+      if (sectionFilter && row.__sectionId && row.__sectionId !== sectionFilter) return false;
       if (
         statusFilter !== "ALL" &&
         !statusKeys.some((key) =>
@@ -596,6 +606,8 @@ export function ExaminationReportCenterPage() {
 
   const generate = async (definition: ReportDefinition) => {
     if (!selectedCampus || !selectedAcademicYear || (definition.needsEvent && !eventId)) return;
+    const classNames = new Map(classes.map((record) => [record.id, record.name]));
+    const sectionNames = new Map(sections.map((record) => [record.id, record.name]));
     setReportId(definition.id);
     setGenerated(null);
     setSearch("");
@@ -608,53 +620,101 @@ export function ExaminationReportCenterPage() {
       let resultVersion: number | undefined;
       if (definition.id === "examination-schedule") {
         const records = await listYearEvents(selectedCampus.id, selectedAcademicYear.id);
-        rows = records.map((event) => ({
-          examination: event.name,
-          type: statusText(event.eventType),
-          mode: statusText(event.mode),
-          starts: formatExamDate(event.startDate),
-          ends: formatExamDate(event.endDate),
-          papers: event.paperCount,
-          status: statusText(event.status),
-        }));
+        rows = records.flatMap((event) => {
+          const row = {
+            examination: event.name,
+            type: statusText(event.eventType),
+            mode: statusText(event.mode),
+            starts: formatExamDate(event.startDate),
+            ends: formatExamDate(event.endDate),
+            papers: event.paperCount,
+            status: statusText(event.status),
+          };
+          return event.classIds.length
+            ? event.classIds.map((classId) =>
+                withScope(
+                  {
+                    ...row,
+                    class: classNames.get(classId) ?? "Class unavailable",
+                    section: "All sections",
+                  },
+                  classId,
+                ),
+              )
+            : [row];
+        });
       } else if (definition.id === "published-release-register") {
         const records = await listYearEvents(selectedCampus.id, selectedAcademicYear.id);
         rows = records
           .filter((event) => event.status === "RESULTS_PUBLISHED")
-          .map((event) => ({
-            examination: event.name,
-            type: statusText(event.eventType),
-            mode: statusText(event.mode),
-            examinationDates: formatExamDateRange(event.startDate, event.endDate),
-            papers: event.paperCount,
-            releaseStatus: "Published",
-          }));
+          .flatMap((event) => {
+            const row = {
+              examination: event.name,
+              type: statusText(event.eventType),
+              mode: statusText(event.mode),
+              examinationDates: formatExamDateRange(event.startDate, event.endDate),
+              papers: event.paperCount,
+              releaseStatus: "Published",
+            };
+            return event.classIds.length
+              ? event.classIds.map((classId) =>
+                  withScope(
+                    {
+                      ...row,
+                      class: classNames.get(classId) ?? "Class unavailable",
+                      section: "All sections",
+                    },
+                    classId,
+                  ),
+                )
+              : [row];
+          });
       } else if (definition.id === "annual-performance") {
         const records = await listYearEvents(selectedCampus.id, selectedAcademicYear.id);
         const published = records.filter((event) => event.status === "RESULTS_PUBLISHED");
         const performance = await Promise.all(
           published.map(async (summary) => {
-            const first = await getExaminationResults({
-              eventId: summary.id,
-              page: 1,
-              pageSize: 100,
-            });
-            const resultPages = await appendPages(first.results, (page) =>
-              getExaminationResults({ eventId: summary.id, page, pageSize: 100 }).then(
-                (value) => value.results,
+            const [first, rosterFirst] = await Promise.all([
+              getExaminationResults({ eventId: summary.id, page: 1, pageSize: 100 }),
+              getExaminationRoster({ eventId: summary.id, page: 1, pageSize: 100 }),
+            ]);
+            const [resultPages, roster] = await Promise.all([
+              appendPages(first.results, (page) =>
+                getExaminationResults({ eventId: summary.id, page, pageSize: 100 }).then(
+                  (value) => value.results,
+                ),
               ),
-            );
-            return resultPages.map((result) => ({
-              candidate: result.studentName,
-              examination: summary.name,
-              date: formatExamDate(summary.startDate),
-              examinationDates: formatExamDateRange(summary.startDate, summary.endDate),
-              resultVersion: first.run?.resultVersion ?? "—",
-              percentage: result.percentage ?? "—",
-              grade: text(result.grade),
-              result: statusText(result.status),
-              resultStatus: "Published",
-            }));
+              appendPages(rosterFirst.candidates, (page) =>
+                getExaminationRoster({ eventId: summary.id, page, pageSize: 100 }).then(
+                  (value) => value.candidates,
+                ),
+              ),
+            ]);
+            const candidateById = new Map(roster.map((candidate) => [candidate.id, candidate]));
+            return resultPages.map((result) => {
+              const candidate = candidateById.get(result.candidateId);
+              return withScope(
+                {
+                  candidate: result.studentName,
+                  classSection: classSection(
+                    candidate?.classId,
+                    candidate?.sectionId,
+                    classNames,
+                    sectionNames,
+                  ),
+                  examination: summary.name,
+                  date: formatExamDate(summary.startDate),
+                  examinationDates: formatExamDateRange(summary.startDate, summary.endDate),
+                  resultVersion: first.run?.resultVersion ?? "—",
+                  percentage: result.percentage ?? "—",
+                  grade: text(result.grade),
+                  result: statusText(result.status),
+                  resultStatus: "Published",
+                },
+                candidate?.classId,
+                candidate?.sectionId,
+              );
+            });
           }),
         );
         rows = performance.flat();
@@ -671,8 +731,6 @@ export function ExaminationReportCenterPage() {
         const operations = needsOperations
           ? await generateExaminationOperationsReport(event.id)
           : null;
-        const classNames = new Map(classes.map((record) => [record.id, record.name]));
-        const sectionNames = new Map(sections.map((record) => [record.id, record.name]));
         const operationPapers = new Map(
           (operations?.papers ?? []).map((paper) => [paper.paperId, paper]),
         );
