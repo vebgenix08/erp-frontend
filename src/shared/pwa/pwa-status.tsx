@@ -1,8 +1,6 @@
 import { Download, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { registerSW } from "virtual:pwa-register";
-
-type UpdateServiceWorker = (reloadPage?: boolean) => Promise<void>;
+import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
 
 export function PwaStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -17,7 +15,7 @@ export function PwaStatus() {
     window.addEventListener("offline", markOffline);
 
     if (import.meta.env.PROD) {
-      updateServiceWorker.current = registerSW({
+      updateServiceWorker.current = registerPwaServiceWorker({
         immediate: true,
         onOfflineReady: () => setOfflineReady(true),
         onNeedRefresh: () => setNeedsRefresh(true),
