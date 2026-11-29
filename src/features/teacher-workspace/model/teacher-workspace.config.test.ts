@@ -43,15 +43,42 @@ describe("teacher workspace navigation", () => {
     expect(findTeacherPage("formal-examinations").id).toBe("formal_examinations");
   });
 
-  it("shows only employee-level pages before teaching or responsibility assignment", () => {
-    expect(visiblePageIds(capabilities())).toEqual(["dashboard", "profile"]);
+  it("keeps core teaching pages visible before class assignment while hiding assignment-only tools", () => {
+    const ids = visiblePageIds(capabilities());
+    for (const required of [
+      "dashboard",
+      "schedule",
+      "classes",
+      "attendance",
+      "marks_entry",
+      "coursework",
+      "academic_reports",
+      "workload",
+      "profile",
+    ]) {
+      expect(ids).toContain(required);
+    }
+    for (const assignmentOnly of [
+      "substitutions",
+      "daily_updates",
+      "lesson_plans",
+      "teaching_diary",
+      "teaching_resources",
+      "submission_review",
+      "academic_doubts",
+      "attendance_history",
+      "marks_history",
+    ]) {
+      expect(ids).not.toContain(assignmentOnly);
+    }
   });
 
   it("shows the exam work queue to an evaluator with no regular teaching assignment", () => {
     const ids = visiblePageIds(capabilities({ hasFormalExaminationAccess: true }));
     expect(ids).toContain("formal_examinations");
-    expect(ids).not.toContain("schedule");
-    expect(ids).not.toContain("classes");
+    expect(ids).toContain("schedule");
+    expect(ids).toContain("classes");
+    expect(ids).toContain("attendance");
   });
 
   it("keeps the exam work queue hidden when the role has no examination permission", () => {
@@ -62,7 +89,7 @@ describe("teacher workspace navigation", () => {
     expect(visiblePageIds({ ...capabilities(), hasEmployee: false })).toEqual([]);
   });
 
-  it("adds the complete My Teaching section only after an active teaching assignment exists", () => {
+  it("adds assignment-specific teaching tools after an active teaching assignment exists", () => {
     const ids = visiblePageIds(capabilities({ hasTeachingAssignments: true }));
     for (const required of [
       "schedule",
@@ -79,6 +106,13 @@ describe("teacher workspace navigation", () => {
     expect(ids).not.toContain("class_workspace");
     expect(ids).not.toContain("section_workspace");
     expect(ids).not.toContain("dept_overview");
+  });
+
+  it("shows the whole-section workspace to a Class Teacher without requiring a subject allocation", () => {
+    const ids = visiblePageIds(capabilities({ responsibilityTypes: ["CLASS_TEACHER"] }));
+    expect(ids).toContain("section_workspace");
+    expect(ids).toContain("classes");
+    expect(ids).not.toContain("substitutions");
   });
 
   it("combines teaching, section, mentoring, department, coordination and leadership capabilities", () => {

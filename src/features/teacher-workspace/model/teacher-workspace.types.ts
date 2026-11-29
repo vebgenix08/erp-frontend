@@ -30,6 +30,7 @@ export interface TeacherPageDefinition {
   section: TeacherWorkspaceSection;
   showInNavigation?: boolean;
   requiresTeachingAssignment?: boolean;
+  showWithoutTeachingAssignment?: boolean;
   requiredResponsibilityTypes?: string[];
   requiredRoleCodes?: string[];
 }

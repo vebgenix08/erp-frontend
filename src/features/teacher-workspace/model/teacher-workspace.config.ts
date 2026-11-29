@@ -40,7 +40,10 @@ const page = (
   section: TeacherWorkspaceSection = "teaching",
   access: Pick<
     TeacherPageDefinition,
-    "requiresTeachingAssignment" | "requiredResponsibilityTypes" | "requiredRoleCodes"
+    | "requiresTeachingAssignment"
+    | "showWithoutTeachingAssignment"
+    | "requiredResponsibilityTypes"
+    | "requiredRoleCodes"
   > = {},
 ): TeacherPageDefinition => ({
   id,
@@ -105,6 +108,10 @@ const teacherRouteAliases: Record<string, string> = {
 };
 
 const teachingAccess = { requiresTeachingAssignment: true } as const;
+const coreTeachingAccess = {
+  requiresTeachingAssignment: true,
+  showWithoutTeachingAssignment: true,
+} as const;
 const responsibilityAccess = (...requiredResponsibilityTypes: string[]) => ({
   requiredResponsibilityTypes,
 });
@@ -137,7 +144,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         CalendarDays,
         "schedule",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
       page(
         "classes",
@@ -147,7 +154,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         School,
         "directory",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
       {
         ...page(
@@ -180,7 +187,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         CalendarCheck,
         "workflow",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
       page(
         "marks_entry",
@@ -190,7 +197,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         ClipboardCheck,
         "marks",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
       page(
         "daily_updates",
@@ -240,7 +247,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         BookOpen,
         "workflow",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
       page(
         "submission_review",
@@ -290,7 +297,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         FileChartColumn,
         "reports",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
       page(
         "workload",
@@ -300,7 +307,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         Scale,
         "directory",
         "teaching",
-        teachingAccess,
+        coreTeachingAccess,
       ),
     ],
   },
@@ -618,7 +625,12 @@ export function canAccessTeacherPage(
 ) {
   if (!capabilities.hasEmployee) return false;
   if (page.id === "formal_examinations" && !capabilities.hasFormalExaminationAccess) return false;
-  if (page.requiresTeachingAssignment && !capabilities.hasTeachingAssignments) return false;
+  if (
+    page.requiresTeachingAssignment &&
+    !capabilities.hasTeachingAssignments &&
+    !page.showWithoutTeachingAssignment
+  )
+    return false;
   if (
     page.requiredResponsibilityTypes?.length &&
     !page.requiredResponsibilityTypes.some((type) => capabilities.responsibilityTypes.has(type))

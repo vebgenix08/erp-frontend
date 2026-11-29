@@ -205,6 +205,37 @@ export function TeacherDashboardPage() {
         }
       />
 
+      {accessLabel === "Teacher" &&
+      assignments.length === 0 &&
+      !responsibilities.some((item) => item.responsibilityType === "CLASS_TEACHER") ? (
+        <section
+          aria-label="Teaching assignment setup"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <div className="max-w-3xl">
+            <h2 className="text-sm font-extrabold text-slate-950">
+              No teaching groups are assigned yet
+            </h2>
+            <p className="mt-1 text-sm leading-5 text-slate-700">
+              Your Teacher account is active, but no class/section, program/batch or course/subject
+              is assigned in {operatingContext.campusName} for {workspace.academicYear.name}. Exam
+              evaluator access is separate from regular teaching. Ask your institution administrator
+              to assign you under Settings → Academic Setup → Class Setup → Subjects &amp; Teachers,
+              or assign your class-teacher responsibility to a section.
+            </p>
+            <p className="mt-1 text-xs font-semibold text-slate-600">
+              Once assigned, your student groups, timetable, attendance and marks will appear in
+              this workspace.
+            </p>
+          </div>
+          {pagePath("classes") ? (
+            <WorkspaceButton onClick={() => navigate(pagePath("classes")!)}>
+              View my classes
+            </WorkspaceButton>
+          ) : null}
+        </section>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <WorkspaceKpi
           label="Teaching groups"
