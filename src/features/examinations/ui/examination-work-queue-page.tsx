@@ -207,6 +207,10 @@ function QueueSection({
                   <TableCell>
                     <div className="font-medium text-slate-900">{item.eventName}</div>
                     <div className="text-xs text-slate-600">
+                      {[item.className, item.sectionName].filter(Boolean).join(" · ") ||
+                        "Class and section not set"}
+                    </div>
+                    <div className="text-xs text-slate-600">
                       {item.subjectName} · maximum {item.paperMaximumMarks}
                     </div>
                   </TableCell>

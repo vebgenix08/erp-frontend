@@ -69,6 +69,8 @@ export interface ExaminationPaper {
   subjectOfferingId: string;
   schemeComponentId?: string | null;
   subjectName?: string | null;
+  className?: string | null;
+  sectionName?: string | null;
   examinationSchemeId?: string | null;
   examDate: string;
   startTime: string;
@@ -547,6 +549,8 @@ export interface ExaminationMarkQueueItem {
   eventName: string;
   eventStatus: ExaminationEventStatus;
   subjectName: string;
+  className?: string | null;
+  sectionName?: string | null;
   examDate: string;
   startTime: string;
   paperMaximumMarks: number;

@@ -40,7 +40,7 @@ export async function generateExaminationOperationsReport(eventId: string) {
 }
 
 const eventFields =
-  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId subjectName schemeComponentId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
+  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId subjectName className sectionName schemeComponentId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
 
 export async function listExaminationEvents(input: {
   campusId: string;
@@ -212,7 +212,7 @@ export async function getExaminationEvaluatorQueue(input: { page: number; pageSi
     { examinationEvaluatorQueue: ExaminationMarkQueuePage },
     { input: typeof input }
   >(
-    "query ExaminationEvaluatorQueue($input:ExaminationMarkQueuePageInput!){examinationEvaluatorQueue(input:$input){items{eventId paperId eventName eventStatus subjectName examDate startTime paperMaximumMarks candidateCount enteredCount missingCount sheetStatus sheetVersion} page pageSize total totalPages}}",
+    "query ExaminationEvaluatorQueue($input:ExaminationMarkQueuePageInput!){examinationEvaluatorQueue(input:$input){items{eventId paperId eventName eventStatus subjectName className sectionName examDate startTime paperMaximumMarks candidateCount enteredCount missingCount sheetStatus sheetVersion} page pageSize total totalPages}}",
     { input },
   );
   return result.examinationEvaluatorQueue;

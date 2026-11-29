@@ -47,6 +47,8 @@ const event = {
       id: "paper-1",
       subjectOfferingId: "offering-1",
       subjectName: "Applied Mathematics",
+      className: "Grade 2",
+      sectionName: "A",
       examDate: "2026-12-01",
       startTime: "09:00",
       durationMinutes: 120,
@@ -308,6 +310,7 @@ describe("ExaminationMarksPage", () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { name: "Marks progress" })).toBeTruthy();
+    expect(screen.getByText("Grade 2 · A")).toBeTruthy();
     const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
     expect(within(row).getByText("Roll no. 01")).toBeTruthy();
     expect(within(row).queryByText("REG/26-27/0001")).toBeNull();

@@ -30,6 +30,8 @@ const queue: ExaminationMarkQueuePage = {
       eventName: "Semester Examination",
       eventStatus: "EVALUATION_PENDING" as const,
       subjectName: "Applied Mathematics",
+      className: "Grade 2",
+      sectionName: "A",
       examDate: "2026-12-01",
       startTime: "09:00",
       paperMaximumMarks: 100,
@@ -67,6 +69,7 @@ describe("ExaminationWorkQueuePage", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Papers assigned to me")).toBeTruthy();
+    expect(screen.getByText("Grade 2 · A")).toBeTruthy();
     expect(screen.getByText("12 of 52 statuses entered")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open marks register/ })).toHaveAttribute(
       "href",

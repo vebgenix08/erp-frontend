@@ -585,6 +585,12 @@ export function ExaminationMarksPage() {
             Examination marks
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+            {paper.className || paper.sectionName ? (
+              <span className="font-medium text-slate-700">
+                {[paper.className, paper.sectionName].filter(Boolean).join(" · ")}
+              </span>
+            ) : null}
+            {paper.className || paper.sectionName ? <span aria-hidden="true">·</span> : null}
             <span className="font-medium text-slate-700">
               {paper.subjectName ?? "Examination paper"}
             </span>
