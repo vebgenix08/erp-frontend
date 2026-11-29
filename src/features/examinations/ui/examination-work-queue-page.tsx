@@ -21,6 +21,7 @@ import {
 } from "../api/examinations.api";
 import type { ExaminationMarkQueuePage } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
+import { formatClockTime } from "../../../shared/lib/time-format";
 
 const defaultPage: ExaminationMarkQueuePage = {
   items: [],
@@ -216,7 +217,7 @@ function QueueSection({
                   </TableCell>
                   <TableCell>
                     <div>{formatExamDate(item.examDate)}</div>
-                    <div className="text-xs text-slate-500">{item.startTime}</div>
+                    <div className="text-xs text-slate-500">{formatClockTime(item.startTime)}</div>
                   </TableCell>
                   <TableCell>
                     <div>

@@ -52,6 +52,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import { adminReportCatalog, type AdminReportDefinition } from "../model/admin-report-catalog";
+import { formatAppDate, formatAppDateTime } from "../../../shared/lib/date-format";
 
 type ReportRow = Record<string, string | number>;
 interface GeneratedReport {
@@ -65,19 +66,11 @@ const text = (value: unknown) =>
   value === undefined || value === null || value === "" ? "Not available" : String(value);
 const date = (value: unknown) => {
   if (!value) return "Not available";
-  const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime())
-    ? String(value)
-    : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(
-        parsed,
-      );
+  return formatAppDate(String(value));
 };
 
 const reportFilterKeys = new Set([
   "status",
-  "class",
-  "classSection",
-  "section",
   "type",
   "category",
   "campus",
@@ -91,10 +84,45 @@ const reportFilterKeys = new Set([
   "academicYear",
 ]);
 const reportDateKey = /date|issued|submitted|joined|updated|start|end/i;
+const reportAcademicScope = (row: ReportRow) => {
+  const explicitClass = String(row.className ?? row.class ?? "").trim();
+  const explicitSection = String(row.sectionName ?? row.section ?? "").trim();
+  const combined = String(row.classSection ?? row.academicGroup ?? row.scope ?? "");
+  const [combinedClass = "", combinedSection = ""] = combined.split(" · ");
+  return {
+    className: explicitClass || combinedClass.trim(),
+    sectionName: explicitSection || combinedSection.trim(),
+  };
+};
 const reportDateValue = (value: unknown) => {
   if (!value || value === "Not available") return null;
-  const parsed = new Date(String(value));
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+  const input = String(value).trim();
+  const isoDate = /^(\d{4}-\d{2}-\d{2})/.exec(input)?.[1];
+  if (isoDate) {
+    if (input.length === 10) return isoDate;
+    const parsed = new Date(input);
+    if (Number.isNaN(parsed.getTime())) return null;
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: "Asia/Kolkata",
+    }).formatToParts(parsed);
+    const part = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((item) => item.type === type)?.value ?? "";
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  }
+  const displayedDate = /^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/.exec(input);
+  if (displayedDate) {
+    const month = displayedDate[2]!.slice(0, 3).toLowerCase();
+    const monthNumber =
+      ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(
+        month,
+      ) + 1;
+    if (monthNumber > 0)
+      return `${displayedDate[3]}-${String(monthNumber).padStart(2, "0")}-${displayedDate[1]!.padStart(2, "0")}`;
+  }
+  return null;
 };
 const adminReportPreferenceKey = "admin-report-centre:preferences";
 interface AdminReportPreferences {
@@ -184,6 +212,8 @@ export function AdminReportsPage() {
   const [resultFilters, setResultFilters] = useState<Record<string, string>>(
     initialPreferences.filters ?? {},
   );
+  const [classScopeFilter, setClassScopeFilter] = useState("");
+  const [sectionScopeFilter, setSectionScopeFilter] = useState("");
   const [resultDateField, setResultDateField] = useState(initialPreferences.dateField ?? "");
   const [resultDateFrom, setResultDateFrom] = useState(initialPreferences.dateFrom ?? "");
   const [resultDateTo, setResultDateTo] = useState(initialPreferences.dateTo ?? "");
@@ -240,6 +270,8 @@ export function AdminReportsPage() {
   const clearResultFilters = () => {
     setResultSearch("");
     setResultFilters({});
+    setClassScopeFilter("");
+    setSectionScopeFilter("");
     setResultDateField("");
     setResultDateFrom("");
     setResultDateTo("");
@@ -255,6 +287,8 @@ export function AdminReportsPage() {
     setLoading(true);
     setError(null);
     setGenerated(null);
+    setClassScopeFilter("");
+    setSectionScopeFilter("");
     try {
       let columns: GeneratedReport["columns"] = [];
       let rows: ReportRow[] = [];
@@ -602,7 +636,12 @@ export function AdminReportsPage() {
         const workspace = await getTeacherLeadershipWorkspace({
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
-          date: new Date().toISOString().slice(0, 10),
+          date: new Intl.DateTimeFormat("en-CA", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            timeZone: "Asia/Kolkata",
+          }).format(new Date()),
         });
         if (selected.label === "Faculty Workload Report") {
           columns = [
@@ -1230,6 +1269,21 @@ export function AdminReportsPage() {
         .filter((column) => column.options.length > 0) ?? [],
     [generated],
   );
+  const reportScopeOptions = useMemo(() => {
+    const scopes = (generated?.rows ?? []).map(reportAcademicScope);
+    const classes = [...new Set(scopes.map((scope) => scope.className).filter(Boolean))].sort(
+      (left, right) => left.localeCompare(right),
+    );
+    const sections = [
+      ...new Set(
+        scopes
+          .filter((scope) => !classScopeFilter || scope.className === classScopeFilter)
+          .map((scope) => scope.sectionName)
+          .filter(Boolean),
+      ),
+    ].sort((left, right) => left.localeCompare(right));
+    return { classes, sections };
+  }, [classScopeFilter, generated]);
   const dateFilters = useMemo(
     () =>
       generated?.columns.filter(
@@ -1253,8 +1307,13 @@ export function AdminReportsPage() {
         return false;
       }
       for (const [key, value] of Object.entries(resultFilters)) {
+        if (["class", "className", "classSection", "section", "sectionName"].includes(key))
+          continue;
         if (value && String(row[key] ?? "") !== value) return false;
       }
+      const scope = reportAcademicScope(row);
+      if (classScopeFilter && scope.className !== classScopeFilter) return false;
+      if (sectionScopeFilter && scope.sectionName !== sectionScopeFilter) return false;
       if (activeDateField && (resultDateFrom || resultDateTo)) {
         const value = reportDateValue(row[activeDateField]);
         if (!value) return false;
@@ -1263,7 +1322,16 @@ export function AdminReportsPage() {
       }
       return true;
     });
-  }, [activeDateField, generated, resultDateFrom, resultDateTo, resultFilters, resultSearch]);
+  }, [
+    activeDateField,
+    classScopeFilter,
+    generated,
+    resultDateFrom,
+    resultDateTo,
+    resultFilters,
+    resultSearch,
+    sectionScopeFilter,
+  ]);
   const resultPageSize = 25;
   const resultTotalPages = Math.max(1, Math.ceil(filteredRows.length / resultPageSize));
   const currentResultPage = Math.min(resultPage, resultTotalPages);
@@ -1272,7 +1340,12 @@ export function AdminReportsPage() {
     currentResultPage * resultPageSize,
   );
   const hasResultFilters = Boolean(
-    resultSearch || Object.values(resultFilters).some(Boolean) || resultDateFrom || resultDateTo,
+    resultSearch ||
+      Object.values(resultFilters).some(Boolean) ||
+      classScopeFilter ||
+      sectionScopeFilter ||
+      resultDateFrom ||
+      resultDateTo,
   );
 
   if (!visibleCategories.length || !selected) {
@@ -1429,7 +1502,7 @@ export function AdminReportsPage() {
             <div>
               <h2 className="font-bold text-slate-950">{generated.definition.label}</h2>
               <p className="text-xs text-slate-500">
-                Generated {generated.generatedAt.toLocaleString("en-IN")} · {filteredRows.length} of{" "}
+                Generated {formatAppDateTime(generated.generatedAt)} · {filteredRows.length} of{" "}
                 {generated.rows.length} records
               </p>
             </div>
@@ -1481,6 +1554,52 @@ export function AdminReportsPage() {
                     }}
                   />
                 </label>
+                {reportScopeOptions.classes.length ? (
+                  <>
+                    <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                      Class
+                      <select
+                        aria-label="Filter report class"
+                        value={classScopeFilter}
+                        onChange={(event) => {
+                          setClassScopeFilter(event.target.value);
+                          setSectionScopeFilter("");
+                          setResultPage(1);
+                        }}
+                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                      >
+                        <option value="">All classes</option>
+                        {reportScopeOptions.classes.map((className) => (
+                          <option key={className} value={className}>
+                            {className}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                      Section
+                      <select
+                        aria-label="Filter report section"
+                        value={sectionScopeFilter}
+                        disabled={!classScopeFilter}
+                        onChange={(event) => {
+                          setSectionScopeFilter(event.target.value);
+                          setResultPage(1);
+                        }}
+                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50"
+                      >
+                        <option value="">
+                          {classScopeFilter ? "All sections" : "Select a class first"}
+                        </option>
+                        {reportScopeOptions.sections.map((sectionName) => (
+                          <option key={sectionName} value={sectionName}>
+                            {sectionName}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                ) : null}
                 {selectableFilters.map((filter) => (
                   <label key={filter.key} className="space-y-1.5 text-xs font-bold text-slate-600">
                     {filter.label}

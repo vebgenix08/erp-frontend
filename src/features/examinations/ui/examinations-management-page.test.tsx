@@ -230,12 +230,17 @@ describe("ExaminationsManagementPage", () => {
     const user = userEvent.setup();
     renderManagement();
 
+    expect(screen.getByRole("combobox", { name: "Examination section" })).toBeDisabled();
+
     await user.click(await screen.findByRole("combobox", { name: "Examination type" }));
     await user.click(await screen.findByRole("option", { name: "Board examination" }));
     await user.click(screen.getByRole("combobox", { name: "Examination mode" }));
     await user.click(await screen.findByRole("option", { name: "Online" }));
     await user.click(screen.getByRole("combobox", { name: "Examination class" }));
     await user.click(await screen.findByRole("option", { name: "Year 1" }));
+    expect(screen.getByRole("combobox", { name: "Examination section" })).toBeEnabled();
+    await user.click(screen.getByRole("combobox", { name: "Examination section" }));
+    await user.click(await screen.findByRole("option", { name: "Section A" }));
     fireEvent.change(screen.getByLabelText("Examination date from"), {
       target: { value: "2026-12-01" },
     });
@@ -249,6 +254,7 @@ describe("ExaminationsManagementPage", () => {
           eventType: "BOARD",
           mode: "ONLINE",
           classId: "class-1",
+          sectionId: "section-1",
           dateFrom: "2026-12-01",
           dateTo: "2026-12-20",
           page: 1,

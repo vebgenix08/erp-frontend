@@ -8,7 +8,8 @@ import { Button } from "../../../shared/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { generateExaminationOperationsReport } from "../api/examinations.api";
 import type { ExaminationOperationsReport } from "../model/examinations.types";
-import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
+import { formatClockTime } from "../../../shared/lib/time-format";
 
 const statusLabel = (value: string) =>
   value
@@ -182,7 +183,7 @@ export function ExaminationOperationsReportPage() {
               </Badge>
             </div>
             <p className="mt-3 text-xs text-slate-500">
-              Generated {new Date(report.generatedAt).toLocaleString("en-IN")} · Roster{" "}
+              Generated {formatExamDateTime(report.generatedAt)} · Roster{" "}
               {statusLabel(report.roster.status)} · {report.roster.candidateCount} candidates ·{" "}
               {report.roster.version ? `version ${report.roster.version}` : "not versioned"}
             </p>
@@ -245,7 +246,7 @@ export function ExaminationOperationsReportPage() {
                             {paper.subjectName}
                           </h3>
                           <p className="mt-1 break-words text-xs leading-5 text-slate-500">
-                            {formatExamDate(paper.examDate)} · {paper.startTime} ·{" "}
+                            {formatExamDate(paper.examDate)} · {formatClockTime(paper.startTime)} ·{" "}
                             {paper.candidateCount} candidates
                           </p>
                         </div>
@@ -332,8 +333,8 @@ export function ExaminationOperationsReportPage() {
                           <td className="min-w-[180px] p-3">
                             <strong className="block">{paper.subjectName}</strong>
                             <small className="text-slate-500">
-                              {formatExamDate(paper.examDate)} · {paper.startTime} ·{" "}
-                              {paper.candidateCount} candidates
+                              {formatExamDate(paper.examDate)} · {formatClockTime(paper.startTime)}{" "}
+                              · {paper.candidateCount} candidates
                             </small>
                           </td>
                           <td className="min-w-[130px] p-3">

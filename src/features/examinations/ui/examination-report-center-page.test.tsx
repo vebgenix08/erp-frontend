@@ -1,12 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import {
   generateExaminationOperationsReport,
   getExaminationEvent,
   getExaminationLogistics,
+  getExaminationRoster,
   listExaminationEvents,
 } from "../api/examinations.api";
+import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import type { ExaminationEventPage } from "../model/examinations.types";
 import { ExaminationReportCenterPage } from "./examination-report-center-page";
 import {
@@ -87,6 +90,53 @@ describe("ExaminationReportCenterPage", () => {
     vi.mocked(exportRowsToExcel).mockResolvedValue(undefined);
     vi.mocked(exportRowsToPdf).mockResolvedValue(undefined);
     vi.mocked(listExaminationEvents).mockResolvedValue(eventPage);
+    vi.mocked(listClasses).mockResolvedValue([
+      {
+        id: "class-2",
+        campusId: "campus-1",
+        programId: "program-1",
+        code: "G2",
+        name: "Grade 2",
+        status: "ACTIVE",
+      },
+      {
+        id: "class-3",
+        campusId: "campus-1",
+        programId: "program-1",
+        code: "G3",
+        name: "Grade 3",
+        status: "ACTIVE",
+      },
+    ]);
+    vi.mocked(listSections).mockResolvedValue([
+      {
+        id: "section-2a",
+        campusId: "campus-1",
+        programId: "program-1",
+        classId: "class-2",
+        code: "A",
+        name: "Section A",
+        status: "ACTIVE",
+      },
+      {
+        id: "section-2b",
+        campusId: "campus-1",
+        programId: "program-1",
+        classId: "class-2",
+        code: "B",
+        name: "Section B",
+        status: "ACTIVE",
+      },
+      {
+        id: "section-3a",
+        campusId: "campus-1",
+        programId: "program-1",
+        classId: "class-3",
+        code: "A",
+        name: "Section A",
+        status: "ACTIVE",
+      },
+    ]);
     vi.mocked(getExaminationEvent).mockResolvedValue({
       event: {
         ...eventPage.items[0]!,
@@ -152,8 +202,73 @@ describe("ExaminationReportCenterPage", () => {
     fireEvent.click(generateButtons[1]!);
     expect((await screen.findAllByText("Paper / Session Schedule")).length).toBeGreaterThan(0);
     expect(await screen.findByText("Physics")).toBeTruthy();
+    expect(await screen.findByText("9:00 AM")).toBeTruthy();
     expect(getExaminationEvent).toHaveBeenCalledWith("event-1");
     expect(generateExaminationOperationsReport).not.toHaveBeenCalled();
+  });
+
+  it("filters candidate reports by class and then by that class's sections", async () => {
+    const user = userEvent.setup();
+    const candidate = (id: string, classId: string, sectionId: string, studentName: string) => ({
+      id,
+      eventId: "event-1",
+      enrollmentId: `enrollment-${id}`,
+      studentId: `student-${id}`,
+      campusId: "campus-1",
+      academicYearId: "year-1",
+      programId: "program-1",
+      classId,
+      sectionId,
+      studentName,
+      registrationNumber: `REG-${id}`,
+      status: "ACTIVE" as const,
+      version: 1,
+      history: [],
+      createdAt: "2026-11-01T09:00:00.000Z",
+      updatedAt: "2026-11-01T09:00:00.000Z",
+    });
+    vi.mocked(getExaminationRoster).mockResolvedValue({
+      eventId: "event-1",
+      roster: null,
+      candidates: {
+        items: [
+          candidate("candidate-a", "class-2", "section-2a", "Ananya Rao"),
+          candidate("candidate-b", "class-3", "section-3a", "Bharath Kumar"),
+        ],
+        page: 1,
+        pageSize: 100,
+        total: 2,
+        totalPages: 1,
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await user.type(screen.getByRole("textbox", { name: "Search reports" }), "Candidate Register");
+    await user.click(await screen.findByRole("button", { name: "Generate" }));
+    expect(await screen.findByText("Ananya Rao")).toBeTruthy();
+    expect(screen.getByText("Bharath Kumar")).toBeTruthy();
+
+    await user.click(screen.getByRole("combobox", { name: "Filter report class" }));
+    await user.click(await screen.findByRole("option", { name: "Grade 2" }));
+    await user.click(screen.getByRole("combobox", { name: "Filter report section" }));
+    await user.click(await screen.findByRole("option", { name: "Section A" }));
+    expect(screen.getByText("Ananya Rao")).toBeTruthy();
+    expect(screen.queryByText("Bharath Kumar")).toBeNull();
+
+    await user.click(screen.getByRole("combobox", { name: "Filter report class" }));
+    await user.click(await screen.findByRole("option", { name: "Grade 3" }));
+    expect(screen.getByRole("combobox", { name: "Filter report section" })).toHaveTextContent(
+      "All sections",
+    );
+    await user.click(screen.getByRole("combobox", { name: "Filter report section" }));
+    expect(screen.queryByRole("option", { name: "Section B" })).toBeNull();
+    await user.click(await screen.findByRole("option", { name: "Section A" }));
+    expect(screen.getByText("Bharath Kumar")).toBeTruthy();
+    expect(screen.queryByText("Ananya Rao")).toBeNull();
   });
 
   it("generates the capacity plan from assigned rooms and candidate counts", async () => {

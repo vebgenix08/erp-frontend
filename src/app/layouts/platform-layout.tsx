@@ -48,6 +48,14 @@ export function PlatformLayout() {
   ];
 
   const activeLabel = links.find(([to]) => location.pathname.startsWith(to))?.[1] ?? "Console";
+  const userName =
+    session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || "Super Admin";
+  const userInitial = userName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
   return (
     <TooltipProvider>
@@ -127,11 +135,11 @@ export function PlatformLayout() {
             <div className="flex items-center gap-2 rounded px-2 py-1.5 border border-slate-800 bg-slate-900/60">
               <Avatar className="h-7 w-7 shrink-0">
                 <AvatarFallback className="bg-slate-800 text-white text-xs font-bold">
-                  {session?.user.email?.slice(0, 1).toUpperCase() ?? "A"}
+                  {userInitial || "A"}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">Super Admin</p>
+                <p className="truncate text-xs font-semibold text-white">{userName}</p>
                 <p className="truncate text-[10px] text-slate-400 font-mono">
                   {session?.user.email ?? "Platform administrator"}
                 </p>

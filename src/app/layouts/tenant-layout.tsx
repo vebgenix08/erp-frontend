@@ -194,7 +194,13 @@ function TenantWorkspace() {
     institutionName ?? getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
 
   const userEmail = session?.user.email ?? "Admin";
-  const userInitial = userEmail.slice(0, 1).toUpperCase();
+  const userName = session?.user.fullName?.trim() || userEmail.split("@")[0] || "Tenant Admin";
+  const userInitial = userName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 
   return (
     <TooltipProvider>
@@ -393,7 +399,7 @@ function TenantWorkspace() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-white leading-none">Tenant Admin</p>
+                <p className="truncate text-sm font-bold text-white leading-none">{userName}</p>
                 <p className="truncate text-xs text-slate-400 font-mono mt-0.5">{userEmail}</p>
               </div>
               <Tooltip>
@@ -427,11 +433,6 @@ function TenantWorkspace() {
               >
                 <Menu size={19} />
               </button>
-
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-500 truncate">{tenantLabel}</p>
-                <p className="text-base font-bold text-slate-900 truncate">Institution Workspace</p>
-              </div>
             </div>
 
             {/* Right Side Tools: Campus & Academic Year Controls + Ctrl+K Search */}

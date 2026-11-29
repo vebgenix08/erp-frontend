@@ -36,8 +36,9 @@ import type {
   ExaminationResult,
   ExaminationResultsWorkspace,
 } from "../model/examinations.types";
-import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
 import { ExaminationSelect } from "./examination-select";
+import { formatAppDate } from "../../../shared/lib/date-format";
 
 const statusLabel = (status: string) =>
   status
@@ -55,29 +56,8 @@ const statusVariant = (status: string) =>
 const moneyPercent = (value?: number | null) =>
   value === undefined || value === null ? "—" : `${Number(value).toFixed(2)}%`;
 const quoteCsv = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-const formatDateTime = (value: string) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  }).format(date);
-};
-const formatApprovalDate = (value: string) => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  }).format(date);
-};
+const formatDateTime = (value: string) => formatExamDateTime(value);
+const formatApprovalDate = (value: string) => formatAppDate(value);
 
 interface CorrectionForm {
   candidateId: string;

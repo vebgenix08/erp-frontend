@@ -186,12 +186,22 @@ describe("AdminReportsPage", () => {
     await user.click(screen.getByRole("button", { name: "Generate report" }));
     await screen.findByRole("cell", { name: "Ananya Rao" });
 
+    const classFilter = screen.getByLabelText("Filter report class");
+    const sectionFilter = screen.getByLabelText("Filter report section");
+    expect(sectionFilter).toBeDisabled();
+    await user.selectOptions(classFilter, "Class 1");
+    expect(sectionFilter).toBeEnabled();
+    await user.selectOptions(sectionFilter, "Section A");
+    expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
+
     await user.type(screen.getByLabelText("Search report records"), "missing student");
     expect(screen.getByText("No matching records")).toBeInTheDocument();
     expect(screen.getByText(/0 of 1 records/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear all filters" }));
     expect(screen.getByLabelText("Search report records")).toHaveValue("");
+    expect(classFilter).toHaveValue("");
+    expect(sectionFilter).toBeDisabled();
     expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Filter by Status"), "ACTIVE");

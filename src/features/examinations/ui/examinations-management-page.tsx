@@ -83,7 +83,7 @@ import type {
   ExaminationRosterWorkspace,
   SaveExaminationEventInput,
 } from "../model/examinations.types";
-import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
 import { ExaminationSelect } from "./examination-select";
 
 type OfferingOption = SubjectOffering & { classId?: string };
@@ -186,6 +186,7 @@ export function ExaminationsManagementPage() {
   const [eventTypeFilter, setEventTypeFilter] = useState<"ALL" | ExaminationEventType>("ALL");
   const [modeFilter, setModeFilter] = useState<"ALL" | ExaminationMode>("ALL");
   const [classFilter, setClassFilter] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
@@ -221,6 +222,10 @@ export function ExaminationsManagementPage() {
 
   const classMap = useMemo(() => new Map(classes.map((item) => [item.id, item])), [classes]);
   const sectionMap = useMemo(() => new Map(sections.map((item) => [item.id, item])), [sections]);
+  const availableFilterSections = useMemo(
+    () => sections.filter((item) => item.classId === classFilter),
+    [classFilter, sections],
+  );
   const programMap = useMemo(() => new Map(programs.map((item) => [item.id, item])), [programs]);
   const offeringMap = useMemo(() => new Map(offerings.map((item) => [item.id, item])), [offerings]);
   const selectedFormScheme = useMemo(
@@ -244,6 +249,7 @@ export function ExaminationsManagementPage() {
       eventTypeFilter !== "ALL" ||
       modeFilter !== "ALL" ||
       classFilter ||
+      sectionFilter ||
       dateFrom ||
       dateTo,
   );
@@ -279,6 +285,7 @@ export function ExaminationsManagementPage() {
         ...(eventTypeFilter === "ALL" ? {} : { eventType: eventTypeFilter }),
         ...(modeFilter === "ALL" ? {} : { mode: modeFilter }),
         ...(classFilter ? { classId: classFilter } : {}),
+        ...(sectionFilter ? { sectionId: sectionFilter } : {}),
         ...(dateFrom ? { dateFrom } : {}),
         ...(dateTo ? { dateTo } : {}),
         ...(deferredSearch ? { search: deferredSearch } : {}),
@@ -296,6 +303,7 @@ export function ExaminationsManagementPage() {
     }
   }, [
     classFilter,
+    sectionFilter,
     dateFrom,
     dateTo,
     deferredSearch,
@@ -419,6 +427,7 @@ export function ExaminationsManagementPage() {
     eventTypeFilter,
     modeFilter,
     classFilter,
+    sectionFilter,
     dateFrom,
     dateTo,
     selectedCampus?.id,
@@ -852,10 +861,32 @@ export function ExaminationsManagementPage() {
                 className="w-full min-w-0"
                 compact
                 value={classFilter || "ALL"}
-                onValueChange={(value) => setClassFilter(value === "ALL" ? "" : value)}
+                onValueChange={(value) => {
+                  setClassFilter(value === "ALL" ? "" : value);
+                  setSectionFilter("");
+                }}
                 options={[
                   { value: "ALL", label: "All classes" },
                   ...classes.map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+            </label>
+            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+              Section
+              <ExaminationSelect
+                aria-label="Examination section"
+                className="w-full min-w-0"
+                compact
+                disabled={!classFilter}
+                value={sectionFilter || "ALL"}
+                placeholder={classFilter ? "Choose a section" : "Select a class first"}
+                onValueChange={(value) => setSectionFilter(value === "ALL" ? "" : value)}
+                options={[
+                  { value: "ALL", label: "All sections" },
+                  ...availableFilterSections.map((item) => ({
                     value: item.id,
                     label: item.name,
                   })),
@@ -888,6 +919,7 @@ export function ExaminationsManagementPage() {
               eventTypeFilter !== "ALL" ||
               modeFilter !== "ALL" ||
               classFilter ||
+              sectionFilter ||
               dateFrom ||
               dateTo ? (
                 <Button
@@ -898,6 +930,7 @@ export function ExaminationsManagementPage() {
                     setEventTypeFilter("ALL");
                     setModeFilter("ALL");
                     setClassFilter("");
+                    setSectionFilter("");
                     setDateFrom("");
                     setDateTo("");
                     setPage(1);
@@ -1131,7 +1164,7 @@ export function ExaminationsManagementPage() {
                     <p className="mt-1 text-xs text-slate-500">
                       {rosterWorkspace.roster.candidateCount} active candidates · version{" "}
                       {rosterWorkspace.roster.version} · frozen{" "}
-                      {new Date(rosterWorkspace.roster.frozenAt).toLocaleDateString("en-IN")}
+                      {formatExamDate(rosterWorkspace.roster.frozenAt.slice(0, 10))}
                     </p>
                     {rosterLoading ? (
                       <p role="status" className="mt-1 text-xs text-slate-500">
@@ -1408,7 +1441,7 @@ export function ExaminationsManagementPage() {
               {[...selected.history].reverse().map((item) => (
                 <li key={`${item.version}-${item.action}`} className="text-xs text-slate-600">
                   <strong>{item.action.replaceAll("_", " ")}</strong> · version {item.version} ·{" "}
-                  {new Date(item.occurredAt).toLocaleString("en-IN")}
+                  {formatExamDateTime(item.occurredAt)}
                   {item.reason ? ` · ${item.reason}` : ""}
                 </li>
               ))}

@@ -131,6 +131,14 @@ function RoleWorkspace() {
 
   const prefix = location.pathname.split("/")[1] as keyof typeof portalDefinitions;
   const portal = portalDefinitions[prefix] ?? portalDefinitions.accountant;
+  const userName =
+    session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || portal.label;
+  const userInitial = userName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
   const requiredRole: Partial<Record<keyof typeof portalDefinitions, string>> = {
     accountant: "ACCOUNTANT",
     admissions: "ADMISSION_OFFICER",
@@ -319,11 +327,11 @@ function RoleWorkspace() {
                   />
                 ) : null}
                 <AvatarFallback className={cn("text-xs", portal.accentFallback)}>
-                  {session?.user.email?.slice(0, 1).toUpperCase() ?? "U"}
+                  {userInitial || "U"}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">{portal.label}</p>
+                <p className="truncate text-xs font-semibold text-white">{userName}</p>
                 <p className="truncate text-xs text-slate-400">{session?.user.email}</p>
               </div>
               <Tooltip>
@@ -357,7 +365,6 @@ function RoleWorkspace() {
               <Menu size={20} />
             </button>
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-slate-400">{portal.label}</p>
               <h1 className="text-base font-semibold text-slate-900 leading-tight">
                 {active?.[1] ?? "Workspace"}
               </h1>

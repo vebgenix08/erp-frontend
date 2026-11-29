@@ -1,9 +1,13 @@
+import { formatAppDateTime } from "../../../shared/lib/date-format";
+
 const examDateFormatter = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
   year: "numeric",
 });
+
+export const formatExamDateTime = (value: string | Date) => formatAppDateTime(value);
 
 export function formatExamDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);

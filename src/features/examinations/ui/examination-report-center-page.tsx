@@ -46,10 +46,14 @@ import {
   listExaminationEvents,
 } from "../api/examinations.api";
 import type { ExaminationEvent } from "../model/examinations.types";
-import { formatExamDate, formatExamDateRange } from "../model/date-format";
+import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { ExaminationSelect } from "./examination-select";
 
-type ReportRow = Record<string, string | number>;
+type ReportRow = Record<string, string | number> & {
+  __classId?: string;
+  __sectionId?: string;
+};
 type ReportCategory = "Operations" | "Academic" | "Results" | "Governance";
 interface ReportDefinition {
   id: string;
@@ -348,6 +352,15 @@ const classSection = (
   ]
     .filter(Boolean)
     .join(" · ") || "Not assigned";
+const withScope = (
+  row: ReportRow,
+  classId?: string | null,
+  sectionId?: string | null,
+): ReportRow => ({
+  ...row,
+  ...(classId ? { __classId: classId } : {}),
+  ...(sectionId ? { __sectionId: sectionId } : {}),
+});
 
 async function allPages<T>(loader: (page: number) => Promise<{ items: T[]; totalPages: number }>) {
   const first = await loader(1);
@@ -388,6 +401,10 @@ export function ExaminationReportCenterPage() {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const [events, setEvents] = useState<EventSummary[]>([]);
+  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [sections, setSections] = useState<Array<{ id: string; classId: string; name: string }>>(
+    [],
+  );
   const [eventId, setEventId] = useState("");
   const [reportId, setReportId] = useState(reportDefinitions[0]!.id);
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
@@ -395,6 +412,8 @@ export function ExaminationReportCenterPage() {
   const [openCategories, setOpenCategories] = useState<Set<ReportCategory>>(() => new Set());
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [classFilter, setClassFilter] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -412,11 +431,17 @@ export function ExaminationReportCenterPage() {
     setGenerated(null);
     if (!selectedCampus || !selectedAcademicYear || !canRead) return;
     setLoadingEvents(true);
-    void listYearEvents(selectedCampus.id, selectedAcademicYear.id)
-      .then((records) => {
+    void Promise.all([
+      listYearEvents(selectedCampus.id, selectedAcademicYear.id),
+      listClasses(selectedCampus.id),
+      listSections(selectedCampus.id),
+    ])
+      .then(([records, classRecords, sectionRecords]) => {
         if (!active) return;
         setEvents(records);
         setEventId(records[0]?.id ?? "");
+        setClasses(classRecords.filter((record) => record.status === "ACTIVE"));
+        setSections(sectionRecords.filter((record) => record.status === "ACTIVE"));
       })
       .catch((value) => {
         if (active)
@@ -432,6 +457,7 @@ export function ExaminationReportCenterPage() {
 
   const selectedDefinition =
     reportDefinitions.find((definition) => definition.id === reportId) ?? reportDefinitions[0]!;
+  const availableReportSections = sections.filter((section) => section.classId === classFilter);
   const visibleDefinitions = reportDefinitions.filter(
     (definition) =>
       canReviewResults ||
@@ -537,9 +563,13 @@ export function ExaminationReportCenterPage() {
     return generated.rows.filter((row) => {
       if (
         needle &&
-        !Object.values(row).some((value) => String(value).toLocaleLowerCase().includes(needle))
+        !Object.entries(row)
+          .filter(([key]) => !key.startsWith("__"))
+          .some(([, value]) => String(value).toLocaleLowerCase().includes(needle))
       )
         return false;
+      if (classFilter && row.__classId !== classFilter) return false;
+      if (sectionFilter && row.__sectionId !== sectionFilter) return false;
       if (
         statusFilter !== "ALL" &&
         !statusKeys.some((key) =>
@@ -555,9 +585,12 @@ export function ExaminationReportCenterPage() {
       if (dateTo && date && date > dateTo) return false;
       return true;
     });
-  }, [dateFrom, dateTo, generated, search, statusFilter]);
+  }, [classFilter, dateFrom, dateTo, generated, search, sectionFilter, statusFilter]);
   const columns = useMemo(
-    () => Object.keys(visibleRows[0] ?? generated?.rows[0] ?? {}),
+    () =>
+      Object.keys(visibleRows[0] ?? generated?.rows[0] ?? {}).filter(
+        (key) => !key.startsWith("__"),
+      ),
     [generated, visibleRows],
   );
 
@@ -635,27 +668,11 @@ export function ExaminationReportCenterPage() {
           "marks-completion",
           "pending-evaluation",
         ].includes(definition.id);
-        const needsClassNames = [
-          "hall-ticket-readiness",
-          "seating-arrangement",
-          "candidate-register",
-          "student-attendance",
-          "subject-results",
-          "class-results",
-          "attendance-reconciliation",
-          "class-distribution",
-          "student-progress",
-          "term-report-card",
-          "credit-statement",
-          "subject-distribution",
-        ].includes(definition.id);
-        const [operations, classRecords, sectionRecords] = await Promise.all([
-          needsOperations ? generateExaminationOperationsReport(event.id) : Promise.resolve(null),
-          needsClassNames ? listClasses(selectedCampus.id) : Promise.resolve([]),
-          needsClassNames ? listSections(selectedCampus.id) : Promise.resolve([]),
-        ]);
-        const classNames = new Map(classRecords.map((record) => [record.id, record.name]));
-        const sectionNames = new Map(sectionRecords.map((record) => [record.id, record.name]));
+        const operations = needsOperations
+          ? await generateExaminationOperationsReport(event.id)
+          : null;
+        const classNames = new Map(classes.map((record) => [record.id, record.name]));
+        const sectionNames = new Map(sections.map((record) => [record.id, record.name]));
         const operationPapers = new Map(
           (operations?.papers ?? []).map((paper) => [paper.paperId, paper]),
         );
@@ -665,16 +682,29 @@ export function ExaminationReportCenterPage() {
           operationPapers.get(paperId)?.subjectName ??
           paperById.get(paperId)?.subjectName ??
           "Subject";
+        const scopeForPaper = (paperId: string) => {
+          const paper = paperById.get(paperId);
+          return { classId: paper?.classId, sectionId: paper?.sectionId };
+        };
+        const scopedPaper = (row: ReportRow, paperId: string) => {
+          const scope = scopeForPaper(paperId);
+          return withScope(row, scope.classId, scope.sectionId);
+        };
 
         if (definition.id === "paper-schedule") {
-          rows = event.papers.map((paper) => ({
-            paper: paperName(paper.id),
-            date: formatExamDate(paper.examDate),
-            starts: paper.startTime,
-            duration: `${paper.durationMinutes} minutes`,
-            maximumMarks: paper.maximumMarks,
-            passingMarks: paper.passingMarks,
-          }));
+          rows = event.papers.map((paper) =>
+            scopedPaper(
+              {
+                paper: paperName(paper.id),
+                date: formatExamDate(paper.examDate),
+                starts: formatClockTime(paper.startTime),
+                duration: `${paper.durationMinutes} minutes`,
+                maximumMarks: paper.maximumMarks,
+                passingMarks: paper.passingMarks,
+              },
+              paper.id,
+            ),
+          );
         } else if (definition.id === "schedule-validation") {
           rows = workspace.issues.map((issue) => ({
             issue: issue.message,
@@ -974,19 +1004,25 @@ export function ExaminationReportCenterPage() {
                       status: "No current seating plan",
                     },
                   ];
-                return seats.map((seat) => ({
-                  paper: subject,
-                  candidate: seat.studentName,
-                  classSection: classSection(
+                return seats.map((seat) =>
+                  withScope(
+                    {
+                      paper: subject,
+                      candidate: seat.studentName,
+                      classSection: classSection(
+                        seat.classId,
+                        seat.sectionId,
+                        classNames,
+                        sectionNames,
+                      ),
+                      room: `${seat.roomCode} · ${seat.roomName}`,
+                      seat: seat.seatLabel,
+                      status: workspace.seatingCurrent ? "Current" : "Stale plan",
+                    },
                     seat.classId,
                     seat.sectionId,
-                    classNames,
-                    sectionNames,
                   ),
-                  room: `${seat.roomCode} · ${seat.roomName}`,
-                  seat: seat.seatLabel,
-                  status: workspace.seatingCurrent ? "Current" : "Stale plan",
-                }));
+                );
               }),
             ).then((groups) => groups.flat());
           }
@@ -996,18 +1032,24 @@ export function ExaminationReportCenterPage() {
               (value) => value.candidates,
             ),
           );
-          rows = candidates.map((candidate) => ({
-            candidate: candidate.studentName,
-            registrationNumber: candidate.registrationNumber,
-            rollNumber: text(candidate.rollNumber),
-            classSection: classSection(
+          rows = candidates.map((candidate) =>
+            withScope(
+              {
+                candidate: candidate.studentName,
+                registrationNumber: candidate.registrationNumber,
+                rollNumber: text(candidate.rollNumber),
+                classSection: classSection(
+                  candidate.classId,
+                  candidate.sectionId,
+                  classNames,
+                  sectionNames,
+                ),
+                status: statusText(candidate.status),
+              },
               candidate.classId,
               candidate.sectionId,
-              classNames,
-              sectionNames,
             ),
-            status: statusText(candidate.status),
-          }));
+          );
         } else if (
           definition.id === "student-attendance" ||
           definition.id === "attendance-reconciliation"
@@ -1023,22 +1065,28 @@ export function ExaminationReportCenterPage() {
                 }).then((value) => value.candidates),
               );
               const subject = paperName(paper.id);
-              return candidates.map((candidate) => ({
-                paper: subject,
-                examDate: formatExamDate(paper.examDate),
-                candidate: candidate.studentName,
-                rollNumber: text(candidate.rollNumber),
-                classSection: classSection(
+              return candidates.map((candidate) =>
+                withScope(
+                  {
+                    paper: subject,
+                    examDate: formatExamDate(paper.examDate),
+                    candidate: candidate.studentName,
+                    rollNumber: text(candidate.rollNumber),
+                    classSection: classSection(
+                      candidate.classId,
+                      candidate.sectionId,
+                      classNames,
+                      sectionNames,
+                    ),
+                    attendance: statusText(candidate.attendance?.status),
+                    lateMinutes: candidate.attendance?.lateMinutes ?? 0,
+                    room: text(candidate.roomCode),
+                    seat: text(candidate.seatLabel),
+                  },
                   candidate.classId,
                   candidate.sectionId,
-                  classNames,
-                  sectionNames,
                 ),
-                attendance: statusText(candidate.attendance?.status),
-                lateMinutes: candidate.attendance?.lateMinutes ?? 0,
-                room: text(candidate.roomCode),
-                seat: text(candidate.seatLabel),
-              }));
+              );
             }),
           );
           const detailed = attendance.flat();
@@ -1050,6 +1098,8 @@ export function ExaminationReportCenterPage() {
               {
                 paper: string;
                 classSection: string;
+                __classId?: string;
+                __sectionId?: string;
                 candidates: number;
                 present: number;
                 absent: number;
@@ -1059,10 +1109,12 @@ export function ExaminationReportCenterPage() {
               }
             >();
             for (const candidate of detailed) {
-              const key = `${candidate.paper}|${candidate.classSection}`;
+              const key = `${candidate.paper}|${candidate.__classId ?? ""}|${candidate.__sectionId ?? ""}`;
               const group = groups.get(key) ?? {
                 paper: String(candidate.paper),
                 classSection: String(candidate.classSection),
+                ...(candidate.__classId ? { __classId: String(candidate.__classId) } : {}),
+                ...(candidate.__sectionId ? { __sectionId: String(candidate.__sectionId) } : {}),
                 candidates: 0,
                 present: 0,
                 absent: 0,
@@ -1092,6 +1144,18 @@ export function ExaminationReportCenterPage() {
             "delayed-submissions",
           ].includes(definition.id)
         ) {
+          const rosterById =
+            definition.id === "missing-marks"
+              ? new Map(
+                  (
+                    await allPages((page) =>
+                      getExaminationRoster({ eventId: event.id, page, pageSize: 100 }).then(
+                        (value) => value.candidates,
+                      ),
+                    )
+                  ).map((candidate) => [candidate.id, candidate]),
+                )
+              : new Map();
           const marksByPaper = await Promise.all(
             event.papers.map(async (paper) => ({
               paper,
@@ -1116,13 +1180,19 @@ export function ExaminationReportCenterPage() {
                 );
                 return candidates
                   .filter((candidate) => !candidate.mark)
-                  .map((candidate) => ({
-                    paper: paperName(paper.id),
-                    candidate: candidate.studentName,
-                    rollNumber: text(candidate.rollNumber),
-                    attendance: statusText(candidate.attendanceStatus),
-                    markStatus: "Missing",
-                  }));
+                  .map((candidate) =>
+                    withScope(
+                      {
+                        paper: paperName(paper.id),
+                        candidate: candidate.studentName,
+                        rollNumber: text(candidate.rollNumber),
+                        attendance: statusText(candidate.attendanceStatus),
+                        markStatus: "Missing",
+                      },
+                      rosterById.get(candidate.id)?.classId,
+                      rosterById.get(candidate.id)?.sectionId,
+                    ),
+                  );
               }),
             );
             rows = laterPages.flat();
@@ -1138,11 +1208,10 @@ export function ExaminationReportCenterPage() {
                 returnedAt: workspace.sheet?.history
                   .filter((item) => item.action === "RETURNED")
                   .at(-1)?.occurredAt
-                  ? new Date(
-                      workspace.sheet.history
-                        .filter((item) => item.action === "RETURNED")
-                        .at(-1)!.occurredAt,
-                    ).toLocaleString("en-IN")
+                  ? formatExamDateTime(
+                      workspace.sheet.history.filter((item) => item.action === "RETURNED").at(-1)!
+                        .occurredAt,
+                    )
                   : "Not recorded",
                 reviewerNote: text(workspace.sheet?.reviewReason),
                 status: "Returned",
@@ -1208,76 +1277,138 @@ export function ExaminationReportCenterPage() {
           const candidateById = new Map(roster.map((candidate) => [candidate.id, candidate]));
           if (definition.id === "subject-results") {
             rows = resultPages.flatMap((result) =>
-              result.subjects.map((subject) => ({
-                candidate: result.studentName,
-                classSection: classSection(
-                  candidateById.get(result.candidateId)?.classId,
-                  candidateById.get(result.candidateId)?.sectionId,
-                  classNames,
-                  sectionNames,
-                ),
-                subject: subject.subjectName,
-                marksPercent: subject.percentage ?? "—",
-                grade: text(subject.grade),
-                result: statusText(subject.status),
-              })),
+              result.subjects.map((subject) => {
+                const candidate = candidateById.get(result.candidateId);
+                return withScope(
+                  {
+                    candidate: result.studentName,
+                    classSection: classSection(
+                      candidate?.classId,
+                      candidate?.sectionId,
+                      classNames,
+                      sectionNames,
+                    ),
+                    subject: subject.subjectName,
+                    marksPercent: subject.percentage ?? "—",
+                    grade: text(subject.grade),
+                    result: statusText(subject.status),
+                  },
+                  candidate?.classId,
+                  candidate?.sectionId,
+                );
+              }),
             );
           } else if (definition.id === "term-report-card" || definition.id === "credit-statement") {
             rows = resultPages.flatMap((result) =>
-              result.subjects.map((subject) => ({
-                candidate: result.studentName,
-                classSection: classSection(
-                  candidateById.get(result.candidateId)?.classId,
-                  candidateById.get(result.candidateId)?.sectionId,
-                  classNames,
-                  sectionNames,
-                ),
-                subject: subject.subjectName,
-                ...(definition.id === "credit-statement"
-                  ? { credits: subject.credits ?? "—" }
-                  : {}),
-                marksPercent: subject.percentage ?? "—",
-                grade: text(subject.grade),
-                ...(definition.id === "credit-statement"
-                  ? { gradePoints: subject.gradePoint ?? "—" }
-                  : {}),
-                result: statusText(subject.status),
-              })),
+              result.subjects.map((subject) => {
+                const candidate = candidateById.get(result.candidateId);
+                return withScope(
+                  {
+                    candidate: result.studentName,
+                    classSection: classSection(
+                      candidate?.classId,
+                      candidate?.sectionId,
+                      classNames,
+                      sectionNames,
+                    ),
+                    subject: subject.subjectName,
+                    ...(definition.id === "credit-statement"
+                      ? { credits: subject.credits ?? "—" }
+                      : {}),
+                    marksPercent: subject.percentage ?? "—",
+                    grade: text(subject.grade),
+                    ...(definition.id === "credit-statement"
+                      ? { gradePoints: subject.gradePoint ?? "—" }
+                      : {}),
+                    result: statusText(subject.status),
+                  },
+                  candidate?.classId,
+                  candidate?.sectionId,
+                );
+              }),
             );
           } else if (definition.id === "student-progress") {
-            rows = resultPages.map((result) => ({
-              candidate: result.studentName,
-              classSection: classSection(
-                candidateById.get(result.candidateId)?.classId,
-                candidateById.get(result.candidateId)?.sectionId,
-                classNames,
-                sectionNames,
-              ),
-              subjectsCompleted: result.subjects.length,
-              percentage: result.percentage ?? "—",
-              grade: text(result.grade),
-              result: statusText(result.status),
-            }));
+            rows = resultPages.map((result) => {
+              const candidate = candidateById.get(result.candidateId);
+              return withScope(
+                {
+                  candidate: result.studentName,
+                  classSection: classSection(
+                    candidate?.classId,
+                    candidate?.sectionId,
+                    classNames,
+                    sectionNames,
+                  ),
+                  subjectsCompleted: result.subjects.length,
+                  percentage: result.percentage ?? "—",
+                  grade: text(result.grade),
+                  result: statusText(result.status),
+                },
+                candidate?.classId,
+                candidate?.sectionId,
+              );
+            });
           } else if (definition.id === "pass-fail") {
-            rows = resultPages.map((result) => ({
-              candidate: result.studentName,
-              rollNumber: text(result.rollNumber),
-              percentage: result.percentage ?? "—",
-              grade: text(result.grade),
-              result: statusText(result.status),
-            }));
+            rows = resultPages.map((result) => {
+              const candidate = candidateById.get(result.candidateId);
+              return withScope(
+                {
+                  candidate: result.studentName,
+                  classSection: classSection(
+                    candidate?.classId,
+                    candidate?.sectionId,
+                    classNames,
+                    sectionNames,
+                  ),
+                  rollNumber: text(result.rollNumber),
+                  percentage: result.percentage ?? "—",
+                  grade: text(result.grade),
+                  result: statusText(result.status),
+                },
+                candidate?.classId,
+                candidate?.sectionId,
+              );
+            });
           } else if (definition.id === "grade-distribution") {
-            const counts = new Map<string, number>();
+            const counts = new Map<
+              string,
+              {
+                group: string;
+                candidates: number;
+                classId?: string | undefined;
+                sectionId?: string | null | undefined;
+              }
+            >();
             for (const result of resultPages) {
-              const key = `${text(result.grade)} · ${statusText(result.status)}`;
-              counts.set(key, (counts.get(key) ?? 0) + 1);
+              const candidate = candidateById.get(result.candidateId);
+              const group = `${text(result.grade)} · ${statusText(result.status)}`;
+              const key = `${candidate?.classId ?? ""}|${candidate?.sectionId ?? ""}|${group}`;
+              const current = counts.get(key) ?? {
+                group,
+                candidates: 0,
+                classId: candidate?.classId,
+                sectionId: candidate?.sectionId,
+              };
+              current.candidates += 1;
+              counts.set(key, current);
             }
-            rows = [...counts].map(([gradeAndStatus, candidates]) => ({
-              gradeAndResult: gradeAndStatus,
-              candidates,
-            }));
+            rows = [...counts.values()].map((item) =>
+              withScope(
+                { gradeAndResult: item.group, candidates: item.candidates },
+                item.classId,
+                item.sectionId,
+              ),
+            );
           } else if (definition.id === "class-distribution") {
-            const counts = new Map<string, number>();
+            const counts = new Map<
+              string,
+              {
+                group: string;
+                candidates: number;
+                classId?: string | undefined;
+                sectionId?: string | null | undefined;
+              }
+            >();
             for (const result of resultPages) {
               const candidate = candidateById.get(result.candidateId);
               const scope = classSection(
@@ -1286,37 +1417,92 @@ export function ExaminationReportCenterPage() {
                 classNames,
                 sectionNames,
               );
-              const key = `${scope} · ${text(result.grade)} · ${statusText(result.status)}`;
-              counts.set(key, (counts.get(key) ?? 0) + 1);
+              const group = `${scope} · ${text(result.grade)} · ${statusText(result.status)}`;
+              const key = `${candidate?.classId ?? ""}|${candidate?.sectionId ?? ""}|${group}`;
+              const current = counts.get(key) ?? {
+                group,
+                candidates: 0,
+                classId: candidate?.classId,
+                sectionId: candidate?.sectionId,
+              };
+              current.candidates += 1;
+              counts.set(key, current);
             }
-            rows = [...counts].map(([group, candidates]) => ({ group, candidates }));
+            rows = [...counts.values()].map((item) =>
+              withScope(
+                { group: item.group, candidates: item.candidates },
+                item.classId,
+                item.sectionId,
+              ),
+            );
           } else if (definition.id === "subject-distribution") {
-            const counts = new Map<string, number>();
-            for (const result of resultPages) {
-              for (const subject of result.subjects) {
-                const key = `${subject.subjectName} · ${text(subject.grade)} · ${statusText(subject.status)}`;
-                counts.set(key, (counts.get(key) ?? 0) + 1);
-              }
-            }
-            rows = [...counts].map(([group, candidates]) => ({ group, candidates }));
-          } else {
             const counts = new Map<
               string,
-              { candidates: number; passed: number; failed: number; average: number }
+              {
+                group: string;
+                candidates: number;
+                classId?: string | undefined;
+                sectionId?: string | null | undefined;
+              }
             >();
             for (const result of resultPages) {
               const candidate = candidateById.get(result.candidateId);
-              const key = classSection(
+              for (const subject of result.subjects) {
+                const scope = classSection(
+                  candidate?.classId,
+                  candidate?.sectionId,
+                  classNames,
+                  sectionNames,
+                );
+                const group = `${scope} · ${subject.subjectName} · ${text(subject.grade)} · ${statusText(subject.status)}`;
+                const key = `${candidate?.classId ?? ""}|${candidate?.sectionId ?? ""}|${group}`;
+                const current = counts.get(key) ?? {
+                  group,
+                  candidates: 0,
+                  classId: candidate?.classId,
+                  sectionId: candidate?.sectionId,
+                };
+                current.candidates += 1;
+                counts.set(key, current);
+              }
+            }
+            rows = [...counts.values()].map((item) =>
+              withScope(
+                { group: item.group, candidates: item.candidates },
+                item.classId,
+                item.sectionId,
+              ),
+            );
+          } else {
+            const counts = new Map<
+              string,
+              {
+                candidates: number;
+                passed: number;
+                failed: number;
+                average: number;
+                classId?: string | undefined;
+                sectionId?: string | null | undefined;
+                classSection: string;
+              }
+            >();
+            for (const result of resultPages) {
+              const candidate = candidateById.get(result.candidateId);
+              const scope = classSection(
                 candidate?.classId,
                 candidate?.sectionId,
                 classNames,
                 sectionNames,
               );
+              const key = `${candidate?.classId ?? ""}|${candidate?.sectionId ?? ""}`;
               const current = counts.get(key) ?? {
                 candidates: 0,
                 passed: 0,
                 failed: 0,
                 average: 0,
+                classId: candidate?.classId,
+                sectionId: candidate?.sectionId,
+                classSection: scope,
               };
               current.candidates += 1;
               if (result.status === "PASS") current.passed += 1;
@@ -1324,15 +1510,21 @@ export function ExaminationReportCenterPage() {
               current.average += result.percentage ?? 0;
               counts.set(key, current);
             }
-            rows = [...counts].map(([classAndSection, summary]) => ({
-              classSection: classAndSection,
-              candidates: summary.candidates,
-              passed: summary.passed,
-              failed: summary.failed,
-              averagePercentage: summary.candidates
-                ? Number((summary.average / summary.candidates).toFixed(2))
-                : 0,
-            }));
+            rows = [...counts.values()].map((summary) =>
+              withScope(
+                {
+                  classSection: summary.classSection,
+                  candidates: summary.candidates,
+                  passed: summary.passed,
+                  failed: summary.failed,
+                  averagePercentage: summary.candidates
+                    ? Number((summary.average / summary.candidates).toFixed(2))
+                    : 0,
+                },
+                summary.classId,
+                summary.sectionId,
+              ),
+            );
           }
         } else if (
           [
@@ -1354,11 +1546,9 @@ export function ExaminationReportCenterPage() {
               passed: run.passedCount,
               failed: run.failedCount,
               withheld: run.withheldCount,
-              calculatedAt: new Date(run.calculatedAt).toLocaleString("en-IN"),
-              approvedAt: run.approvedAt ? new Date(run.approvedAt).toLocaleString("en-IN") : "—",
-              publishedAt: run.publishedAt
-                ? new Date(run.publishedAt).toLocaleString("en-IN")
-                : "—",
+              calculatedAt: formatExamDateTime(run.calculatedAt),
+              approvedAt: run.approvedAt ? formatExamDateTime(run.approvedAt) : "—",
+              publishedAt: run.publishedAt ? formatExamDateTime(run.publishedAt) : "—",
               reason: text(run.reason),
             }));
           } else {
@@ -1371,7 +1561,7 @@ export function ExaminationReportCenterPage() {
               rows = workspace.corrections.map((item) => ({
                 candidate: item.studentName,
                 paper: paperName(item.paperId),
-                requestedAt: new Date(item.requestedAt).toLocaleString("en-IN"),
+                requestedAt: formatExamDateTime(item.requestedAt),
                 reason: item.reason,
                 status: statusText(item.status),
                 decisionReason: text(item.decisionReason),
@@ -1383,7 +1573,7 @@ export function ExaminationReportCenterPage() {
                 approverRole: statusText(item.role),
                 status: statusText(item.status),
                 actor: item.actorId ? "Recorded user" : "Pending",
-                actedAt: item.actedAt ? new Date(item.actedAt).toLocaleString("en-IN") : "Pending",
+                actedAt: item.actedAt ? formatExamDateTime(item.actedAt) : "Pending",
                 reason: text(item.reason),
               }));
             } else if (definition.id === "result-publication") {
@@ -1394,7 +1584,7 @@ export function ExaminationReportCenterPage() {
                   resultStatus: statusText(workspace.run?.status),
                   resultVersion: workspace.run?.resultVersion ?? 0,
                   publishedAt: workspace.run?.publishedAt
-                    ? new Date(workspace.run.publishedAt).toLocaleString("en-IN")
+                    ? formatExamDateTime(workspace.run.publishedAt)
                     : "Not published",
                   candidates: workspace.run?.candidateCount ?? 0,
                 },
@@ -1413,7 +1603,7 @@ export function ExaminationReportCenterPage() {
                   pendingApprovals: workspace.approvals.filter((item) => item.status === "PENDING")
                     .length,
                   calculatedAt: workspace.run?.calculatedAt
-                    ? new Date(workspace.run.calculatedAt).toLocaleString("en-IN")
+                    ? formatExamDateTime(workspace.run.calculatedAt)
                     : "Not calculated",
                 },
               ];
@@ -1426,7 +1616,7 @@ export function ExaminationReportCenterPage() {
             from: statusText(entry.fromStatus),
             to: statusText(entry.toStatus),
             actor: entry.actorId ? "Recorded user" : "System",
-            occurredAt: new Date(entry.occurredAt).toLocaleString("en-IN"),
+            occurredAt: formatExamDateTime(entry.occurredAt),
             reason: text(entry.reason),
           }));
         } else if (definition.id === "policy-exceptions") {
@@ -1659,7 +1849,7 @@ export function ExaminationReportCenterPage() {
                 {[generated.eventName, selectedCampus.name, selectedAcademicYear.name]
                   .filter(Boolean)
                   .join(" · ")}{" "}
-                · Generated {generated.generatedAt.toLocaleString("en-IN")}
+                · Generated {formatExamDateTime(generated.generatedAt)}
               </p>
               {generated.resultVersion !== undefined ? (
                 <p className="mt-1 text-xs font-medium text-slate-600">
@@ -1739,7 +1929,7 @@ export function ExaminationReportCenterPage() {
               {exportError}
             </p>
           ) : null}
-          <div className="grid min-w-0 gap-3 border-b border-slate-100 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="grid min-w-0 gap-3 border-b border-slate-100 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
             <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
               Search report rows
               <div className="relative min-w-0">
@@ -1756,7 +1946,7 @@ export function ExaminationReportCenterPage() {
                 />
               </div>
             </label>
-            <div className="grid min-w-0 gap-2 sm:grid-cols-3">
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-5">
               <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
                 Status
                 <ExaminationSelect
@@ -1802,6 +1992,42 @@ export function ExaminationReportCenterPage() {
                   className="h-10 min-w-0"
                   value={dateTo}
                   onChange={(change) => setDateTo(change.target.value)}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Class
+                <ExaminationSelect
+                  aria-label="Filter report class"
+                  className="w-full min-w-0"
+                  compact
+                  value={classFilter || "ALL"}
+                  onValueChange={(value) => {
+                    setClassFilter(value === "ALL" ? "" : value);
+                    setSectionFilter("");
+                  }}
+                  options={[
+                    { value: "ALL", label: "All classes" },
+                    ...classes.map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Section
+                <ExaminationSelect
+                  aria-label="Filter report section"
+                  className="w-full min-w-0"
+                  compact
+                  disabled={!classFilter}
+                  value={sectionFilter || "ALL"}
+                  placeholder={classFilter ? "Choose a section" : "Select a class first"}
+                  onValueChange={(value) => setSectionFilter(value === "ALL" ? "" : value)}
+                  options={[
+                    { value: "ALL", label: "All sections" },
+                    ...availableReportSections.map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
                 />
               </label>
             </div>

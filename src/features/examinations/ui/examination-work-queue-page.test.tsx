@@ -70,6 +70,7 @@ describe("ExaminationWorkQueuePage", () => {
     );
     expect(await screen.findByText("Papers assigned to me")).toBeTruthy();
     expect(screen.getByText("Grade 2 · A")).toBeTruthy();
+    expect(screen.getByText("9:00 AM")).toBeTruthy();
     expect(screen.getByText("12 of 52 statuses entered")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open marks register/ })).toHaveAttribute(
       "href",

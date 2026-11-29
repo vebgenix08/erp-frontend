@@ -67,6 +67,8 @@ export interface ExaminationOperationsReport {
 export interface ExaminationPaper {
   id: string;
   subjectOfferingId: string;
+  classId?: string | null;
+  sectionId?: string | null;
   schemeComponentId?: string | null;
   subjectName?: string | null;
   className?: string | null;
