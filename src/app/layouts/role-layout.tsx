@@ -32,6 +32,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
+import { SidebarSection } from "../../shared/ui/sidebar-section";
 
 type PortalLink = readonly [to: string, label: string, icon: LucideIcon];
 type PortalDefinition = {
@@ -281,12 +282,10 @@ function RoleWorkspace() {
 
           {/* Navigation */}
           <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-3 py-4">
-            {navigationGroups.map((group) => (
-              <div key={group.label}>
-                <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                  {group.label}
-                </p>
-                <div className="space-y-1">
+            {navigationGroups.map((group) => {
+              const activeGroup = group.links.some(([to]) => location.pathname.startsWith(to));
+              return (
+                <SidebarSection key={group.label} label={group.label} active={activeGroup}>
                   {group.links.map(([to, label, Icon]) => (
                     <NavLink
                       key={to}
@@ -304,9 +303,9 @@ function RoleWorkspace() {
                       <span>{label}</span>
                     </NavLink>
                   ))}
-                </div>
-              </div>
-            ))}
+                </SidebarSection>
+              );
+            })}
           </nav>
 
           {/* User section */}

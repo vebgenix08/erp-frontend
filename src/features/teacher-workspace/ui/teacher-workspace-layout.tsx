@@ -1,5 +1,14 @@
-import { ChevronLeft, ChevronRight, GraduationCap, LogOut, Menu, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  LogOut,
+  Menu,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
 import { useSession } from "../../session/model/session-provider";
@@ -27,7 +36,7 @@ import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teac
 import { getSessionDashboardPath, hasSessionPermission } from "../../session/api/session.api";
 import { useMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
-import { invalidateRequestCache } from "../../../shared/api/request-coordinator";
+import { SidebarSection } from "../../../shared/ui/sidebar-section";
 
 export function TeacherWorkspaceLayout() {
   return (
@@ -60,6 +69,7 @@ function TeacherWorkspaceShell() {
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
+  const lastFocusRefreshAt = useRef(0);
   const [workspaceCampusId, setWorkspaceCampusId] = useState("");
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
@@ -127,11 +137,14 @@ function TeacherWorkspaceShell() {
     let active = true;
     setWorkspaceLoading(true);
     setWorkspaceError(null);
-    void getTeacherWorkloadWorkspace({
-      ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
-      viewMode: "PUBLISHED",
-      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
-    })
+    void getTeacherWorkloadWorkspace(
+      {
+        ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
+        viewMode: "PUBLISHED",
+        weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+      },
+      { refresh: workspaceRevision > 0 },
+    )
       .then((value) => {
         if (active) setWorkspace(value);
       })
@@ -149,6 +162,22 @@ function TeacherWorkspaceShell() {
       active = false;
     };
   }, [selectedAcademicYear?.id, workspaceRevision, yearLoading]);
+
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastFocusRefreshAt.current < 15_000) return;
+      lastFocusRefreshAt.current = now;
+      setWorkspaceRevision((value) => value + 1);
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, []);
 
   const scopedCampuses = workspace
     ? workspace.campusBreakdown
@@ -261,7 +290,6 @@ function TeacherWorkspaceShell() {
         workspaceLoading,
         workspaceError,
         retryWorkspace: () => {
-          invalidateRequestCache();
           setWorkspaceRevision((value) => value + 1);
         },
       }}
@@ -378,39 +406,37 @@ function TeacherWorkspaceShell() {
             className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
           >
             {visibleNavigation.map((group) => (
-              <div key={group.label}>
-                {!collapsed ? (
-                  <div className="mb-1.5 px-3 text-[14px] font-semibold leading-5 text-slate-300">
-                    {group.label}
-                  </div>
-                ) : null}
-                <div className="space-y-1">
-                  {group.pages.map((item) => {
-                    const active = item.id === page.id;
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        title={collapsed ? item.label : undefined}
-                        key={item.id}
-                        onClick={() => navigate(teacherPagePath(item))}
-                        className={cn(
-                          "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium leading-5 transition-colors",
-                          active
-                            ? "bg-brand-600 text-white shadow-sm font-semibold"
-                            : "text-slate-300 hover:bg-slate-800/70 hover:text-white",
-                          collapsed && "justify-center px-0",
-                        )}
-                      >
-                        <Icon
-                          size={16}
-                          className={cn("shrink-0", active ? "text-white" : "text-slate-400")}
-                        />
-                        {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <SidebarSection
+                key={group.id}
+                label={group.label}
+                active={group.id === activeNavigationGroup.id}
+                collapsed={collapsed}
+              >
+                {group.pages.map((item) => {
+                  const active = item.id === page.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      title={collapsed ? item.label : undefined}
+                      key={item.id}
+                      onClick={() => navigate(teacherPagePath(item))}
+                      className={cn(
+                        "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium leading-5 transition-colors",
+                        active
+                          ? "bg-brand-600 text-white shadow-sm font-semibold"
+                          : "text-slate-300 hover:bg-slate-800/70 hover:text-white",
+                        collapsed && "justify-center px-0",
+                      )}
+                    >
+                      <Icon
+                        size={16}
+                        className={cn("shrink-0", active ? "text-white" : "text-slate-400")}
+                      />
+                      {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                    </button>
+                  );
+                })}
+              </SidebarSection>
             ))}
           </nav>
 
@@ -540,6 +566,17 @@ function TeacherWorkspaceShell() {
                 <kbd className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-mono text-slate-400 shadow-2xs">
                   Ctrl K
                 </kbd>
+              </button>
+
+              <button
+                type="button"
+                aria-label="Refresh teaching assignments"
+                title="Refresh teaching assignments"
+                disabled={workspaceLoading || yearLoading}
+                onClick={() => setWorkspaceRevision((value) => value + 1)}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RefreshCw size={16} className={workspaceLoading ? "animate-spin" : undefined} />
               </button>
 
               {/* Unified User Profile Pill */}

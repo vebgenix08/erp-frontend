@@ -21,6 +21,7 @@ import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { env } from "../../shared/config/env";
+import { SidebarSection } from "../../shared/ui/sidebar-section";
 
 export function PlatformLayout() {
   const { session } = useSession();
@@ -37,6 +38,14 @@ export function PlatformLayout() {
     ["/platform/integrations", "Integrations", Cloud],
     ["/platform/operations", "Operations", Activity],
   ] as const;
+
+  const navigationGroups = [
+    { label: "Overview", links: links.slice(0, 1) },
+    { label: "Institutions", links: links.slice(1, 2) },
+    { label: "Product access", links: links.slice(3, 5) },
+    { label: "Integrations & operations", links: links.slice(5, 7) },
+    { label: "Audit", links: links.slice(2, 3) },
+  ];
 
   const activeLabel = links.find(([to]) => location.pathname.startsWith(to))?.[1] ?? "Console";
 
@@ -83,29 +92,34 @@ export function PlatformLayout() {
           </div>
 
           {/* Navigation */}
-          <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-y-contain p-3">
-            <p className="mb-2 px-3 pt-2 text-[14px] font-semibold text-slate-300">
-              Platform Controls
-            </p>
-            <div className="space-y-0.5">
-              {links.map(([to, label, Icon]) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  className={({ isActive }: NavLinkRenderProps) =>
-                    cn(
-                      "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                      isActive
-                        ? "bg-accent-600 text-white font-semibold"
-                        : "text-slate-300 hover:bg-slate-800 hover:text-white",
-                    )
-                  }
-                >
-                  <Icon size={19} className="shrink-0" />
-                  <span>{label}</span>
-                </NavLink>
-              ))}
-            </div>
+          <nav
+            aria-label="Platform navigation"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain p-3"
+          >
+            {navigationGroups.map((group) => {
+              const activeGroup = group.links.some(([to]) => location.pathname.startsWith(to));
+              return (
+                <SidebarSection key={group.label} label={group.label} active={activeGroup}>
+                  {group.links.map(([to, label, Icon]) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      className={({ isActive }: NavLinkRenderProps) =>
+                        cn(
+                          "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                          isActive
+                            ? "bg-accent-600 text-white font-semibold"
+                            : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                        )
+                      }
+                    >
+                      <Icon size={19} className="shrink-0" />
+                      <span>{label}</span>
+                    </NavLink>
+                  ))}
+                </SidebarSection>
+              );
+            })}
           </nav>
 
           {/* User section */}

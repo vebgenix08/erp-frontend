@@ -4,8 +4,6 @@ import {
   BookOpen,
   Building2,
   CalendarRange,
-  ChevronDown,
-  ChevronRight,
   ClipboardCheck,
   ClipboardList,
   ChartNoAxesCombined,
@@ -52,6 +50,7 @@ import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
+import { SidebarSection } from "../../shared/ui/sidebar-section";
 
 import { NetworkStatusProvider } from "../../shared/ui/offline-screen";
 
@@ -506,49 +505,28 @@ function SidebarGroup({
   defaultOpen: boolean;
   links: readonly NavTuple[];
 }) {
-  const [open, setOpen] = useState(defaultOpen);
   const location = useLocation();
-
-  useEffect(() => {
-    if (defaultOpen) setOpen(true);
-  }, [defaultOpen]);
+  const active = links.some(([to]) => location.pathname.startsWith(to));
 
   return (
-    <div className="space-y-0.5">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-[14px] font-medium leading-5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-      >
-        <span>{categoryLabel}</span>
-        {open ? (
-          <ChevronDown size={12} className="text-slate-400" />
-        ) : (
-          <ChevronRight size={12} className="text-slate-400" />
-        )}
-      </button>
-
-      {open && (
-        <div className="space-y-0.5 pl-1">
-          {links.map(([to, text, Icon]) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }: NavLinkRenderProps) =>
-                cn(
-                  "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                  isTenantSidebarLinkActive(to, location.pathname, isActive)
-                    ? "bg-brand-600 text-white font-semibold shadow-xs"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white",
-                )
-              }
-            >
-              <Icon size={14} className="shrink-0" />
-              <span className="truncate">{text}</span>
-            </NavLink>
-          ))}
-        </div>
-      )}
-    </div>
+    <SidebarSection label={categoryLabel} active={active} defaultOpen={defaultOpen}>
+      {links.map(([to, text, Icon]) => (
+        <NavLink
+          key={to}
+          to={to}
+          className={({ isActive }: NavLinkRenderProps) =>
+            cn(
+              "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+              isTenantSidebarLinkActive(to, location.pathname, isActive)
+                ? "bg-brand-600 text-white font-semibold shadow-xs"
+                : "text-slate-300 hover:bg-slate-800 hover:text-white",
+            )
+          }
+        >
+          <Icon size={14} className="shrink-0" />
+          <span className="truncate">{text}</span>
+        </NavLink>
+      ))}
+    </SidebarSection>
   );
 }

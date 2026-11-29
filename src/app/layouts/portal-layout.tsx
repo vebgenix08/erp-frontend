@@ -27,6 +27,7 @@ import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
+import { SidebarSection } from "../../shared/ui/sidebar-section";
 
 export function PortalLayout() {
   const { session } = useSession();
@@ -90,7 +91,21 @@ function PortalWorkspace() {
     { to: "/parent/profile", label: "Guardian Profile", icon: User },
   ];
 
-  const navLinks = isStudent ? studentLinks : parentLinks;
+  const navigationGroups = isStudent
+    ? [
+        { label: "Overview", links: studentLinks.slice(0, 1) },
+        { label: "Learning", links: studentLinks.slice(1, 4) },
+        { label: "Finance", links: studentLinks.slice(4, 5) },
+        { label: "Account", links: studentLinks.slice(5) },
+      ]
+    : [
+        { label: "Overview", links: parentLinks.slice(0, 1) },
+        { label: "Family & Learning", links: parentLinks.slice(1, 4) },
+        { label: "Finance", links: parentLinks.slice(4, 5) },
+        { label: "Notices", links: parentLinks.slice(5, 6) },
+        { label: "Account", links: parentLinks.slice(6) },
+      ];
+  const navLinks = navigationGroups.flatMap((group) => group.links);
   const currentLink = navLinks.find((l) => location.pathname.startsWith(l.to));
 
   // Role validation: if logged in role doesn't match active portal path
@@ -190,23 +205,33 @@ function PortalWorkspace() {
         </div>
 
         {/* Navigation Items */}
-        <nav className="flex-1 overflow-y-auto px-3.5 py-4 space-y-1">
-          {navLinks.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }: NavLinkRenderProps) =>
-                cn(
-                  "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
-                  isActive ? portalTheme.activeNav : portalTheme.inactiveNav,
-                )
-              }
-            >
-              <Icon size={18} className="shrink-0" />
-              <span>{label}</span>
-            </NavLink>
-          ))}
+        <nav
+          aria-label={`${portalTheme.roleLabel} navigation`}
+          className="flex-1 overflow-y-auto px-3.5 py-4 space-y-2"
+        >
+          {navigationGroups.map((group) => {
+            const activeGroup = group.links.some((link) => location.pathname.startsWith(link.to));
+            return (
+              <SidebarSection key={group.label} label={group.label} active={activeGroup}>
+                {group.links.map(({ to, label, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    onClick={() => setMobileOpen(false)}
+                    className={({ isActive }: NavLinkRenderProps) =>
+                      cn(
+                        "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
+                        isActive ? portalTheme.activeNav : portalTheme.inactiveNav,
+                      )
+                    }
+                  >
+                    <Icon size={18} className="shrink-0" />
+                    <span>{label}</span>
+                  </NavLink>
+                ))}
+              </SidebarSection>
+            );
+          })}
         </nav>
 
         {/* User Footer Card */}

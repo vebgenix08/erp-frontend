@@ -22,12 +22,15 @@ const workspaceFields = `
   issues{code severity campusId dayOfWeek startTime endTime classSection subjectName conflictingAssignment reason recommendedAction actionPath}
 `;
 
-export async function getTeacherWorkloadWorkspace(input: {
-  teacherId?: string;
-  academicYearId?: string;
-  viewMode: WorkloadViewMode;
-  weekStartDate: string;
-}) {
+export async function getTeacherWorkloadWorkspace(
+  input: {
+    teacherId?: string;
+    academicYearId?: string;
+    viewMode: WorkloadViewMode;
+    weekStartDate: string;
+  },
+  options: { refresh?: boolean } = {},
+) {
   const result = await graphqlClient<
     { teacherWorkloadWorkspace: TeacherWorkloadWorkspace },
     { input: typeof input }
@@ -38,6 +41,7 @@ export async function getTeacherWorkloadWorkspace(input: {
     {
       cacheKey: `teacher-workload:${JSON.stringify(input)}`,
       cacheTimeMs: 60_000,
+      ...(options.refresh ? { bypassCache: true } : {}),
       timeoutMs: 35_000,
     },
   );
