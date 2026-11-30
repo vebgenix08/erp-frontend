@@ -62,7 +62,7 @@ const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> =
     accentFallback: "bg-violet-100 text-violet-700",
     links: [
       ["/accountant/dashboard", "Finance Overview", LayoutDashboard],
-      ["/accountant/collections", "Collections", BadgeIndianRupee],
+      ["/accountant/collections", "Fee Collections", BadgeIndianRupee],
       ["/accountant/outstanding", "Outstanding Fees", FileSearch],
       ["/accountant/receipts", "Receipts", FileText],
       ["/accountant/reconciliation", "Reconciliation", RefreshCw],
