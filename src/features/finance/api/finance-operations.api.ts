@@ -17,7 +17,7 @@ import type {
 const orderFields =
   "id orderNumber sourceType sourceId note studentId studentName registrationNumber enrollmentId campusId academicYearId programId classId sectionId structureCode structureName scheduleCode scheduleName collectionPolicy currency totalMinor paidMinor balanceMinor status createdAt updatedAt charges { id feeHeadId feeHeadCode label refundable sequence amountMinor paidMinor balanceMinor }";
 const paymentFields =
-  "id campusId academicYearId studentId studentName receiptNumber amountMinor reversedMinor currency method reference note status paidAt createdAt allocations { feeOrderId label amountMinor chargeAllocations { chargeId feeHeadId label amountMinor } }";
+  "id campusId academicYearId studentId studentName receiptNumber amountMinor reversedMinor currency method reference note status paidAt createdAt classSection collectedByName allocations { feeOrderId label amountMinor chargeAllocations { chargeId feeHeadId label amountMinor } }";
 const adjustmentFields =
   "id adjustmentNumber paymentId receiptNumber studentId campusId academicYearId type amountMinor reason createdBy createdAt allocations { feeOrderId chargeId feeHeadId label amountMinor }";
 const recoveryFields =
@@ -64,6 +64,7 @@ export async function listFinancePayments(filter: {
   paidTo?: string;
   search?: string;
   hasReference?: boolean;
+  includeReportDetails?: boolean;
   limit?: number;
   offset?: number;
 }) {

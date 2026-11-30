@@ -50,7 +50,12 @@ import {
 import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
-import { paymentDateToIso, todayForPaymentInput } from "../lib/payment-date";
+import {
+  paymentDateRangeForPreset,
+  paymentDateToIso,
+  todayForPaymentInput,
+  type PaymentDatePreset,
+} from "../lib/payment-date";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
@@ -80,6 +85,27 @@ type ReceiptColumnId =
   | "date"
   | "reference";
 type FinanceColumnId = OrderColumnId | ReceiptColumnId;
+type PaymentReportColumnId =
+  | "receiptNumber"
+  | "student"
+  | "classSection"
+  | "paymentDate"
+  | "amount"
+  | "method"
+  | "status"
+  | "reference"
+  | "collectedBy";
+
+function paymentDateCell(value: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(value));
+  const values = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), 12));
+}
 
 const orderColumns: Array<{ id: OrderColumnId; label: string }> = [
   { id: "student", label: "Student" },
@@ -98,6 +124,88 @@ const receiptColumns: Array<{ id: ReceiptColumnId; label: string }> = [
   { id: "status", label: "Status" },
   { id: "date", label: "Date" },
   { id: "reference", label: "Note / Reference" },
+];
+const paymentReportColumns: Array<{
+  id: PaymentReportColumnId;
+  label: string;
+  column: ExportColumn<FinancePayment>;
+}> = [
+  {
+    id: "receiptNumber",
+    label: "Receipt number",
+    column: { header: "Receipt number", value: (payment) => payment.receiptNumber, width: 22 },
+  },
+  {
+    id: "student",
+    label: "Student",
+    column: { header: "Student", value: (payment) => payment.studentName, width: 26 },
+  },
+  {
+    id: "classSection",
+    label: "Class / Section",
+    column: {
+      header: "Class / Section",
+      value: (payment) => payment.classSection || "—",
+      width: 22,
+    },
+  },
+  {
+    id: "paymentDate",
+    label: "Payment date",
+    column: {
+      header: "Payment date",
+      value: (payment) => paymentDateCell(payment.paidAt),
+      width: 18,
+      numberFormat: "dd mmm yyyy",
+    },
+  },
+  {
+    id: "amount",
+    label: "Amount",
+    column: {
+      header: "Amount (INR)",
+      value: (payment) => payment.amountMinor / 100,
+      width: 18,
+      numberFormat: "₹#,##0.00",
+    },
+  },
+  {
+    id: "method",
+    label: "Method",
+    column: {
+      header: "Method",
+      value: (payment) => payment.method.replaceAll("_", " "),
+      width: 18,
+    },
+  },
+  {
+    id: "status",
+    label: "Status",
+    column: {
+      header: "Status",
+      value: (payment) => payment.status.replaceAll("_", " "),
+      width: 22,
+    },
+  },
+  {
+    id: "reference",
+    label: "Reference / Note",
+    column: {
+      header: "Reference / Note",
+      value: (payment) =>
+        [payment.reference, payment.note].filter((value) => value?.trim()).join(" · ") || "—",
+      width: 36,
+    },
+  },
+  {
+    id: "collectedBy",
+    label: "Collected by",
+    column: {
+      header: "Collected by",
+      value: (payment) => payment.collectedByName || "Unavailable",
+      width: 26,
+    },
+  },
 ];
 
 const money = (minor: number) =>
@@ -139,6 +247,21 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [receiptMethod, setReceiptMethod] = useState<PaymentMethod | "">("");
   const [paidFrom, setPaidFrom] = useState("");
   const [paidTo, setPaidTo] = useState("");
+  const [paymentDatePreset, setPaymentDatePreset] = useState<PaymentDatePreset>("ALL");
+  const [reportColumnsOpen, setReportColumnsOpen] = useState(false);
+  const paymentReportColumnIds = paymentReportColumns.map((column) => column.id);
+  const [selectedReportColumnIds, setSelectedReportColumnIds] = useState<PaymentReportColumnId[]>(
+    () =>
+      loadColumnPreference(
+        "vebgenix.finance.payment-report.columns.v1",
+        paymentReportColumnIds,
+        paymentReportColumnIds,
+      ),
+  );
+  const selectedPaymentReportColumns = useMemo(
+    () => new Set(selectedReportColumnIds),
+    [selectedReportColumnIds],
+  );
   const [collectionTab, setCollectionTab] = useState<"collect" | "payments" | "references">(
     "collect",
   );
@@ -175,6 +298,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setCollectionTab(tab);
     setColumnsOpen(false);
     setPage(1);
+  }
+
+  function changePaymentDatePreset(preset: PaymentDatePreset) {
+    setPage(1);
+    setPaymentDatePreset(preset);
+    const range = paymentDateRangeForPreset(preset);
+    setPaidFrom(range.from);
+    setPaidTo(range.to);
   }
 
   const [selected, setSelected] = useState<FeeOrder | null>(null);
@@ -309,6 +440,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     saveColumnPreference(financeColumnPreferenceKey, selectedColumnIds);
   }, [financeColumnPreferenceKey, selectedColumnIds]);
 
+  useEffect(() => {
+    saveColumnPreference("vebgenix.finance.payment-report.columns.v1", selectedReportColumnIds);
+  }, [selectedReportColumnIds]);
+
   const classNameById = useMemo(
     () => new Map(classes.map((item) => [item.id, item.name])),
     [classes],
@@ -348,6 +483,56 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         ),
       );
       if (batch.items.length < 100) return all;
+    }
+  }
+
+  async function getFilteredPaymentsForReport(): Promise<FinancePayment[]> {
+    if (!selectedCampus || !selectedAcademicYear) return [];
+    if (paidFrom && paidTo && paidFrom > paidTo)
+      throw new Error("The payment date range is invalid. Check the start and end dates.");
+    const all: FinancePayment[] = [];
+    let offset = 0;
+    let totalCount = Number.POSITIVE_INFINITY;
+    while (offset < totalCount) {
+      const pageResult = await listFinancePaymentPage(
+        {
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
+          ...(viewingReferences ? { hasReference: true } : {}),
+          ...(search ? { search } : {}),
+          ...(receiptStatus ? { status: receiptStatus } : {}),
+          ...(receiptMethod ? { method: receiptMethod } : {}),
+          ...(paidFrom ? { paidFrom } : {}),
+          ...(paidTo ? { paidTo } : {}),
+          includeReportDetails: true,
+          limit: 200,
+          offset,
+        },
+        { cacheTimeMs: 0 },
+      );
+      all.push(...pageResult.items);
+      totalCount = pageResult.total;
+      offset += pageResult.items.length;
+      if (!pageResult.items.length) break;
+    }
+    return all;
+  }
+
+  async function exportPaymentReport() {
+    setExporting(true);
+    setError(null);
+    try {
+      const rows = await getFilteredPaymentsForReport();
+      if (!rows.length) throw new Error("No payments match the selected report filters.");
+      const columns = paymentReportColumns
+        .filter((column) => selectedPaymentReportColumns.has(column.id))
+        .map((column) => column.column);
+      if (!columns.length) throw new Error("Select at least one report column to export.");
+      await exportRowsToExcel("fee-payment-report", "Payments", columns, rows);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to export payment report");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -788,20 +973,42 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 </option>
               ))}
             </select>
-            <Input
-              aria-label="Paid from"
-              type="date"
-              value={paidFrom}
-              onChange={(event) => setPaidFrom(event.target.value)}
-              className="w-auto"
-            />
-            <Input
-              aria-label="Paid to"
-              type="date"
-              value={paidTo}
-              onChange={(event) => setPaidTo(event.target.value)}
-              className="w-auto"
-            />
+            <select
+              aria-label="Payment date range"
+              value={paymentDatePreset}
+              onChange={(event) => changePaymentDatePreset(event.target.value as PaymentDatePreset)}
+              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
+            >
+              <option value="ALL">All dates</option>
+              <option value="TODAY">Today</option>
+              <option value="THIS_MONTH">This month</option>
+              <option value="LAST_MONTH">Last month</option>
+              <option value="CUSTOM">Custom range</option>
+            </select>
+            {paymentDatePreset === "CUSTOM" ? (
+              <>
+                <Input
+                  aria-label="Payment date from"
+                  type="date"
+                  value={paidFrom}
+                  onChange={(event) => {
+                    setPage(1);
+                    setPaidFrom(event.target.value);
+                  }}
+                  className="w-auto"
+                />
+                <Input
+                  aria-label="Payment date to"
+                  type="date"
+                  value={paidTo}
+                  onChange={(event) => {
+                    setPage(1);
+                    setPaidTo(event.target.value);
+                  }}
+                  className="w-auto"
+                />
+              </>
+            ) : null}
           </>
         )}
       </header>
@@ -871,6 +1078,26 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             </select>
           </>
         )}
+        {viewingReceipts ? (
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={reportColumnsOpen}
+              onClick={() => setReportColumnsOpen((current) => !current)}
+            >
+              <Columns3 size={15} /> Report columns ({selectedReportColumnIds.length})
+            </Button>
+            <Button size="sm" disabled={exporting} onClick={() => void exportPaymentReport()}>
+              {exporting ? (
+                <LoaderCircle size={15} className="animate-spin" />
+              ) : (
+                <FileSpreadsheet size={15} />
+              )}
+              {exporting ? "Preparing report…" : "Excel report"}
+            </Button>
+          </>
+        ) : null}
         <Button size="sm" onClick={() => void load()}>
           Search
         </Button>
@@ -962,6 +1189,54 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           </div>
         </div>
       )}
+
+      {viewingReceipts && reportColumnsOpen ? (
+        <div
+          className="border-y border-slate-200 bg-white px-4 py-3"
+          aria-label="Payment report columns"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-slate-800">Excel report columns</p>
+              <p className="text-[11px] text-slate-500">
+                Choose the payment details to include. The workbook will include Excel column
+                filters.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedReportColumnIds(paymentReportColumnIds)}
+            >
+              Select all
+            </Button>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {paymentReportColumns.map((column) => (
+              <label
+                key={column.id}
+                className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedPaymentReportColumns.has(column.id)}
+                  onChange={() =>
+                    setSelectedReportColumnIds((current) =>
+                      current.includes(column.id)
+                        ? current.length === 1
+                          ? current
+                          : current.filter((item) => item !== column.id)
+                        : [...current, column.id],
+                    )
+                  }
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                {column.label}
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {error ? (
         <ErrorState message={error} retry={() => void load()} />

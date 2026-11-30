@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeeOrder } from "../model/finance-operations.types";
@@ -12,15 +12,24 @@ const financeApi = vi.hoisted(() => ({
   listFeeOrderPage: vi.fn(),
   listFinancePaymentPage: vi.fn(),
 }));
+const selectedContext = vi.hoisted(() => ({
+  campus: { id: "campus-1", name: "Wisdom Wings" },
+  academicYear: { id: "year-1", name: "2026-27" },
+}));
+const exportApi = vi.hoisted(() => ({
+  exportRowsToExcel: vi.fn(),
+  exportRowsToPdf: vi.fn(),
+}));
 vi.mock("../api/finance-operations.api", () => financeApi);
+vi.mock("../../../shared/lib/tabular-export", () => exportApi);
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
   listClasses: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
-  useSelectedCampus: () => ({ selectedCampus: { id: "campus-1", name: "Wisdom Wings" } }),
+  useSelectedCampus: () => ({ selectedCampus: selectedContext.campus }),
 }));
 vi.mock("../../tenant-settings/model/selected-academic-year-provider", () => ({
-  useSelectedAcademicYear: () => ({ selectedAcademicYear: { id: "year-1", name: "2026-27" } }),
+  useSelectedAcademicYear: () => ({ selectedAcademicYear: selectedContext.academicYear }),
 }));
 
 function paidOrder(): FeeOrder {
@@ -56,8 +65,11 @@ function paidOrder(): FeeOrder {
 describe("fee collection paid orders", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
     financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
+    exportApi.exportRowsToExcel.mockResolvedValue(undefined);
+    exportApi.exportRowsToPdf.mockResolvedValue(undefined);
     financeApi.listFeeOrderPage.mockResolvedValue({
       items: [paidOrder()],
       total: 1,
@@ -84,5 +96,98 @@ describe("fee collection paid orders", () => {
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("Paid in full")).toBeTruthy();
     expect(within(row as HTMLElement).queryByRole("button", { name: "Collect" })).toBeNull();
+  });
+
+  it("exports filtered payments with selectable fields and payment-date ranges", async () => {
+    const payment = {
+      id: "payment-report-1",
+      campusId: "campus-1",
+      academicYearId: "year-1",
+      studentId: "student-paid",
+      studentName: "Paid Student",
+      receiptNumber: "RCP/26-27/000002",
+      amountMinor: 125_000,
+      reversedMinor: 0,
+      currency: "INR",
+      method: "CASH" as const,
+      reference: "counter-42",
+      note: "November instalment",
+      status: "SUCCESS" as const,
+      classSection: "Grade 5 · B",
+      collectedByName: "Finance Officer",
+      allocations: [],
+      paidAt: "2026-11-21T10:00:00.000Z",
+      createdAt: "2026-11-21T10:00:00.000Z",
+    };
+    financeApi.listFinancePaymentPage.mockResolvedValue({
+      items: [payment],
+      total: 1,
+      limit: 200,
+      offset: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="receipts" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("RCP/26-27/000002")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Payment date range" }), {
+      target: { value: "LAST_MONTH" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter payment method" }), {
+      target: { value: "CASH" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter receipt status" }), {
+      target: { value: "SUCCESS" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Report columns/ }));
+    for (const field of [
+      "Receipt number",
+      "Student",
+      "Class / Section",
+      "Payment date",
+      "Amount",
+      "Method",
+      "Status",
+      "Reference / Note",
+      "Collected by",
+    ]) {
+      expect(screen.getByLabelText(field)).toBeTruthy();
+    }
+    fireEvent.click(screen.getByLabelText("Class / Section"));
+    fireEvent.click(screen.getByRole("button", { name: "Excel report" }));
+
+    await waitFor(() => expect(exportApi.exportRowsToExcel).toHaveBeenCalledOnce());
+    const reportRequest = financeApi.listFinancePaymentPage.mock.calls.find(
+      ([filter]) => filter.includeReportDetails,
+    )?.[0];
+    expect(reportRequest).toEqual(
+      expect.objectContaining({
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        method: "CASH",
+        status: "SUCCESS",
+        includeReportDetails: true,
+        limit: 200,
+      }),
+    );
+    expect(reportRequest?.paidFrom).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(reportRequest?.paidTo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    const [, sheetName, columns, rows] = exportApi.exportRowsToExcel.mock.calls[0] as [
+      string,
+      string,
+      Array<{ header: string; value: (row: typeof payment) => string | number | Date }>,
+      (typeof payment)[],
+    ];
+    expect(sheetName).toBe("Payments");
+    expect(columns.map((column) => column.header)).toContain("Payment date");
+    expect(columns.map((column) => column.header)).not.toContain("Class / Section");
+    expect(columns.map((column) => column.header)).toContain("Collected by");
+    expect(
+      columns.find((column) => column.header === "Payment date")?.value(rows[0]!),
+    ).toBeInstanceOf(Date);
   });
 });

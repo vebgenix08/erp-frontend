@@ -1,0 +1,96 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { exportRowsToExcel } from "./tabular-export";
+
+type ExampleRow = { name: string; amount: number };
+
+const columns = [
+  { header: "Student", value: (row: ExampleRow) => row.name },
+  { header: "Amount", value: (row: ExampleRow) => row.amount },
+];
+const rows: ExampleRow[] = [
+  { name: 'Asha "Rao"', amount: 42 },
+  { name: "Kiran", amount: 0 },
+];
+
+function readBlobAsArrayBuffer(blob: Blob) {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("The generated file was not an ArrayBuffer."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the generated file."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+describe("tabular exports", () => {
+  let createdBlob: Blob | undefined;
+  let clickedFileName: string | undefined;
+
+  beforeEach(() => {
+    createdBlob = undefined;
+    clickedFileName = undefined;
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn((blob: Blob) => {
+        createdBlob = blob;
+        return "blob:tabular-export-test";
+      }),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clickedFileName = this.download;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("creates a readable Excel workbook with headers and rows", async () => {
+    await exportRowsToExcel("exam-results", "Results", columns, rows);
+
+    expect(clickedFileName).toBe("exam-results.xlsx");
+    expect(createdBlob?.type).toBe(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    const { default: ExcelJS } = await import("exceljs");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlobAsArrayBuffer(createdBlob!));
+    const sheet = workbook.getWorksheet("Results");
+    expect(sheet?.getRow(1).values).toEqual([undefined, "Student", "Amount"]);
+    expect(sheet?.getRow(2).values).toEqual([undefined, 'Asha "Rao"', 42]);
+    expect(sheet?.getRow(3).values).toEqual([undefined, "Kiran", 0]);
+    expect(sheet?.autoFilter).toBe("A1:B3");
+  }, 30_000);
+
+  it("keeps report payment dates as filterable Excel dates", async () => {
+    const paymentDate = new Date("2026-11-21T12:00:00.000Z");
+    await exportRowsToExcel(
+      "payments",
+      "Payments",
+      [
+        {
+          header: "Payment date",
+          value: () => paymentDate,
+          numberFormat: "dd mmm yyyy",
+        },
+      ],
+      [{}],
+    );
+
+    const { default: ExcelJS } = await import("exceljs");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlobAsArrayBuffer(createdBlob!));
+    const sheet = workbook.getWorksheet("Payments");
+    expect(sheet?.getCell("A2").value).toBeInstanceOf(Date);
+    expect(sheet?.getCell("A2").numFmt).toBe("dd mmm yyyy");
+    expect(sheet?.autoFilter).toBe("A1:A2");
+  }, 30_000);
+});

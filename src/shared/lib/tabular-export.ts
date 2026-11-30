@@ -1,7 +1,17 @@
 export interface ExportColumn<Row> {
   header: string;
-  value: (row: Row) => string | number;
+  value: (row: Row) => string | number | Date;
   width?: number;
+  numberFormat?: string;
+}
+
+function displayValue(value: string | number | Date) {
+  if (value instanceof Date)
+    return new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "medium",
+      timeZone: "Asia/Kolkata",
+    }).format(value);
+  return String(value ?? "");
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -31,6 +41,7 @@ export async function exportRowsToExcel<Row>(
     header: column.header,
     key: column.header,
     width: column.width ?? 18,
+    ...(column.numberFormat ? { style: { numFmt: column.numberFormat } } : {}),
   }));
   rows.forEach((row) => {
     worksheet.addRow(
@@ -80,7 +91,7 @@ export async function exportRowsToPdf<Row>(
   autoTable(document, {
     startY: 68,
     head: [columns.map((column) => column.header)],
-    body: rows.map((row) => columns.map((column) => String(column.value(row)))),
+    body: rows.map((row) => columns.map((column) => displayValue(column.value(row)))),
     styles: { fontSize: 8, cellPadding: 4, overflow: "linebreak" },
     headStyles: { fillColor: [23, 107, 85] },
     margin: { left: 30, right: 30 },
