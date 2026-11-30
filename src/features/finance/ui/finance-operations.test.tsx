@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeeOrder } from "../model/finance-operations.types";
@@ -101,8 +102,10 @@ describe("fee collection paid orders", () => {
   it("filters collection payment history by class", async () => {
     academicApi.listClasses.mockResolvedValueOnce([
       { id: "class-5", name: "Grade 5", status: "ACTIVE" },
+      { id: "class-6", name: "Grade 6", status: "ACTIVE" },
     ] as never);
 
+    const user = userEvent.setup();
     render(
       <MemoryRouter>
         <FinanceOperations mode="collections" />
@@ -110,15 +113,17 @@ describe("fee collection paid orders", () => {
     );
 
     fireEvent.click(screen.getByRole("tab", { name: "Payment history" }));
-    const classFilter = await screen.findByRole("combobox", { name: "Filter payment class" });
-    fireEvent.change(classFilter, { target: { value: "class-5" } });
+    await user.click(await screen.findByRole("button", { name: "Filter payment classes" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Grade 5" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Grade 6" }));
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
 
     await waitFor(() =>
       expect(financeApi.listFinancePaymentPage).toHaveBeenCalledWith(
         expect.objectContaining({
           campusId: "campus-1",
           academicYearId: "year-1",
-          classId: "class-5",
+          classIds: ["class-5", "class-6"],
           offset: 0,
         }),
       ),
@@ -206,6 +211,7 @@ describe("fee collection paid orders", () => {
       offset: 0,
     });
 
+    const user = userEvent.setup();
     render(
       <MemoryRouter>
         <FinanceOperations mode="receipts" />
@@ -213,15 +219,24 @@ describe("fee collection paid orders", () => {
     );
     expect(await screen.findByText("RCP/26-27/000002")).toBeTruthy();
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Payment date range" }), {
-      target: { value: "LAST_MONTH" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter payment method" }), {
-      target: { value: "CASH" },
-    });
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter receipt status" }), {
-      target: { value: "SUCCESS" },
-    });
+    await user.click(screen.getByRole("combobox", { name: "Payment date range" }));
+    await user.click(screen.getByRole("option", { name: "Last month" }));
+
+    await user.click(screen.getByRole("button", { name: "Filter payment methods" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Cash" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "UPI" }));
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    await user.click(screen.getByRole("button", { name: "Filter payment statuses" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Successful" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Partially refunded" }));
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+
+    await user.click(screen.getByRole("button", { name: "Filter fee statuses" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Partially paid" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Paid" }));
+    await user.click(screen.getByRole("button", { name: "Apply filters" }));
+
     fireEvent.click(screen.getByRole("button", { name: /Report columns/ }));
     for (const field of [
       "Receipt number",
@@ -247,8 +262,9 @@ describe("fee collection paid orders", () => {
       expect.objectContaining({
         campusId: "campus-1",
         academicYearId: "year-1",
-        method: "CASH",
-        status: "SUCCESS",
+        methods: ["CASH", "UPI"],
+        statuses: ["SUCCESS", "PARTIALLY_REFUNDED"],
+        feeOrderStatuses: ["PARTIALLY_PAID", "PAID"],
         includeReportDetails: true,
         limit: 200,
       }),
