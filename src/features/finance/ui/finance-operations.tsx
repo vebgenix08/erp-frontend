@@ -63,6 +63,8 @@ import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { DateInput } from "../../../shared/ui/date-input";
+import { ModernSelect } from "../../../shared/ui/select";
+import { MultiSelectFilter } from "../../../shared/ui/multi-select-filter";
 import { Badge } from "../../../shared/ui/badge";
 import {
   Table,
@@ -210,6 +212,30 @@ const paymentReportColumns: Array<{
   },
 ];
 
+const paymentMethodFilterOptions = [
+  { value: "CASH", label: "Cash" },
+  { value: "CARD", label: "Card" },
+  { value: "UPI", label: "UPI" },
+  { value: "BANK_TRANSFER", label: "Bank transfer" },
+  { value: "CHEQUE", label: "Cheque" },
+  { value: "ONLINE", label: "Online" },
+] satisfies Array<{ value: PaymentMethod; label: string }>;
+
+const paymentStatusFilterOptions = [
+  { value: "SUCCESS", label: "Successful" },
+  { value: "PARTIALLY_REFUNDED", label: "Partially refunded" },
+  { value: "VOIDED", label: "Voided" },
+  { value: "REFUNDED", label: "Refunded" },
+] satisfies Array<{ value: FinancePayment["status"]; label: string }>;
+
+const feeStatusFilterOptions = [
+  { value: "OPEN", label: "Open" },
+  { value: "PARTIALLY_PAID", label: "Partially paid" },
+  { value: "PAID", label: "Paid" },
+  { value: "CLOSED", label: "Closed" },
+  { value: "CANCELLED", label: "Cancelled" },
+] satisfies Array<{ value: FeeOrder["status"]; label: string }>;
+
 const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
 
@@ -251,6 +277,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     () => new URLSearchParams(window.location.search).get("academicYearId") ?? "",
   );
   const [classId, setClassId] = useState("");
+  const [paymentClassIds, setPaymentClassIds] = useState<string[]>([]);
   const [orderStatus, setOrderStatus] = useState<FeeOrder["status"] | "">("");
   const [sourceType, setSourceType] = useState<FeeOrder["sourceType"] | "">(() => {
     const value = new URLSearchParams(window.location.search).get("sourceType");
@@ -261,8 +288,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [sourceId, setSourceId] = useState(
     () => new URLSearchParams(window.location.search).get("sourceId") ?? "",
   );
-  const [receiptStatus, setReceiptStatus] = useState<FinancePayment["status"] | "">("");
-  const [receiptMethod, setReceiptMethod] = useState<PaymentMethod | "">("");
+  const [paymentStatuses, setPaymentStatuses] = useState<FinancePayment["status"][]>([]);
+  const [feeStatuses, setFeeStatuses] = useState<FeeOrder["status"][]>([]);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
   const [paidFrom, setPaidFrom] = useState("");
   const [paidTo, setPaidTo] = useState("");
   const [paymentDatePreset, setPaymentDatePreset] = useState<PaymentDatePreset>("ALL");
@@ -332,6 +360,17 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setPaidTo(range.to);
   }
 
+  function clearPaymentFilters() {
+    setPage(1);
+    setPaymentClassIds([]);
+    setPaymentMethods([]);
+    setPaymentStatuses([]);
+    setFeeStatuses([]);
+    setSearchInput("");
+    setSearch("");
+    changePaymentDatePreset("ALL");
+  }
+
   const [selected, setSelected] = useState<FeeOrder | null>(null);
   const [historyStudent, setHistoryStudent] = useState<FeeOrder | null>(null);
   const [historyPayments, setHistoryPayments] = useState<FinancePayment[]>([]);
@@ -383,11 +422,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         const result = await listFinancePaymentPage({
           campusId,
           academicYearId,
-          ...(classId ? { classId } : {}),
+          ...(paymentClassIds.length ? { classIds: paymentClassIds } : {}),
+          ...(feeStatuses.length ? { feeOrderStatuses: feeStatuses } : {}),
           ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
-          ...(receiptStatus ? { status: receiptStatus } : {}),
-          ...(receiptMethod ? { method: receiptMethod } : {}),
+          ...(paymentStatuses.length ? { statuses: paymentStatuses } : {}),
+          ...(paymentMethods.length ? { methods: paymentMethods } : {}),
           ...(paidFrom ? { paidFrom } : {}),
           ...(paidTo ? { paidTo } : {}),
           limit: pageSize,
@@ -422,6 +462,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     }
   }, [
     classId,
+    paymentClassIds,
+    paymentStatuses,
+    feeStatuses,
+    paymentMethods,
     studentId,
     studentCampusId,
     studentAcademicYearId,
@@ -435,8 +479,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     pageSize,
     paidFrom,
     paidTo,
-    receiptMethod,
-    receiptStatus,
     search,
     selectedAcademicYearId,
     selectedCampusId,
@@ -483,6 +525,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   useEffect(() => {
     setClassId("");
+    setPaymentClassIds([]);
+    setPaymentStatuses([]);
+    setFeeStatuses([]);
+    setPaymentMethods([]);
     setPage(1);
   }, [selectedCampusId]);
 
@@ -496,8 +542,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     sourceId,
     paidFrom,
     paidTo,
-    receiptMethod,
-    receiptStatus,
+    paymentClassIds,
+    paymentMethods,
+    paymentStatuses,
+    feeStatuses,
     search,
     selectedAcademicYear?.id,
     selectedCampus?.id,
@@ -576,11 +624,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         {
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
-          ...(classId ? { classId } : {}),
+          ...(paymentClassIds.length ? { classIds: paymentClassIds } : {}),
+          ...(feeStatuses.length ? { feeOrderStatuses: feeStatuses } : {}),
           ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
-          ...(receiptStatus ? { status: receiptStatus } : {}),
-          ...(receiptMethod ? { method: receiptMethod } : {}),
+          ...(paymentStatuses.length ? { statuses: paymentStatuses } : {}),
+          ...(paymentMethods.length ? { methods: paymentMethods } : {}),
           ...(paidFrom ? { paidFrom } : {}),
           ...(paidTo ? { paidTo } : {}),
           includeReportDetails: true,
@@ -1049,72 +1098,110 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <span>{money(totalOutstanding)} outstanding on this page</span>
           </div>
         )}
-        {viewingReceipts && (
-          <>
-            {mode === "collections" ? (
-              <select
-                aria-label="Filter payment class"
-                value={classId}
-                onChange={(event) => {
-                  setPage(1);
-                  setClassId(event.target.value);
-                }}
-                className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
+      </header>
+
+      {viewingReceipts ? (
+        <section
+          aria-label="Payment filters"
+          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Payment filters</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Choose one or more classes, methods, or statuses, then apply your choices.
+              </p>
+            </div>
+            {paymentClassIds.length ||
+            paymentMethods.length ||
+            paymentStatuses.length ||
+            feeStatuses.length ||
+            paymentDatePreset !== "ALL" ||
+            search ||
+            searchInput.trim() ? (
+              <button
+                type="button"
+                onClick={clearPaymentFilters}
+                className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
               >
-                <option value="">All classes</option>
-                {classes.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
+                Clear filters
+              </button>
             ) : null}
-            <select
-              aria-label="Filter payment method"
-              value={receiptMethod}
-              onChange={(event) => {
+          </div>
+          <div
+            className={`grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${mode === "collections" ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
+          >
+            {mode === "collections" ? (
+              <MultiSelectFilter
+                label="Class"
+                ariaLabel="Filter payment classes"
+                allLabel="All classes"
+                options={classes.map((item) => ({ value: item.id, label: item.name }))}
+                value={paymentClassIds}
+                onChange={(next) => {
+                  setPage(1);
+                  setPaymentClassIds(next);
+                }}
+              />
+            ) : null}
+            <MultiSelectFilter
+              label="Payment method"
+              ariaLabel="Filter payment methods"
+              allLabel="All methods"
+              options={paymentMethodFilterOptions}
+              value={paymentMethods}
+              onChange={(next) => {
                 setPage(1);
-                setReceiptMethod(event.target.value as PaymentMethod | "");
+                setPaymentMethods(next as PaymentMethod[]);
               }}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
-            >
-              <option value="">All methods</option>
-              {["CASH", "CARD", "UPI", "BANK_TRANSFER", "CHEQUE", "ONLINE"].map((value) => (
-                <option key={value} value={value}>
-                  {value.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter receipt status"
-              value={receiptStatus}
-              onChange={(event) => {
+            />
+            <MultiSelectFilter
+              label="Payment status"
+              ariaLabel="Filter payment statuses"
+              allLabel="All payment statuses"
+              options={paymentStatusFilterOptions}
+              value={paymentStatuses}
+              onChange={(next) => {
                 setPage(1);
-                setReceiptStatus(event.target.value as FinancePayment["status"] | "");
+                setPaymentStatuses(next as FinancePayment["status"][]);
               }}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
+            />
+            <MultiSelectFilter
+              label="Fee status"
+              ariaLabel="Filter fee statuses"
+              allLabel="All fee statuses"
+              options={feeStatusFilterOptions}
+              value={feeStatuses}
+              onChange={(next) => {
+                setPage(1);
+                setFeeStatuses(next as FeeOrder["status"][]);
+              }}
+            />
+            <label className="min-w-0 space-y-1.5 xl:col-span-2">
+              <span className="block text-[11px] font-semibold text-slate-600">Payment date</span>
+              <ModernSelect
+                aria-label="Payment date range"
+                value={paymentDatePreset}
+                onValueChange={(value) => changePaymentDatePreset(value as PaymentDatePreset)}
+                options={[
+                  { value: "ALL", label: "All dates" },
+                  { value: "TODAY", label: "Today" },
+                  { value: "THIS_MONTH", label: "This month" },
+                  { value: "LAST_MONTH", label: "Last month" },
+                  { value: "CUSTOM", label: "Custom range" },
+                ]}
+                className="h-10 rounded-lg text-sm"
+              />
+            </label>
+          </div>
+          {paymentDatePreset === "CUSTOM" ? (
+            <div
+              className={`mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 ${mode === "collections" ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
             >
-              <option value="">All statuses</option>
-              {["SUCCESS", "PARTIALLY_REFUNDED", "VOIDED", "REFUNDED"].map((value) => (
-                <option key={value} value={value}>
-                  {value.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Payment date range"
-              value={paymentDatePreset}
-              onChange={(event) => changePaymentDatePreset(event.target.value as PaymentDatePreset)}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
-            >
-              <option value="ALL">All dates</option>
-              <option value="TODAY">Today</option>
-              <option value="THIS_MONTH">This month</option>
-              <option value="LAST_MONTH">Last month</option>
-              <option value="CUSTOM">Custom range</option>
-            </select>
-            {paymentDatePreset === "CUSTOM" ? (
-              <>
+              <label
+                className={`space-y-1.5 sm:col-start-1 ${mode === "collections" ? "xl:col-start-5" : "xl:col-start-4"}`}
+              >
+                <span className="block text-[11px] font-semibold text-slate-600">From date</span>
                 <DateInput
                   aria-label="Payment date from"
                   value={paidFrom}
@@ -1122,8 +1209,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                     setPage(1);
                     setPaidFrom(value);
                   }}
-                  className="w-auto"
+                  className="h-10 w-full rounded-lg"
                 />
+              </label>
+              <label className="space-y-1.5">
+                <span className="block text-[11px] font-semibold text-slate-600">To date</span>
                 <DateInput
                   aria-label="Payment date to"
                   value={paidTo}
@@ -1131,13 +1221,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                     setPage(1);
                     setPaidTo(value);
                   }}
-                  className="w-auto"
+                  className="h-10 w-full rounded-lg"
                 />
-              </>
-            ) : null}
-          </>
-        )}
-      </header>
+              </label>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3">
