@@ -200,6 +200,65 @@ describe("fee collection fee-order visibility", () => {
     expect(screen.queryByText(/outstanding on this page/)).toBeNull();
   });
 
+  it("ignores an older fee-order response after switching to payment history", async () => {
+    let resolveFeeOrders!: (value: {
+      items: FeeOrder[];
+      total: number;
+      limit: number;
+      offset: number;
+    }) => void;
+    financeApi.listFeeOrderPage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFeeOrders = resolve;
+        }),
+    );
+    financeApi.listFinancePaymentPage.mockResolvedValueOnce({
+      items: [
+        {
+          id: "payment-latest",
+          campusId: "campus-1",
+          academicYearId: "year-1",
+          studentId: "student-paid",
+          studentName: "Paid Student",
+          receiptNumber: "RCP/26-27/000099",
+          amountMinor: 100_000,
+          reversedMinor: 0,
+          currency: "INR",
+          method: "CASH",
+          status: "SUCCESS",
+          allocations: [],
+          paidAt: "2026-11-21T10:00:00.000Z",
+          createdAt: "2026-11-21T10:00:00.000Z",
+        },
+      ],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Payment history" }));
+    expect(await screen.findByText("RCP/26-27/000099")).toBeTruthy();
+    expect(document.body.textContent).toContain("of 1 records");
+
+    resolveFeeOrders({
+      items: [feeOrder("stale", "Stale Student", "OPEN", 0, 100_000)],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+
+    await waitFor(() => expect(document.body.textContent).toContain("of 1 records"));
+    expect(screen.getByText("RCP/26-27/000099")).toBeTruthy();
+    expect(screen.queryByText("No receipts found")).toBeNull();
+  });
+
   it("exports all matching payments with chosen columns and report-only class and collector details", async () => {
     const payment = {
       id: "payment-report-1",
