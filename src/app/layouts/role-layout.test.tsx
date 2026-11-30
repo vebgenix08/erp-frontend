@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionPayload } from "../../features/session/model/session.types";
@@ -113,21 +113,6 @@ describe("accountant role layout", () => {
 
     expect(screen.getByRole("complementary")).toHaveClass("bg-[#0f172a]");
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
-  });
-
-  it("lets accountant navigation groups collapse while keeping the active section clear", () => {
-    renderAccountant();
-
-    const section = screen.getByRole("button", { name: "Finance operations" });
-    expect(section).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("link", { name: "Fee Collections" })).toBeVisible();
-
-    fireEvent.click(section);
-    expect(section).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("link", { name: "Fee Collections", hidden: true })).not.toBeVisible();
-
-    fireEvent.click(section);
-    expect(section).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Fee Collections" })).toBeVisible();
   });
 

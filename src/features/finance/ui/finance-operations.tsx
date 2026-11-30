@@ -359,7 +359,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setLoading(true);
     setError(null);
     try {
-      if (mode === "receipts" || viewingReferences) {
+      if (mode === "receipts" || viewingPayments) {
         const result = await listFinancePaymentPage({
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
@@ -401,6 +401,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [
     classId,
     mode,
+    viewingPayments,
     viewingReferences,
     orderStatus,
     sourceType,
