@@ -135,6 +135,8 @@ export interface FinancePayment {
   }>;
   paidAt: string;
   createdAt: string;
+  classSection?: string;
+  collectedByName?: string;
 }
 export interface FinanceReceipt {
   receiptNumber: string;

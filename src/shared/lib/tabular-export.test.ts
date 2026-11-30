@@ -81,6 +81,31 @@ describe("tabular exports", () => {
     expect(sheet?.getRow(1).values).toEqual([undefined, "Student", "Amount"]);
     expect(sheet?.getRow(2).values).toEqual([undefined, 'Asha "Rao"', 42]);
     expect(sheet?.getRow(3).values).toEqual([undefined, "Kiran", 0]);
+    expect(sheet?.autoFilter).toBe("A1:B3");
+  }, 30_000);
+
+  it("keeps report payment dates as filterable Excel dates", async () => {
+    const paymentDate = new Date("2026-11-21T12:00:00.000Z");
+    await exportRowsToExcel(
+      "payments",
+      "Payments",
+      [
+        {
+          header: "Payment date",
+          value: () => paymentDate,
+          numberFormat: "dd mmm yyyy",
+        },
+      ],
+      [{}],
+    );
+
+    const { default: ExcelJS } = await import("exceljs");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlobAsArrayBuffer(createdBlob!));
+    const sheet = workbook.getWorksheet("Payments");
+    expect(sheet?.getCell("A2").value).toBeInstanceOf(Date);
+    expect(sheet?.getCell("A2").numFmt).toBe("dd mmm yyyy");
+    expect(sheet?.autoFilter).toBe("A1:A2");
   }, 30_000);
 
   it("downloads a valid PDF report", async () => {
