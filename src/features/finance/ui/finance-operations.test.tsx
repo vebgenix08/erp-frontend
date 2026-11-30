@@ -200,6 +200,33 @@ describe("fee collection fee-order visibility", () => {
     expect(screen.queryByText(/outstanding on this page/)).toBeNull();
   });
 
+  it("filters collection payment history by class", async () => {
+    academicApi.listClasses.mockResolvedValue([
+      { id: "class-5", name: "Grade 5", status: "ACTIVE" },
+    ] as never);
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Payment history" }));
+    const classFilter = await screen.findByRole("combobox", { name: "Filter payment class" });
+    fireEvent.change(classFilter, { target: { value: "class-5" } });
+
+    await waitFor(() =>
+      expect(financeApi.listFinancePaymentPage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          campusId: "campus-1",
+          academicYearId: "year-1",
+          classId: "class-5",
+          offset: 0,
+        }),
+      ),
+    );
+  });
+
   it("ignores an older fee-order response after switching to payment history", async () => {
     let resolveFeeOrders!: (value: {
       items: FeeOrder[];

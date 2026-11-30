@@ -58,6 +58,7 @@ export async function listFinancePayments(filter: {
   campusId?: string;
   academicYearId?: string;
   studentId?: string;
+  classId?: string;
   status?: FinancePayment["status"];
   method?: FinancePayment["method"];
   paidFrom?: string;
