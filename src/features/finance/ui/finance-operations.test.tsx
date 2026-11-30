@@ -249,7 +249,9 @@ describe("fee collection paid orders", () => {
       "Reference / Note",
       "Collected by",
     ]) {
-      expect(screen.getByLabelText(field)).toBeTruthy();
+      expect(
+        within(screen.getByLabelText("Payment report columns")).getByLabelText(field),
+      ).toBeTruthy();
     }
     fireEvent.click(screen.getByLabelText("Class / Section"));
     fireEvent.click(screen.getByRole("button", { name: "Excel report" }));
