@@ -98,6 +98,60 @@ describe("fee collection paid orders", () => {
     expect(within(row as HTMLElement).queryByRole("button", { name: "Collect" })).toBeNull();
   });
 
+  it("keeps payment history rows when an older fee-order request resolves late", async () => {
+    let resolveFeeOrders!: (value: {
+      items: FeeOrder[];
+      total: number;
+      limit: number;
+      offset: number;
+    }) => void;
+    financeApi.listFeeOrderPage.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFeeOrders = resolve;
+        }),
+    );
+    financeApi.listFinancePaymentPage.mockResolvedValueOnce({
+      items: [
+        {
+          id: "payment-latest",
+          campusId: "campus-1",
+          academicYearId: "year-1",
+          studentId: "student-paid",
+          studentName: "Paid Student",
+          receiptNumber: "RCP/26-27/000099",
+          amountMinor: 100_000,
+          reversedMinor: 0,
+          currency: "INR",
+          method: "CASH",
+          status: "SUCCESS",
+          allocations: [],
+          paidAt: "2026-11-21T10:00:00.000Z",
+          createdAt: "2026-11-21T10:00:00.000Z",
+        },
+      ],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Payment history" }));
+    expect(await screen.findByText("RCP/26-27/000099")).toBeTruthy();
+    expect(document.body.textContent).toContain("of 1 records");
+
+    resolveFeeOrders({ items: [paidOrder()], total: 1, limit: 25, offset: 0 });
+
+    await waitFor(() => expect(document.body.textContent).toContain("of 1 records"));
+    expect(screen.getByText("RCP/26-27/000099")).toBeTruthy();
+    expect(screen.queryByText("No receipts found")).toBeNull();
+  });
+
   it("exports filtered payments with selectable fields and payment-date ranges", async () => {
     const payment = {
       id: "payment-report-1",

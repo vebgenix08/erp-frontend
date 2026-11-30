@@ -9,7 +9,7 @@ import {
   Search,
   WalletCards,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
 import { studentDetailPath } from "../../students/model/student-routes";
@@ -230,6 +230,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadRequestId = useRef(0);
 
   const [search, setSearch] = useState("");
   const [classId, setClassId] = useState("");
@@ -286,6 +287,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
 
   function switchCollectionTab(tab: "collect" | "payments" | "references") {
+    loadRequestId.current += 1;
     const key = `vebgenix.finance.${tab === "collect" ? "collections" : "receipts"}.columns.v2`;
     setSelectedColumnIds(
       loadColumnPreference(
@@ -298,6 +300,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setCollectionTab(tab);
     setColumnsOpen(false);
     setPage(1);
+    setOrders([]);
+    setPayments([]);
+    setTotal(0);
+    setError(null);
+    setLoading(true);
   }
 
   function changePaymentDatePreset(preset: PaymentDatePreset) {
@@ -337,8 +344,16 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [adjustmentReason, setAdjustmentReason] = useState("");
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestId.current;
+    const isCurrentRequest = () => requestId === loadRequestId.current;
     if (!selectedCampus || !selectedAcademicYear) {
-      setLoading(false);
+      if (isCurrentRequest()) {
+        setOrders([]);
+        setPayments([]);
+        setTotal(0);
+        setError(null);
+        setLoading(false);
+      }
       return;
     }
     setLoading(true);
@@ -357,6 +372,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           limit: pageSize,
           offset: (page - 1) * pageSize,
         });
+        if (!isCurrentRequest()) return;
         setPayments(result.items);
         setTotal(result.total);
       } else {
@@ -372,13 +388,15 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           limit: pageSize,
           offset: (page - 1) * pageSize,
         });
+        if (!isCurrentRequest()) return;
         setOrders(result.items);
         setTotal(result.total);
       }
     } catch (value) {
+      if (!isCurrentRequest()) return;
       setError(value instanceof Error ? value.message : "Unable to load financial records");
     } finally {
-      setLoading(false);
+      if (isCurrentRequest()) setLoading(false);
     }
   }, [
     classId,
@@ -400,6 +418,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   useEffect(() => {
     void load();
+    return () => {
+      loadRequestId.current += 1;
+    };
   }, [load]);
 
   useEffect(() => {
