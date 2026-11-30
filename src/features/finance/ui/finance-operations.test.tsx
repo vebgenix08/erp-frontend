@@ -22,9 +22,9 @@ const exportApi = vi.hoisted(() => ({
 }));
 vi.mock("../api/finance-operations.api", () => financeApi);
 vi.mock("../../../shared/lib/tabular-export", () => exportApi);
-vi.mock("../../academic-structure/api/academic-structure.api", () => ({
-  listClasses: vi.fn(() => Promise.resolve([])),
-}));
+
+const academicApi = vi.hoisted(() => ({ listClasses: vi.fn(() => Promise.resolve([])) }));
+vi.mock("../../academic-structure/api/academic-structure.api", () => academicApi);
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({ selectedCampus: selectedContext.campus }),
 }));
@@ -98,6 +98,32 @@ describe("fee collection paid orders", () => {
     expect(within(row as HTMLElement).queryByRole("button", { name: "Collect" })).toBeNull();
   });
 
+  it("filters collection payment history by class", async () => {
+    academicApi.listClasses.mockResolvedValueOnce([
+      { id: "class-5", name: "Grade 5", status: "ACTIVE" },
+    ] as never);
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Payment history" }));
+    const classFilter = await screen.findByRole("combobox", { name: "Filter payment class" });
+    fireEvent.change(classFilter, { target: { value: "class-5" } });
+
+    await waitFor(() =>
+      expect(financeApi.listFinancePaymentPage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          campusId: "campus-1",
+          academicYearId: "year-1",
+          classId: "class-5",
+          offset: 0,
+        }),
+      ),
+    );
+  });
   it("keeps payment history rows when an older fee-order request resolves late", async () => {
     let resolveFeeOrders!: (value: {
       items: FeeOrder[];

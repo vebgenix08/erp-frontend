@@ -363,6 +363,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         const result = await listFinancePaymentPage({
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
+          ...(mode === "collections" && classId ? { classId } : {}),
           ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
           ...(receiptStatus ? { status: receiptStatus } : {}),
@@ -431,14 +432,19 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, []);
 
   useEffect(() => {
-    if (!selectedCampus) {
+    if (!selectedCampus || mode !== "collections") {
       setClasses([]);
       return;
     }
     void listClasses(selectedCampus.id).then((rows) =>
       setClasses(rows.filter((item) => item.status === "ACTIVE")),
     );
-  }, [selectedCampus]);
+  }, [mode, selectedCampus]);
+
+  useEffect(() => {
+    setClassId("");
+    setPage(1);
+  }, [selectedCampus?.id]);
 
   useEffect(() => {
     setSelectedOrders(new Map());
@@ -520,6 +526,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         {
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
+          ...(classId ? { classId } : {}),
           ...(viewingReferences ? { hasReference: true } : {}),
           ...(search ? { search } : {}),
           ...(receiptStatus ? { status: receiptStatus } : {}),
@@ -967,6 +974,24 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         )}
         {viewingReceipts && (
           <>
+            {mode === "collections" ? (
+              <select
+                aria-label="Filter payment class"
+                value={classId}
+                onChange={(event) => {
+                  setPage(1);
+                  setClassId(event.target.value);
+                }}
+                className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700"
+              >
+                <option value="">All classes</option>
+                {classes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <select
               aria-label="Filter payment method"
               value={receiptMethod}
