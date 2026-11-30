@@ -115,6 +115,22 @@ describe("accountant role layout", () => {
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
   });
 
+  it("lets accountant navigation groups collapse while keeping the active section clear", () => {
+    renderAccountant();
+
+    const section = screen.getByRole("button", { name: "Finance operations" });
+    expect(section).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Fee Collections" })).toBeVisible();
+
+    fireEvent.click(section);
+    expect(section).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("link", { name: "Fee Collections", hidden: true })).not.toBeVisible();
+
+    fireEvent.click(section);
+    expect(section).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Fee Collections" })).toBeVisible();
+  });
+
   it("provides Accountant access to the student directory with read permission", () => {
     currentSession = accountantSession(["finance.dashboard.read", "academics.student.read"]);
     renderAccountant("/accountant/students");
@@ -173,7 +189,7 @@ describe("accountant role layout", () => {
     renderAccountant("/accountant/dashboard");
 
     expect(screen.getAllByText("Finance Overview")).toHaveLength(2);
-    expect(screen.queryByText("Collections")).not.toBeInTheDocument();
+    expect(screen.queryByText("Fee Collections")).not.toBeInTheDocument();
     expect(screen.queryByText("Outstanding Fees")).not.toBeInTheDocument();
     expect(screen.queryByText("Receipts")).not.toBeInTheDocument();
     expect(screen.queryByText("Reconciliation")).not.toBeInTheDocument();
