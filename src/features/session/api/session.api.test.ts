@@ -46,6 +46,7 @@ describe("session API authentication", () => {
     "VICE_PRINCIPAL",
     "HOD",
     "ACADEMIC_COORDINATOR",
+    "EXAM_COORDINATOR",
     "TEACHER",
     "CLASS_TEACHER",
   ])("routes %s into the unified Teacher Workspace", (role) => {
