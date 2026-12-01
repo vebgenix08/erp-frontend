@@ -84,6 +84,7 @@ import type {
   SaveExaminationEventInput,
 } from "../model/examinations.types";
 import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
+import { getExaminationStartAvailability } from "../model/event-start-window";
 import { ExaminationSelect } from "./examination-select";
 
 type OfferingOption = SubjectOffering & { classId?: string };
@@ -191,6 +192,10 @@ export function ExaminationsManagementPage() {
   const [dateTo, setDateTo] = useState("");
   const deferredSearch = useDeferredValue(search.trim());
   const [selected, setSelected] = useState<ExaminationEvent | null>(null);
+  const [clockNow, setClockNow] = useState(() => new Date());
+  const startAvailability = selected
+    ? getExaminationStartAvailability(selected.startDate, selected.endDate, clockNow)
+    : null;
   const [rosterWorkspace, setRosterWorkspace] = useState<ExaminationRosterWorkspace | null>(null);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [rosterError, setRosterError] = useState<string | null>(null);
@@ -412,6 +417,11 @@ export function ExaminationsManagementPage() {
   useEffect(() => {
     void loadRoster();
   }, [loadRoster]);
+  useEffect(() => {
+    if (selected?.status !== "PUBLISHED") return;
+    const clock = window.setInterval(() => setClockNow(new Date()), 60_000);
+    return () => window.clearInterval(clock);
+  }, [selected?.id, selected?.status]);
   useEffect(() => {
     setSelected(null);
     setIssues([]);
@@ -1117,9 +1127,20 @@ export function ExaminationsManagementPage() {
                 </Button>
               ) : null}
               {canManage && selected.status === "PUBLISHED" ? (
-                <Button onClick={() => void runAction("START")} disabled={busy}>
-                  <ArrowRight /> Start examination
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    onClick={() => void runAction("START")}
+                    disabled={busy || !startAvailability?.available}
+                  >
+                    <ArrowRight /> Start examination
+                  </Button>
+                  {startAvailability && !startAvailability.available ? (
+                    <span className="text-xs text-slate-500" role="note">
+                      {startAvailability.message} Start is available only during the scheduled date
+                      range ({formatExamDateRange(selected.startDate, selected.endDate)}).
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
               {canManage && selected.status === "IN_PROGRESS" ? (
                 <Button onClick={() => void runAction("COMPLETE_CONDUCT")} disabled={busy}>
