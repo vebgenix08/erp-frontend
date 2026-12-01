@@ -85,7 +85,7 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     librarian: "/workspace-unavailable",
     transport_manager: "/workspace-unavailable",
     hostel_warden: "/workspace-unavailable",
-    exam_coordinator: "/workspace/dashboard",
+    exam_coordinator: "/admin/examinations",
     hr_manager: "/workspace-unavailable",
   };
 

@@ -37,6 +37,7 @@ import type {
   ExaminationResultsWorkspace,
 } from "../model/examinations.types";
 import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
+import { getExaminationWorkspaceHomePath } from "../model/examination-navigation";
 import { ExaminationSelect } from "./examination-select";
 import { formatAppDate } from "../../../shared/lib/date-format";
 
@@ -73,7 +74,7 @@ export function ExaminationResultsPage() {
     .filter((role): role is string => Boolean(role))
     .map((role) => role.trim().toUpperCase());
   const isAdmin = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role));
-  const backPath = isAdmin ? "/admin/examinations" : "/workspace/formal-examinations";
+  const backPath = getExaminationWorkspaceHomePath(session);
   const canReview = isAdmin || hasSessionPermission(session, "academics.marks.approve");
   const canApplyCorrection =
     isAdmin || hasSessionPermission(session, "academics.examination.evaluate");

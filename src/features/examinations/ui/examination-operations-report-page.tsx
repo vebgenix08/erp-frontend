@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-st
 import { generateExaminationOperationsReport } from "../api/examinations.api";
 import type { ExaminationOperationsReport } from "../model/examinations.types";
 import { formatExamDate, formatExamDateRange, formatExamDateTime } from "../model/date-format";
+import { getExaminationWorkspaceHomePath } from "../model/examination-navigation";
 import { formatClockTime } from "../../../shared/lib/time-format";
 
 const statusLabel = (value: string) =>
@@ -22,12 +23,7 @@ export function ExaminationOperationsReportPage() {
   const { eventId = "" } = useParams();
   const { session } = useSession();
   const canRead = hasSessionPermission(session, "academics.examination.read");
-  const roleCodes = [session?.user?.role, ...(session?.user?.roles ?? []).map((role) => role.code)]
-    .filter((role): role is string => Boolean(role))
-    .map((role) => role.trim().toUpperCase());
-  const backPath = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role))
-    ? "/admin/examinations"
-    : "/workspace/formal-examinations";
+  const backPath = getExaminationWorkspaceHomePath(session);
   const [report, setReport] = useState<ExaminationOperationsReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

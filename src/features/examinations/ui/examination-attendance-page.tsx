@@ -28,6 +28,7 @@ import type {
 import { formatExamDate } from "../model/date-format";
 import { formatClockTime } from "../../../shared/lib/time-format";
 import { ExaminationSelect } from "./examination-select";
+import { getExaminationWorkspaceHomePath } from "../model/examination-navigation";
 
 type AttendanceDraft = {
   status: ExaminationAttendanceStatus | "";
@@ -235,12 +236,7 @@ export function ExaminationAttendancePage() {
     }
   };
 
-  const roleCodes = [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
-    .filter(Boolean)
-    .map((role) => role!.trim().toUpperCase());
-  const attendanceLink = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role))
-    ? "/admin/examinations"
-    : "/workspace/formal-examinations";
+  const attendanceLink = getExaminationWorkspaceHomePath(session);
 
   if (loading && !workspace) return <LoadingState label="Loading examination attendance…" />;
   if (error && !workspace) return <ErrorState message={error} retry={() => void load()} />;

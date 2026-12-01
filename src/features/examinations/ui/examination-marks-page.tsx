@@ -42,6 +42,7 @@ import type {
   SaveExaminationMarksInput,
 } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
+import { getExaminationWorkspaceHomePath } from "../model/examination-navigation";
 import { ExaminationSelect } from "./examination-select";
 
 type MarkDraft = {
@@ -164,12 +165,7 @@ export function ExaminationMarksPage() {
     () => event?.papers.find((candidate) => candidate.id === paperId) ?? null,
     [event, paperId],
   );
-  const roleCodes = [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
-    .filter((role): role is string => Boolean(role))
-    .map((role) => role.toUpperCase());
-  const backPath = roleCodes.some((role) => ["TENANT_ADMIN", "ADMIN"].includes(role))
-    ? "/admin/examinations"
-    : "/workspace/formal-examinations";
+  const backPath = getExaminationWorkspaceHomePath(session);
   const updateDraft = (candidate: MarkCandidate, patch: Partial<MarkDraft>) => {
     const baseline = rowDraft(candidate);
     const nextDraft = { ...baseline, ...drafts[candidate.id], ...patch };

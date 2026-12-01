@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTenantSidebarLinkActive } from "./tenant-navigation";
+import { isExamCoordinatorPathAllowed, isTenantSidebarLinkActive } from "./tenant-navigation";
 
 describe("tenant sidebar route highlighting", () => {
   it("does not highlight examination management on the scheme page", () => {
@@ -38,5 +38,28 @@ describe("tenant sidebar route highlighting", () => {
         false,
       ),
     ).toBe(true);
+  });
+});
+
+describe("Exam Coordinator route boundary", () => {
+  it.each([
+    "/admin/examinations",
+    "/admin/examinations/schemes",
+    "/admin/examinations/reports",
+    "/admin/examinations/event-1/papers/paper-1/logistics",
+    "/examinations/results",
+    "/examinations/events/event-1/results",
+  ])("allows examination route %s", (pathname) => {
+    expect(isExamCoordinatorPathAllowed(pathname)).toBe(true);
+  });
+
+  it.each([
+    "/admin/dashboard",
+    "/admin/staff",
+    "/admin/finance/collections",
+    "/admin/exams/setup",
+    "/workspace/dashboard",
+  ])("blocks non-examination route %s", (pathname) => {
+    expect(isExamCoordinatorPathAllowed(pathname)).toBe(false);
   });
 });

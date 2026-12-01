@@ -46,7 +46,6 @@ describe("session API authentication", () => {
     "VICE_PRINCIPAL",
     "HOD",
     "ACADEMIC_COORDINATOR",
-    "EXAM_COORDINATOR",
     "TEACHER",
     "CLASS_TEACHER",
   ])("routes %s into the unified Teacher Workspace", (role) => {
@@ -65,6 +64,24 @@ describe("session API authentication", () => {
     } as SessionPayload;
 
     expect(getSessionDashboardPath(session)).toBe("/workspace/dashboard");
+  });
+
+  it("routes Exam Coordinators to the examination workspace", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "EXAM_COORDINATOR",
+        roles: [],
+        scopes: [],
+        permissions: ["academics.examination.read", "academics.examination.manage"],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/admin/examinations");
   });
 
   it("falls back to another assigned role when the primary role has no usable workspace permissions", () => {

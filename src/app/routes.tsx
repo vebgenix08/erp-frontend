@@ -428,7 +428,11 @@ export function AppRoutes() {
               <Route path="/platform/operations" element={<PlatformOperationsPage />} />
             </Route>
           </Route>
-          <Route element={<ProtectedRoutes allowedRoles={["TENANT_ADMIN", "ADMIN"]} />}>
+          <Route
+            element={
+              <ProtectedRoutes allowedRoles={["TENANT_ADMIN", "ADMIN", "EXAM_COORDINATOR"]} />
+            }
+          >
             <Route element={<TenantLayout />}>
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/admin/profile" element={<AdminProfilePage />} />

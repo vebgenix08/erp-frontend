@@ -13,7 +13,8 @@ export function ExaminationWorkspaceLayout() {
   const { session } = useSession();
   const dashboardPath = getSessionDashboardPath(session);
 
-  if (dashboardPath === "/admin/dashboard") return <TenantLayout />;
+  if (dashboardPath === "/admin/dashboard" || dashboardPath === "/admin/examinations")
+    return <TenantLayout />;
   if (dashboardPath === "/workspace/dashboard") return <TeacherWorkspaceLayout />;
   if (!session) return <Navigate to="/login" replace />;
 

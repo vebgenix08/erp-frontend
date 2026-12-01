@@ -42,7 +42,7 @@ import { SelectedAcademicYearProvider } from "../../features/tenant-settings/mod
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
-import { isTenantSidebarLinkActive } from "./tenant-navigation";
+import { isExamCoordinatorPathAllowed, isTenantSidebarLinkActive } from "./tenant-navigation";
 import { OperatingContextControls } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
@@ -78,6 +78,7 @@ function TenantWorkspace() {
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
   const financeEnabled = isTenantCapabilityEnabled(session, "FINANCE");
   const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
+  const isExamCoordinator = session?.user.role?.trim().toUpperCase() === "EXAM_COORDINATOR";
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -96,6 +97,9 @@ function TenantWorkspace() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  if (isExamCoordinator && !isExamCoordinatorPathAllowed(location.pathname)) {
+    return <Navigate to="/admin/examinations" replace />;
+  }
   if (!financeEnabled && location.pathname.startsWith("/admin/finance")) {
     return <Navigate to="/admin/dashboard" replace />;
   }
@@ -119,6 +123,13 @@ function TenantWorkspace() {
     ["/admin/examinations/schemes", "Examination Schemes", ShieldCheck],
     ["/admin/examinations/reports", "Examination Reports", ClipboardList],
     ["/admin/exams/setup", "Class Tests & Assessments", BookOpen],
+  ] as const;
+
+  const examCoordinatorLinks = [
+    ["/admin/examinations", "Examination Management", ClipboardCheck],
+    ["/admin/examinations/schemes", "Examination Schemes", ShieldCheck],
+    ["/admin/examinations/reports", "Examination Reports", ClipboardList],
+    ["/examinations/results", "Results & approvals", FileSearch],
   ] as const;
 
   const administrationLinks = [
@@ -163,26 +174,28 @@ function TenantWorkspace() {
     ["/admin/access/permissions", "Permissions Matrix", KeyRound],
   ] as const;
 
-  const allSearchItems = [
-    ...setupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-    ...academicSetupLink.map(([to, label]) => ({ category: "Settings", label, to })),
-    ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
-    ...(financeEnabled
-      ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
-      : []),
-    ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
-    ...academicOperationsLinks.map(([to, label]) => ({
-      category: "Academic Operations",
-      label,
-      to,
-    })),
-    ...(admissionsEnabled
-      ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
-      : []),
-    ...accessLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-    ...administrationLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-    ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
-  ];
+  const allSearchItems = isExamCoordinator
+    ? examCoordinatorLinks.map(([to, label]) => ({ category: "Examinations", label, to }))
+    : [
+        ...setupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...academicSetupLink.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
+        ...(financeEnabled
+          ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
+          : []),
+        ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
+        ...academicOperationsLinks.map(([to, label]) => ({
+          category: "Academic Operations",
+          label,
+          to,
+        })),
+        ...(admissionsEnabled
+          ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
+          : []),
+        ...accessLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...administrationLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
+      ];
 
   const filteredSearch = cmdSearch.trim()
     ? allSearchItems.filter((item) =>
@@ -302,89 +315,101 @@ function TenantWorkspace() {
           {/* Navigation Items */}
           <nav className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-3 space-y-3">
             {/* Dashboard Link */}
-            <div>
-              <NavLink
-                to={dashboardLink[0]}
-                className={({ isActive }: NavLinkRenderProps) =>
-                  cn(
-                    "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                    isActive
-                      ? "bg-brand-600 text-white font-semibold shadow-xs"
-                      : "text-slate-300 hover:bg-slate-800 hover:text-white",
-                  )
-                }
-              >
-                <LayoutDashboard size={16} className="shrink-0" />
-                <span>Institution Health</span>
-              </NavLink>
-            </div>
+            {!isExamCoordinator ? (
+              <div>
+                <NavLink
+                  to={dashboardLink[0]}
+                  className={({ isActive }: NavLinkRenderProps) =>
+                    cn(
+                      "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                      isActive
+                        ? "bg-brand-600 text-white font-semibold shadow-xs"
+                        : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                    )
+                  }
+                >
+                  <LayoutDashboard size={16} className="shrink-0" />
+                  <span>Institution Health</span>
+                </NavLink>
+              </div>
+            ) : null}
 
             {/* Categorized ERP Nav Groups */}
-            <div className="space-y-3.5">
-              {admissionsEnabled ? (
+            {isExamCoordinator ? (
+              <div className="space-y-3.5">
                 <SidebarGroup
-                  categoryLabel="Admissions"
-                  links={admissionsLinks}
-                  defaultOpen={location.pathname.startsWith("/admin/admissions")}
+                  categoryLabel="Examinations"
+                  links={examCoordinatorLinks}
+                  defaultOpen
                 />
-              ) : null}
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {admissionsEnabled ? (
+                  <SidebarGroup
+                    categoryLabel="Admissions"
+                    links={admissionsLinks}
+                    defaultOpen={location.pathname.startsWith("/admin/admissions")}
+                  />
+                ) : null}
 
-              <SidebarGroup
-                categoryLabel="Students & staff"
-                links={peopleLinks}
-                defaultOpen={
-                  location.pathname.startsWith("/admin/staff") ||
-                  location.pathname.startsWith("/admin/students")
-                }
-              />
-
-              <SidebarGroup
-                categoryLabel="Academic operations"
-                links={academicOperationsLinks}
-                defaultOpen={location.pathname.startsWith("/admin/student-documents")}
-              />
-
-              <SidebarGroup
-                categoryLabel="Examinations & assessments"
-                links={examLinks}
-                defaultOpen={
-                  location.pathname.startsWith("/admin/exams") ||
-                  location.pathname.startsWith("/admin/examinations")
-                }
-              />
-
-              {financeEnabled ? (
                 <SidebarGroup
-                  categoryLabel="Finance"
-                  links={financeLinks}
-                  defaultOpen={location.pathname.startsWith("/admin/finance")}
+                  categoryLabel="Students & staff"
+                  links={peopleLinks}
+                  defaultOpen={
+                    location.pathname.startsWith("/admin/staff") ||
+                    location.pathname.startsWith("/admin/students")
+                  }
                 />
-              ) : null}
 
-              <SidebarGroup
-                categoryLabel="Settings"
-                links={[
-                  ...setupLinks,
-                  ...academicSetupLink,
-                  ...administrationLinks,
-                  ...accessLinks,
-                ]}
-                defaultOpen={
-                  location.pathname.startsWith("/admin/setup/campuses") ||
-                  location.pathname.startsWith("/admin/setup/academic") ||
-                  location.pathname.startsWith("/admin/academics") ||
-                  location.pathname.startsWith("/admin/setup/numbering") ||
-                  location.pathname.startsWith("/admin/setup/templates") ||
-                  location.pathname.startsWith("/admin/setup/notifications") ||
-                  location.pathname.startsWith("/admin/access")
-                }
-              />
-              <SidebarGroup
-                categoryLabel="Reports"
-                links={reportLinks}
-                defaultOpen={location.pathname.startsWith("/admin/reports")}
-              />
-            </div>
+                <SidebarGroup
+                  categoryLabel="Academic operations"
+                  links={academicOperationsLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/student-documents")}
+                />
+
+                <SidebarGroup
+                  categoryLabel="Examinations & assessments"
+                  links={examLinks}
+                  defaultOpen={
+                    location.pathname.startsWith("/admin/exams") ||
+                    location.pathname.startsWith("/admin/examinations")
+                  }
+                />
+
+                {financeEnabled ? (
+                  <SidebarGroup
+                    categoryLabel="Finance"
+                    links={financeLinks}
+                    defaultOpen={location.pathname.startsWith("/admin/finance")}
+                  />
+                ) : null}
+
+                <SidebarGroup
+                  categoryLabel="Settings"
+                  links={[
+                    ...setupLinks,
+                    ...academicSetupLink,
+                    ...administrationLinks,
+                    ...accessLinks,
+                  ]}
+                  defaultOpen={
+                    location.pathname.startsWith("/admin/setup/campuses") ||
+                    location.pathname.startsWith("/admin/setup/academic") ||
+                    location.pathname.startsWith("/admin/academics") ||
+                    location.pathname.startsWith("/admin/setup/numbering") ||
+                    location.pathname.startsWith("/admin/setup/templates") ||
+                    location.pathname.startsWith("/admin/setup/notifications") ||
+                    location.pathname.startsWith("/admin/access")
+                  }
+                />
+                <SidebarGroup
+                  categoryLabel="Reports"
+                  links={reportLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/reports")}
+                />
+              </div>
+            )}
           </nav>
 
           {/* User Account Info Footer */}

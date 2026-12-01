@@ -13,3 +13,12 @@ export function isTenantSidebarLinkActive(to: string, pathname: string, routerIs
 
   return routerIsActive;
 }
+
+export function isExamCoordinatorPathAllowed(pathname: string) {
+  return (
+    pathname === "/admin/examinations" ||
+    pathname.startsWith("/admin/examinations/") ||
+    pathname === "/examinations/results" ||
+    pathname.startsWith("/examinations/events/")
+  );
+}
