@@ -8,7 +8,10 @@ import {
 } from "../model/teacher-workspace.config";
 import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-context";
 import { TeacherWorkspacePage } from "./teacher-workspace-page";
-import { getTeacherAttendanceWorkspace } from "../../teacher-attendance/api/teacher-attendance.api";
+import {
+  createTeacherAttendanceSession,
+  getTeacherAttendanceWorkspace,
+} from "../../teacher-attendance/api/teacher-attendance.api";
 import { getTeacherMarksWorkspace } from "../../teacher-marks/api/teacher-marks.api";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
 import { getTeacherWorkloadWorkspace } from "../../teacher-workload/api/teacher-workload.api";
@@ -37,6 +40,7 @@ import { updateEmployee } from "../../staff/api/staff.api";
 import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
 
 vi.mock("../../teacher-attendance/api/teacher-attendance.api", () => ({
+  createTeacherAttendanceSession: vi.fn(),
   getTeacherAttendanceWorkspace: vi.fn(),
   saveTeacherAttendance: vi.fn(),
 }));
@@ -872,6 +876,23 @@ describe("teacher workspace pages", () => {
     expect(absentButtons[0]).toHaveClass("bg-rose-600");
     expect(presentButtons[0]).not.toHaveClass("bg-emerald-600");
     expect(screen.queryByRole("button", { name: /late/i })).not.toBeInTheDocument();
+  });
+
+  it("opens the extra-class form and allows cancellation without creating a session", async () => {
+    renderPage("/workspace/attendance", assignedTeacherWorkspace);
+    expect(
+      await screen.findByRole("heading", { name: "Student Roll Call & Attendance" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /add extra class/i }));
+    expect(screen.getByRole("heading", { name: "Add an extra class" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Class date")).toBeInTheDocument();
+    expect(screen.getByLabelText("Starts at")).toBeInTheDocument();
+    expect(screen.getByLabelText("Ends at")).toBeInTheDocument();
+    expect(screen.getByLabelText("Reason for extra class")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(createTeacherAttendanceSession).not.toHaveBeenCalled();
   });
 
   it("renders the academic report catalog", async () => {

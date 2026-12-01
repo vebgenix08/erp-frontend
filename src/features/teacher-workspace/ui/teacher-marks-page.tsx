@@ -65,6 +65,10 @@ export function TeacherMarksPage() {
     (location.state as { offeringId?: string } | null)?.offeringId ??
     new URLSearchParams(location.search).get("offering") ??
     "";
+  const requestedAssessmentId =
+    (location.state as { assessmentId?: string } | null)?.assessmentId ??
+    new URLSearchParams(location.search).get("assessment") ??
+    "";
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [offeringId, setOfferingId] = useState(requestedOfferingId);
   const [assessmentId, setAssessmentId] = useState("");
@@ -124,8 +128,11 @@ export function TeacherMarksPage() {
   );
 
   useEffect(() => {
-    void load(requestedOfferingId ? { offeringId: requestedOfferingId } : undefined);
-  }, [load, requestedOfferingId]);
+    void load({
+      ...(requestedOfferingId ? { offeringId: requestedOfferingId } : {}),
+      ...(requestedAssessmentId ? { assessmentId: requestedAssessmentId } : {}),
+    });
+  }, [load, requestedAssessmentId, requestedOfferingId]);
 
   const recorded = useMemo(
     () => Object.values(draft).filter((entry) => entry.status !== "NOT_RECORDED").length,

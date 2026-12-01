@@ -69,6 +69,7 @@ interface GeneratedReport {
   eventName?: string;
   resultVersion?: number;
   resultRunStatus?: string;
+  columnLabels?: Record<string, string>;
 }
 type EventSummary = Pick<
   ExaminationEvent,
@@ -255,7 +256,8 @@ const reportDefinitions: ReportDefinition[] = [
     id: "term-report-card",
     category: "Results",
     name: "Examination Report Card Data",
-    description: "Published candidate and subject outcomes in exportable report-card rows.",
+    description:
+      "Student-wise subject statements. Assessment columns follow the selected scheme; credits and grade points appear only when configured.",
     needsEvent: true,
   },
   {
@@ -618,6 +620,7 @@ export function ExaminationReportCenterPage() {
     try {
       let rows: ReportRow[] = [];
       let resultVersion: number | undefined;
+      let columnLabels: Record<string, string> | undefined;
       if (definition.id === "examination-schedule") {
         const records = await listYearEvents(selectedCampus.id, selectedAcademicYear.id);
         rows = records.flatMap((event) => {
@@ -1356,7 +1359,58 @@ export function ExaminationReportCenterPage() {
                 );
               }),
             );
-          } else if (definition.id === "term-report-card" || definition.id === "credit-statement") {
+          } else if (definition.id === "term-report-card") {
+            const labels: Record<string, string> = {};
+            rows = resultPages.flatMap((result) =>
+              result.subjects.map((subject) => {
+                const candidate = candidateById.get(result.candidateId);
+                const row: ReportRow = {
+                  student: result.studentName,
+                  registrationNumber: result.registrationNumber,
+                  ...(result.rollNumber ? { rollNumber: result.rollNumber } : {}),
+                  classSection: classSection(
+                    candidate?.classId,
+                    candidate?.sectionId,
+                    classNames,
+                    sectionNames,
+                  ),
+                  subject: subject.subjectName,
+                  totalMarks: subject.components.reduce(
+                    (sum, component) => sum + (component.score ?? 0),
+                    0,
+                  ),
+                  maximumMarks: subject.components.reduce(
+                    (sum, component) => sum + component.maximumMarks,
+                    0,
+                  ),
+                  percentage: subject.percentage ?? "—",
+                  ...(subject.credits == null ? {} : { credits: subject.credits }),
+                  ...(subject.gradePoint == null ? {} : { gradePoint: subject.gradePoint }),
+                  grade: text(subject.grade),
+                  result: statusText(subject.status),
+                };
+                for (const component of subject.components) {
+                  const baseKey = `component_${component.componentCode
+                    .trim()
+                    .toLowerCase()
+                    .replaceAll(/[^a-z0-9]+/g, "_")}`;
+                  let key = baseKey;
+                  let suffix = 2;
+                  while (key in labels && labels[key] !== component.componentName) {
+                    key = `${baseKey}_${suffix}`;
+                    suffix += 1;
+                  }
+                  labels[key] = `${component.componentName} / ${component.maximumMarks}`;
+                  row[key] =
+                    component.status === "SCORED"
+                      ? (component.score ?? "—")
+                      : statusText(component.status);
+                }
+                return withScope(row, candidate?.classId, candidate?.sectionId);
+              }),
+            );
+            columnLabels = labels;
+          } else if (definition.id === "credit-statement") {
             rows = resultPages.flatMap((result) =>
               result.subjects.map((subject) => {
                 const candidate = candidateById.get(result.candidateId);
@@ -1370,14 +1424,10 @@ export function ExaminationReportCenterPage() {
                       sectionNames,
                     ),
                     subject: subject.subjectName,
-                    ...(definition.id === "credit-statement"
-                      ? { credits: subject.credits ?? "—" }
-                      : {}),
+                    credits: subject.credits ?? "—",
                     marksPercent: subject.percentage ?? "—",
                     grade: text(subject.grade),
-                    ...(definition.id === "credit-statement"
-                      ? { gradePoints: subject.gradePoint ?? "—" }
-                      : {}),
+                    gradePoints: subject.gradePoint ?? "—",
                     result: statusText(subject.status),
                   },
                   candidate?.classId,
@@ -1689,6 +1739,7 @@ export function ExaminationReportCenterPage() {
           rows,
           generatedAt: new Date(),
           eventName,
+          ...(columnLabels ? { columnLabels } : {}),
           ...(resultVersion === undefined ? {} : { resultVersion }),
           ...(resultRunStatus === undefined ? {} : { resultRunStatus }),
         });
@@ -1710,7 +1761,9 @@ export function ExaminationReportCenterPage() {
   };
 
   const exportColumns: ExportColumn<ReportRow>[] = columns.map((key) => ({
-    header: key.replaceAll(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase()),
+    header:
+      generated?.columnLabels?.[key] ??
+      key.replaceAll(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase()),
     value: (row) => row[key] ?? "",
   }));
   const runExport = async (
@@ -2100,9 +2153,10 @@ export function ExaminationReportCenterPage() {
                   <TableRow>
                     {columns.map((key) => (
                       <TableHead key={key} className="whitespace-nowrap">
-                        {key
-                          .replaceAll(/([A-Z])/g, " $1")
-                          .replace(/^./, (letter) => letter.toUpperCase())}
+                        {generated.columnLabels?.[key] ??
+                          key
+                            .replaceAll(/([A-Z])/g, " $1")
+                            .replace(/^./, (letter) => letter.toUpperCase())}
                       </TableHead>
                     ))}
                   </TableRow>

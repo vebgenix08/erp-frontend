@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -6,6 +6,7 @@ import {
   generateExaminationOperationsReport,
   getExaminationEvent,
   getExaminationLogistics,
+  getExaminationResults,
   getExaminationRoster,
   listExaminationEvents,
 } from "../api/examinations.api";
@@ -359,6 +360,124 @@ describe("ExaminationReportCenterPage", () => {
     fireEvent.click(buttons[2]!);
     expect(await screen.findByText("No schedule or setup conflicts were reported.")).toBeTruthy();
     expect(screen.queryByText("event-1")).toBeNull();
+  });
+
+  it("builds report-card assessment columns from the configured result components", async () => {
+    vi.mocked(getExaminationResults).mockResolvedValueOnce({
+      eventId: "event-1",
+      eventStatus: "PUBLISHED",
+      run: { resultVersion: 1, status: "PUBLISHED" },
+      approvals: [],
+      results: {
+        items: [
+          {
+            id: "result-1",
+            eventId: "event-1",
+            runId: "run-1",
+            resultVersion: 1,
+            candidateId: "candidate-1",
+            studentId: "student-1",
+            studentName: "Aarav Rao",
+            registrationNumber: "REG-1001",
+            rollNumber: "12",
+            subjects: [
+              {
+                subjectOfferingId: "offering-1",
+                subjectName: "Applied Mathematics",
+                credits: 4,
+                components: [
+                  {
+                    componentId: "component-ia",
+                    componentCode: "IA-1",
+                    componentName: "Internal Assessment 1",
+                    status: "SCORED",
+                    score: 18,
+                    maximumMarks: 20,
+                  },
+                  {
+                    componentId: "component-final",
+                    componentCode: "FINAL",
+                    componentName: "Final Examination",
+                    status: "SCORED",
+                    score: 68,
+                    maximumMarks: 80,
+                  },
+                ],
+                percentage: 86,
+                grade: "A",
+                gradePoint: 9,
+                status: "PASS",
+              },
+            ],
+            percentage: 86,
+            grade: "A",
+            gradePointAverage: 9,
+            status: "PASS",
+            calculatedAt: "2026-11-20T10:00:00.000Z",
+          },
+        ],
+        page: 1,
+        pageSize: 100,
+        total: 1,
+        totalPages: 1,
+      },
+      corrections: [],
+      canCalculate: false,
+      canApprove: false,
+      canPublish: false,
+      canRequestCorrection: false,
+    } as never);
+    vi.mocked(getExaminationRoster).mockResolvedValueOnce({
+      eventId: "event-1",
+      candidates: {
+        items: [
+          {
+            id: "candidate-1",
+            eventId: "event-1",
+            enrollmentId: "enrollment-1",
+            studentId: "student-1",
+            campusId: "campus-1",
+            academicYearId: "year-1",
+            programId: "program-1",
+            classId: "class-2",
+            sectionId: "section-2a",
+            studentName: "Aarav Rao",
+            registrationNumber: "REG-1001",
+            status: "ACTIVE",
+            version: 1,
+            history: [],
+            createdAt: "2026-11-01T09:00:00.000Z",
+            updatedAt: "2026-11-01T09:00:00.000Z",
+          },
+        ],
+        page: 1,
+        pageSize: 100,
+        total: 1,
+        totalPages: 1,
+      },
+    } as never);
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Select examination" })).toHaveTextContent(
+        /Mid-Year Examination/,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Results/ }));
+    const reportName = screen.getByText("Examination Report Card Data");
+    const reportRow = reportName.closest(".grid");
+    fireEvent.click(within(reportRow as HTMLElement).getByRole("button", { name: "Generate" }));
+
+    expect(await screen.findByText("Aarav Rao")).toBeTruthy();
+    expect(screen.getByText("Internal Assessment 1 / 20")).toBeTruthy();
+    expect(screen.getByText("Final Examination / 80")).toBeTruthy();
+    expect(screen.getByText("Applied Mathematics")).toBeTruthy();
+    expect(screen.getByText("REG-1001")).toBeTruthy();
+    expect(screen.getByText("18")).toBeTruthy();
+    expect(screen.getByText("68")).toBeTruthy();
   });
 
   it("searches reports across collapsed groups", async () => {
