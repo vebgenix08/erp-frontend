@@ -35,7 +35,7 @@ describe("campusesVisibleToUser", () => {
   });
 
   it("shows all campuses for tenant-wide role or tenant scope", () => {
-    const campusAdmin = user("TEACHER", [], [{ code: "TENANT_ADMIN", name: "Tenant Admin" }]);
+    const campusAdmin = user("TENANT_ADMIN", [], [{ code: "TENANT_ADMIN", name: "Tenant Admin" }]);
     const tenantScope = user("PRINCIPAL", [
       {
         assignmentId: "assignment-2",
@@ -47,6 +47,29 @@ describe("campusesVisibleToUser", () => {
 
     expect(campusesVisibleToUser(campuses, campusAdmin)).toEqual(campuses);
     expect(campusesVisibleToUser(campuses, tenantScope)).toEqual(campuses);
+  });
+
+  it("does not inherit broader scopes from a different assigned role", () => {
+    const multiRoleUser = user(
+      "EXAM_COORDINATOR",
+      [
+        {
+          assignmentId: "assignment-exam",
+          roleId: "role-exam-coordinator",
+          roleCode: "EXAM_COORDINATOR",
+          scope: { scopeType: "CAMPUS", campusIds: ["campus-b"] },
+        },
+        {
+          assignmentId: "assignment-admin",
+          roleId: "role-tenant-admin",
+          roleCode: "TENANT_ADMIN",
+          scope: { scopeType: "TENANT" },
+        },
+      ],
+      [{ code: "TENANT_ADMIN", name: "Tenant Admin" }],
+    );
+
+    expect(campusesVisibleToUser(campuses, multiRoleUser)).toEqual([campuses[1]]);
   });
 
   it("shows no campuses when a non-admin has no campus scope", () => {
