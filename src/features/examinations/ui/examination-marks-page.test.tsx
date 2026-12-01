@@ -133,6 +133,23 @@ function renderPage() {
   return render(<RouterProvider router={router} />);
 }
 
+async function createMarksWorkbook() {
+  const { default: ExcelJS } = await import("exceljs");
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Marks");
+  sheet.addRow(["Candidate ID", "Marks status", "Marks", "Note", "Correction reason"]);
+  sheet.addRow([candidate.id, "RECORDED", 87.5, "", ""]);
+  const buffer = await workbook.xlsx.writeBuffer();
+  const bytes = new Uint8Array(buffer);
+  const file = new File([bytes.buffer as ArrayBuffer], "marks.xlsx", {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  Object.defineProperty(file, "arrayBuffer", {
+    value: async () => bytes.buffer.slice(0),
+  });
+  return file;
+}
+
 describe("ExaminationMarksPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -315,4 +332,60 @@ describe("ExaminationMarksPage", () => {
     expect(within(row).getByText("Roll no. 01")).toBeTruthy();
     expect(within(row).queryByText("REG/26-27/0001")).toBeNull();
   });
+
+  it("previews a workbook and saves only after the evaluator confirms it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("heading", { name: "Marks progress" });
+    await user.click(screen.getByRole("button", { name: "Import Excel" }));
+    await user.upload(
+      screen.getByLabelText("Import examination marks workbook"),
+      await createMarksWorkbook(),
+    );
+
+    expect(await screen.findByRole("heading", { name: "Review marks import" })).toBeTruthy();
+    const preview = screen.getByRole("dialog");
+    expect(within(preview).getByText("Aarav Bhat")).toBeTruthy();
+    expect(within(preview).getByText("Ready")).toBeTruthy();
+    expect(saveExaminationMarks).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Confirm import" }));
+    await waitFor(() =>
+      expect(saveExaminationMarks).toHaveBeenCalledWith({
+        eventId: "event-1",
+        paperId: "paper-1",
+        source: "XLSX",
+        entries: [
+          {
+            candidateId: "candidate-1",
+            status: "RECORDED",
+            score: 87.5,
+            expectedVersion: 0,
+          },
+        ],
+      }),
+    );
+  }, 20_000);
+
+  it("refreshes marks and explains the uncertain batch after an import request fails", async () => {
+    vi.mocked(saveExaminationMarks).mockRejectedValueOnce(new Error("Connection interrupted"));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("heading", { name: "Marks progress" });
+    await user.click(screen.getByRole("button", { name: "Import Excel" }));
+    await user.upload(
+      screen.getByLabelText("Import examination marks workbook"),
+      await createMarksWorkbook(),
+    );
+    await screen.findByRole("heading", { name: "Review marks import" });
+    await user.click(screen.getByRole("button", { name: "Confirm import" }));
+
+    expect(
+      await screen.findByText(
+        /Excel import stopped after 0 rows were confirmed saved.*last batch may also have reached the server/i,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Review marks import" })).toBeNull();
+    await waitFor(() => expect(getExaminationMarks).toHaveBeenCalledTimes(3));
+  }, 20_000);
 });

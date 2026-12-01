@@ -109,6 +109,7 @@ export function ExaminationMarksPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [importRecoveryWarning, setImportRecoveryWarning] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [previewRows, setPreviewRows] = useState<ImportRow[] | null>(null);
   const [reviewReason, setReviewReason] = useState("");
@@ -126,7 +127,7 @@ export function ExaminationMarksPage() {
     if (!eventId || !paperId) {
       setError("The examination and paper in this link are incomplete.");
       setLoading(false);
-      return;
+      return false;
     }
     setLoading(true);
     setError(null);
@@ -146,8 +147,10 @@ export function ExaminationMarksPage() {
         return next;
       });
       setRowErrors({});
+      return true;
     } catch (value) {
       setError(value instanceof Error ? value.message : "Could not load examination marks.");
+      return false;
     } finally {
       setLoading(false);
     }
@@ -415,7 +418,20 @@ export function ExaminationMarksPage() {
             expectedVersion: row.expectedVersion,
           })),
         };
-        const result = await saveExaminationMarks(input);
+        let result: Awaited<ReturnType<typeof saveExaminationMarks>>;
+        try {
+          result = await saveExaminationMarks(input);
+        } catch (value) {
+          setPreviewRows(null);
+          setAllCandidates(null);
+          setRowErrors({});
+          const refreshed = await load();
+          const failure = value instanceof Error ? ` ${value.message}` : "";
+          setImportRecoveryWarning(
+            `Excel import stopped after ${saved} rows were confirmed saved. The last batch may also have reached the server. ${refreshed ? "The marks register has been refreshed; review its progress before re-uploading." : "Refresh the marks register before retrying."} Version checks prevent overwriting newer marks.${failure}`,
+          );
+          return;
+        }
         saved += result.savedCount;
         rejected += result.rejectedCount;
         for (const outcome of result.results) {
@@ -428,6 +444,7 @@ export function ExaminationMarksPage() {
       setNotice(
         `Excel import saved ${saved} row${saved === 1 ? "" : "s"}${rejected ? `; ${rejected} need correction` : ""}.`,
       );
+      setImportRecoveryWarning(null);
       setPreviewRows(null);
       setAllCandidates(null);
       setRevision((current) => current + 1);
@@ -638,6 +655,21 @@ export function ExaminationMarksPage() {
           className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
         >
           {notice}
+        </div>
+      ) : null}
+      {importRecoveryWarning ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+        >
+          <span>{importRecoveryWarning}</span>
+          <button
+            type="button"
+            className="shrink-0 font-semibold underline underline-offset-2"
+            onClick={() => setImportRecoveryWarning(null)}
+          >
+            Dismiss
+          </button>
         </div>
       ) : null}
       {dirtyCandidateCount > 0 ? (
