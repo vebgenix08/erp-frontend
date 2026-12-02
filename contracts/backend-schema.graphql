@@ -2037,6 +2037,11 @@ enum TeacherWorkloadLessonState {
   SUBSTITUTION
   CANCELLED
 }
+enum TeacherAttendanceSessionState {
+  PERMANENT
+  SUBSTITUTION
+  EXTRA
+}
 type TeacherWorkloadLesson {
   id: ID!
   sourceTimetableEntryId: ID!
@@ -2646,7 +2651,7 @@ type TeacherAttendanceSession {
   sectionName: String
   startTime: String!
   endTime: String!
-  state: TeacherWorkloadLessonState!
+  state: TeacherAttendanceSessionState!
 }
 type AttendanceSession {
   id: ID!
