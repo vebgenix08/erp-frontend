@@ -1,0 +1,147 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import {
+  getIdentityAccess,
+  listIdentityRolePage,
+  listIdentityUserPage,
+  saveIdentityRolePermissions,
+} from "../api/access.api";
+import { listCampuses } from "../../tenant-settings/api/settings.api";
+import type { IdentityAccessSnapshot, IdentityRole } from "../model/access.types";
+import { AccessManagement } from "./access-management";
+
+vi.mock("../api/access.api", () => ({
+  assignIdentityUserRole: vi.fn(),
+  createIdentityRole: vi.fn(),
+  getIdentityAccess: vi.fn(),
+  listIdentityAssignmentPage: vi.fn(),
+  listIdentityRolePage: vi.fn(),
+  listIdentityUserPage: vi.fn(),
+  revokeIdentityUserRole: vi.fn(),
+  saveIdentityRolePermissions: vi.fn(),
+  updateIdentityRole: vi.fn(),
+}));
+
+vi.mock("../../tenant-settings/api/settings.api", () => ({
+  listCampuses: vi.fn(),
+}));
+
+const accountant: IdentityRole = {
+  id: "role-accountant",
+  code: "ACCOUNTANT",
+  name: "Accountant",
+  isSystemRole: true,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const accessSnapshot: IdentityAccessSnapshot = {
+  permissions: [
+    {
+      code: "finance.payment.read",
+      domain: "Finance",
+      resource: "Payments",
+      action: "Read",
+      label: "Payments read",
+    },
+    {
+      code: "finance.payment.collect",
+      domain: "Finance",
+      resource: "Payments",
+      action: "Collect",
+      label: "Payments collect",
+    },
+    {
+      code: "finance.payment.void",
+      domain: "Finance",
+      resource: "Payments",
+      action: "Void",
+      label: "Payments void",
+    },
+  ],
+  assignments: [],
+  rolePermissions: [{ id: "binding-1", roleId: accountant.id, permission: "finance.payment.read" }],
+  recommendedRolePermissions: [],
+};
+
+function renderPermissionEditor() {
+  return render(
+    <MemoryRouter>
+      <AccessManagement view="permissions" />
+    </MemoryRouter>,
+  );
+}
+
+describe("AccessManagement permission editor", () => {
+  beforeEach(() => {
+    vi.mocked(getIdentityAccess).mockResolvedValue(accessSnapshot);
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [accountant],
+      page: 1,
+      pageSize: 100,
+      total: 1,
+      totalPages: 1,
+    });
+    vi.mocked(listIdentityUserPage).mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 1,
+      total: 0,
+      totalPages: 0,
+    });
+    vi.mocked(listCampuses).mockResolvedValue([]);
+    vi.mocked(saveIdentityRolePermissions).mockImplementation(async ({ roleId, permissions }) =>
+      permissions.map((permission, index) => ({
+        id: `binding-${index}`,
+        roleId,
+        permission,
+      })),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("stages routine access, reviews the impact, and saves only routine permissions", async () => {
+    const user = userEvent.setup();
+    renderPermissionEditor();
+
+    await user.click(await screen.findByRole("button", { name: /Accountant/ }));
+    await user.click(screen.getByRole("button", { name: /Finance/ }));
+    const accessControls = screen.getByRole("group", { name: "Finance Payments access level" });
+    await user.click(within(accessControls).getByRole("button", { name: "Manage" }));
+
+    expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Review and save" }));
+    expect(screen.getByRole("heading", { name: "Review access for Accountant" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Save access changes" }));
+
+    await waitFor(() => expect(saveIdentityRolePermissions).toHaveBeenCalledOnce());
+    expect(saveIdentityRolePermissions).toHaveBeenCalledWith({
+      roleId: accountant.id,
+      permissions: ["finance.payment.read", "finance.payment.collect"],
+    });
+  });
+
+  it("requires an explicit elevated-action selection", async () => {
+    const user = userEvent.setup();
+    renderPermissionEditor();
+
+    await user.click(await screen.findByRole("button", { name: /Accountant/ }));
+    await user.click(screen.getByRole("button", { name: /Finance/ }));
+    await user.click(screen.getByText("Elevated actions (0 enabled)"));
+    await user.click(screen.getByRole("checkbox", { name: /Void/ }));
+    await user.click(screen.getByRole("button", { name: "Review and save" }));
+    await user.click(screen.getByRole("button", { name: "Save access changes" }));
+
+    await waitFor(() => expect(saveIdentityRolePermissions).toHaveBeenCalledOnce());
+    const saved = vi.mocked(saveIdentityRolePermissions).mock.calls[0]?.[0];
+    expect(saved?.permissions).toContain("finance.payment.void");
+    expect(saved?.permissions).not.toContain("finance.payment.collect");
+  });
+});
