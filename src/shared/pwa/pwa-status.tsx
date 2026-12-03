@@ -7,6 +7,7 @@ export function PwaStatus() {
   const [offlineReady, setOfflineReady] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
+  const stopUpdateChecks = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -19,10 +20,29 @@ export function PwaStatus() {
         immediate: true,
         onOfflineReady: () => setOfflineReady(true),
         onNeedRefresh: () => setNeedsRefresh(true),
+        onRegisteredSW: (_serviceWorkerUrl, registration) => {
+          if (!registration) return;
+
+          const checkForUpdate = () => {
+            if (!navigator.onLine || document.visibilityState !== "visible") return;
+            void registration.update().catch(() => undefined);
+          };
+          const interval = window.setInterval(checkForUpdate, 5 * 60 * 1000);
+          window.addEventListener("online", checkForUpdate);
+          document.addEventListener("visibilitychange", checkForUpdate);
+          stopUpdateChecks.current = () => {
+            window.clearInterval(interval);
+            window.removeEventListener("online", checkForUpdate);
+            document.removeEventListener("visibilitychange", checkForUpdate);
+          };
+          checkForUpdate();
+        },
       });
     }
 
     return () => {
+      stopUpdateChecks.current?.();
+      stopUpdateChecks.current = null;
       window.removeEventListener("online", markOnline);
       window.removeEventListener("offline", markOffline);
     };
@@ -75,7 +95,7 @@ export function PwaStatus() {
             </button>
           )}
         </div>
-        {online && (
+        {online && !needsRefresh && (
           <button
             type="button"
             aria-label="Dismiss application status"
