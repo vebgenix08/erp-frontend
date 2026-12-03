@@ -32,13 +32,20 @@ export function PushNotificationPrompt() {
       setVisible(false);
       return;
     }
+    setVisible(false);
+    setMessage(null);
     const browserSupported = supportsWebPush();
     void Promise.all([
       getPushNotificationStatus(),
       browserSupported ? currentPushSubscription() : Promise.resolve(null),
     ])
       .then(async ([server, browser]) => {
-        if (!active || !server.configured || !server.publicKey) return;
+        if (!active) return;
+        if (!server.configured || !server.publicKey) {
+          setPublicKey(null);
+          setVisible(false);
+          return;
+        }
         setPublicKey(server.publicKey);
         if (!browserSupported) {
           setMessage(UNSUPPORTED_BROWSER_MESSAGE);
@@ -52,12 +59,22 @@ export function PushNotificationPrompt() {
         }
         if (browser && Notification.permission === "granted") {
           if (!server.subscribed) await reconcilePushSubscription();
+          if (active) {
+            setMessage(null);
+            setVisible(false);
+          }
           return;
         }
         const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
         if (Date.now() - dismissedAt > DISMISS_MS) setVisible(true);
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (!active) return;
+        setMessage(
+          error instanceof Error ? error.message : "Notification status could not be checked.",
+        );
+        setVisible(true);
+      });
     return () => {
       active = false;
     };
