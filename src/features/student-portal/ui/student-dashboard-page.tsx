@@ -60,16 +60,8 @@ export function StudentDashboardPage() {
 
   return (
     <div className="space-y-7 sm:space-y-9">
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#102b28] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(16,43,40,.8)] sm:px-8 sm:py-8 lg:px-10">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full border border-white/10"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-20 h-56 w-56 rounded-full border border-white/[0.07]"
-        />
-        <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10">
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#1e4742] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(30,71,66,.45)] sm:px-8 sm:py-8 lg:px-8 lg:py-5">
+        <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10 lg:gap-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200/80">
               <span>{selectedStudent.academicYear || "Student portal"}</span>
@@ -78,11 +70,11 @@ export function StudentDashboardPage() {
                 <span>{selectedStudent.academicUnitName}</span>
               ) : null}
             </div>
-            <h2 className="mt-4 max-w-2xl text-3xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl lg:text-[3.25rem]">
+            <h2 className="mt-3 max-w-2xl text-3xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl lg:mt-2 lg:text-[2.5rem]">
               {greeting()}, {firstName}.
               <span className="mt-1 block text-emerald-200">Keep your momentum.</span>
             </h2>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-white/75 sm:text-base">
+            <p className="mt-3 max-w-xl text-sm leading-6 text-white/80 sm:text-base lg:mt-2">
               {story} ·{" "}
               {[
                 selectedStudent.programName,
@@ -94,14 +86,14 @@ export function StudentDashboardPage() {
             </p>
             <Link
               to="/student/timetable"
-              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-300 px-4 text-sm font-semibold text-emerald-950 transition-transform duration-200 hover:-translate-y-0.5 hover:bg-emerald-200"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-300 px-4 text-sm font-semibold text-emerald-950 transition-transform duration-200 hover:-translate-y-0.5 hover:bg-emerald-200 lg:mt-4"
             >
               {academic.timetableLabel} <ArrowUpRight size={16} />
             </Link>
           </div>
           <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-3 pr-5 backdrop-blur-sm sm:flex-col sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0">
-            <PortalAttendanceRing percentage={attendance.percentage} size={104} />
-            <p className="text-xs leading-5 text-white/65 sm:text-center">
+            <PortalAttendanceRing percentage={attendance.percentage} size={92} />
+            <p className="min-w-0 text-xs leading-5 text-white/75 sm:max-w-[10rem] sm:text-center">
               {attendance.held
                 ? `${attendance.attended} of ${attendance.held} submitted classes attended`
                 : "Attendance appears after the institution submits a class register."}

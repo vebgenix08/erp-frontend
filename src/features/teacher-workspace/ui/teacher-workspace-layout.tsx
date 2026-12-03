@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
 import { useSession } from "../../session/model/session-provider";
 import {
@@ -356,7 +356,7 @@ function TeacherWorkspaceShell() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-[#0f172a] text-slate-200 shadow-xl transition-all lg:relative lg:translate-x-0",
+            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-600 bg-slate-700 text-slate-100 shadow-xl transition-all lg:relative lg:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
             collapsed ? "w-[80px]" : "w-[280px]",
           )}
@@ -441,7 +441,7 @@ function TeacherWorkspaceShell() {
           </nav>
 
           {/* Sidebar Footer User Info */}
-          <div className="border-t border-slate-800/80 p-3 bg-slate-950/40">
+          <div className="border-t border-slate-600/80 p-3 bg-slate-700/80">
             <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
               <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-xs">
                 {memberPhoto ? (
@@ -580,7 +580,12 @@ function TeacherWorkspaceShell() {
               </button>
 
               {/* Unified User Profile Pill */}
-              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
+              <Link
+                to="/workspace/profile"
+                aria-label="Open profile"
+                title="Open profile"
+                className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs transition-shadow hover:ring-2 hover:ring-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              >
                 <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-2xs">
                   {memberPhoto ? (
                     <img
@@ -604,7 +609,7 @@ function TeacherWorkspaceShell() {
                     {primaryAccessLabel}
                   </span>
                 </div>
-              </div>
+              </Link>
             </div>
           </header>
 

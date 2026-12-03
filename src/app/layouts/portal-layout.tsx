@@ -17,7 +17,14 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  useLocation,
+  type NavLinkRenderProps,
+} from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import { getSessionDashboardPath } from "../../features/session/api/session.api";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
@@ -65,7 +72,7 @@ function PortalWorkspace() {
         roleLabel: "Student Portal",
         accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
         activeNav: "bg-emerald-600 text-white shadow-sm",
-        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
+        inactiveNav: "text-slate-100 hover:bg-slate-600 hover:text-white",
         avatarBg: "bg-emerald-600 text-white",
         roleColor: "text-emerald-400",
       }
@@ -73,7 +80,7 @@ function PortalWorkspace() {
         roleLabel: "Parent Portal",
         accentBadge: "bg-indigo-50 text-indigo-700 border-indigo-200",
         activeNav: "bg-indigo-600 text-white shadow-sm",
-        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
+        inactiveNav: "text-slate-100 hover:bg-slate-600 hover:text-white",
         avatarBg: "bg-indigo-600 text-white",
         roleColor: "text-indigo-400",
       };
@@ -211,13 +218,13 @@ function PortalWorkspace() {
       {/* Institutional Dark Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-700 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
         {/* Brand Header */}
-        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-800 p-1 ring-1 ring-white/10 shadow-inner">
+        <div className="flex items-center gap-3 border-b border-slate-600/80 px-5 py-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-600 p-1 ring-1 ring-white/10 shadow-inner">
             {institutionLogo ? (
               <img
                 src={institutionLogo}
@@ -245,7 +252,7 @@ function PortalWorkspace() {
             </div>
           </div>
           <button
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+            className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-600 hover:text-white md:hidden"
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
           >
@@ -254,15 +261,15 @@ function PortalWorkspace() {
         </div>
 
         {/* Selected Context Card in Sidebar */}
-        <div className="px-4 py-3 border-b border-slate-800/60 bg-slate-950/40">
+        <div className="px-4 py-3 border-b border-slate-600/70 bg-slate-600/35">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+            <span className="text-[10px] font-semibold tracking-wider text-slate-200 uppercase">
               {isStudent ? "Student profile" : "Linked child"}
             </span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">
-            <Avatar className="h-8 w-8 ring-1 ring-slate-700">
-              <AvatarFallback className="bg-slate-800 text-xs font-semibold text-slate-200">
+            <Avatar className="h-8 w-8 ring-1 ring-slate-500">
+              <AvatarFallback className="bg-slate-600 text-xs font-semibold text-white">
                 {selectedStudent.fullName.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -270,7 +277,7 @@ function PortalWorkspace() {
               <p className="truncate text-xs font-semibold text-white">
                 {selectedStudent.fullName}
               </p>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="truncate text-[11px] text-slate-200">
                 {academic ? getPortalAcademicPath(selectedStudent) : "Academic placement pending"}
               </p>
             </div>
@@ -307,10 +314,10 @@ function PortalWorkspace() {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 bg-slate-950/60 p-3">
+        <div className="border-t border-slate-600 bg-slate-700/80 p-3">
           <a
             href="/logout"
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-500 px-3 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-600 hover:text-white"
           >
             <LogOut size={16} /> Sign out
           </a>
@@ -412,12 +419,19 @@ function PortalWorkspace() {
 
             {/* Profile Avatar Top Right */}
             <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-              <Avatar className="h-9 w-9 ring-2 ring-slate-100 shadow-xs">
-                {memberPhoto ? <AvatarImage src={memberPhoto} /> : null}
-                <AvatarFallback className="bg-slate-800 text-xs font-bold text-white">
-                  {session?.user.fullName ? session.user.fullName.slice(0, 2).toUpperCase() : "P"}
-                </AvatarFallback>
-              </Avatar>
+              <Link
+                to={isStudent ? "/student/profile" : "/parent/profile"}
+                aria-label="Open profile"
+                title="Open profile"
+                className="flex h-11 w-11 items-center justify-center rounded-full transition-shadow hover:ring-2 hover:ring-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              >
+                <Avatar className="h-9 w-9 ring-2 ring-slate-100 shadow-xs">
+                  {memberPhoto ? <AvatarImage src={memberPhoto} /> : null}
+                  <AvatarFallback className="bg-slate-100 text-xs font-bold text-slate-700">
+                    {session?.user.fullName ? session.user.fullName.slice(0, 2).toUpperCase() : "P"}
+                  </AvatarFallback>
+                </Avatar>
+              </Link>
             </div>
           </div>
         </header>

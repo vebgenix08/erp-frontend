@@ -281,14 +281,14 @@ function TenantWorkspace() {
         {/* Clean Slate 900 Dark Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#0f172a] text-slate-300 shadow-xl transition-transform duration-200 border-r border-slate-800",
+            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-slate-700 text-slate-100 shadow-xl transition-transform duration-200 border-r border-slate-600",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand header */}
-          <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-slate-800/80 bg-[#0b1329]/50">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-brand-400 shadow-xs border border-slate-700 p-0.5">
+          <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-slate-600/80 bg-slate-600/45">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-600 text-brand-400 shadow-xs border border-slate-500 p-0.5">
               {institutionLogo ? (
                 <img
                   src={institutionLogo}
@@ -304,7 +304,7 @@ function TenantWorkspace() {
               <p className="truncate text-xs font-medium text-slate-400">Enterprise ERP</p>
             </div>
             <button
-              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+              className="rounded p-1 text-slate-200 hover:bg-slate-600 hover:text-white md:hidden"
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
             >
@@ -324,7 +324,7 @@ function TenantWorkspace() {
                       "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
                       isActive
                         ? "bg-brand-600 text-white font-semibold shadow-xs"
-                        : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                        : "text-slate-100 hover:bg-slate-600 hover:text-white",
                     )
                   }
                 >
@@ -413,8 +413,8 @@ function TenantWorkspace() {
           </nav>
 
           {/* User Account Info Footer */}
-          <div className="border-t border-slate-800 bg-[#0b1329]/40 p-3">
-            <div className="flex items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-900/90 p-2">
+          <div className="border-t border-slate-600 bg-slate-700/80 p-3">
+            <div className="flex items-center gap-2.5 rounded-lg border border-slate-500 bg-slate-600/55 p-2">
               <Avatar className="h-7 w-7 shrink-0 rounded-md">
                 {memberPhoto ? (
                   <AvatarImage src={memberPhoto} alt={`${userEmail} profile`} />
@@ -433,7 +433,7 @@ function TenantWorkspace() {
                     asChild
                     variant="ghost"
                     size="icon-sm"
-                    className="h-6 w-6 text-slate-400 hover:bg-slate-800 hover:text-white"
+                    className="h-6 w-6 text-slate-200 hover:bg-slate-500 hover:text-white"
                   >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={14} />
@@ -542,7 +542,7 @@ function SidebarGroup({
               "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
               isTenantSidebarLinkActive(to, location.pathname, isActive)
                 ? "bg-brand-600 text-white font-semibold shadow-xs"
-                : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                : "text-slate-100 hover:bg-slate-600 hover:text-white",
             )
           }
         >

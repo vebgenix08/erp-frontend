@@ -15,7 +15,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Outlet,
+  useLocation,
+  type NavLinkRenderProps,
+} from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import {
   getSessionDashboardPath,
@@ -131,6 +138,7 @@ function RoleWorkspace() {
 
   const prefix = location.pathname.split("/")[1] as keyof typeof portalDefinitions;
   const portal = portalDefinitions[prefix] ?? portalDefinitions.accountant;
+  const profilePath = prefix === "admissions" ? "/admissions/profile" : "/accountant/profile";
   const userName =
     session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || portal.label;
   const userInitial = userName
@@ -245,13 +253,13 @@ function RoleWorkspace() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-[#0f172a] text-slate-200 shadow-xl transition-transform duration-200",
+            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-600 bg-slate-700 text-slate-100 shadow-xl transition-transform duration-200",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-[#0b1329]/50 px-4 py-3.5">
+          <div className="flex items-center gap-3 border-b border-slate-600/80 bg-slate-600/45 px-4 py-3.5">
             <span
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded text-white shadow-sm",
@@ -279,7 +287,7 @@ function RoleWorkspace() {
             <button
               className={cn(
                 "rounded-md p-1 md:hidden",
-                "text-slate-400 hover:bg-slate-800 hover:text-white",
+                "text-slate-200 hover:bg-slate-500 hover:text-white",
               )}
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
@@ -303,7 +311,7 @@ function RoleWorkspace() {
                           "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
                           isActive
                             ? "bg-brand-600 font-semibold text-white shadow-sm"
-                            : "text-slate-300 hover:bg-slate-800/80 hover:text-white",
+                            : "text-slate-100 hover:bg-slate-600 hover:text-white",
                         )
                       }
                     >
@@ -317,8 +325,8 @@ function RoleWorkspace() {
           </nav>
 
           {/* User section */}
-          <div className="border-t border-slate-800 bg-[#0b1329]/40 p-3">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-2 py-2">
+          <div className="border-t border-slate-600 bg-slate-700/80 p-3">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-500 bg-slate-600/55 px-2 py-2">
               <Avatar className="h-8 w-8 shrink-0">
                 {memberPhoto ? (
                   <AvatarImage
@@ -340,7 +348,7 @@ function RoleWorkspace() {
                     asChild
                     variant="ghost"
                     size="icon-sm"
-                    className={cn("text-slate-400 hover:bg-slate-800 hover:text-white")}
+                    className={cn("text-slate-200 hover:bg-slate-500 hover:text-white")}
                   >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={15} />
@@ -366,22 +374,33 @@ function RoleWorkspace() {
             </button>
             <div className="min-w-0 flex-1">
               <h1 className="text-base font-semibold text-slate-900 leading-tight">
-                {active?.[1] ?? "Workspace"}
+                {location.pathname.endsWith("/profile")
+                  ? "My profile"
+                  : (active?.[1] ?? "Workspace")}
               </h1>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <OperatingContextControls />
-              <Avatar className="h-8 w-8 shrink-0">
-                {memberPhoto ? (
-                  <AvatarImage
-                    src={memberPhoto}
-                    alt={`${session?.user.fullName ?? session?.user.email ?? "Member"} profile`}
-                  />
-                ) : null}
-                <AvatarFallback>
-                  {session?.user.email?.slice(0, 1).toUpperCase() ?? "U"}
-                </AvatarFallback>
-              </Avatar>
+              <Link
+                to={profilePath}
+                aria-label="Open profile"
+                title="Open profile"
+                className="grid h-10 w-10 place-items-center rounded-full transition-shadow hover:ring-2 hover:ring-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              >
+                <Avatar className="h-8 w-8 shrink-0">
+                  {memberPhoto ? (
+                    <AvatarImage
+                      src={memberPhoto}
+                      alt={`${session?.user.fullName ?? session?.user.email ?? "Member"} profile`}
+                    />
+                  ) : null}
+                  <AvatarFallback className="bg-slate-100 text-slate-700">
+                    {session?.user.fullName?.slice(0, 1).toUpperCase() ??
+                      session?.user.email?.slice(0, 1).toUpperCase() ??
+                      "U"}
+                  </AvatarFallback>
+                </Avatar>
+              </Link>
             </div>
           </header>
 

@@ -30,27 +30,19 @@ export function ParentDashboardPage() {
 
   return (
     <div className="space-y-7 sm:space-y-9">
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#202443] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(32,36,67,.8)] sm:px-8 sm:py-8 lg:px-10">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full border border-white/10"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -top-16 h-48 w-48 rounded-full border border-white/[0.07]"
-        />
-        <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10">
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#3d566e] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(61,86,110,.45)] sm:px-8 sm:py-8 lg:px-8 lg:py-5">
+        <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10 lg:gap-6">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-200/80">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-100/90">
               Family learning overview
             </p>
-            <h2 className="mt-4 max-w-2xl text-3xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl lg:text-[3.25rem]">
+            <h2 className="mt-3 max-w-2xl text-3xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl lg:mt-2 lg:text-[2.5rem]">
               Welcome, {displayName.split(/\s+/)[0] || "Parent"}.
-              <span className="mt-1 block text-indigo-200">
+              <span className="mt-1 block text-sky-100">
                 Here’s how {selectedStudent.fullName.split(/\s+/)[0]} is progressing.
               </span>
             </h2>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-white/75 sm:text-base">
+            <p className="mt-3 max-w-xl text-sm leading-6 text-white/85 sm:text-base lg:mt-2">
               {[
                 selectedStudent.academicYear,
                 selectedStudent.campusName,
@@ -59,10 +51,10 @@ export function ParentDashboardPage() {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
-            <div className="mt-6 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap gap-2 lg:mt-4">
               <Link
                 to="/parent/attendance"
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-indigo-200 px-4 text-sm font-semibold text-indigo-950 transition-transform duration-200 hover:-translate-y-0.5 hover:bg-indigo-100"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-100 px-4 text-sm font-semibold text-slate-800 transition-transform duration-200 hover:-translate-y-0.5 hover:bg-white"
               >
                 Attendance <ArrowUpRight size={16} />
               </Link>
@@ -75,8 +67,8 @@ export function ParentDashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-3 pr-5 backdrop-blur-sm sm:flex-col sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0">
-            <PortalAttendanceRing percentage={attendance.percentage} tone="indigo" size={104} />
-            <p className="text-xs leading-5 text-white/65 sm:text-center">
+            <PortalAttendanceRing percentage={attendance.percentage} tone="indigo" size={92} />
+            <p className="min-w-0 text-xs leading-5 text-white/80 sm:max-w-[10rem] sm:text-center">
               {attendance.held
                 ? `${attendance.attended} of ${attendance.held} submitted classes attended`
                 : "Attendance appears after the institution submits a class register."}

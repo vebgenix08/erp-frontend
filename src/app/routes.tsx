@@ -9,6 +9,10 @@ const ProtectedRoutes = lazyComponent(
 const AuthLayout = lazyComponent(() => import("./layouts/auth-layout"), "AuthLayout");
 const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), "PlatformLayout");
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
+const RoleProfilePage = lazyComponent(
+  () => import("../pages/role-profile-page"),
+  "RoleProfilePage",
+);
 const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
 const ExaminationWorkspaceLayout = lazyComponent(
@@ -527,6 +531,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RoleLayout />}>
             <Route path="/accountant/dashboard" element={<AccountantDashboardPage />} />
+            <Route path="/accountant/profile" element={<RoleProfilePage />} />
             <Route path="/accountant/collections" element={<AccountantCollectionsPage />} />
             <Route path="/accountant/outstanding" element={<AccountantOutstandingPage />} />
             <Route path="/accountant/receipts" element={<AccountantReceiptsPage />} />
@@ -552,6 +557,7 @@ export function AppRoutes() {
               path="/admissions/dashboard"
               element={<Navigate to="/admissions/enquiries" replace />}
             />
+            <Route path="/admissions/profile" element={<RoleProfilePage />} />
             <Route path="/admissions/enquiries" element={<AdmissionsEnquiriesPage />} />
             <Route path="/admissions/applications" element={<AdmissionsApplicationsPage />} />
             <Route

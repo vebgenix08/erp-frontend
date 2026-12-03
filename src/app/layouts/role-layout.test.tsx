@@ -108,11 +108,20 @@ describe("accountant role layout", () => {
     currentSession = accountantSession();
   });
 
-  it("uses the shared dark-blue application sidebar", () => {
+  it("uses the softened slate application sidebar", () => {
     renderAccountant();
 
-    expect(screen.getByRole("complementary")).toHaveClass("bg-[#0f172a]");
+    expect(screen.getByRole("complementary")).toHaveClass("bg-slate-700");
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
+  });
+
+  it("links the top-right profile shortcut to the accountant profile", () => {
+    renderAccountant();
+
+    expect(screen.getByRole("link", { name: "Open profile" })).toHaveAttribute(
+      "href",
+      "/accountant/profile",
+    );
   });
 
   it("lets accountant navigation groups collapse while keeping the active section clear", () => {
