@@ -307,31 +307,13 @@ function PortalWorkspace() {
           })}
         </nav>
 
-        {/* User Footer Card */}
-        <div className="border-t border-slate-800 p-3 bg-slate-950/60">
-          <div className="flex items-center gap-2.5 rounded-xl bg-slate-900/80 px-2.5 py-2 border border-slate-800/80">
-            <Avatar className="h-8 w-8 shrink-0">
-              {memberPhoto ? <AvatarImage src={memberPhoto} /> : null}
-              <AvatarFallback className={portalTheme.avatarBg}>
-                {session?.user.email?.slice(0, 1).toUpperCase() ?? "U"}
-              </AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-slate-200">
-                {session?.user.fullName ?? session?.user.email ?? "Portal User"}
-              </p>
-              <p className="truncate text-[10px] text-slate-400">
-                {isStudent ? "Student account" : "Parent account"}
-              </p>
-            </div>
-            <a
-              href="/logout"
-              title="Sign Out"
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400 transition-colors"
-            >
-              <LogOut size={16} />
-            </a>
-          </div>
+        <div className="border-t border-slate-800 bg-slate-950/60 p-3">
+          <a
+            href="/logout"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
+          >
+            <LogOut size={16} /> Sign out
+          </a>
         </div>
       </aside>
 

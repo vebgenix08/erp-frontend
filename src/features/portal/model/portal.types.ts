@@ -132,6 +132,7 @@ export interface PortalFeeLedger {
   paidAmount: number;
   balance: number;
   orders: Array<{
+    feeOrderId: string;
     orderNumber: string;
     title: string;
     academicYear?: string | null;
@@ -141,6 +142,7 @@ export interface PortalFeeLedger {
     status: string;
   }>;
   payments: Array<{
+    paymentId: string;
     receiptNumber: string;
     amount: number;
     method: string;
@@ -148,4 +150,21 @@ export interface PortalFeeLedger {
     paidAt: string;
     reference?: string | null;
   }>;
+}
+
+export interface PortalRazorpayOrder {
+  id: string;
+  gatewayOrderId: string;
+  keyId: string;
+  amountMinor: number;
+  currency: "INR";
+  studentName: string;
+  description: string;
+  status: "CREATED" | "PAID" | "FAILED";
+}
+
+export interface PortalReceiptFile {
+  fileName: string;
+  contentType: string;
+  base64: string;
 }

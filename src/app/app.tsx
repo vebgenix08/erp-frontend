@@ -19,8 +19,8 @@ function RouteErrorBoundary({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <AppProviders>
-      <RouterProvider router={router} />
       <PwaStatus />
+      <RouterProvider router={router} />
       <PushNotificationPrompt />
     </AppProviders>
   );

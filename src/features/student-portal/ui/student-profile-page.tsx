@@ -4,14 +4,15 @@ import {
   getPortalAcademicPresentation,
   normalizePortalSectionName,
 } from "../../../features/portal/model/portal-academic-context";
-import { PortalPageHeading } from "../../../features/portal/ui/portal-components";
+import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
+import { PortalPasswordReset } from "../../../features/portal/ui/portal-password-reset";
 import { formatAppDate } from "../../../shared/lib/date-format";
 
 function ProfileField({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div className="min-w-0 rounded-xl bg-slate-50 px-3 py-3">
       <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="mt-1 break-words text-sm font-medium text-slate-900">
+      <dd className="mt-1 break-words text-sm font-medium text-slate-900 [overflow-wrap:anywhere]">
         {value?.trim() || "Not provided"}
       </dd>
     </div>
@@ -20,7 +21,21 @@ function ProfileField({ label, value }: { label: string; value: string | null | 
 
 export function StudentProfilePage() {
   const { selectedStudent, loginId } = usePortalContext();
-  if (!selectedStudent) return null;
+  if (!selectedStudent)
+    return (
+      <div className="space-y-5">
+        <PortalPageHeading
+          title="My profile"
+          description="Personal and current enrollment information recorded by your institution."
+        />
+        <section className="rounded-2xl border border-slate-200 bg-white">
+          <PortalEmptyState
+            title="Profile details are not available"
+            message="Your institution has not linked an active student profile to this login yet. Contact the institution administrator for help."
+          />
+        </section>
+      </div>
+    );
   const academic = getPortalAcademicPresentation(selectedStudent);
 
   return (
@@ -29,6 +44,7 @@ export function StudentProfilePage() {
         title="My profile"
         description="Personal and current enrollment information recorded by your institution."
       />
+      <PortalPasswordReset loginId={loginId} />
       <section className="rounded-2xl bg-slate-950 p-5 text-white shadow-sm sm:p-6">
         <div className="flex items-center gap-4">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-lg font-bold text-emerald-300">
@@ -81,10 +97,10 @@ export function StudentProfilePage() {
           <ProfileField label="Address" value={selectedStudent.address} />
         </dl>
       </section>
-      <p className="flex items-start gap-2 text-xs leading-5 text-slate-500">
+      <p className="flex min-w-0 items-start gap-2 break-words text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">
         <CalendarDays size={15} className="mt-0.5 shrink-0" />
-        To correct these details, contact your institution. Profile editing is not available in this
-        portal yet.
+        Enrollment and identity details are maintained by your institution. Contact the institution
+        administrator if any of these records need correction.
       </p>
     </div>
   );

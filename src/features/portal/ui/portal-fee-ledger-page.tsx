@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, ReceiptText, WalletCards } from "lucide-react";
-import { getPortalFeeLedger } from "../model/portal-finance.api";
+import { AlertCircle, Download, ReceiptText, WalletCards } from "lucide-react";
+import {
+  createPortalRazorpayOrder,
+  getPortalFeeLedger,
+  getPortalPaymentAvailability,
+  getPortalReceiptPdf,
+  recordPortalRazorpayOutcome,
+  verifyPortalRazorpayPayment,
+} from "../model/portal-finance.api";
 import type { PortalFeeLedger } from "../model/portal.types";
 import { usePortalContext } from "../model/use-portal-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { Button } from "../../../shared/ui/button";
 import { PortalEmptyState, PortalMetric, PortalPageHeading } from "./portal-components";
+import { openRazorpayCheckout, RazorpayCheckoutError } from "../../finance/lib/razorpay-checkout";
 
 const amount = (value: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value);
@@ -16,13 +24,19 @@ function paymentDate(value: string) {
 
 export function PortalFeeLedgerPage({ audience }: { audience: "student" | "parent" }) {
   const { selectedStudent } = usePortalContext();
+  const selectedStudentId = selectedStudent?.studentId;
   const [ledger, setLedger] = useState<PortalFeeLedger | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
+  const [onlinePaymentEnabled, setOnlinePaymentEnabled] = useState(false);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
 
   useEffect(() => {
-    if (!selectedStudent) {
+    if (!selectedStudentId) {
       setLedger(null);
       return;
     }
@@ -31,7 +45,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     setLedger(null);
     setLoading(true);
     setError(null);
-    void getPortalFeeLedger(selectedStudent.studentId, controller.signal)
+    void getPortalFeeLedger(selectedStudentId, controller.signal)
       .then(setLedger)
       .catch((reason: unknown) => {
         if (!controller.signal.aborted)
@@ -41,7 +55,123 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [reloadVersion, selectedStudent]);
+  }, [reloadVersion, selectedStudentId]);
+
+  useEffect(() => {
+    let active = true;
+    setOnlinePaymentEnabled(false);
+    if (!selectedStudentId) return;
+    void getPortalPaymentAvailability()
+      .then(({ enabled }) => {
+        if (active) setOnlinePaymentEnabled(enabled);
+      })
+      .catch(() => {
+        if (active) setOnlinePaymentEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedStudentId]);
+
+  async function payFeeOrder(order: NonNullable<PortalFeeLedger>["orders"][number]) {
+    if (!selectedStudent || paymentBusy || !onlinePaymentEnabled) return;
+    setPaymentBusy(true);
+    setPaymentError(null);
+    setPaymentNotice(null);
+    const clientAttemptId = crypto.randomUUID();
+    let checkoutOrder: Awaited<ReturnType<typeof createPortalRazorpayOrder>> | null = null;
+    let checkoutCompleted = false;
+    try {
+      checkoutOrder = await createPortalRazorpayOrder({
+        studentId: selectedStudent.studentId,
+        allocations: [
+          { feeOrderId: order.feeOrderId, amountMinor: Math.round(order.balance * 100) },
+        ],
+        idempotencyKey: clientAttemptId,
+      });
+      const result = await openRazorpayCheckout(
+        checkoutOrder,
+        `${order.title} · ${selectedStudent.fullName}`,
+      );
+      checkoutCompleted = true;
+      await verifyPortalRazorpayPayment({
+        gatewayOrderId: result.razorpay_order_id,
+        gatewayPaymentId: result.razorpay_payment_id,
+        signature: result.razorpay_signature,
+      });
+      setPaymentNotice("Payment verified. Your receipt is now available in payment history.");
+      setReloadVersion((version) => version + 1);
+    } catch (reason) {
+      if (checkoutOrder && !checkoutCompleted) {
+        try {
+          await recordPortalRazorpayOutcome({
+            gatewayOrderId: checkoutOrder.gatewayOrderId,
+            clientAttemptId,
+            status: reason instanceof RazorpayCheckoutError ? reason.details.status : "FAILED",
+            ...(reason instanceof RazorpayCheckoutError
+              ? {
+                  ...(reason.details.gatewayPaymentId
+                    ? { gatewayPaymentId: reason.details.gatewayPaymentId }
+                    : {}),
+                  ...(reason.details.errorCode ? { errorCode: reason.details.errorCode } : {}),
+                  ...(reason.details.errorSource
+                    ? { errorSource: reason.details.errorSource }
+                    : {}),
+                  ...(reason.details.errorStep ? { errorStep: reason.details.errorStep } : {}),
+                  ...(reason.details.errorReason
+                    ? { errorReason: reason.details.errorReason }
+                    : {}),
+                  errorDescription: reason.message,
+                }
+              : { errorDescription: reason instanceof Error ? reason.message : "Checkout failed" }),
+          });
+        } catch {
+          // The order remains visible in the finance gateway activity for reconciliation.
+        }
+      }
+      if (checkoutCompleted) {
+        setPaymentNotice(
+          "Razorpay returned a payment response, but the ERP could not verify it yet. Check payment history shortly; do not pay again while it is pending.",
+        );
+        setReloadVersion((version) => version + 1);
+      } else {
+        setPaymentError(
+          reason instanceof Error ? reason.message : "Online payment could not be completed.",
+        );
+      }
+    } finally {
+      setPaymentBusy(false);
+    }
+  }
+
+  async function downloadStudentReceipt(paymentId: string) {
+    if (receiptBusy) return;
+    setReceiptBusy(paymentId);
+    setPaymentError(null);
+    try {
+      const file = await getPortalReceiptPdf(paymentId);
+      const binary = window.atob(file.base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1)
+        bytes[index] = binary.charCodeAt(index);
+      const blob = new Blob([bytes], { type: file.contentType || "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = file.fileName;
+      anchor.hidden = true;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (reason) {
+      setPaymentError(
+        reason instanceof Error ? reason.message : "Receipt PDF could not be downloaded.",
+      );
+    } finally {
+      setReceiptBusy(null);
+    }
+  }
 
   const title = audience === "parent" ? "Fee payments" : "Fees and receipts";
   return (
@@ -50,6 +180,22 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
         title={title}
         description={`${selectedStudent?.fullName ?? "Student"} · Fee orders and recorded payments from the institution ledger.`}
       />
+      {paymentNotice ? (
+        <p
+          role="status"
+          className="break-words rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800 [overflow-wrap:anywhere]"
+        >
+          {paymentNotice}
+        </p>
+      ) : null}
+      {paymentError ? (
+        <p
+          role="alert"
+          className="break-words rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800 [overflow-wrap:anywhere]"
+        >
+          {paymentError}
+        </p>
+      ) : null}
       {!selectedStudent ? (
         <section className="rounded-2xl border border-slate-200 bg-white">
           <PortalEmptyState
@@ -108,35 +254,51 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                 {ledger.orders.map((order) => (
                   <article
                     key={order.orderNumber}
-                    className="grid gap-3 px-4 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:px-5"
+                    className="grid min-w-0 gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-900">{order.title}</p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="break-words font-semibold text-slate-900 [overflow-wrap:anywhere]">
+                        {order.title}
+                      </p>
+                      <p className="mt-1 break-words text-xs text-slate-500 [overflow-wrap:anywhere]">
                         {order.academicYear || "Current academic year"} ·{" "}
                         {order.status.replaceAll("_", " ")}
                       </p>
                     </div>
-                    <dl className="grid grid-cols-3 gap-3 text-right text-xs sm:min-w-72">
-                      <div>
-                        <dt className="text-slate-500">Total</dt>
-                        <dd className="mt-1 font-semibold text-slate-900">
-                          {amount(order.totalAmount)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Paid</dt>
-                        <dd className="mt-1 font-semibold text-slate-900">
-                          {amount(order.paidAmount)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-slate-500">Due</dt>
-                        <dd className="mt-1 font-semibold text-slate-900">
-                          {amount(order.balance)}
-                        </dd>
-                      </div>
-                    </dl>
+                    <div className="flex flex-col gap-3 sm:items-end">
+                      <dl className="grid grid-cols-3 gap-3 text-right text-xs sm:min-w-72">
+                        <div>
+                          <dt className="text-slate-500">Total</dt>
+                          <dd className="mt-1 font-semibold text-slate-900">
+                            {amount(order.totalAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Paid</dt>
+                          <dd className="mt-1 font-semibold text-slate-900">
+                            {amount(order.paidAmount)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-slate-500">Due</dt>
+                          <dd className="mt-1 font-semibold text-slate-900">
+                            {amount(order.balance)}
+                          </dd>
+                        </div>
+                      </dl>
+                      {onlinePaymentEnabled && order.balance > 0 ? (
+                        <Button
+                          type="button"
+                          className="w-full sm:w-auto"
+                          disabled={paymentBusy}
+                          onClick={() => void payFeeOrder(order)}
+                        >
+                          {paymentBusy
+                            ? "Opening secure checkout…"
+                            : `Pay ${amount(order.balance)}`}
+                        </Button>
+                      ) : null}
+                    </div>
                   </article>
                 ))}
               </div>
@@ -173,7 +335,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                         {payment.reference ? ` · ${payment.reference}` : ""}
                       </p>
                     </div>
-                    <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <div className="flex flex-wrap items-center justify-between gap-3 sm:flex-nowrap sm:justify-end">
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${payment.status === "SUCCESS" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}`}
                       >
@@ -182,6 +344,20 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                       <span className="font-semibold tabular-nums text-slate-950">
                         {amount(payment.amount)}
                       </span>
+                      {payment.status === "SUCCESS" ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={Boolean(receiptBusy)}
+                          onClick={() => void downloadStudentReceipt(payment.paymentId)}
+                        >
+                          <Download size={14} />
+                          {receiptBusy === payment.paymentId
+                            ? "Preparing PDF…"
+                            : "Student copy PDF"}
+                        </Button>
+                      ) : null}
                     </div>
                   </article>
                 ))}
