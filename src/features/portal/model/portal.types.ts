@@ -1,121 +1,149 @@
 export type PortalRole = "STUDENT" | "PARENT";
 
-export interface PortalStudentSummary {
-  studentId: string;
-  studentRef: string;
-  fullName: string;
-  rollNumber: string;
-  className: string;
-  sectionName: string;
-  campusName: string;
-  avatarUrl?: string;
-  gender: "MALE" | "FEMALE" | "OTHER";
-  academicYear: string;
-  dob: string;
-  bloodGroup: string;
-  emergencyContact: string;
-  parentName: string;
-  parentPhone: string;
-  attendancePercent: number;
-  gradeAverage: string;
-  feeStatus: "PAID" | "PENDING" | "OVERDUE";
-  pendingFeeAmount: number;
-}
-
-export interface PortalTimetablePeriod {
-  periodNumber: number;
-  startTime: string;
-  endTime: string;
-  subjectCode: string;
+export interface PortalSubjectAttendance {
   subjectName: string;
-  room: string;
-  facultyName: string;
-  type: "THEORY" | "LAB" | "ACTIVITY" | "BREAK";
-}
-
-export interface DayTimetable {
-  day: "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
-  periods: PortalTimetablePeriod[];
-}
-
-export interface AttendanceDayRecord {
-  date: string;
-  status: "PRESENT" | "ABSENT" | "LATE" | "HOLIDAY" | "HALF_DAY";
-  remarks?: string;
-}
-
-export interface SubjectAttendanceRecord {
-  subjectCode: string;
-  subjectName: string;
-  totalClasses: number;
-  attendedClasses: number;
+  held: number;
+  attended: number;
   percentage: number;
 }
 
-export interface PortalAssessmentItem {
-  id: string;
-  title: string;
-  subject: string;
-  type: "QUIZ" | "WEEKLY_TEST" | "INTERNAL" | "PRACTICAL" | "SEMESTER_EXAM";
-  delivery: "ONLINE" | "OFFLINE" | "EXTERNAL";
-  scheduledDate: string;
+export interface PortalAttendanceDay {
+  date: string;
+  subjectName: string;
+  status: "PRESENT" | "ABSENT";
+}
+
+export interface PortalAttendanceSummary {
+  held: number;
+  attended: number;
+  absent: number;
+  percentage: number | null;
+  bySubject: PortalSubjectAttendance[];
+  recentSessions: PortalAttendanceDay[];
+}
+
+export interface PortalTimetableEntry {
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  subjectName: string;
+  roomName?: string | null;
+}
+
+export interface PortalExamPaper {
+  subjectName: string;
+  date: string;
   startTime: string;
   durationMinutes: number;
-  totalMarks: number;
-  obtainedMarks?: number;
-  grade?: string;
-  status: "UPCOMING" | "AVAILABLE_NOW" | "SUBMITTED" | "EVALUATED" | "MISSED";
-  venueOrRoom?: string;
-  instructions?: string[];
-  hasOnlineAttempt: boolean;
+  maximumMarks: number;
 }
 
-export interface PortalFeeItem {
-  id: string;
-  term: string;
-  feeHead: string;
-  dueDate: string;
-  amount: number;
-  paidAmount: number;
-  status: "PAID" | "PARTIAL" | "OVERDUE" | "PENDING";
-  receiptNumber?: string;
-  paidDate?: string;
-  paymentMode?: string;
+export interface PortalExamination {
+  name: string;
+  mode: string;
+  status: string;
+  startDate: string;
+  endDate: string;
+  papers: PortalExamPaper[];
 }
 
-export interface PortalNoticeItem {
-  id: string;
-  title: string;
-  category: "ACADEMIC" | "EXAM" | "CIRCULAR" | "SPORTS" | "HOLIDAY" | "PTM";
-  publishedDate: string;
-  publishedBy: string;
-  priority: "HIGH" | "NORMAL";
-  content: string;
-  attachmentName?: string;
+export interface PortalResultComponent {
+  name: string;
+  score?: number | null;
+  maximumMarks: number;
+  status: string;
+}
+
+export interface PortalSubjectResult {
+  subjectName: string;
+  percentage?: number | null;
+  grade?: string | null;
+  status: string;
+  components: PortalResultComponent[];
+}
+
+export interface PortalPublishedResult {
+  examinationName: string;
+  publishedAt: string;
+  percentage?: number | null;
+  grade?: string | null;
+  status: string;
+  subjects: PortalSubjectResult[];
 }
 
 export interface PortalLearningResource {
-  id: string;
-  subject: string;
   title: string;
-  chapter: string;
-  type: "PDF_NOTES" | "SYLLABUS" | "ASSIGNMENT" | "SAMPLE_PAPER";
-  uploadDate: string;
-  size: string;
-  downloadUrl?: string;
+  description?: string | null;
+  subjectName: string;
+  resourceType: string;
+  fileId?: string | null;
+  fileName?: string | null;
+  externalUrl?: string | null;
+  updatedAt: string;
 }
 
-export interface LeaveApplication {
-  id: string;
+export interface PortalNotice {
+  date: string;
+  title: string;
+  message: string;
+  subjectName: string;
+}
+
+export interface PortalStudentSummary {
+  /** Used only as an opaque key for the linked portal record; never shown in the UI. */
   studentId: string;
+  registrationNumber: string;
+  fullName: string;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  guardianRelation?: string | null;
+  className?: string | null;
+  sectionName?: string | null;
+  programName?: string | null;
+  rollNumber?: string | null;
+  campusName?: string | null;
+  academicYear?: string | null;
+  attendance: PortalAttendanceSummary;
+  timetable: PortalTimetableEntry[];
+  examinations: PortalExamination[];
+  results: PortalPublishedResult[];
+  learningResources: PortalLearningResource[];
+  notices: PortalNotice[];
+}
+
+export interface MyPortalContext {
+  accountType: PortalRole;
+  displayName: string;
+  loginId: string;
+  email?: string | null;
+  students: PortalStudentSummary[];
+}
+
+export interface PortalFeeLedger {
   studentName: string;
-  leaveType: "SICK" | "CASUAL" | "EMERGENCY" | "EVENT";
-  startDate: string;
-  endDate: string;
-  totalDays: number;
-  reason: string;
-  appliedDate: string;
-  status: "APPROVED" | "PENDING" | "REJECTED";
-  reviewedBy?: string;
-  reviewComment?: string;
+  totalAmount: number;
+  paidAmount: number;
+  balance: number;
+  orders: Array<{
+    orderNumber: string;
+    title: string;
+    academicYear?: string | null;
+    totalAmount: number;
+    paidAmount: number;
+    balance: number;
+    status: string;
+  }>;
+  payments: Array<{
+    receiptNumber: string;
+    amount: number;
+    method: string;
+    status: string;
+    paidAt: string;
+    reference?: string | null;
+  }>;
 }

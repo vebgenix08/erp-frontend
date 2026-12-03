@@ -9,8 +9,9 @@ import {
   GraduationCap,
   LayoutDashboard,
   LogOut,
+  LoaderCircle,
   Menu,
-  ShieldCheck,
+  RefreshCw,
   User,
   Users,
   X,
@@ -45,12 +46,13 @@ function PortalWorkspace() {
   const { session } = useSession();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [wardDropdownOpen, setWardDropdownOpen] = useState(false);
+  const [childDropdownOpen, setChildDropdownOpen] = useState(false);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
 
-  const { selectedStudent, availableStudents, selectStudent, activeRole } = usePortalContext();
+  const { selectedStudent, availableStudents, selectStudent, activeRole, loading, error, retry } =
+    usePortalContext();
 
   const isStudent = activeRole === "STUDENT";
   const portalTheme = isStudent
@@ -84,10 +86,10 @@ function PortalWorkspace() {
   const parentLinks = [
     { to: "/parent/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/parent/children", label: "My Children", icon: Users },
-    { to: "/parent/attendance", label: "Attendance & Leave", icon: Clock },
+    { to: "/parent/attendance", label: "Attendance", icon: Clock },
     { to: "/parent/results", label: "Results & Progress", icon: GraduationCap },
     { to: "/parent/fees", label: "Fee Payments", icon: CreditCard },
-    { to: "/parent/notices", label: "School Notices", icon: Bell },
+    { to: "/parent/notices", label: "Class Updates", icon: Bell },
     { to: "/parent/profile", label: "Guardian Profile", icon: User },
   ];
 
@@ -107,6 +109,15 @@ function PortalWorkspace() {
       ];
   const navLinks = navigationGroups.flatMap((group) => group.links);
   const currentLink = navLinks.find((l) => location.pathname.startsWith(l.to));
+  const mobileLinks = navLinks.filter((link) =>
+    isStudent
+      ? ["/student/dashboard", "/student/attendance", "/student/results", "/student/fees"].includes(
+          link.to,
+        )
+      : ["/parent/dashboard", "/parent/children", "/parent/attendance", "/parent/fees"].includes(
+          link.to,
+        ),
+  );
 
   // Role validation: if logged in role doesn't match active portal path
   const userRole = session?.user.role?.trim().toUpperCase();
@@ -118,6 +129,48 @@ function PortalWorkspace() {
     userRole !== "TENANT_ADMIN"
   ) {
     return <Navigate to={getSessionDashboardPath(session)} replace />;
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-5">
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-medium text-slate-700 shadow-sm">
+          <LoaderCircle size={18} className="animate-spin text-blue-700" />
+          Loading your portal…
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !selectedStudent) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <h1 className="text-lg font-bold text-slate-950">
+            {error ? "We couldn’t load your portal" : "No student profile is linked"}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            {error ??
+              "Ask your institution administrator to confirm the student’s class, section, and portal account link."}
+          </p>
+          {error ? (
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800"
+            >
+              <RefreshCw size={15} /> Try again
+            </button>
+          ) : null}
+          <a
+            href="/logout"
+            className="ml-3 mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-slate-600 hover:text-slate-900"
+          >
+            Sign out
+          </a>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -180,11 +233,7 @@ function PortalWorkspace() {
         <div className="px-4 py-3 border-b border-slate-800/60 bg-slate-950/40">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              {isStudent ? "Enrolled Student" : "Active Ward"}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-              <ShieldCheck size={11} className="text-emerald-400" />
-              Verified
+              {isStudent ? "Student profile" : "Linked child"}
             </span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">
@@ -198,7 +247,9 @@ function PortalWorkspace() {
                 {selectedStudent.fullName}
               </p>
               <p className="truncate text-[11px] text-slate-400">
-                {selectedStudent.className} • {selectedStudent.sectionName}
+                {[selectedStudent.className, selectedStudent.sectionName]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
           </div>
@@ -220,7 +271,7 @@ function PortalWorkspace() {
                     onClick={() => setMobileOpen(false)}
                     className={({ isActive }: NavLinkRenderProps) =>
                       cn(
-                        "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
+                        "flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150",
                         isActive ? portalTheme.activeNav : portalTheme.inactiveNav,
                       )
                     }
@@ -247,7 +298,9 @@ function PortalWorkspace() {
               <p className="truncate text-xs font-bold text-slate-200">
                 {session?.user.fullName ?? session?.user.email ?? "Portal User"}
               </p>
-              <p className="truncate text-[10px] text-slate-400">{selectedStudent.studentRef}</p>
+              <p className="truncate text-[10px] text-slate-400">
+                {isStudent ? "Student account" : "Parent account"}
+              </p>
             </div>
             <a
               href="/logout"
@@ -266,7 +319,7 @@ function PortalWorkspace() {
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-3">
             <button
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
               aria-label="Open menu"
               onClick={() => setMobileOpen(true)}
             >
@@ -277,26 +330,35 @@ function PortalWorkspace() {
                 <h1 className="text-base font-bold text-slate-900 tracking-tight sm:text-lg">
                   {currentLink?.label ?? "Portal Overview"}
                 </h1>
-                <span className="hidden sm:inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                  {selectedStudent.academicYear}
-                </span>
+                {selectedStudent.academicYear ? (
+                  <span className="hidden items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline-flex">
+                    {selectedStudent.academicYear}
+                  </span>
+                ) : null}
               </div>
-              <p className="text-xs text-slate-500 hidden sm:block">
-                {selectedStudent.campusName} • {selectedStudent.className} (
-                {selectedStudent.sectionName})
+              <p className="hidden text-xs text-slate-500 sm:block">
+                {[
+                  selectedStudent.campusName,
+                  selectedStudent.className,
+                  selectedStudent.sectionName,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
           </div>
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-3">
-            {/* Parent Ward Selector (if role is PARENT) */}
-            {!isStudent && (
+            {/* Parent child selector */}
+            {!isStudent && availableStudents.length > 1 && (
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setWardDropdownOpen((v) => !v)}
-                  className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-900 shadow-2xs hover:bg-indigo-100/70 transition-colors"
+                  onClick={() => setChildDropdownOpen((v) => !v)}
+                  aria-expanded={childDropdownOpen}
+                  aria-haspopup="listbox"
+                  className="flex min-h-11 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 text-xs font-semibold text-indigo-900 shadow-2xs transition-colors hover:bg-indigo-100/70"
                 >
                   <Users size={14} className="text-indigo-600" />
                   <span className="max-w-[130px] truncate sm:max-w-[180px]">
@@ -305,20 +367,20 @@ function PortalWorkspace() {
                   <ChevronDown size={14} className="text-indigo-500" />
                 </button>
 
-                {wardDropdownOpen && (
+                {childDropdownOpen && (
                   <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50">
                     <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Switch Linked Child
                     </p>
                     <div className="mt-1 space-y-1">
                       {availableStudents.map((stu) => {
-                        const isCurrent = stu.studentRef === selectedStudent.studentRef;
+                        const isCurrent = stu.studentId === selectedStudent.studentId;
                         return (
                           <button
-                            key={stu.studentRef}
+                            key={stu.studentId}
                             onClick={() => {
-                              selectStudent(stu.studentRef);
-                              setWardDropdownOpen(false);
+                              selectStudent(stu.studentId);
+                              setChildDropdownOpen(false);
                             }}
                             className={cn(
                               "flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors",
@@ -357,19 +419,41 @@ function PortalWorkspace() {
           </div>
         </header>
 
-        <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900 sm:px-6">
-          Preview only: student and parent pages currently use sample data. Do not use these values
-          as live records.
-        </div>
-
         {/* Scrollable Main Surface */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-28 lg:p-8 lg:pb-28">
           <div className="mx-auto max-w-7xl">
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
             </RouteContentBoundary>
           </div>
         </main>
+        <nav
+          aria-label="Quick navigation"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden"
+        >
+          {mobileLinks.map((link) => {
+            const Icon = link.icon;
+            return (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold",
+                    isActive
+                      ? isStudent
+                        ? "text-emerald-700"
+                        : "text-indigo-700"
+                      : "text-slate-500",
+                  )
+                }
+              >
+                <Icon size={19} />
+                <span className="max-w-full truncate">{link.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

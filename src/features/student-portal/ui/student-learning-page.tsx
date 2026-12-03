@@ -1,109 +1,68 @@
-import { useState } from "react";
-import { Download, FileText } from "lucide-react";
-import { MOCK_LEARNING_RESOURCES } from "../../../features/portal/model/portal-demo-data";
+import { BookOpen, ExternalLink, FileText } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { Card, CardContent } from "../../../shared/ui/card";
-import { Badge } from "../../../shared/ui/badge";
-import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
+import { formatAppDate } from "../../../shared/lib/date-format";
+import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 export function StudentLearningPage() {
   const { selectedStudent } = usePortalContext();
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedSubject, setSelectedSubject] = useState<string>("ALL");
-
-  const filtered = MOCK_LEARNING_RESOURCES.filter((res) => {
-    const matchesSearch =
-      res.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      res.chapter.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSubject = selectedSubject === "ALL" || res.subject === selectedSubject;
-    return matchesSearch && matchesSubject;
-  });
-
-  const subjects = ["ALL", "Mathematics", "Physics", "Chemistry", "Computer Science"];
+  const resources = selectedStudent?.learningResources ?? [];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          Learning Materials & Syllabus
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Curated notes, subject syllabus documents, and sample worksheets for{" "}
-          {selectedStudent.className}
-        </p>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {subjects.map((sub) => (
-            <button
-              key={sub}
-              onClick={() => setSelectedSubject(sub)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                selectedSubject === sub
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {sub}
-            </button>
-          ))}
-        </div>
-
-        <div className="w-full sm:w-72">
-          <Input
-            placeholder="Search topic, chapter..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="rounded-xl border-slate-200 bg-white text-xs h-9"
-          />
-        </div>
-      </div>
-
-      {/* Resources List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.map((res) => (
-          <Card
-            key={res.id}
-            className="rounded-2xl border-slate-200/80 shadow-xs hover:border-slate-300 transition-all"
-          >
-            <CardContent className="p-5 flex flex-col justify-between h-full">
-              <div>
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px] font-bold">
-                    {res.subject}
-                  </Badge>
-                  <span className="text-[11px] text-slate-400">{res.uploadDate}</span>
-                </div>
-                <h4 className="text-sm font-bold text-slate-900 mt-2.5 leading-snug">
-                  {res.title}
-                </h4>
-                <p className="text-xs text-slate-500 mt-1">
-                  {res.chapter} • {res.size}
-                </p>
-              </div>
-
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                  <FileText size={14} className="text-emerald-600" />
-                  Verified Resource
+    <div className="space-y-5">
+      <PortalPageHeading
+        title="Learning resources"
+        description="Materials published by teachers for your current class and subjects."
+      />
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {resources.length ? (
+          <div className="divide-y divide-slate-100">
+            {resources.map((resource, index) => (
+              <article
+                key={`${resource.title}-${resource.fileId ?? resource.externalUrl ?? index}`}
+                className="flex items-start gap-3 px-4 py-4 sm:px-5"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  {resource.resourceType === "LINK" ? (
+                    <ExternalLink size={18} />
+                  ) : (
+                    <FileText size={18} />
+                  )}
                 </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="rounded-xl h-8 text-xs font-bold border-slate-200 hover:bg-slate-50"
-                >
-                  <Download size={13} className="mr-1.5" />
-                  Download
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold text-slate-900">{resource.title}</h3>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {resource.subjectName} · Updated{" "}
+                    {formatAppDate(resource.updatedAt.slice(0, 10))}
+                  </p>
+                  {resource.description ? (
+                    <p className="mt-2 text-sm leading-6 text-slate-600">{resource.description}</p>
+                  ) : null}
+                  {resource.externalUrl ? (
+                    <a
+                      href={resource.externalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+                    >
+                      Open resource <ExternalLink size={15} />
+                    </a>
+                  ) : resource.fileName ? (
+                    <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+                      <BookOpen size={14} /> {resource.fileName} · Contact your institution for
+                      access to this file.
+                    </p>
+                  ) : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <PortalEmptyState
+            title="No learning resources published"
+            message="Materials will appear here when your teachers publish them for your class or subjects."
+          />
+        )}
+      </section>
     </div>
   );
 }

@@ -1,6 +1,41 @@
-import { useState, type ReactNode } from "react";
-import { MOCK_STUDENTS } from "./portal-demo-data";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { graphqlClient } from "../../../shared/api/graphql-client";
+import type { MyPortalContext } from "./portal.types";
 import { PortalContext } from "./portal-context-store";
+
+const MY_PORTAL_CONTEXT_QUERY = `
+  query MyPortalContext {
+    myPortalContext {
+      accountType loginId email displayName
+      students {
+        studentId registrationNumber fullName dateOfBirth gender phone email address
+        guardianName guardianPhone guardianRelation className sectionName programName
+        rollNumber campusName academicYear
+        attendance {
+          held attended absent percentage
+          bySubject { subjectName held attended percentage }
+          recentSessions { date subjectName status }
+        }
+        timetable { dayOfWeek startTime endTime subjectName roomName }
+        examinations {
+          name mode status startDate endDate
+          papers { subjectName date startTime durationMinutes maximumMarks }
+        }
+        results {
+          examinationName publishedAt percentage grade status
+          subjects {
+            subjectName percentage grade status
+            components { name score maximumMarks status }
+          }
+        }
+        learningResources {
+          title description subjectName resourceType fileId fileName externalUrl updatedAt
+        }
+        notices { date title message subjectName }
+      }
+    }
+  }
+`;
 
 export function PortalContextProvider({
   children,
@@ -9,41 +44,71 @@ export function PortalContextProvider({
   children: ReactNode;
   role: "STUDENT" | "PARENT";
 }) {
-  const allStudents = Object.values(MOCK_STUDENTS);
-  // Default to Aarav Acharya or first student
-  const [selectedStudentId, setSelectedStudentId] = useState<string>("aarav_acharya");
+  const [context, setContext] = useState<MyPortalContext | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [requestVersion, setRequestVersion] = useState(0);
 
-  const fallbackStudent = allStudents[0]!;
-  const currentStudent = MOCK_STUDENTS[selectedStudentId] ?? fallbackStudent;
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    void graphqlClient<{ myPortalContext: MyPortalContext }>(
+      MY_PORTAL_CONTEXT_QUERY,
+      undefined,
+      controller.signal,
+      { bypassCache: true, cacheTimeMs: 0 },
+    )
+      .then(({ myPortalContext }) => {
+        if (myPortalContext.accountType !== role) {
+          throw new Error("This account is not linked to the selected portal role.");
+        }
+        setContext(myPortalContext);
+        setSelectedStudentId((current) =>
+          myPortalContext.students.some((student) => student.studentId === current)
+            ? current
+            : (myPortalContext.students[0]?.studentId ?? null),
+        );
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        setContext(null);
+        setError(reason instanceof Error ? reason.message : "Unable to load portal details.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
-  const selectStudent = (keyOrRef: string) => {
-    if (MOCK_STUDENTS[keyOrRef]) {
-      setSelectedStudentId(keyOrRef);
-      return;
-    }
-    const foundKey = Object.keys(MOCK_STUDENTS).find((k) => {
-      const s = MOCK_STUDENTS[k];
-      return (
-        s?.studentId === keyOrRef ||
-        s?.studentRef === keyOrRef ||
-        s?.fullName.toLowerCase() === keyOrRef.toLowerCase()
-      );
-    });
-    if (foundKey) {
-      setSelectedStudentId(foundKey);
-    }
-  };
+    return () => controller.abort();
+  }, [requestVersion, role]);
 
-  return (
-    <PortalContext.Provider
-      value={{
-        selectedStudent: currentStudent,
-        availableStudents: allStudents,
-        selectStudent,
-        activeRole: role,
-      }}
-    >
-      {children}
-    </PortalContext.Provider>
+  const selectStudent = useCallback(
+    (studentId: string) => {
+      if (role !== "PARENT") return;
+      if (context?.students.some((student) => student.studentId === studentId)) {
+        setSelectedStudentId(studentId);
+      }
+    },
+    [context, role],
   );
+  const retry = useCallback(() => setRequestVersion((version) => version + 1), []);
+  const value = useMemo(
+    () => ({
+      selectedStudent:
+        context?.students.find((student) => student.studentId === selectedStudentId) ?? null,
+      availableStudents: context?.students ?? [],
+      selectStudent,
+      activeRole: role,
+      displayName: context?.displayName ?? "",
+      loginId: context?.loginId ?? "",
+      contactEmail: context?.email ?? null,
+      loading,
+      error,
+      retry,
+    }),
+    [context, error, loading, retry, role, selectStudent, selectedStudentId],
+  );
+
+  return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>;
 }

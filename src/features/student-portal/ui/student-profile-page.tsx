@@ -1,163 +1,85 @@
-import { Download, GraduationCap, QrCode, User } from "lucide-react";
+import { CalendarDays, GraduationCap, UserRound } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
-import { Badge } from "../../../shared/ui/badge";
-import { Button } from "../../../shared/ui/button";
+import { PortalPageHeading } from "../../../features/portal/ui/portal-components";
+import { formatAppDate } from "../../../shared/lib/date-format";
+
+function ProfileField({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-slate-50 px-3 py-3">
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words text-sm font-medium text-slate-900">
+        {value?.trim() || "Not provided"}
+      </dd>
+    </div>
+  );
+}
 
 export function StudentProfilePage() {
-  const { selectedStudent } = usePortalContext();
+  const { selectedStudent, loginId } = usePortalContext();
+  if (!selectedStudent) return null;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          Student Identity & Profile
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Official academic enrollment record and verified institution credentials
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Digital ID Card Preview */}
-        <div className="lg:col-span-1">
-          <div className="overflow-hidden rounded-3xl bg-linear-to-b from-slate-900 via-slate-800 to-indigo-950 p-6 text-white shadow-xl border border-white/10 relative">
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                  VEBGENIX ERP
-                </p>
-                <p className="text-xs font-bold text-slate-200">{selectedStudent.campusName}</p>
-              </div>
-              <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
-                ACTIVE
-              </Badge>
-            </div>
-
-            <div className="mt-6 flex flex-col items-center text-center">
-              <div className="h-24 w-24 rounded-full bg-slate-700 ring-4 ring-emerald-500/30 flex items-center justify-center text-2xl font-black text-white shadow-inner">
-                {selectedStudent.fullName.slice(0, 2).toUpperCase()}
-              </div>
-              <h3 className="mt-3 text-lg font-black tracking-tight">{selectedStudent.fullName}</h3>
-              <p className="text-xs font-mono text-emerald-300">{selectedStudent.studentRef}</p>
-              <Badge variant="outline" className="mt-2 border-white/20 text-slate-200 text-xs">
-                {selectedStudent.className} • {selectedStudent.sectionName}
-              </Badge>
-            </div>
-
-            <div className="mt-6 space-y-2 border-t border-white/10 pt-4 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-400">Roll Number:</span>
-                <span className="font-bold text-white">{selectedStudent.rollNumber}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Blood Group:</span>
-                <span className="font-bold text-white">{selectedStudent.bloodGroup}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400">Emergency Phone:</span>
-                <span className="font-bold text-white">{selectedStudent.emergencyContact}</span>
-              </div>
-            </div>
-
-            <div className="mt-6 flex items-center justify-center p-3 bg-white rounded-2xl">
-              <div className="flex flex-col items-center">
-                <QrCode size={64} className="text-slate-900" />
-                <span className="text-[9px] font-mono text-slate-500 mt-1">
-                  {selectedStudent.studentRef}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 text-center">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-xs text-slate-300 hover:text-white hover:bg-white/10 w-full rounded-xl"
-              >
-                <Download size={13} className="mr-1.5" />
-                Download Digital Pass
-              </Button>
-            </div>
+    <div className="space-y-5">
+      <PortalPageHeading
+        title="My profile"
+        description="Personal and current enrollment information recorded by your institution."
+      />
+      <section className="rounded-2xl bg-slate-950 p-5 text-white shadow-sm sm:p-6">
+        <div className="flex items-center gap-4">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-lg font-bold text-emerald-300">
+            {selectedStudent.fullName.slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-semibold sm:text-xl">
+              {selectedStudent.fullName}
+            </h3>
+            <p className="mt-1 truncate text-sm text-slate-300">
+              {[selectedStudent.className, selectedStudent.sectionName]
+                .filter(Boolean)
+                .join(" · ") || "Enrollment pending"}
+            </p>
           </div>
         </div>
+      </section>
 
-        {/* Detailed Information Tabs */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Academic Profile */}
-          <Card className="rounded-2xl border-slate-200/80 shadow-xs">
-            <CardHeader className="border-b border-slate-100 pb-4">
-              <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <GraduationCap size={18} className="text-emerald-600" />
-                <span>Academic & Campus Details</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <p className="text-slate-400 font-medium">Institution & Campus</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">
-                  {selectedStudent.campusName}
-                </p>
-              </div>
-              <div>
-                <p className="text-slate-400 font-medium">Current Academic Year</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">
-                  {selectedStudent.academicYear}
-                </p>
-              </div>
-              <div>
-                <p className="text-slate-400 font-medium">Class & Section</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">
-                  {selectedStudent.className} ({selectedStudent.sectionName})
-                </p>
-              </div>
-              <div>
-                <p className="text-slate-400 font-medium">Date of Admission</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">June 10, 2024</p>
-              </div>
-            </CardContent>
-          </Card>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+          <GraduationCap size={18} /> Enrollment
+        </h3>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ProfileField label="Institution / campus" value={selectedStudent.campusName} />
+          <ProfileField label="Academic year" value={selectedStudent.academicYear} />
+          <ProfileField label="Program" value={selectedStudent.programName} />
+          <ProfileField label="Class" value={selectedStudent.className} />
+          <ProfileField label="Section" value={selectedStudent.sectionName} />
+          <ProfileField label="Roll number" value={selectedStudent.rollNumber} />
+          <ProfileField label="Portal login ID" value={loginId} />
+        </dl>
+      </section>
 
-          {/* Personal & Guardian Information */}
-          <Card className="rounded-2xl border-slate-200/80 shadow-xs">
-            <CardHeader className="border-b border-slate-100 pb-4">
-              <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <User size={18} className="text-indigo-600" />
-                <span>Personal & Guardian Information</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div>
-                <p className="text-slate-400 font-medium">Date of Birth</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">{selectedStudent.dob}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 font-medium">Gender</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">{selectedStudent.gender}</p>
-              </div>
-              <div>
-                <p className="text-slate-400 font-medium">Primary Guardian Name</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">
-                  {selectedStudent.parentName}
-                </p>
-              </div>
-              <div>
-                <p className="text-slate-400 font-medium">Guardian Phone</p>
-                <p className="text-sm font-bold text-slate-900 mt-0.5">
-                  {selectedStudent.parentPhone}
-                </p>
-              </div>
-              <div className="sm:col-span-2">
-                <p className="text-slate-400 font-medium">Residential Address</p>
-                <p className="text-sm font-medium text-slate-900 mt-0.5">
-                  #42, 3rd Cross, Palm Grove Layout, Vidyaranyapura, Bengaluru - 560097
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+          <UserRound size={18} /> Personal and guardian details
+        </h3>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ProfileField
+            label="Date of birth"
+            value={selectedStudent.dateOfBirth ? formatAppDate(selectedStudent.dateOfBirth) : null}
+          />
+          <ProfileField label="Gender" value={selectedStudent.gender} />
+          <ProfileField label="Phone" value={selectedStudent.phone} />
+          <ProfileField label="Email" value={selectedStudent.email} />
+          <ProfileField label="Guardian" value={selectedStudent.guardianName} />
+          <ProfileField label="Guardian phone" value={selectedStudent.guardianPhone} />
+          <ProfileField label="Relationship" value={selectedStudent.guardianRelation} />
+          <ProfileField label="Address" value={selectedStudent.address} />
+        </dl>
+      </section>
+      <p className="flex items-start gap-2 text-xs leading-5 text-slate-500">
+        <CalendarDays size={15} className="mt-0.5 shrink-0" />
+        To correct these details, contact your institution. Profile editing is not available in this
+        portal yet.
+      </p>
     </div>
   );
 }

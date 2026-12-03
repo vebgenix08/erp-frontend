@@ -1,102 +1,87 @@
-import { ShieldCheck } from "lucide-react";
-
+import { Check, GraduationCap, Users } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { Card, CardContent } from "../../../shared/ui/card";
-import { Badge } from "../../../shared/ui/badge";
-import { Button } from "../../../shared/ui/button";
+import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 export function ChildOverviewPage() {
   const { availableStudents, selectedStudent, selectStudent } = usePortalContext();
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          Linked Children
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Select and manage registered student profiles linked to this parent account
-        </p>
-      </div>
-
-      {/* Children Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {availableStudents.map((child) => {
-          const isSelected = child.studentRef === selectedStudent.studentRef;
-          return (
-            <Card
-              key={child.studentRef}
-              className={`rounded-3xl border transition-all ${
-                isSelected
-                  ? "border-indigo-600 bg-indigo-50/20 shadow-md ring-2 ring-indigo-600/20"
-                  : "border-slate-200/80 shadow-xs hover:border-slate-300"
-              }`}
-            >
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-3.5">
-                    <div className="h-14 w-14 rounded-2xl bg-slate-800 text-white font-black text-lg flex items-center justify-center shadow-md">
-                      {child.fullName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-bold text-slate-900">{child.fullName}</h3>
-                        {isSelected && (
-                          <Badge className="bg-indigo-600 text-white text-[10px] font-bold">
-                            Active Ward
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-500 font-mono mt-0.5">{child.studentRef}</p>
-                    </div>
-                  </div>
-
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
-                    <ShieldCheck size={13} />
-                    Verified
+    <div className="space-y-5">
+      <PortalPageHeading
+        title="Linked students"
+        description="Only student profiles linked to this parent account are shown here."
+      />
+      {availableStudents.length ? (
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {availableStudents.map((student) => {
+            const active = student.studentId === selectedStudent?.studentId;
+            return (
+              <article
+                key={student.studentId}
+                className={`rounded-2xl border bg-white p-4 shadow-sm sm:p-5 ${active ? "border-indigo-300 ring-1 ring-indigo-100" : "border-slate-200"}`}
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                    <GraduationCap size={20} />
                   </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate text-base font-semibold text-slate-950">
+                      {student.fullName}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {[student.className, student.sectionName].filter(Boolean).join(" · ") ||
+                        "Class placement unavailable"}
+                    </p>
+                    {student.campusName ? (
+                      <p className="mt-0.5 truncate text-xs text-slate-500">{student.campusName}</p>
+                    ) : null}
+                  </div>
+                  {active ? (
+                    <Check
+                      size={17}
+                      className="shrink-0 text-indigo-700"
+                      aria-label="Selected student"
+                    />
+                  ) : null}
                 </div>
-
-                <div className="mt-6 grid grid-cols-2 gap-3 text-xs border-y border-slate-100 py-4">
+                <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-4">
                   <div>
-                    <span className="text-slate-400">Class & Section:</span>
-                    <p className="font-bold text-slate-900">
-                      {child.className} ({child.sectionName})
+                    <p className="text-xs text-slate-500">Attendance</p>
+                    <p className="mt-0.5 text-lg font-bold text-slate-900">
+                      {student.attendance.percentage === null
+                        ? "—"
+                        : `${student.attendance.percentage}%`}
                     </p>
                   </div>
-                  <div>
-                    <span className="text-slate-400">Roll Number:</span>
-                    <p className="font-bold text-slate-900">{child.rollNumber}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Attendance:</span>
-                    <p className="font-bold text-emerald-600">{child.attendancePercent}%</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Academic Standing:</span>
-                    <p className="font-bold text-slate-900">{child.gradeAverage}</p>
-                  </div>
-                </div>
-
-                <div className="mt-5 flex items-center justify-between">
-                  <Button
-                    size="sm"
-                    onClick={() => selectStudent(child.studentRef)}
-                    className={
-                      isSelected
-                        ? "rounded-xl bg-slate-900 text-white text-xs font-bold"
-                        : "rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
-                    }
+                  <button
+                    type="button"
+                    disabled={active}
+                    onClick={() => selectStudent(student.studentId)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-600"
                   >
-                    {isSelected ? "Currently Selected" : "Switch To This Ward"}
-                  </Button>
+                    {active ? (
+                      <>
+                        <Check size={15} /> Selected
+                      </>
+                    ) : (
+                      <>
+                        <Users size={15} /> View student
+                      </>
+                    )}
+                  </button>
                 </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 bg-white">
+          <PortalEmptyState
+            title="No linked students"
+            message="Contact the institution administrator to link a student profile to this parent login."
+          />
+        </div>
+      )}
     </div>
   );
 }

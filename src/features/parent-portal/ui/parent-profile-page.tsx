@@ -1,86 +1,76 @@
-import { User, Users } from "lucide-react";
+import { UserRound, Users } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
-import { Badge } from "../../../shared/ui/badge";
+import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
+
+function Field({ label, value }: { label: string; value: string | null | undefined }) {
+  return (
+    <div className="rounded-xl bg-slate-50 px-3 py-3">
+      <dt className="text-xs text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words text-sm font-medium text-slate-900">
+        {value?.trim() || "Not provided"}
+      </dd>
+    </div>
+  );
+}
 
 export function ParentProfilePage() {
-  const { selectedStudent, availableStudents } = usePortalContext();
+  const { displayName, loginId, contactEmail, selectedStudent, availableStudents } =
+    usePortalContext();
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-          Guardian Profile
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Registered parent contact record and emergency notification channels
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Guardian Contact Details */}
-        <Card className="rounded-2xl border-slate-200/80 shadow-xs">
-          <CardHeader className="border-b border-slate-100 pb-4">
-            <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <User size={18} className="text-indigo-600" />
-              <span>Primary Guardian Information</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-5 space-y-4 text-xs">
-            <div>
-              <span className="text-slate-400 font-medium">Guardian Full Name</span>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">
-                {selectedStudent.parentName}
+    <div className="space-y-5">
+      <PortalPageHeading
+        title="Parent profile"
+        description="Contact information associated with this parent login and the linked student records."
+      />
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+          <UserRound size={18} /> Account
+        </h3>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Name" value={displayName} />
+          <Field label="Portal login ID" value={loginId} />
+          <Field label="Contact email" value={contactEmail} />
+        </dl>
+      </section>
+      {selectedStudent ? (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-950">
+            <Users size={18} /> Guardian details on file
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            These details are from the selected student’s institutional record.
+          </p>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Field label="Guardian name" value={selectedStudent.guardianName} />
+            <Field label="Phone" value={selectedStudent.guardianPhone} />
+            <Field label="Relationship" value={selectedStudent.guardianRelation} />
+            <Field label="Address" value={selectedStudent.address} />
+          </dl>
+        </section>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 bg-white">
+          <PortalEmptyState
+            title="No linked student selected"
+            message="Contact your institution to link a student profile."
+          />
+        </div>
+      )}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 className="text-sm font-semibold text-slate-950">Linked students</h3>
+        <ul className="mt-3 divide-y divide-slate-100">
+          {availableStudents.map((student) => (
+            <li key={student.studentId} className="py-3 first:pt-0 last:pb-0">
+              <p className="text-sm font-medium text-slate-900">{student.fullName}</p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {[student.className, student.sectionName, student.campusName]
+                  .filter(Boolean)
+                  .join(" · ") || "Enrollment details unavailable"}
               </p>
-            </div>
-            <div>
-              <span className="text-slate-400 font-medium">Registered Contact Number</span>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">
-                {selectedStudent.parentPhone}
-              </p>
-            </div>
-            <div>
-              <span className="text-slate-400 font-medium">Relationship to Students</span>
-              <p className="text-sm font-bold text-slate-900 mt-0.5">Father / Legal Guardian</p>
-            </div>
-            <div>
-              <span className="text-slate-400 font-medium">Residential Address</span>
-              <p className="text-sm font-medium text-slate-900 mt-0.5">
-                #42, 3rd Cross, Palm Grove Layout, Vidyaranyapura, Bengaluru - 560097
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Linked Wards */}
-        <Card className="rounded-2xl border-slate-200/80 shadow-xs">
-          <CardHeader className="border-b border-slate-100 pb-4">
-            <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Users size={18} className="text-emerald-600" />
-              <span>Linked Wards in Institution</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-5 space-y-3">
-            {availableStudents.map((child) => (
-              <div
-                key={child.studentRef}
-                className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 border border-slate-200/60"
-              >
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900">{child.fullName}</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {child.className} ({child.sectionName}) • Roll No: {child.rollNumber}
-                  </p>
-                </div>
-                <Badge variant="outline" className="text-[10px] font-mono">
-                  {child.studentRef}
-                </Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

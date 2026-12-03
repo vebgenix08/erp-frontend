@@ -1,11 +1,17 @@
 import { createContext } from "react";
-import type { PortalStudentSummary } from "./portal.types";
+import type { PortalRole, PortalStudentSummary } from "./portal.types";
 
 interface PortalContextValue {
-  selectedStudent: PortalStudentSummary;
+  selectedStudent: PortalStudentSummary | null;
   availableStudents: PortalStudentSummary[];
-  selectStudent: (studentRefOrId: string) => void;
-  activeRole: "STUDENT" | "PARENT";
+  selectStudent: (studentId: string) => void;
+  activeRole: PortalRole;
+  displayName: string;
+  loginId: string;
+  contactEmail: string | null;
+  loading: boolean;
+  error: string | null;
+  retry: () => void;
 }
 
 export const PortalContext = createContext<PortalContextValue | null>(null);
