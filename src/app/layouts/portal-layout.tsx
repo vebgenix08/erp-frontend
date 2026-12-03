@@ -24,6 +24,10 @@ import { useInstitutionBranding } from "../../features/tenant-settings/model/use
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
 import { PortalContextProvider } from "../../features/portal/model/portal-context";
 import { usePortalContext } from "../../features/portal/model/use-portal-context";
+import {
+  getPortalAcademicPath,
+  getPortalAcademicPresentation,
+} from "../../features/portal/model/portal-academic-context";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 
@@ -55,6 +59,7 @@ function PortalWorkspace() {
     usePortalContext();
 
   const isStudent = activeRole === "STUDENT";
+  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
   const portalTheme = isStudent
     ? {
         roleLabel: "Student Portal",
@@ -75,22 +80,41 @@ function PortalWorkspace() {
 
   const studentLinks = [
     { to: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/student/timetable", label: "Timetable", icon: Calendar },
+    { to: "/student/timetable", label: academic?.timetableLabel ?? "Timetable", icon: Calendar },
     { to: "/student/attendance", label: "Attendance", icon: Clock },
-    { to: "/student/results", label: "Exams & Results", icon: GraduationCap },
+    {
+      to: "/student/results",
+      label: academic?.resultsLabel ?? "Assessments & results",
+      icon: GraduationCap,
+    },
     { to: "/student/fees", label: "Fee Ledger", icon: CreditCard },
-    { to: "/student/learning", label: "Learning & Syllabus", icon: BookOpen },
-    { to: "/student/profile", label: "Student Profile", icon: User },
+    {
+      to: "/student/learning",
+      label: academic?.resourcesLabel ?? "Learning resources",
+      icon: BookOpen,
+    },
+    { to: "/student/profile", label: "My profile", icon: User },
   ];
 
   const parentLinks = [
     { to: "/parent/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/parent/children", label: "My Children", icon: Users },
     { to: "/parent/attendance", label: "Attendance", icon: Clock },
-    { to: "/parent/results", label: "Results & Progress", icon: GraduationCap },
+    {
+      to: "/parent/results",
+      label: academic?.resultsLabel ?? "Academic progress",
+      icon: GraduationCap,
+    },
     { to: "/parent/fees", label: "Fee Payments", icon: CreditCard },
-    { to: "/parent/notices", label: "Class Updates", icon: Bell },
-    { to: "/parent/profile", label: "Guardian Profile", icon: User },
+    {
+      to: "/parent/notices",
+      label:
+        academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA"
+          ? "Course updates"
+          : "Class updates",
+      icon: Bell,
+    },
+    { to: "/parent/profile", label: "Parent profile", icon: User },
   ];
 
   const navigationGroups = isStudent
@@ -247,9 +271,7 @@ function PortalWorkspace() {
                 {selectedStudent.fullName}
               </p>
               <p className="truncate text-[11px] text-slate-400">
-                {[selectedStudent.className, selectedStudent.sectionName]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {academic ? getPortalAcademicPath(selectedStudent) : "Academic placement pending"}
               </p>
             </div>
           </div>
@@ -339,8 +361,7 @@ function PortalWorkspace() {
               <p className="hidden text-xs text-slate-500 sm:block">
                 {[
                   selectedStudent.campusName,
-                  selectedStudent.className,
-                  selectedStudent.sectionName,
+                  academic ? getPortalAcademicPath(selectedStudent) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -392,7 +413,7 @@ function PortalWorkspace() {
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-xs">{stu.fullName}</p>
                               <p className="text-[10px] text-slate-400">
-                                {stu.className} • {stu.sectionName}
+                                {getPortalAcademicPath(stu) || "Placement pending"}
                               </p>
                             </div>
                             {isCurrent && (

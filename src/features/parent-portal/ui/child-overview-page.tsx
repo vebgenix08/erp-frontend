@@ -1,5 +1,6 @@
-import { Check, GraduationCap, Users } from "lucide-react";
+import { Check, Users } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
+import { getPortalAcademicPresentation } from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 export function ChildOverviewPage() {
@@ -8,64 +9,72 @@ export function ChildOverviewPage() {
   return (
     <div className="space-y-5">
       <PortalPageHeading
-        title="Linked students"
-        description="Only student profiles linked to this parent account are shown here."
+        title="Your students"
+        description="Choose a profile to view the academic and attendance details linked to your account."
       />
       {availableStudents.length ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="divide-y divide-slate-200 border-y border-slate-200">
           {availableStudents.map((student) => {
             const active = student.studentId === selectedStudent?.studentId;
+            const academic = getPortalAcademicPresentation(student);
             return (
               <article
                 key={student.studentId}
-                className={`rounded-2xl border bg-white p-4 shadow-sm sm:p-5 ${active ? "border-indigo-300 ring-1 ring-indigo-100" : "border-slate-200"}`}
+                className={`grid gap-4 py-4 transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:py-5 ${active ? "bg-indigo-50/60" : "hover:bg-white"}`}
               >
-                <div className="flex items-start gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
-                    <GraduationCap size={20} />
+                <div className="flex min-w-0 items-start gap-3 px-3 sm:px-4">
+                  <span
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-indigo-700 text-white" : "bg-slate-100 text-slate-700"}`}
+                  >
+                    {student.fullName.slice(0, 1).toUpperCase()}
                   </span>
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate text-base font-semibold text-slate-950">
                       {student.fullName}
                     </h3>
-                    <p className="mt-1 text-sm text-slate-600">
-                      {[student.className, student.sectionName].filter(Boolean).join(" · ") ||
-                        "Class placement unavailable"}
+                    <p className="mt-1 truncate text-sm text-slate-600">
+                      {[
+                        academic.unitLabel,
+                        student.programName,
+                        academic.levelLabel,
+                        student.sectionName && `${academic.sectionLabel} ${student.sectionName}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </p>
                     {student.campusName ? (
                       <p className="mt-0.5 truncate text-xs text-slate-500">{student.campusName}</p>
                     ) : null}
                   </div>
-                  {active ? (
-                    <Check
-                      size={17}
-                      className="shrink-0 text-indigo-700"
-                      aria-label="Selected student"
-                    />
-                  ) : null}
                 </div>
-                <div className="mt-4 flex items-end justify-between border-t border-slate-100 pt-4">
-                  <div>
-                    <p className="text-xs text-slate-500">Attendance</p>
-                    <p className="mt-0.5 text-lg font-bold text-slate-900">
+                <div className="flex items-center justify-between gap-4 px-3 sm:justify-end sm:px-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 sm:w-24">
+                      <div
+                        className="h-full rounded-full bg-indigo-600 transition-[width] duration-500"
+                        style={{ width: `${student.attendance.percentage ?? 0}%` }}
+                      />
+                    </div>
+                    <span className="text-sm font-bold tabular-nums text-slate-900">
                       {student.attendance.percentage === null
                         ? "—"
                         : `${student.attendance.percentage}%`}
-                    </p>
+                    </span>
+                    <span className="hidden text-xs text-slate-500 sm:inline">attendance</span>
                   </div>
                   <button
                     type="button"
                     disabled={active}
                     onClick={() => selectStudent(student.studentId)}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-indigo-700 px-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-default disabled:bg-slate-100 disabled:text-slate-600"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-indigo-700 px-4 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-indigo-800 disabled:cursor-default disabled:bg-white disabled:text-indigo-800 disabled:ring-1 disabled:ring-indigo-200"
                   >
                     {active ? (
                       <>
-                        <Check size={15} /> Selected
+                        <Check size={15} /> Viewing
                       </>
                     ) : (
                       <>
-                        <Users size={15} /> View student
+                        <Users size={15} /> View profile
                       </>
                     )}
                   </button>

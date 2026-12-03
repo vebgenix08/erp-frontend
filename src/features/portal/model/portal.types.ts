@@ -105,6 +105,8 @@ export interface PortalStudentSummary {
   className?: string | null;
   sectionName?: string | null;
   programName?: string | null;
+  academicUnitType?: "SCHOOL" | "PU" | "DEGREE" | "DIPLOMA" | "OTHER" | null;
+  academicUnitName?: string | null;
   rollNumber?: string | null;
   campusName?: string | null;
   academicYear?: string | null;

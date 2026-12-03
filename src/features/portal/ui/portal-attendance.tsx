@@ -1,5 +1,9 @@
 import { CalendarDays, Clock3 } from "lucide-react";
 import { usePortalContext } from "../model/use-portal-context";
+import {
+  getPortalAcademicPresentation,
+  getPortalAcademicPath,
+} from "../model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { Card, CardContent } from "../../../shared/ui/card";
 import {
@@ -14,12 +18,13 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
   if (!selectedStudent) return null;
   const attendance = selectedStudent.attendance;
   const percentage = attendance.percentage === null ? "—" : `${attendance.percentage}%`;
+  const academic = getPortalAcademicPresentation(selectedStudent);
 
   return (
     <div className="space-y-5">
       <PortalPageHeading
-        title={audience === "parent" ? "Attendance" : "My attendance"}
-        description={`Submitted attendance sessions for ${selectedStudent.fullName}. Draft attendance is not included.`}
+        title={audience === "parent" ? `${selectedStudent.fullName} · attendance` : "My attendance"}
+        description={`${getPortalAcademicPath(selectedStudent)} · Attendance submitted for this ${academic.unitType === "DEGREE" || academic.unitType === "DIPLOMA" ? "course group" : academic.unitType === "PU" ? "PU class" : "class"}. Draft registers are not included.`}
       />
       <div className="grid gap-3 sm:grid-cols-3">
         <PortalMetric
@@ -42,7 +47,13 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
         />
       </div>
 
-      <PortalSection title="Subject summary">
+      <PortalSection
+        title={
+          academic.unitType === "DEGREE" || academic.unitType === "DIPLOMA"
+            ? "Course attendance"
+            : "Subject attendance"
+        }
+      >
         {attendance.bySubject.length ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {attendance.bySubject.map((subject) => (

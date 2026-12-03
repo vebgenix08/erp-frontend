@@ -24,18 +24,78 @@ export function PortalMetric({
   icon: ReactNode;
 }) {
   return (
-    <Card className="rounded-2xl border-slate-200 shadow-sm">
-      <CardContent className="flex items-start justify-between gap-3 p-4 sm:p-5">
+    <div className="border-t-2 border-slate-200 py-4 transition-colors duration-200 hover:border-emerald-500 sm:py-5">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950">{value}</p>
-          <p className="mt-1 text-xs text-slate-500">{detail}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+            {label}
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+            {value}
+          </p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p>
         </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-transform duration-200 group-hover:scale-105">
           {icon}
         </span>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
+  );
+}
+
+export function PortalAttendanceRing({
+  percentage,
+  tone = "emerald",
+  size = 112,
+}: {
+  percentage: number | null;
+  tone?: "emerald" | "indigo";
+  size?: number;
+}) {
+  const radius = 42;
+  const circumference = Math.PI * 2 * radius;
+  const safePercentage = percentage === null ? 0 : Math.max(0, Math.min(100, percentage));
+  const offset = circumference - (safePercentage / 100) * circumference;
+  const stroke = tone === "indigo" ? "#a5b4fc" : "#6ee7b7";
+
+  return (
+    <div
+      className="relative grid shrink-0 place-items-center"
+      style={{ width: size, height: size }}
+      role="img"
+      aria-label={percentage === null ? "No attendance recorded" : `Attendance ${percentage}%`}
+    >
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90">
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="none"
+          stroke="rgba(255,255,255,.14)"
+          strokeWidth="7"
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className="transition-[stroke-dashoffset] duration-700 ease-out"
+        />
+      </svg>
+      <span className="text-center">
+        <span className="block text-2xl font-bold tracking-tight text-white">
+          {percentage === null ? "—" : `${percentage}%`}
+        </span>
+        <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.14em] text-white/65">
+          attendance
+        </span>
+      </span>
+    </div>
   );
 }
 

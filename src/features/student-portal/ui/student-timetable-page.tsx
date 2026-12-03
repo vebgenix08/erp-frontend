@@ -1,5 +1,9 @@
 import { CalendarDays, MapPin } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
+import {
+  getPortalAcademicPresentation,
+  getPortalAcademicPath,
+} from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 const dayName: Record<string, string> = {
@@ -25,12 +29,13 @@ function clock(value: string) {
 export function StudentTimetablePage() {
   const { selectedStudent } = usePortalContext();
   const entries = selectedStudent?.timetable ?? [];
+  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
 
   return (
     <div className="space-y-5">
       <PortalPageHeading
-        title="Class timetable"
-        description={`${selectedStudent?.className ?? "Current class"}${selectedStudent?.sectionName ? ` · Section ${selectedStudent.sectionName}` : ""} · Published schedule`}
+        title={academic?.timetableLabel ?? "Timetable"}
+        description={`${selectedStudent ? getPortalAcademicPath(selectedStudent) : "Current academic group"} · Published schedule`}
       />
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {entries.length ? (
@@ -72,7 +77,7 @@ export function StudentTimetablePage() {
         ) : (
           <PortalEmptyState
             title="No published timetable"
-            message="The institution has not published a timetable for this class and academic year yet. A draft timetable is not shown here."
+            message={`The institution has not published a timetable for this ${academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA" ? "programme and term" : academic?.unitType === "PU" ? "PU year and class group" : "class and academic year"} yet. Draft schedules are not shown here.`}
           />
         )}
       </section>

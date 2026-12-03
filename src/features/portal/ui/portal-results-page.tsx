@@ -1,5 +1,6 @@
 import { BookOpenCheck, CalendarDays, Trophy } from "lucide-react";
 import { usePortalContext } from "../model/use-portal-context";
+import { getPortalAcademicPresentation } from "../model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { PortalEmptyState, PortalPageHeading } from "./portal-components";
 
@@ -23,18 +24,26 @@ export function PortalResultsPage({ audience }: { audience: "student" | "parent"
   const { selectedStudent } = usePortalContext();
   const examinations = selectedStudent?.examinations ?? [];
   const results = selectedStudent?.results ?? [];
-  const title = audience === "parent" ? "Results and progress" : "Exams and results";
+  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
+  const title =
+    audience === "parent"
+      ? academic?.unitType === "SCHOOL"
+        ? "Results & progress"
+        : "Academic progress"
+      : (academic?.resultsLabel ?? "Assessments & results");
 
   return (
     <div className="space-y-5">
       <PortalPageHeading
         title={title}
-        description="Published examination schedules and officially released results for the selected academic year."
+        description={`${selectedStudent?.programName ? `${selectedStudent.programName} · ` : ""}${selectedStudent?.className ?? "Current level"} · Published schedules and officially released results.`}
       />
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
           <CalendarDays className="text-slate-500" size={17} />
-          <h3 className="text-sm font-semibold text-slate-900">Examination schedule</h3>
+          <h3 className="text-sm font-semibold text-slate-900">
+            Published {academic?.unitType === "SCHOOL" ? "exam" : "assessment"} schedule
+          </h3>
         </div>
         {examinations.length ? (
           <div className="divide-y divide-slate-100">
@@ -92,7 +101,9 @@ export function PortalResultsPage({ audience }: { audience: "student" | "parent"
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
           <Trophy className="text-slate-500" size={17} />
-          <h3 className="text-sm font-semibold text-slate-900">Published results</h3>
+          <h3 className="text-sm font-semibold text-slate-900">
+            Published {academic?.unitType === "SCHOOL" ? "results" : "grades and results"}
+          </h3>
         </div>
         {results.length ? (
           <div className="divide-y divide-slate-100">

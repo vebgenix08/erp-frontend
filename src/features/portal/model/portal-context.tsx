@@ -10,6 +10,7 @@ const MY_PORTAL_CONTEXT_QUERY = `
       students {
         studentId registrationNumber fullName dateOfBirth gender phone email address
         guardianName guardianPhone guardianRelation className sectionName programName
+        academicUnitType academicUnitName
         rollNumber campusName academicYear
         attendance {
           held attended absent percentage

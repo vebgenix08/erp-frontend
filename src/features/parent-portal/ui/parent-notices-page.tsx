@@ -1,17 +1,26 @@
 import { Bell, CalendarDays } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
+import {
+  getPortalAcademicPresentation,
+  getPortalAcademicPath,
+} from "../../../features/portal/model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 export function ParentNoticesPage() {
   const { selectedStudent } = usePortalContext();
   const notices = selectedStudent?.notices ?? [];
+  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
 
   return (
     <div className="space-y-5">
       <PortalPageHeading
-        title="Class updates"
-        description={`Teacher updates published for ${selectedStudent?.fullName ?? "the selected student"}.`}
+        title={
+          academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA"
+            ? "Course updates"
+            : "Class updates"
+        }
+        description={`Institution updates for ${selectedStudent?.fullName ?? "the selected student"}${selectedStudent ? ` · ${getPortalAcademicPath(selectedStudent)}` : ""}.`}
       />
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {notices.length ? (
@@ -42,8 +51,8 @@ export function ParentNoticesPage() {
           </div>
         ) : (
           <PortalEmptyState
-            title="No class updates yet"
-            message="Teacher updates published for this student will appear here."
+            title="No updates published yet"
+            message={`Updates shared with this ${academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA" ? "programme" : academic?.unitType === "PU" ? "PU class" : "class"} will appear here.`}
           />
         )}
       </section>

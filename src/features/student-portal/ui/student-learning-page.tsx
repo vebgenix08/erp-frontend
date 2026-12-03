@@ -1,17 +1,22 @@
 import { BookOpen, ExternalLink, FileText } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
+import {
+  getPortalAcademicPresentation,
+  getPortalAcademicPath,
+} from "../../../features/portal/model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 export function StudentLearningPage() {
   const { selectedStudent } = usePortalContext();
   const resources = selectedStudent?.learningResources ?? [];
+  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
 
   return (
     <div className="space-y-5">
       <PortalPageHeading
-        title="Learning resources"
-        description="Materials published by teachers for your current class and subjects."
+        title={academic?.resourcesLabel ?? "Learning resources"}
+        description={`Materials published for ${selectedStudent ? getPortalAcademicPath(selectedStudent) : "your current academic group"}.`}
       />
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {resources.length ? (
@@ -58,8 +63,8 @@ export function StudentLearningPage() {
           </div>
         ) : (
           <PortalEmptyState
-            title="No learning resources published"
-            message="Materials will appear here when your teachers publish them for your class or subjects."
+            title="No resources published yet"
+            message={`Materials will appear here when teachers publish them for this ${academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA" ? "programme or course" : academic?.unitType === "PU" ? "stream and PU year" : "class and subjects"}.`}
           />
         )}
       </section>

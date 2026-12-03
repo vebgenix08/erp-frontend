@@ -1,5 +1,6 @@
 import { UserRound, Users } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
+import { getPortalAcademicPresentation } from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
@@ -16,6 +17,7 @@ function Field({ label, value }: { label: string; value: string | null | undefin
 export function ParentProfilePage() {
   const { displayName, loginId, contactEmail, selectedStudent, availableStudents } =
     usePortalContext();
+  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
 
   return (
     <div className="space-y-5">
@@ -36,7 +38,7 @@ export function ParentProfilePage() {
       {selectedStudent ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-            <Users size={18} /> Guardian details on file
+            <Users size={18} /> Guardian details on file{academic ? ` · ${academic.unitLabel}` : ""}
           </h3>
           <p className="mt-1 text-xs text-slate-500">
             These details are from the selected student’s institutional record.
@@ -63,7 +65,7 @@ export function ParentProfilePage() {
             <li key={student.studentId} className="py-3 first:pt-0 last:pb-0">
               <p className="text-sm font-medium text-slate-900">{student.fullName}</p>
               <p className="mt-0.5 text-xs text-slate-500">
-                {[student.className, student.sectionName, student.campusName]
+                {[student.programName, student.className, student.sectionName, student.campusName]
                   .filter(Boolean)
                   .join(" · ") || "Enrollment details unavailable"}
               </p>
