@@ -103,9 +103,8 @@ export async function testPushNotifications(subscription: PushSubscription) {
   return sendTestPushNotification(subscription.endpoint);
 }
 
-export async function unregisterCurrentPushSubscription() {
+export async function detachCurrentPushSubscription() {
   const subscription = await currentPushSubscription();
   if (!subscription) return;
   await removePushSubscription(subscription.endpoint);
-  await subscription.unsubscribe();
 }

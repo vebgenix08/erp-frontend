@@ -3,14 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { logoutSession } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import { LoadingState } from "../../shared/ui/page-state";
-import { unregisterCurrentPushSubscription } from "../../shared/pwa/push-notifications";
+import { detachCurrentPushSubscription } from "../../shared/pwa/push-notifications";
 
 export function LogoutPage() {
   const { clearSession } = useSession();
   const navigate = useNavigate();
   useEffect(() => {
     let active = true;
-    void unregisterCurrentPushSubscription()
+    void detachCurrentPushSubscription()
       .catch(() => undefined)
       .then(() => logoutSession())
       .catch(() => ({ success: false }))
