@@ -15,6 +15,8 @@ export interface PortalAcademicPresentation {
   groupLabel: string;
 }
 
+const PORTAL_SECTION_PREFIX = /^(?:section|class\s+group|group|batch)\s*[-:]?\s*/i;
+
 function inferUnitType(student: PortalStudentSummary): PortalAcademicUnitType {
   if (student.academicUnitType) return student.academicUnitType;
   const details = `${student.academicUnitName ?? ""} ${student.programName ?? ""} ${student.className ?? ""}`;
@@ -33,9 +35,7 @@ function inferUnitType(student: PortalStudentSummary): PortalAcademicUnitType {
 export function normalizePortalSectionName(sectionName?: string | null) {
   const value = sectionName?.trim();
   if (!value) return undefined;
-  const normalized = value
-    .replace(/^(?:section|class\s+group|group|batch)\s*[-:]?\s*/i, "")
-    .trim();
+  const normalized = value.replace(PORTAL_SECTION_PREFIX, "").trim();
   return normalized || value;
 }
 
