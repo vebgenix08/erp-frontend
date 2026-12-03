@@ -1,6 +1,9 @@
 import { CalendarDays, GraduationCap, UserRound } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { getPortalAcademicPresentation } from "../../../features/portal/model/portal-academic-context";
+import {
+  getPortalAcademicPresentation,
+  normalizePortalSectionName,
+} from "../../../features/portal/model/portal-academic-context";
 import { PortalPageHeading } from "../../../features/portal/ui/portal-components";
 import { formatAppDate } from "../../../shared/lib/date-format";
 
@@ -51,7 +54,10 @@ export function StudentProfilePage() {
           <ProfileField label="Academic year" value={selectedStudent.academicYear} />
           <ProfileField label={academic.programLabel} value={selectedStudent.programName} />
           <ProfileField label={academic.levelFieldLabel} value={selectedStudent.className} />
-          <ProfileField label={academic.sectionLabel} value={selectedStudent.sectionName} />
+          <ProfileField
+            label={academic.sectionLabel}
+            value={normalizePortalSectionName(selectedStudent.sectionName)}
+          />
           <ProfileField label="Roll number" value={selectedStudent.rollNumber} />
           <ProfileField label="Portal login ID" value={loginId} />
         </dl>

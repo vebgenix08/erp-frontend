@@ -30,6 +30,20 @@ function inferUnitType(student: PortalStudentSummary): PortalAcademicUnitType {
   return "OTHER";
 }
 
+export function normalizePortalSectionName(sectionName?: string | null) {
+  const value = sectionName?.trim();
+  if (!value) return undefined;
+  const normalized = value
+    .replace(/^(?:section|class\s+group|group|batch)\s*[-:]?\s*/i, "")
+    .trim();
+  return normalized || value;
+}
+
+export function formatPortalSectionLabel(label: string, sectionName?: string | null) {
+  const normalized = normalizePortalSectionName(sectionName);
+  return normalized ? `${label} ${normalized}` : undefined;
+}
+
 export function getPortalAcademicPresentation(
   student: PortalStudentSummary,
 ): PortalAcademicPresentation {
@@ -46,7 +60,7 @@ export function getPortalAcademicPresentation(
         timetableLabel: "Class timetable",
         resultsLabel: "Exams & results",
         resourcesLabel: "Learning resources",
-        groupLabel: [student.className, student.sectionName && `Section ${student.sectionName}`]
+        groupLabel: [student.className, formatPortalSectionLabel("Section", student.sectionName)]
           .filter(Boolean)
           .join(" · "),
       };
@@ -61,7 +75,11 @@ export function getPortalAcademicPresentation(
         timetableLabel: "College timetable",
         resultsLabel: "Tests & results",
         resourcesLabel: "Study materials",
-        groupLabel: [student.programName, student.className, student.sectionName]
+        groupLabel: [
+          student.programName,
+          student.className,
+          formatPortalSectionLabel("Class group", student.sectionName),
+        ]
           .filter(Boolean)
           .join(" · "),
       };
@@ -76,7 +94,11 @@ export function getPortalAcademicPresentation(
         timetableLabel: "Course timetable",
         resultsLabel: "Examinations & grades",
         resourcesLabel: "Course resources",
-        groupLabel: [student.programName, student.className, student.sectionName]
+        groupLabel: [
+          student.programName,
+          student.className,
+          formatPortalSectionLabel("Section / batch", student.sectionName),
+        ]
           .filter(Boolean)
           .join(" · "),
       };
@@ -91,7 +113,11 @@ export function getPortalAcademicPresentation(
         timetableLabel: "Course timetable",
         resultsLabel: "Examinations & grades",
         resourcesLabel: "Course resources",
-        groupLabel: [student.programName, student.className, student.sectionName]
+        groupLabel: [
+          student.programName,
+          student.className,
+          formatPortalSectionLabel("Section / batch", student.sectionName),
+        ]
           .filter(Boolean)
           .join(" · "),
       };
@@ -106,7 +132,11 @@ export function getPortalAcademicPresentation(
         timetableLabel: "Timetable",
         resultsLabel: "Assessments & results",
         resourcesLabel: "Learning resources",
-        groupLabel: [student.programName, student.className, student.sectionName]
+        groupLabel: [
+          student.programName,
+          student.className,
+          formatPortalSectionLabel("Section / group", student.sectionName),
+        ]
           .filter(Boolean)
           .join(" · "),
       };

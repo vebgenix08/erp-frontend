@@ -7,7 +7,10 @@ import {
   MoveRight,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { getPortalAcademicPresentation } from "../../../features/portal/model/portal-academic-context";
+import {
+  formatPortalSectionLabel,
+  getPortalAcademicPresentation,
+} from "../../../features/portal/model/portal-academic-context";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import {
@@ -84,8 +87,7 @@ export function StudentDashboardPage() {
               {[
                 selectedStudent.programName,
                 academic.levelLabel,
-                selectedStudent.sectionName &&
-                  `${academic.sectionLabel} ${selectedStudent.sectionName}`,
+                formatPortalSectionLabel(academic.sectionLabel, selectedStudent.sectionName),
               ]
                 .filter(Boolean)
                 .join(" · ")}

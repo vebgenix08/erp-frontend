@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PortalStudentSummary } from "./portal.types";
-import { getPortalAcademicPresentation } from "./portal-academic-context";
+import {
+  getPortalAcademicPresentation,
+  normalizePortalSectionName,
+} from "./portal-academic-context";
 
 const student = (values: Partial<PortalStudentSummary> = {}): PortalStudentSummary => ({
   studentId: "student-1",
@@ -35,6 +38,20 @@ describe("portal academic presentation", () => {
     expect(academic.timetableLabel).toBe("Class timetable");
     expect(academic.levelFieldLabel).toBe("Class / grade");
     expect(academic.groupLabel).toBe("Grade 5 · Section B");
+  });
+
+  it("does not repeat section prefixes from stored values", () => {
+    const academic = getPortalAcademicPresentation(
+      student({
+        academicUnitType: "SCHOOL",
+        className: "Class 1",
+        sectionName: "Section A",
+      }),
+    );
+
+    expect(academic.groupLabel).toBe("Class 1 · Section A");
+    expect(normalizePortalSectionName("Section A")).toBe("A");
+    expect(normalizePortalSectionName("A")).toBe("A");
   });
 
   it("uses PU stream and year language", () => {

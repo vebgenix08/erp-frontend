@@ -1,6 +1,9 @@
 import { Check, Users } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { getPortalAcademicPresentation } from "../../../features/portal/model/portal-academic-context";
+import {
+  formatPortalSectionLabel,
+  getPortalAcademicPresentation,
+} from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 export function ChildOverviewPage() {
@@ -37,7 +40,7 @@ export function ChildOverviewPage() {
                         academic.unitLabel,
                         student.programName,
                         academic.levelLabel,
-                        student.sectionName && `${academic.sectionLabel} ${student.sectionName}`,
+                        formatPortalSectionLabel(academic.sectionLabel, student.sectionName),
                       ]
                         .filter(Boolean)
                         .join(" · ")}

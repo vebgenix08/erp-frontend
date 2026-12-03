@@ -1,6 +1,9 @@
 import { UserRound, Users } from "lucide-react";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { getPortalAcademicPresentation } from "../../../features/portal/model/portal-academic-context";
+import {
+  getPortalAcademicPresentation,
+  normalizePortalSectionName,
+} from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
@@ -65,7 +68,12 @@ export function ParentProfilePage() {
             <li key={student.studentId} className="py-3 first:pt-0 last:pb-0">
               <p className="text-sm font-medium text-slate-900">{student.fullName}</p>
               <p className="mt-0.5 text-xs text-slate-500">
-                {[student.programName, student.className, student.sectionName, student.campusName]
+                {[
+                  student.programName,
+                  student.className,
+                  normalizePortalSectionName(student.sectionName),
+                  student.campusName,
+                ]
                   .filter(Boolean)
                   .join(" · ") || "Enrollment details unavailable"}
               </p>
