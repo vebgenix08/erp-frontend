@@ -12,6 +12,8 @@ import type { PortalFeeLedger } from "../model/portal.types";
 import { usePortalContext } from "../model/use-portal-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { Button } from "../../../shared/ui/button";
+import { Input } from "../../../shared/ui/input";
+import { Label } from "../../../shared/ui/label";
 import { PortalEmptyState, PortalMetric, PortalPageHeading } from "./portal-components";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../../finance/lib/razorpay-checkout";
 
@@ -30,7 +32,11 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
   const [error, setError] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
-  const [onlinePaymentEnabled, setOnlinePaymentEnabled] = useState(false);
+  const [paymentAvailability, setPaymentAvailability] = useState({
+    enabled: false,
+    minimumAnnualInstallmentMinor: 0,
+  });
+  const [paymentAmounts, setPaymentAmounts] = useState<Record<string, string>>({});
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState<string | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
@@ -43,6 +49,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     const controller = new AbortController();
     // Prevent one child's finance history flashing after the parent switches children.
     setLedger(null);
+    setPaymentAmounts({});
     setLoading(true);
     setError(null);
     void getPortalFeeLedger(selectedStudentId, controller.signal)
@@ -59,22 +66,49 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
 
   useEffect(() => {
     let active = true;
-    setOnlinePaymentEnabled(false);
+    setPaymentAvailability({ enabled: false, minimumAnnualInstallmentMinor: 0 });
     if (!selectedStudentId) return;
     void getPortalPaymentAvailability()
-      .then(({ enabled }) => {
-        if (active) setOnlinePaymentEnabled(enabled);
+      .then((availability) => {
+        if (active) setPaymentAvailability(availability);
       })
       .catch(() => {
-        if (active) setOnlinePaymentEnabled(false);
+        if (active) setPaymentAvailability({ enabled: false, minimumAnnualInstallmentMinor: 0 });
       });
     return () => {
       active = false;
     };
   }, [selectedStudentId]);
 
-  async function payFeeOrder(order: NonNullable<PortalFeeLedger>["orders"][number]) {
-    if (!selectedStudent || paymentBusy || !onlinePaymentEnabled) return;
+  function paymentAmountMinor(order: NonNullable<PortalFeeLedger>["orders"][number]) {
+    const entered = paymentAmounts[order.feeOrderId] ?? order.balance.toFixed(2);
+    if (!entered.trim()) return null;
+    const parsed = Number(entered);
+    const amountMinor = Math.round(parsed * 100);
+    const balanceMinor = Math.round(order.balance * 100);
+    if (
+      !Number.isFinite(parsed) ||
+      parsed <= 0 ||
+      Math.abs(parsed * 100 - amountMinor) > 0.000001 ||
+      amountMinor > balanceMinor
+    )
+      return null;
+    if (amountMinor === balanceMinor) return amountMinor;
+    if (
+      order.sourceType !== "ANNUAL" ||
+      order.collectionPolicy !== "PARTIAL_ALLOWED" ||
+      paymentAvailability.minimumAnnualInstallmentMinor <= 0 ||
+      amountMinor < paymentAvailability.minimumAnnualInstallmentMinor
+    )
+      return null;
+    return amountMinor;
+  }
+
+  async function payFeeOrder(
+    order: NonNullable<PortalFeeLedger>["orders"][number],
+    amountMinor: number,
+  ) {
+    if (!selectedStudent || paymentBusy || !paymentAvailability.enabled) return;
     setPaymentBusy(true);
     setPaymentError(null);
     setPaymentNotice(null);
@@ -84,9 +118,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     try {
       checkoutOrder = await createPortalRazorpayOrder({
         studentId: selectedStudent.studentId,
-        allocations: [
-          { feeOrderId: order.feeOrderId, amountMinor: Math.round(order.balance * 100) },
-        ],
+        allocations: [{ feeOrderId: order.feeOrderId, amountMinor }],
         idempotencyKey: clientAttemptId,
       });
       const result = await openRazorpayCheckout(
@@ -286,18 +318,73 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                           </dd>
                         </div>
                       </dl>
-                      {onlinePaymentEnabled && order.balance > 0 ? (
-                        <Button
-                          type="button"
-                          className="w-full sm:w-auto"
-                          disabled={paymentBusy}
-                          onClick={() => void payFeeOrder(order)}
-                        >
-                          {paymentBusy
-                            ? "Opening secure checkout…"
-                            : `Pay ${amount(order.balance)}`}
-                        </Button>
-                      ) : null}
+                      {paymentAvailability.enabled && order.balance > 0
+                        ? (() => {
+                            const balanceMinor = Math.round(order.balance * 100);
+                            const minimumMinor = paymentAvailability.minimumAnnualInstallmentMinor;
+                            const allowsInstallments =
+                              order.sourceType === "ANNUAL" &&
+                              order.collectionPolicy === "PARTIAL_ALLOWED" &&
+                              minimumMinor > 0 &&
+                              balanceMinor > minimumMinor;
+                            const selectedAmountMinor = paymentAmountMinor(order);
+                            const enteredAmount =
+                              paymentAmounts[order.feeOrderId] ?? order.balance.toFixed(2);
+                            return (
+                              <div className="flex w-full flex-col gap-2 sm:w-64">
+                                {allowsInstallments ? (
+                                  <div className="space-y-1">
+                                    <Label htmlFor={`portal-payment-amount-${order.feeOrderId}`}>
+                                      Amount to pay (₹)
+                                    </Label>
+                                    <Input
+                                      id={`portal-payment-amount-${order.feeOrderId}`}
+                                      type="number"
+                                      min={(minimumMinor / 100).toFixed(2)}
+                                      max={order.balance.toFixed(2)}
+                                      step="0.01"
+                                      inputMode="decimal"
+                                      value={enteredAmount}
+                                      onChange={(event) =>
+                                        setPaymentAmounts((current) => ({
+                                          ...current,
+                                          [order.feeOrderId]: event.target.value,
+                                        }))
+                                      }
+                                      aria-describedby={`portal-payment-help-${order.feeOrderId}`}
+                                    />
+                                    <p
+                                      id={`portal-payment-help-${order.feeOrderId}`}
+                                      className="text-xs text-slate-500"
+                                    >
+                                      Minimum {amount(minimumMinor / 100)} · Maximum{" "}
+                                      {amount(order.balance)}
+                                    </p>
+                                  </div>
+                                ) : null}
+                                <Button
+                                  type="button"
+                                  className="w-full"
+                                  disabled={paymentBusy || selectedAmountMinor === null}
+                                  onClick={() =>
+                                    selectedAmountMinor !== null &&
+                                    void payFeeOrder(order, selectedAmountMinor)
+                                  }
+                                >
+                                  {paymentBusy
+                                    ? "Opening secure checkout…"
+                                    : `Pay ${amount((selectedAmountMinor ?? balanceMinor) / 100)}`}
+                                </Button>
+                                {selectedAmountMinor === null ? (
+                                  <p role="alert" className="text-xs text-rose-700">
+                                    Enter the full balance or an installment at or above the
+                                    minimum.
+                                  </p>
+                                ) : null}
+                              </div>
+                            );
+                          })()
+                        : null}
                     </div>
                   </article>
                 ))}

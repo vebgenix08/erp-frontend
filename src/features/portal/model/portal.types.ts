@@ -141,6 +141,8 @@ export interface PortalFeeLedger {
     paidAmount: number;
     balance: number;
     status: string;
+    sourceType: "ANNUAL" | "GENERAL" | "TRANSFER_ADJUSTMENT";
+    collectionPolicy: "FULL_ONLY" | "PARTIAL_ALLOWED";
   }>;
   payments: Array<{
     paymentId: string;

@@ -5,7 +5,7 @@ const PORTAL_FEE_LEDGER_QUERY = `
   query MyPortalFeeLedger($studentId: ID!) {
     myPortalFeeLedger(studentId: $studentId) {
       studentName totalAmount paidAmount balance
-      orders { feeOrderId orderNumber title academicYear totalAmount paidAmount balance status }
+      orders { feeOrderId orderNumber title academicYear totalAmount paidAmount balance status sourceType collectionPolicy }
       payments { paymentId receiptNumber amount method status paidAt reference }
     }
   }
@@ -22,8 +22,10 @@ export async function getPortalFeeLedger(studentId: string, signal?: AbortSignal
 }
 
 export async function getPortalPaymentAvailability() {
-  const result = await graphqlClient<{ myPortalPaymentAvailability: { enabled: boolean } }>(
-    `query MyPortalPaymentAvailability { myPortalPaymentAvailability { enabled } }`,
+  const result = await graphqlClient<{
+    myPortalPaymentAvailability: { enabled: boolean; minimumAnnualInstallmentMinor: number };
+  }>(
+    `query MyPortalPaymentAvailability { myPortalPaymentAvailability { enabled minimumAnnualInstallmentMinor } }`,
     undefined,
     undefined,
     { bypassCache: true, cacheTimeMs: 0 },

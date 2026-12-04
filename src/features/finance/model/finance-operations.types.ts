@@ -68,6 +68,7 @@ export type PaymentMethod = "CASH" | "CARD" | "UPI" | "BANK_TRANSFER" | "CHEQUE"
 export interface RazorpayGatewayConfig {
   enabled: boolean;
   mode: "TEST" | "LIVE";
+  minimumAnnualInstallmentMinor: number;
   keyIdLast4?: string;
   credentialsConfigured: boolean;
   connectionVerified: boolean;
