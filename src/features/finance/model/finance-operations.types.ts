@@ -70,6 +70,7 @@ export interface RazorpayGatewayConfig {
   mode: "TEST" | "LIVE";
   keyIdLast4?: string;
   credentialsConfigured: boolean;
+  connectionVerified: boolean;
   webhookPath: string;
   updatedBy?: string;
   updatedAt?: string;

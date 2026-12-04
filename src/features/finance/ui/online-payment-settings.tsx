@@ -107,6 +107,12 @@ export function OnlinePaymentSettings() {
       setWebhookSecret("");
       setNotice("Online payment settings saved");
     } catch (value) {
+      const refreshed = await getRazorpayGatewayConfig().catch(() => null);
+      if (refreshed) {
+        setConfig(refreshed);
+        setEnabled(refreshed.enabled);
+        setMode(refreshed.mode);
+      }
       setError(value instanceof Error ? value.message : "Unable to save online payment settings");
     } finally {
       setSaving(false);
@@ -119,6 +125,13 @@ export function OnlinePaymentSettings() {
     setNotice(null);
     try {
       const result = await testRazorpayGatewayConnection();
+      void getRazorpayGatewayConfig()
+        .then((value) => {
+          setConfig(value);
+          setEnabled(value.enabled);
+          setMode(value.mode);
+        })
+        .catch(() => undefined);
       setNotice(
         result.ok
           ? `Connection verified at ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.checkedAt))}`
@@ -178,6 +191,12 @@ export function OnlinePaymentSettings() {
               <p className="mt-1 text-xs text-slate-500">
                 Secrets are stored on the server. Saved values are never returned to this page.
               </p>
+              {config?.credentialsConfigured && !config.connectionVerified ? (
+                <p role="status" className="mt-2 text-xs font-medium text-amber-700">
+                  Test the saved connection before enabling online checkout for students and
+                  parents.
+                </p>
+              ) : null}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
