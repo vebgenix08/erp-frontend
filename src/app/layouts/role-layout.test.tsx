@@ -23,6 +23,8 @@ vi.mock("../../features/session/model/use-member-profile-photo", () => ({
   useMemberProfilePhoto: () => null,
 }));
 vi.mock("./operating-context-controls", () => ({
+  OperatingAcademicYearControl: () => null,
+  OperatingCampusControl: () => null,
   OperatingContextControls: () => null,
 }));
 
