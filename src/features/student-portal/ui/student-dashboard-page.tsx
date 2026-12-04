@@ -60,7 +60,7 @@ export function StudentDashboardPage() {
 
   return (
     <div className="space-y-7 sm:space-y-9">
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#1e4742] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(30,71,66,.45)] sm:px-8 sm:py-8 lg:px-8 lg:py-5">
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#1e4742] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(30,71,66,.45)] sm:px-8 sm:py-8 lg:px-8 lg:py-5 md:bg-[#102b28] md:shadow-[0_18px_50px_-34px_rgba(16,43,40,.8)]">
         <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10 lg:gap-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200/80">
