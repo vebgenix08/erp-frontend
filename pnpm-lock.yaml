@@ -8,7 +8,8 @@ overrides:
   brace-expansion@1: 1.1.21
   brace-expansion@2: 2.1.7
   uuid: 11.1.1
-  dompurify: 3.4.17
+  dompurify: 3.5.0
+  terser: 5.51.3
 
 importers:
 
@@ -40,7 +41,7 @@ importers:
         version: 1.2.16(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@tailwindcss/vite':
         specifier: ^4.3.3
-        version: 4.3.3(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2))
+        version: 4.3.3(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3))
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -101,7 +102,7 @@ importers:
         version: 18.3.7(@types/react@18.3.31)
       '@vitejs/plugin-react':
         specifier: ^4.7.0
-        version: 4.7.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2))
+        version: 4.7.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3))
       eslint:
         specifier: ^9.30.1
         version: 9.39.5(jiti@2.7.0)
@@ -131,13 +132,13 @@ importers:
         version: 8.71.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3)
       vite:
         specifier: 6.4.5
-        version: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)
+        version: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3)
       vite-plugin-pwa:
         specifier: 2.0.0
-        version: 2.0.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2))(workbox-build@7.4.1(@types/babel__core@7.20.5))(workbox-window@7.4.1)
+        version: 2.0.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3))(workbox-build@7.4.1(@types/babel__core@7.20.5))(workbox-window@7.4.1)
       vitest:
         specifier: ^2.1.9
-        version: 2.1.9(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.2)
+        version: 2.1.9(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.3)
       workbox-window:
         specifier: 7.4.1
         version: 7.4.1
@@ -2492,8 +2493,8 @@ packages:
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.0:
+    resolution: {integrity: sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -3866,8 +3867,8 @@ packages:
     resolution: {integrity: sha512-G13vtMYPT/J8A4X2SjdtBTphZlrp1gKv6hZiOjw14RCWg6GbHuQBGtjlx75xLbYV/wEc0D7G5K4rxKP/cXk8Bw==}
     engines: {node: '>=10'}
 
-  terser@5.51.2:
-    resolution: {integrity: sha512-bWnjSNscmuI+GJze6ZupnHP8G/cTcsJF+bXCeQknk2SHQsgbNJnLrqiH9jZ2W4STPVXH2mDKKRX3iwPhc9Cn/Q==}
+  terser@5.51.3:
+    resolution: {integrity: sha512-j5jPZZ6Sz0Eg2unusKhdRzUhUlHXJ3Bw2AkIXyJ6AqajWwihUlZOdJS+KSnZzmtVk6mFGdm3hHg0+M2sgyEz5Q==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -4072,7 +4073,7 @@ packages:
       sass-embedded: '*'
       stylus: '*'
       sugarss: '*'
-      terser: ^5.4.0
+      terser: 5.51.3
     peerDependenciesMeta:
       '@types/node':
         optional: true
@@ -4104,7 +4105,7 @@ packages:
       sass-embedded: '*'
       stylus: '*'
       sugarss: '*'
-      terser: ^5.16.0
+      terser: 5.51.3
       tsx: ^4.8.1
       yaml: ^2.4.2
     peerDependenciesMeta:
@@ -5699,7 +5700,7 @@ snapshots:
     dependencies:
       serialize-javascript: 7.1.4
       smob: 1.6.2
-      terser: 5.51.2
+      terser: 5.51.3
     optionalDependencies:
       rollup: 4.65.1
 
@@ -5924,12 +5925,12 @@ snapshots:
       '@tailwindcss/oxide-win32-arm64-msvc': 4.3.3
       '@tailwindcss/oxide-win32-x64-msvc': 4.3.3
 
-  '@tailwindcss/vite@4.3.3(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2))':
+  '@tailwindcss/vite@4.3.3(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3))':
     dependencies:
       '@tailwindcss/node': 4.3.3
       '@tailwindcss/oxide': 4.3.3
       tailwindcss: 4.3.3
-      vite: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)
+      vite: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3)
 
   '@testing-library/dom@10.4.2':
     dependencies:
@@ -6113,7 +6114,7 @@ snapshots:
       '@typescript-eslint/types': 8.71.0
       eslint-visitor-keys: 5.0.1
 
-  '@vitejs/plugin-react@4.7.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2))':
+  '@vitejs/plugin-react@4.7.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3))':
     dependencies:
       '@babel/core': 7.29.7
       '@babel/plugin-transform-react-jsx-self': 7.29.7(@babel/core@7.29.7)
@@ -6121,7 +6122,7 @@ snapshots:
       '@rolldown/pluginutils': 1.0.0-beta.27
       '@types/babel__core': 7.20.5
       react-refresh: 0.17.0
-      vite: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)
+      vite: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3)
     transitivePeerDependencies:
       - supports-color
 
@@ -6132,13 +6133,13 @@ snapshots:
       chai: 5.3.3
       tinyrainbow: 1.2.0
 
-  '@vitest/mocker@2.1.9(vite@5.4.21(lightningcss@1.33.0)(terser@5.51.2))':
+  '@vitest/mocker@2.1.9(vite@5.4.21(lightningcss@1.33.0)(terser@5.51.3))':
     dependencies:
       '@vitest/spy': 2.1.9
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 5.4.21(lightningcss@1.33.0)(terser@5.51.2)
+      vite: 5.4.21(lightningcss@1.33.0)(terser@5.51.3)
 
   '@vitest/pretty-format@2.1.9':
     dependencies:
@@ -6548,7 +6549,7 @@ snapshots:
 
   dom-accessibility-api@0.6.3: {}
 
-  dompurify@3.4.17:
+  dompurify@3.5.0:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
     optional: true
@@ -7278,7 +7279,7 @@ snapshots:
     optionalDependencies:
       canvg: 3.0.11
       core-js: 3.50.0
-      dompurify: 3.4.17
+      dompurify: 3.5.0
       html2canvas: 1.4.1
 
   jszip@3.10.2:
@@ -8064,7 +8065,7 @@ snapshots:
       type-fest: 0.16.0
       unique-string: 2.0.0
 
-  terser@5.51.2:
+  terser@5.51.3:
     dependencies:
       '@jridgewell/source-map': 0.3.11
       acorn: 8.19.0
@@ -8245,13 +8246,13 @@ snapshots:
 
   uuid@11.1.1: {}
 
-  vite-node@2.1.9(lightningcss@1.33.0)(terser@5.51.2):
+  vite-node@2.1.9(lightningcss@1.33.0)(terser@5.51.3):
     dependencies:
       cac: 6.7.14
       debug: 4.4.3
       es-module-lexer: 1.7.0
       pathe: 1.1.2
-      vite: 5.4.21(lightningcss@1.33.0)(terser@5.51.2)
+      vite: 5.4.21(lightningcss@1.33.0)(terser@5.51.3)
     transitivePeerDependencies:
       - '@types/node'
       - less
@@ -8263,18 +8264,18 @@ snapshots:
       - supports-color
       - terser
 
-  vite-plugin-pwa@2.0.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2))(workbox-build@7.4.1(@types/babel__core@7.20.5))(workbox-window@7.4.1):
+  vite-plugin-pwa@2.0.0(vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3))(workbox-build@7.4.1(@types/babel__core@7.20.5))(workbox-window@7.4.1):
     dependencies:
       debug: 4.4.3
       pretty-bytes: 6.1.1
       tinyglobby: 0.2.17
-      vite: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2)
+      vite: 6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3)
       workbox-build: 7.4.1(@types/babel__core@7.20.5)
       workbox-window: 7.4.1
     transitivePeerDependencies:
       - supports-color
 
-  vite@5.4.21(lightningcss@1.33.0)(terser@5.51.2):
+  vite@5.4.21(lightningcss@1.33.0)(terser@5.51.3):
     dependencies:
       esbuild: 0.21.5
       postcss: 8.5.28
@@ -8282,9 +8283,9 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
       lightningcss: 1.33.0
-      terser: 5.51.2
+      terser: 5.51.3
 
-  vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.2):
+  vite@6.4.5(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.3):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.7)
@@ -8296,12 +8297,12 @@ snapshots:
       fsevents: 2.3.3
       jiti: 2.7.0
       lightningcss: 1.33.0
-      terser: 5.51.2
+      terser: 5.51.3
 
-  vitest@2.1.9(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.2):
+  vitest@2.1.9(jsdom@26.1.0)(lightningcss@1.33.0)(terser@5.51.3):
     dependencies:
       '@vitest/expect': 2.1.9
-      '@vitest/mocker': 2.1.9(vite@5.4.21(lightningcss@1.33.0)(terser@5.51.2))
+      '@vitest/mocker': 2.1.9(vite@5.4.21(lightningcss@1.33.0)(terser@5.51.3))
       '@vitest/pretty-format': 2.1.9
       '@vitest/runner': 2.1.9
       '@vitest/snapshot': 2.1.9
@@ -8317,8 +8318,8 @@ snapshots:
       tinyexec: 0.3.2
       tinypool: 1.1.1
       tinyrainbow: 1.2.0
-      vite: 5.4.21(lightningcss@1.33.0)(terser@5.51.2)
-      vite-node: 2.1.9(lightningcss@1.33.0)(terser@5.51.2)
+      vite: 5.4.21(lightningcss@1.33.0)(terser@5.51.3)
+      vite-node: 2.1.9(lightningcss@1.33.0)(terser@5.51.3)
       why-is-node-running: 2.3.0
     optionalDependencies:
       jsdom: 26.1.0
