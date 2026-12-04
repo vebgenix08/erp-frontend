@@ -356,7 +356,7 @@ function TeacherWorkspaceShell() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-600 bg-slate-700 text-slate-100 shadow-xl transition-all lg:relative lg:translate-x-0",
+            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-all lg:relative lg:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
             collapsed ? "w-[80px]" : "w-[280px]",
           )}
@@ -403,7 +403,7 @@ function TeacherWorkspaceShell() {
           {/* Navigation Items (Clean Grouping with Dashboard under Overview) */}
           <nav
             aria-label={`${accessLabel} workspace navigation`}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
+            className="sidebar-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
           >
             {visibleNavigation.map((group) => (
               <SidebarSection
@@ -441,7 +441,7 @@ function TeacherWorkspaceShell() {
           </nav>
 
           {/* Sidebar Footer User Info */}
-          <div className="border-t border-slate-600/80 p-3 bg-slate-700/80">
+          <div className="border-t border-slate-800 p-3 bg-slate-900">
             <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
               <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-xs">
                 {memberPhoto ? (
