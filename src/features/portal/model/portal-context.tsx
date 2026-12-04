@@ -6,7 +6,7 @@ import { PortalContext } from "./portal-context-store";
 const MY_PORTAL_CONTEXT_QUERY = `
   query MyPortalContext {
     myPortalContext {
-      accountType loginId email displayName
+      accountType loginId email displayName profilePhotoFileId
       students {
         studentId registrationNumber fullName dateOfBirth gender phone email address
         guardianName guardianPhone guardianRelation className sectionName programName
@@ -94,6 +94,9 @@ export function PortalContextProvider({
     [context, role],
   );
   const retry = useCallback(() => setRequestVersion((version) => version + 1), []);
+  const setProfilePhotoFileId = useCallback((fileId: string | null) => {
+    setContext((current) => (current ? { ...current, profilePhotoFileId: fileId } : current));
+  }, []);
   const value = useMemo(
     () => ({
       selectedStudent:
@@ -104,11 +107,13 @@ export function PortalContextProvider({
       displayName: context?.displayName ?? "",
       loginId: context?.loginId ?? "",
       contactEmail: context?.email ?? null,
+      profilePhotoFileId: context?.profilePhotoFileId,
+      setProfilePhotoFileId,
       loading,
       error,
       retry,
     }),
-    [context, error, loading, retry, role, selectStudent, selectedStudentId],
+    [context, error, loading, retry, role, selectStudent, selectedStudentId, setProfilePhotoFileId],
   );
 
   return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>;

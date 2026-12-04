@@ -123,6 +123,7 @@ export interface MyPortalContext {
   displayName: string;
   loginId: string;
   email?: string | null;
+  profilePhotoFileId?: string | null;
   students: PortalStudentSummary[];
 }
 

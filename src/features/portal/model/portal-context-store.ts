@@ -9,6 +9,8 @@ interface PortalContextValue {
   displayName: string;
   loginId: string;
   contactEmail: string | null;
+  profilePhotoFileId: string | null | undefined;
+  setProfilePhotoFileId: (fileId: string | null) => void;
   loading: boolean;
   error: string | null;
   retry: () => void;

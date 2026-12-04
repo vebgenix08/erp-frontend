@@ -6,6 +6,7 @@ import {
 } from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 import { PortalPasswordReset } from "../../../features/portal/ui/portal-password-reset";
+import { PortalProfilePhoto } from "../../../features/portal/ui/portal-profile-photo";
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -30,6 +31,9 @@ export function ParentProfilePage() {
         description="Contact information associated with this parent login and the linked student records."
       />
       <PortalPasswordReset loginId={loginId} />
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <PortalProfilePhoto displayName={displayName} />
+      </section>
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-950">
           <UserRound size={18} /> Account

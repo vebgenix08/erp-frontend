@@ -6,6 +6,7 @@ import {
 } from "../../../features/portal/model/portal-academic-context";
 import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
 import { PortalPasswordReset } from "../../../features/portal/ui/portal-password-reset";
+import { PortalProfilePhoto } from "../../../features/portal/ui/portal-profile-photo";
 import { formatAppDate } from "../../../shared/lib/date-format";
 
 function ProfileField({ label, value }: { label: string; value: string | null | undefined }) {
@@ -45,11 +46,9 @@ export function StudentProfilePage() {
         description="Personal and current enrollment information recorded by your institution."
       />
       <PortalPasswordReset loginId={loginId} />
-      <section className="rounded-2xl bg-slate-950 p-5 text-white shadow-sm sm:p-6">
-        <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-lg font-bold text-emerald-300">
-            {selectedStudent.fullName.slice(0, 1).toUpperCase()}
-          </span>
+      <section className="rounded-2xl bg-slate-700 p-5 text-white shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center gap-4">
+          <PortalProfilePhoto displayName={selectedStudent.fullName} dark />
           <div className="min-w-0">
             <h3 className="truncate text-lg font-semibold sm:text-xl">
               {selectedStudent.fullName}

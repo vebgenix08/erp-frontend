@@ -60,10 +60,21 @@ function PortalWorkspace() {
   const [childDropdownOpen, setChildDropdownOpen] = useState(false);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
-  const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
-
-  const { selectedStudent, availableStudents, selectStudent, activeRole, loading, error, retry } =
-    usePortalContext();
+  const {
+    selectedStudent,
+    availableStudents,
+    selectStudent,
+    activeRole,
+    profilePhotoFileId,
+    loading,
+    error,
+    retry,
+  } = usePortalContext();
+  const memberPhoto = useMemberProfilePhoto(
+    profilePhotoFileId === undefined
+      ? session?.user.profilePhotoFileId
+      : (profilePhotoFileId ?? undefined),
+  );
 
   const isStudent = activeRole === "STUDENT";
   const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
