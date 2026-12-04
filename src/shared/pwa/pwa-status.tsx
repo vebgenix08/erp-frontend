@@ -58,10 +58,24 @@ export function PwaStatus() {
   return (
     <aside
       aria-live="polite"
-      className={`sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5 ${needsRefresh ? "md:hidden" : ""}`}
+      className={
+        needsRefresh
+          ? "fixed inset-x-3 top-3 z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:top-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:bottom-4 md:left-auto md:right-4 md:top-auto md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4"
+          : "sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5"
+      }
     >
-      <div className="mx-auto flex w-full max-w-screen-2xl items-center gap-3">
-        <div className="hidden shrink-0 rounded-lg bg-blue-500/15 p-2 text-blue-300 sm:block">
+      <div
+        className={`mx-auto flex w-full gap-3 ${
+          needsRefresh
+            ? "max-w-screen-2xl items-center md:mx-0 md:max-w-none md:items-start"
+            : "max-w-screen-2xl items-center"
+        }`}
+      >
+        <div
+          className={`shrink-0 rounded-lg bg-blue-500/15 p-2 text-blue-300 ${
+            needsRefresh ? "hidden md:mt-0.5 md:block" : "hidden sm:block"
+          }`}
+        >
           {!online ? (
             <WifiOff aria-hidden="true" size={18} />
           ) : needsRefresh ? (
@@ -88,7 +102,7 @@ export function PwaStatus() {
           {needsRefresh && online && (
             <button
               type="button"
-              className="inline-flex h-9 shrink-0 items-center rounded-lg bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:ml-2"
+              className="inline-flex h-9 shrink-0 items-center rounded-lg bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:ml-2 md:ml-0 md:mt-3"
               onClick={() => void updateServiceWorker.current?.(true)}
             >
               Update now

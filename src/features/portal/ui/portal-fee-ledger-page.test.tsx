@@ -71,4 +71,12 @@ describe("portal fee ledger payment visibility", () => {
 
     expect(await screen.findByRole("button", { name: /Pay/ })).toBeInTheDocument();
   });
+
+  it("allows students to pay online when checkout is ready", async () => {
+    mocks.getPortalPaymentAvailability.mockResolvedValue({ enabled: true });
+
+    render(<PortalFeeLedgerPage audience="student" />);
+
+    expect(await screen.findByRole("button", { name: /Pay/ })).toBeInTheDocument();
+  });
 });
