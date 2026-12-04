@@ -89,11 +89,11 @@ function PortalWorkspace() {
       }
     : {
         roleLabel: "Parent Portal",
-        accentBadge: "bg-indigo-50 text-indigo-700 border-indigo-200",
-        activeNav: "bg-indigo-600 text-white shadow-sm",
+        accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        activeNav: "bg-emerald-600 text-white shadow-sm",
         inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
-        avatarBg: "bg-indigo-600 text-white",
-        roleColor: "text-indigo-400",
+        avatarBg: "bg-emerald-600 text-white",
+        roleColor: "text-emerald-400",
       };
 
   const studentLinks = [
@@ -251,12 +251,7 @@ function PortalWorkspace() {
               {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
             </h2>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span
-                className={cn(
-                  "inline-block h-1.5 w-1.5 rounded-full",
-                  isStudent ? "bg-emerald-400" : "bg-indigo-400",
-                )}
-              />
+              <span className={cn("inline-block h-1.5 w-1.5 rounded-full", "bg-emerald-400")} />
               <span className="text-[11px] font-medium tracking-wide uppercase text-slate-400">
                 {portalTheme.roleLabel}
               </span>
@@ -298,7 +293,7 @@ function PortalWorkspace() {
         {/* Navigation Items */}
         <nav
           aria-label={`${portalTheme.roleLabel} navigation`}
-          className="flex-1 overflow-y-auto px-3.5 py-4 space-y-2"
+          className="sidebar-scroll-region flex-1 overflow-y-auto overscroll-y-contain px-3.5 py-4 space-y-2"
         >
           {navigationGroups.map((group) => {
             const activeGroup = group.links.some((link) => location.pathname.startsWith(link.to));

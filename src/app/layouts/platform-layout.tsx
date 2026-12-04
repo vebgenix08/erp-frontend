@@ -72,13 +72,13 @@ export function PlatformLayout() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-600 bg-slate-700 text-slate-100 transition-transform duration-200",
+            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 transition-transform duration-200",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-600 bg-slate-600/45 px-5 py-4">
+          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-5 py-4">
             <img
               src="/brand/vebgenix-logo.svg"
               alt="Vebgenix logo"
@@ -91,7 +91,7 @@ export function PlatformLayout() {
               </p>
             </div>
             <button
-              className="rounded p-1 text-slate-200 hover:bg-slate-500 hover:text-white md:hidden"
+              className="rounded p-1 text-slate-200 hover:bg-slate-800 hover:text-white md:hidden"
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
             >
@@ -102,7 +102,7 @@ export function PlatformLayout() {
           {/* Navigation */}
           <nav
             aria-label="Platform navigation"
-            className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain p-3"
+            className="sidebar-scroll-region min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain p-3"
           >
             {navigationGroups.map((group) => {
               const activeGroup = group.links.some(([to]) => location.pathname.startsWith(to));
@@ -117,7 +117,7 @@ export function PlatformLayout() {
                           "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
                           isActive
                             ? "bg-accent-600 text-white font-semibold"
-                            : "text-slate-100 hover:bg-slate-600 hover:text-white",
+                            : "text-slate-100 hover:bg-slate-800 hover:text-white",
                         )
                       }
                     >
@@ -131,8 +131,8 @@ export function PlatformLayout() {
           </nav>
 
           {/* User section */}
-          <div className="border-t border-slate-600 bg-slate-700/80 p-2.5">
-            <div className="flex items-center gap-2 rounded px-2 py-1.5 border border-slate-500 bg-slate-600/55">
+          <div className="border-t border-slate-800 bg-slate-950/60 p-2.5">
+            <div className="flex items-center gap-2 rounded border border-slate-700 bg-slate-800/60 px-2 py-1.5">
               <Avatar className="h-7 w-7 shrink-0">
                 <AvatarFallback className="bg-slate-800 text-white text-xs font-bold">
                   {userInitial || "A"}

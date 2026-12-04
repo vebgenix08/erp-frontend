@@ -108,10 +108,10 @@ describe("accountant role layout", () => {
     currentSession = accountantSession();
   });
 
-  it("uses the softened slate application sidebar", () => {
+  it("uses the shared dark navy application sidebar", () => {
     renderAccountant();
 
-    expect(screen.getByRole("complementary")).toHaveClass("bg-slate-700");
+    expect(screen.getByRole("complementary")).toHaveClass("bg-slate-900");
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
   });
 
