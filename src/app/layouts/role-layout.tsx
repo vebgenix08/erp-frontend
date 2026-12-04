@@ -33,7 +33,7 @@ import { SelectedAcademicYearProvider } from "../../features/tenant-settings/mod
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
-import { OperatingContextControls } from "./operating-context-controls";
+import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 import { Button } from "../../shared/ui/button";
@@ -259,7 +259,7 @@ function RoleWorkspace() {
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-4 py-3.5">
+          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-4">
             <span
               className={cn(
                 "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded text-white shadow-sm",
@@ -363,23 +363,26 @@ function RoleWorkspace() {
         {/* Main */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar */}
-          <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm">
-            <button
-              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
-              aria-label="Open navigation"
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu size={20} />
-            </button>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-base font-semibold text-slate-900 leading-tight">
+          <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:px-4 lg:h-16 lg:flex-nowrap lg:py-0">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <button
+                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
+                aria-label="Open navigation"
+                onClick={() => setMobileOpen(true)}
+              >
+                <Menu size={20} />
+              </button>
+              <h1 className="max-w-[35vw] min-w-0 truncate text-base font-semibold leading-tight text-slate-900 lg:max-w-[240px]">
                 {location.pathname.endsWith("/profile")
                   ? "My profile"
                   : (active?.[1] ?? "Workspace")}
               </h1>
+              <div className="hidden min-w-0 lg:block">
+                <OperatingCampusControl compact />
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <OperatingContextControls />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <OperatingAcademicYearControl compact />
               <Link
                 to={profilePath}
                 aria-label="Open profile"
@@ -400,6 +403,9 @@ function RoleWorkspace() {
                   </AvatarFallback>
                 </Avatar>
               </Link>
+            </div>
+            <div className="order-3 w-full lg:hidden">
+              <OperatingCampusControl compact />
             </div>
           </header>
 

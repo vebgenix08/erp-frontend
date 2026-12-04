@@ -43,7 +43,7 @@ import { SelectedCampusProvider } from "../../features/tenant-settings/model/sel
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
 import { isExamCoordinatorPathAllowed, isTenantSidebarLinkActive } from "./tenant-navigation";
-import { OperatingContextControls } from "./operating-context-controls";
+import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 import { Button } from "../../shared/ui/button";
@@ -287,7 +287,7 @@ function TenantWorkspace() {
           )}
         >
           {/* Brand header */}
-          <div className="flex items-center gap-2.5 border-b border-slate-800/80 bg-slate-950/40 px-4 py-3.5">
+          <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-800/80 bg-slate-950/40 px-4">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-700 bg-slate-800 p-0.5 text-brand-400 shadow-xs">
               {institutionLogo ? (
                 <img
@@ -449,8 +449,8 @@ function TenantWorkspace() {
         {/* Main Content Workspace */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar Header with Backdrop Blur */}
-          <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 z-20 gap-4">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+          <header className="z-20 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-md sm:px-4 lg:h-16 lg:flex-nowrap lg:py-0">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <button
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
                 aria-label="Open navigation"
@@ -458,23 +458,25 @@ function TenantWorkspace() {
               >
                 <Menu size={19} />
               </button>
+              <OperatingCampusControl compact />
             </div>
 
-            {/* Right Side Tools: Campus & Academic Year Controls + Ctrl+K Search */}
-            <div className="flex shrink-0 items-center gap-3">
+            {/* Search, year, and profile stay grouped on the right. */}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               {/* Command Palette Quick Button */}
               <button
                 onClick={() => setCmdOpen(true)}
-                className="hidden sm:flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs hover:bg-slate-50/80 hover:border-slate-300 transition-all"
+                aria-label="Quick Search"
+                className="hidden h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50/80 lg:flex"
               >
                 <Search className="h-4 w-4 text-slate-400" />
-                <span>Quick Search...</span>
-                <kbd className="rounded-md bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
+                <span className="hidden xl:inline">Quick Search...</span>
+                <kbd className="hidden rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 xl:inline">
                   Ctrl K
                 </kbd>
               </button>
 
-              <OperatingContextControls />
+              <OperatingAcademicYearControl compact />
 
               {/* User Profile Pill in Top Right */}
               <NavLink
