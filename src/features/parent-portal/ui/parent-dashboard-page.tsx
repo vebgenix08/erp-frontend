@@ -30,15 +30,15 @@ export function ParentDashboardPage() {
 
   return (
     <div className="space-y-7 sm:space-y-9">
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#3d566e] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(61,86,110,.45)] sm:px-8 sm:py-8 lg:px-8 lg:py-5">
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#1e4742] px-5 py-6 text-white shadow-[0_18px_50px_-34px_rgba(30,71,66,.45)] sm:px-8 sm:py-8 lg:px-8 lg:py-5">
         <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10 lg:gap-6">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-100/90">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200/90">
               Family learning overview
             </p>
             <h2 className="mt-3 max-w-2xl text-3xl font-semibold leading-[1.08] tracking-[-0.045em] sm:text-4xl lg:mt-2 lg:text-[2.5rem]">
               Welcome, {displayName.split(/\s+/)[0] || "Parent"}.
-              <span className="mt-1 block text-sky-100">
+              <span className="mt-1 block text-emerald-200">
                 Here’s how {selectedStudent.fullName.split(/\s+/)[0]} is progressing.
               </span>
             </h2>
@@ -54,7 +54,7 @@ export function ParentDashboardPage() {
             <div className="mt-5 flex flex-wrap gap-2 lg:mt-4">
               <Link
                 to="/parent/attendance"
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-100 px-4 text-sm font-semibold text-slate-800 transition-transform duration-200 hover:-translate-y-0.5 hover:bg-white"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-300 px-4 text-sm font-semibold text-emerald-950 transition-transform duration-200 hover:-translate-y-0.5 hover:bg-emerald-200"
               >
                 Attendance <ArrowUpRight size={16} />
               </Link>
@@ -67,7 +67,7 @@ export function ParentDashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-3 pr-5 backdrop-blur-sm sm:flex-col sm:gap-2 sm:border-0 sm:bg-transparent sm:p-0">
-            <PortalAttendanceRing percentage={attendance.percentage} tone="indigo" size={92} />
+            <PortalAttendanceRing percentage={attendance.percentage} size={92} />
             <p className="min-w-0 text-xs leading-5 text-white/80 sm:max-w-[10rem] sm:text-center">
               {attendance.held
                 ? `${attendance.attended} of ${attendance.held} submitted classes attended`
@@ -81,7 +81,7 @@ export function ParentDashboardPage() {
         <section aria-labelledby="children-heading">
           <div className="flex items-end justify-between gap-3 border-b border-slate-200 pb-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-700">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
                 Family
               </p>
               <h3
@@ -93,7 +93,7 @@ export function ParentDashboardPage() {
             </div>
             <Link
               to="/parent/children"
-              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-indigo-800 hover:text-indigo-950"
+              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
             >
               All profiles <ChevronRight size={15} />
             </Link>
@@ -107,10 +107,10 @@ export function ParentDashboardPage() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => selectStudent(student.studentId)}
-                  className={`flex min-w-52 shrink-0 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${active ? "border-indigo-300 bg-indigo-50 ring-1 ring-indigo-100" : "border-slate-200 bg-white hover:border-indigo-200 hover:bg-indigo-50/50"}`}
+                  className={`flex min-w-52 shrink-0 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${active ? "border-emerald-300 bg-emerald-50 ring-1 ring-emerald-100" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/50"}`}
                 >
                   <span
-                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-indigo-700 text-white" : "bg-slate-100 text-slate-700"}`}
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-emerald-700 text-white" : "bg-slate-100 text-slate-700"}`}
                   >
                     {student.fullName.slice(0, 1).toUpperCase()}
                   </span>
@@ -132,7 +132,7 @@ export function ParentDashboardPage() {
       <section aria-labelledby="child-overview-heading">
         <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-700">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
               Selected student
             </p>
             <h3
@@ -165,7 +165,7 @@ export function ParentDashboardPage() {
               <Link
                 to="/parent/attendance"
                 aria-label={`View ${selectedStudent.fullName}'s attendance`}
-                className="grid h-10 w-10 place-items-center rounded-full text-indigo-800 transition-colors hover:bg-indigo-50"
+                className="grid h-10 w-10 place-items-center rounded-full text-emerald-800 transition-colors hover:bg-emerald-50"
               >
                 <ArrowUpRight size={18} />
               </Link>
@@ -178,7 +178,7 @@ export function ParentDashboardPage() {
                     className="flex items-center justify-between gap-3 py-3.5"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-indigo-50 text-indigo-700">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700">
                         <CalendarDays size={16} />
                       </span>
                       <div className="min-w-0">
@@ -217,11 +217,11 @@ export function ParentDashboardPage() {
                     : "class"}
                 </p>
               </div>
-              <Bell size={17} className="text-indigo-700" />
+              <Bell size={17} className="text-emerald-700" />
             </div>
             {latestUpdate ? (
               <article className="py-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
                   {formatAppDate(latestUpdate.date)} · {latestUpdate.subjectName}
                 </p>
                 <h4 className="mt-2 text-lg font-semibold leading-snug text-slate-950">
@@ -232,7 +232,7 @@ export function ParentDashboardPage() {
                 </p>
                 <Link
                   to="/parent/notices"
-                  className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-indigo-800 hover:text-indigo-950"
+                  className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
                 >
                   All updates <ArrowUpRight size={15} />
                 </Link>
@@ -268,10 +268,10 @@ export function ParentDashboardPage() {
           <Link
             key={to}
             to={to}
-            className="group flex min-h-14 items-center justify-between gap-3 border-b border-slate-200 px-1 py-3 text-sm font-semibold text-slate-700 transition-colors hover:text-indigo-800 sm:border-b-0 sm:px-4"
+            className="group flex min-h-14 items-center justify-between gap-3 border-b border-slate-200 px-1 py-3 text-sm font-semibold text-slate-700 transition-colors hover:text-emerald-800 sm:border-b-0 sm:px-4"
           >
             <span className="flex min-w-0 items-center gap-3">
-              <Icon size={17} className="shrink-0 text-indigo-700" />
+              <Icon size={17} className="shrink-0 text-emerald-700" />
               <span className="truncate">{label}</span>
             </span>
             <ArrowUpRight

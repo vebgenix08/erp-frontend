@@ -45,18 +45,16 @@ export function PortalMetric({
 
 export function PortalAttendanceRing({
   percentage,
-  tone = "emerald",
   size = 112,
 }: {
   percentage: number | null;
-  tone?: "emerald" | "indigo";
   size?: number;
 }) {
   const radius = 42;
   const circumference = Math.PI * 2 * radius;
   const safePercentage = percentage === null ? 0 : Math.max(0, Math.min(100, percentage));
   const offset = circumference - (safePercentage / 100) * circumference;
-  const stroke = tone === "indigo" ? "#a5b4fc" : "#6ee7b7";
+  const stroke = "#6ee7b7";
 
   return (
     <div
@@ -115,7 +113,7 @@ export function PortalSection({
         {href ? (
           <Link
             to={href}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
           >
             View all <ArrowRight size={14} />
           </Link>

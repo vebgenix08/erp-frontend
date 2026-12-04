@@ -83,7 +83,7 @@ function PortalWorkspace() {
         roleLabel: "Student Portal",
         accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
         activeNav: "bg-emerald-600 text-white shadow-sm",
-        inactiveNav: "text-slate-100 hover:bg-slate-600 hover:text-white",
+        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
         avatarBg: "bg-emerald-600 text-white",
         roleColor: "text-emerald-400",
       }
@@ -91,7 +91,7 @@ function PortalWorkspace() {
         roleLabel: "Parent Portal",
         accentBadge: "bg-indigo-50 text-indigo-700 border-indigo-200",
         activeNav: "bg-indigo-600 text-white shadow-sm",
-        inactiveNav: "text-slate-100 hover:bg-slate-600 hover:text-white",
+        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
         avatarBg: "bg-indigo-600 text-white",
         roleColor: "text-indigo-400",
       };
@@ -229,13 +229,13 @@ function PortalWorkspace() {
       {/* Institutional Dark Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-700 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
         {/* Brand Header */}
-        <div className="flex items-center gap-3 border-b border-slate-600/80 px-5 py-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-600 p-1 ring-1 ring-white/10 shadow-inner">
+        <div className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-800 p-1 ring-1 ring-white/10 shadow-inner">
             {institutionLogo ? (
               <img
                 src={institutionLogo}
@@ -263,7 +263,7 @@ function PortalWorkspace() {
             </div>
           </div>
           <button
-            className="rounded-lg p-1.5 text-slate-300 hover:bg-slate-600 hover:text-white md:hidden"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
           >
@@ -272,15 +272,15 @@ function PortalWorkspace() {
         </div>
 
         {/* Selected Context Card in Sidebar */}
-        <div className="px-4 py-3 border-b border-slate-600/70 bg-slate-600/35">
+        <div className="px-4 py-3 border-b border-slate-800/60 bg-slate-950/40">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold tracking-wider text-slate-200 uppercase">
+            <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
               {isStudent ? "Student profile" : "Linked child"}
             </span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">
-            <Avatar className="h-8 w-8 ring-1 ring-slate-500">
-              <AvatarFallback className="bg-slate-600 text-xs font-semibold text-white">
+            <Avatar className="h-8 w-8 ring-1 ring-slate-700">
+              <AvatarFallback className="bg-slate-800 text-xs font-semibold text-slate-200">
                 {selectedStudent.fullName.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
@@ -288,7 +288,7 @@ function PortalWorkspace() {
               <p className="truncate text-xs font-semibold text-white">
                 {selectedStudent.fullName}
               </p>
-              <p className="truncate text-[11px] text-slate-200">
+              <p className="truncate text-[11px] text-slate-400">
                 {academic ? getPortalAcademicPath(selectedStudent) : "Academic placement pending"}
               </p>
             </div>
@@ -325,10 +325,10 @@ function PortalWorkspace() {
           })}
         </nav>
 
-        <div className="border-t border-slate-600 bg-slate-700/80 p-3">
+        <div className="border-t border-slate-800 bg-slate-950/60 p-3">
           <a
             href="/logout"
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-500 px-3 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-600 hover:text-white"
+            className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
           >
             <LogOut size={16} /> Sign out
           </a>
@@ -379,13 +379,13 @@ function PortalWorkspace() {
                   onClick={() => setChildDropdownOpen((v) => !v)}
                   aria-expanded={childDropdownOpen}
                   aria-haspopup="listbox"
-                  className="flex min-h-11 items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 text-xs font-semibold text-indigo-900 shadow-2xs transition-colors hover:bg-indigo-100/70"
+                  className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-100/70"
                 >
-                  <Users size={14} className="text-indigo-600" />
+                  <Users size={14} className="text-emerald-600" />
                   <span className="max-w-[130px] truncate sm:max-w-[180px]">
                     {selectedStudent.fullName}
                   </span>
-                  <ChevronDown size={14} className="text-indigo-500" />
+                  <ChevronDown size={14} className="text-emerald-500" />
                 </button>
 
                 {childDropdownOpen && (
@@ -406,7 +406,7 @@ function PortalWorkspace() {
                             className={cn(
                               "flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs font-medium transition-colors",
                               isCurrent
-                                ? "bg-indigo-50 text-indigo-900 font-semibold"
+                                ? "bg-emerald-50 text-emerald-900 font-semibold"
                                 : "text-slate-700 hover:bg-slate-50",
                             )}
                           >
@@ -417,7 +417,7 @@ function PortalWorkspace() {
                               </p>
                             </div>
                             {isCurrent && (
-                              <CheckCircle2 size={15} className="text-indigo-600 shrink-0 ml-2" />
+                              <CheckCircle2 size={15} className="text-emerald-600 shrink-0 ml-2" />
                             )}
                           </button>
                         );
@@ -471,7 +471,7 @@ function PortalWorkspace() {
                     isActive
                       ? isStudent
                         ? "text-emerald-700"
-                        : "text-indigo-700"
+                        : "text-emerald-700"
                       : "text-slate-500",
                   )
                 }

@@ -26,7 +26,7 @@ export function StudentLearningPage() {
                 key={`${resource.title}-${resource.fileId ?? resource.externalUrl ?? index}`}
                 className="flex items-start gap-3 px-4 py-4 sm:px-5"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   {resource.resourceType === "LINK" ? (
                     <ExternalLink size={18} />
                   ) : (
@@ -47,7 +47,7 @@ export function StudentLearningPage() {
                       href={resource.externalUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50"
+                      className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
                     >
                       Open resource <ExternalLink size={15} />
                     </a>

@@ -23,11 +23,11 @@ export function ChildOverviewPage() {
             return (
               <article
                 key={student.studentId}
-                className={`grid gap-4 py-4 transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:py-5 ${active ? "bg-indigo-50/60" : "hover:bg-white"}`}
+                className={`grid gap-4 py-4 transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:py-5 ${active ? "bg-emerald-50/60" : "hover:bg-white"}`}
               >
                 <div className="flex min-w-0 items-start gap-3 px-3 sm:px-4">
                   <span
-                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-indigo-700 text-white" : "bg-slate-100 text-slate-700"}`}
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-emerald-700 text-white" : "bg-slate-100 text-slate-700"}`}
                   >
                     {student.fullName.slice(0, 1).toUpperCase()}
                   </span>
@@ -54,7 +54,7 @@ export function ChildOverviewPage() {
                   <div className="flex items-center gap-3">
                     <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200 sm:w-24">
                       <div
-                        className="h-full rounded-full bg-indigo-600 transition-[width] duration-500"
+                        className="h-full rounded-full bg-emerald-600 transition-[width] duration-500"
                         style={{ width: `${student.attendance.percentage ?? 0}%` }}
                       />
                     </div>
@@ -69,7 +69,7 @@ export function ChildOverviewPage() {
                     type="button"
                     disabled={active}
                     onClick={() => selectStudent(student.studentId)}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-indigo-700 px-4 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-indigo-800 disabled:cursor-default disabled:bg-white disabled:text-indigo-800 disabled:ring-1 disabled:ring-indigo-200"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-semibold text-white transition-transform duration-200 hover:-translate-y-0.5 hover:bg-emerald-800 disabled:cursor-default disabled:bg-white disabled:text-emerald-800 disabled:ring-1 disabled:ring-emerald-200"
                   >
                     {active ? (
                       <>

@@ -30,7 +30,7 @@ export function ParentNoticesPage() {
                 key={`${notice.date}-${notice.title}-${index}`}
                 className="flex items-start gap-3 px-4 py-4 sm:px-5"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   <Bell size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
