@@ -30,6 +30,9 @@ describe("PwaStatus", () => {
     act(() => onNeedRefresh?.());
 
     expect(screen.getByText("Application update available")).toBeTruthy();
+    expect(screen.getByText("Application update available").closest("aside")).toHaveClass(
+      "md:hidden",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
     expect(updateServiceWorker).toHaveBeenCalledWith(true);
   });

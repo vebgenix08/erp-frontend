@@ -58,7 +58,7 @@ export function PwaStatus() {
   return (
     <aside
       aria-live="polite"
-      className="sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5"
+      className={`sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5 ${needsRefresh ? "md:hidden" : ""}`}
     >
       <div className="mx-auto flex w-full max-w-screen-2xl items-center gap-3">
         <div className="hidden shrink-0 rounded-lg bg-blue-500/15 p-2 text-blue-300 sm:block">
