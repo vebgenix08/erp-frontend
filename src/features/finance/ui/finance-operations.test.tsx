@@ -21,12 +21,36 @@ const selectedContext = vi.hoisted(() => ({
   academicYear: { id: "year-1", name: "2026-27" },
 }));
 const academicApi = vi.hoisted(() => ({ listClasses: vi.fn(() => Promise.resolve([])) }));
+const studentApi = vi.hoisted(() => ({ getStudentContact: vi.fn() }));
+const receiptDocumentApi = vi.hoisted(() => ({
+  downloadReceiptPdf: vi.fn(),
+  getReceiptPdfFile: vi.fn(),
+  printReceiptPdf: vi.fn(),
+  saveReceiptPdf: vi.fn(),
+}));
+const sessionContext = vi.hoisted(() => ({
+  session: {
+    user: {
+      permissions: [
+        "academics.student.read",
+        "finance.fee-order.read",
+        "finance.payment.read",
+        "finance.receipt.read",
+      ],
+    },
+  },
+}));
 const exportApi = vi.hoisted(() => ({
   exportRowsToExcel: vi.fn(),
   exportRowsToPdf: vi.fn(),
 }));
 
 vi.mock("../api/finance-operations.api", () => financeApi);
+vi.mock("../lib/receipt-document", () => receiptDocumentApi);
+vi.mock("../../students/api/students.api", () => studentApi);
+vi.mock("../../session/model/session-provider", () => ({
+  useSession: () => ({ session: sessionContext.session }),
+}));
 vi.mock("../../../shared/lib/tabular-export", () => exportApi);
 vi.mock("../../academic-structure/api/academic-structure.api", () => academicApi);
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
@@ -78,6 +102,16 @@ describe("fee collection fee-order visibility", () => {
     window.localStorage.clear();
     financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
     financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
+    studentApi.getStudentContact.mockResolvedValue({
+      id: "student-open",
+      name: "Open Student",
+      phone: "",
+      guardian: { name: "Parent Rao", phone: "+91 98111 12233", relation: "Parent" },
+    });
+    receiptDocumentApi.getReceiptPdfFile.mockResolvedValue({
+      blob: new Blob(["receipt"], { type: "application/pdf" }),
+      fileName: "receipt.pdf",
+    });
     exportApi.exportRowsToExcel.mockResolvedValue(undefined);
     exportApi.exportRowsToPdf.mockResolvedValue(undefined);
     financeApi.listFeeOrderPage.mockResolvedValue({
@@ -92,7 +126,10 @@ describe("fee collection fee-order visibility", () => {
     });
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it("shows paid orders alongside open and partial orders without offering another collection", async () => {
     render(
@@ -158,6 +195,77 @@ describe("fee collection fee-order visibility", () => {
     expect(await screen.findByText("No receipts found")).toBeTruthy();
     expect(academicApi.listClasses).not.toHaveBeenCalled();
     expect(financeApi.getRazorpayGatewayConfig).not.toHaveBeenCalled();
+  });
+
+  it("prepares a fee reminder for the selected guardian without sending it automatically", async () => {
+    const openWindow = vi.spyOn(window, "open").mockImplementation(() => null);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Share fee reminder for Open Student" }),
+    );
+    expect(studentApi.getStudentContact).toHaveBeenCalledWith("student-open");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Send to" }), "guardian");
+    expect((screen.getByLabelText("Message · editable") as HTMLTextAreaElement).value).toContain(
+      "Balance due: ₹1,000.00",
+    );
+    await user.click(screen.getByRole("button", { name: "Open WhatsApp" }));
+    expect(openWindow).toHaveBeenCalledOnce();
+    expect(String(openWindow.mock.calls[0]?.[0])).toContain("https://wa.me/919811112233?");
+  });
+
+  it("offers receipt sharing and falls back to a downloadable full-page PDF", async () => {
+    financeApi.listFinancePaymentPage.mockResolvedValue({
+      items: [
+        {
+          id: "payment-share",
+          campusId: "campus-1",
+          academicYearId: "year-1",
+          studentId: "student-open",
+          studentName: "Open Student",
+          receiptNumber: "RCP/26-27/000008",
+          amountMinor: 25_000,
+          reversedMinor: 0,
+          currency: "INR",
+          method: "UPI",
+          status: "SUCCESS",
+          allocations: [],
+          paidAt: "2026-12-05T10:00:00.000Z",
+          createdAt: "2026-12-05T10:00:00.000Z",
+        },
+      ],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="receipts" />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Share receipt RCP/26-27/000008 on WhatsApp",
+      }),
+    );
+    expect((screen.getByLabelText("Message · editable") as HTMLTextAreaElement).value).toContain(
+      "Amount: ₹250.00",
+    );
+    await user.click(screen.getByRole("button", { name: "Share receipt PDF" }));
+    await waitFor(() =>
+      expect(receiptDocumentApi.getReceiptPdfFile).toHaveBeenCalledWith(
+        "payment-share",
+        "student-full-page",
+      ),
+    );
+    expect(receiptDocumentApi.saveReceiptPdf).toHaveBeenCalledOnce();
   });
 
   it("loads payment records and their own pagination in the collection payment-history tab", async () => {
