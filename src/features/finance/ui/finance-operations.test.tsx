@@ -21,7 +21,7 @@ const selectedContext = vi.hoisted(() => ({
   academicYear: { id: "year-1", name: "2026-27" },
 }));
 const academicApi = vi.hoisted(() => ({ listClasses: vi.fn(() => Promise.resolve([])) }));
-const studentApi = vi.hoisted(() => ({ getStudentContact: vi.fn() }));
+const feeStatementApi = vi.hoisted(() => ({ createFeeStatementPdf: vi.fn() }));
 const receiptDocumentApi = vi.hoisted(() => ({
   downloadReceiptPdf: vi.fn(),
   getReceiptPdfFile: vi.fn(),
@@ -47,7 +47,7 @@ const exportApi = vi.hoisted(() => ({
 
 vi.mock("../api/finance-operations.api", () => financeApi);
 vi.mock("../lib/receipt-document", () => receiptDocumentApi);
-vi.mock("../../students/api/students.api", () => studentApi);
+vi.mock("../lib/fee-statement-document", () => feeStatementApi);
 vi.mock("../../session/model/session-provider", () => ({
   useSession: () => ({ session: sessionContext.session }),
 }));
@@ -59,6 +59,26 @@ vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
 vi.mock("../../tenant-settings/model/selected-academic-year-provider", () => ({
   useSelectedAcademicYear: () => ({ selectedAcademicYear: selectedContext.academicYear }),
 }));
+
+let restoreNativeShare = () => {};
+
+function mockNativeFileShare(available: boolean) {
+  const previousShare = Object.getOwnPropertyDescriptor(navigator, "share");
+  const previousCanShare = Object.getOwnPropertyDescriptor(navigator, "canShare");
+  const share = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "share", { configurable: true, value: share });
+  Object.defineProperty(navigator, "canShare", {
+    configurable: true,
+    value: vi.fn(() => available),
+  });
+  restoreNativeShare = () => {
+    if (previousShare) Object.defineProperty(navigator, "share", previousShare);
+    else Reflect.deleteProperty(navigator, "share");
+    if (previousCanShare) Object.defineProperty(navigator, "canShare", previousCanShare);
+    else Reflect.deleteProperty(navigator, "canShare");
+  };
+  return share;
+}
 
 function feeOrder(
   id: string,
@@ -102,11 +122,9 @@ describe("fee collection fee-order visibility", () => {
     window.localStorage.clear();
     financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
     financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
-    studentApi.getStudentContact.mockResolvedValue({
-      id: "student-open",
-      name: "Open Student",
-      phone: "",
-      guardian: { name: "Parent Rao", phone: "+91 98111 12233", relation: "Parent" },
+    feeStatementApi.createFeeStatementPdf.mockResolvedValue({
+      blob: new Blob(["fee statement"], { type: "application/pdf" }),
+      fileName: "fee-statement-ORDER-open.pdf",
     });
     receiptDocumentApi.getReceiptPdfFile.mockResolvedValue({
       blob: new Blob(["receipt"], { type: "application/pdf" }),
@@ -128,6 +146,8 @@ describe("fee collection fee-order visibility", () => {
 
   afterEach(() => {
     cleanup();
+    restoreNativeShare();
+    restoreNativeShare = () => {};
     vi.restoreAllMocks();
   });
 
@@ -197,8 +217,8 @@ describe("fee collection fee-order visibility", () => {
     expect(financeApi.getRazorpayGatewayConfig).not.toHaveBeenCalled();
   });
 
-  it("prepares a fee reminder for the selected guardian without sending it automatically", async () => {
-    const openWindow = vi.spyOn(window, "open").mockImplementation(() => null);
+  it("shares the fee reminder PDF through the device share sheet", async () => {
+    const share = mockNativeFileShare(true);
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -207,19 +227,30 @@ describe("fee collection fee-order visibility", () => {
     );
 
     await user.click(
-      await screen.findByRole("button", { name: "Share fee reminder for Open Student" }),
+      await screen.findByRole("button", { name: "Share fee reminder PDF for Open Student" }),
     );
-    expect(studentApi.getStudentContact).toHaveBeenCalledWith("student-open");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Send to" }), "guardian");
-    expect((screen.getByLabelText("Message · editable") as HTMLTextAreaElement).value).toContain(
-      "Balance due: ₹1,000.00",
+    expect(await screen.findByText("fee-statement-ORDER-open.pdf")).toBeTruthy();
+    expect(feeStatementApi.createFeeStatementPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        order: expect.objectContaining({ studentName: "Open Student", balanceMinor: 100_000 }),
+        campusName: "Wisdom Wings",
+      }),
     );
-    await user.click(screen.getByRole("button", { name: "Open WhatsApp" }));
-    expect(openWindow).toHaveBeenCalledOnce();
-    expect(String(openWindow.mock.calls[0]?.[0])).toContain("https://wa.me/919811112233?");
+    await user.click(screen.getByRole("button", { name: "Share PDF" }));
+    await waitFor(() => expect(share).toHaveBeenCalledOnce());
+    const shareData = share.mock.calls[0]?.[0];
+    expect(shareData.files[0]).toMatchObject({
+      name: "fee-statement-ORDER-open.pdf",
+      type: "application/pdf",
+    });
+    expect(shareData).not.toHaveProperty("text");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "confirm whether the PDF was sent or delivered",
+    );
   });
 
-  it("offers receipt sharing and falls back to a downloadable full-page PDF", async () => {
+  it("shares the official full-page receipt PDF through the device share sheet", async () => {
+    const share = mockNativeFileShare(true);
     financeApi.listFinancePaymentPage.mockResolvedValue({
       items: [
         {
@@ -252,20 +283,48 @@ describe("fee collection fee-order visibility", () => {
 
     await user.click(
       await screen.findByRole("button", {
-        name: "Share receipt RCP/26-27/000008 on WhatsApp",
+        name: "Share receipt PDF RCP/26-27/000008 on WhatsApp",
       }),
     );
-    expect((screen.getByLabelText("Message · editable") as HTMLTextAreaElement).value).toContain(
-      "Amount: ₹250.00",
-    );
-    await user.click(screen.getByRole("button", { name: "Share receipt PDF" }));
+    expect(await screen.findByText("receipt.pdf")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Share PDF" }));
     await waitFor(() =>
       expect(receiptDocumentApi.getReceiptPdfFile).toHaveBeenCalledWith(
         "payment-share",
         "student-full-page",
       ),
     );
-    expect(receiptDocumentApi.saveReceiptPdf).toHaveBeenCalledOnce();
+    await waitFor(() => expect(share).toHaveBeenCalledOnce());
+    const shareData = share.mock.calls[0]?.[0];
+    expect(shareData.files[0]).toMatchObject({
+      name: "receipt.pdf",
+      type: "application/pdf",
+    });
+    expect(shareData).not.toHaveProperty("text");
+    expect(receiptDocumentApi.saveReceiptPdf).not.toHaveBeenCalled();
+  });
+
+  it("downloads the PDF with clear WhatsApp instructions when file sharing is unavailable", async () => {
+    mockNativeFileShare(false);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Share fee reminder PDF for Open Student" }),
+    );
+    await screen.findByText("fee-statement-ORDER-open.pdf");
+    await user.click(screen.getByRole("button", { name: "Download PDF for WhatsApp" }));
+    expect(receiptDocumentApi.saveReceiptPdf).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "application/pdf" }),
+      "fee-statement-ORDER-open.pdf",
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "attach it in WhatsApp before sending",
+    );
   });
 
   it("loads payment records and their own pagination in the collection payment-history tab", async () => {

@@ -64,22 +64,6 @@ export async function getStudent(id: string) {
   ).student;
 }
 
-export interface StudentContact {
-  id: string;
-  name: string;
-  phone?: string;
-  guardian?: { name?: string; phone?: string; relation?: string };
-}
-
-export async function getStudentContact(id: string) {
-  return (
-    await graphqlClient<{ student: StudentContact }, { id: string }>(
-      "query StudentContact($id: ID!) { student(id:$id) { id name phone guardian { name phone relation } } }",
-      { id },
-    )
-  ).student;
-}
-
 export interface StudentAcademicProgress {
   studentId: string;
   academicYearId: string;

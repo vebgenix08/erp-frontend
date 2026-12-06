@@ -5,15 +5,14 @@ import {
   FileSpreadsheet,
   History,
   LoaderCircle,
-  MessageCircle,
   MoreHorizontal,
   Search,
+  Share2,
   WalletCards,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { listClasses } from "../../academic-structure/api/academic-structure.api";
-import { getStudentContact, type StudentContact } from "../../students/api/students.api";
 import { studentDetailPath } from "../../students/model/student-routes";
 import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
 import {
@@ -51,12 +50,7 @@ import {
   type ReceiptCopyMode,
   type ReceiptDownloadStage,
 } from "../lib/receipt-document";
-import {
-  buildFeeReminderMessage,
-  buildPaymentReceiptMessage,
-  buildWhatsAppUrl,
-  normalizeWhatsAppPhone,
-} from "../lib/whatsapp-share";
+import { createFeeStatementPdf } from "../lib/fee-statement-document";
 import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
@@ -115,13 +109,6 @@ type PaymentReportColumnId =
 type WhatsAppShareTarget =
   | { kind: "reminder"; order: FeeOrder; className: string; campusName: string }
   | { kind: "receipt"; payment: FinancePayment; campusName: string };
-
-type WhatsAppShareRecipient = {
-  id: "student" | "guardian";
-  label: string;
-  name: string;
-  phone: string;
-};
 
 function paymentDateCell(value: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -270,14 +257,11 @@ export function FinanceOperations({ mode }: { mode: Mode }) {
 
 function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const { session } = useSession();
-  const canReadStudentContact = hasSessionPermission(session, "academics.student.read");
   const canShareFeeReminders =
-    canReadStudentContact &&
-    (hasSessionPermission(session, "finance.fee-order.read") ||
-      hasSessionPermission(session, "finance.payment.read") ||
-      hasSessionPermission(session, "finance.payment.collect"));
-  const canShareReceipts =
-    canReadStudentContact && hasSessionPermission(session, "finance.receipt.read");
+    hasSessionPermission(session, "finance.fee-order.read") ||
+    hasSessionPermission(session, "finance.payment.read") ||
+    hasSessionPermission(session, "finance.payment.collect");
+  const canShareReceipts = hasSessionPermission(session, "finance.receipt.read");
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const selectedCampusId = selectedCampus?.id;
@@ -428,9 +412,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     null,
   );
   const [shareTarget, setShareTarget] = useState<WhatsAppShareTarget | null>(null);
-  const [shareRecipients, setShareRecipients] = useState<WhatsAppShareRecipient[]>([]);
-  const [shareRecipientId, setShareRecipientId] = useState<WhatsAppShareRecipient["id"] | "">("");
-  const [shareMessage, setShareMessage] = useState("");
+  const [sharePdfFile, setSharePdfFile] = useState<File | null>(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [sharePdfBusy, setSharePdfBusy] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
@@ -935,159 +917,90 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     }
   }
 
-  function messageForRecipient(target: WhatsAppShareTarget, recipientName: string): string {
-    if (target.kind === "reminder") {
-      return buildFeeReminderMessage({
-        recipientName,
-        studentName: target.order.studentName,
-        campusName: target.campusName,
-        feeName: target.order.structureName,
-        className: target.className,
-        orderNumber: target.order.orderNumber,
-        totalMinor: target.order.totalMinor,
-        paidMinor: target.order.paidMinor,
-        balanceMinor: target.order.balanceMinor,
-      });
-    }
-    return buildPaymentReceiptMessage({
-      recipientName,
-      studentName: target.payment.studentName,
-      campusName: target.campusName,
-      receiptNumber: target.payment.receiptNumber,
-      amountMinor: target.payment.amountMinor,
-      paidDate: date(target.payment.paidAt),
-      method: target.payment.method.replaceAll("_", " "),
-    });
-  }
-
-  function studentShareRecipients(student: StudentContact): WhatsAppShareRecipient[] {
-    const recipients: WhatsAppShareRecipient[] = [];
-    const studentPhone = normalizeWhatsAppPhone(student.phone);
-    const guardianPhone = normalizeWhatsAppPhone(student.guardian?.phone);
-    if (studentPhone) {
-      recipients.push({
-        id: "student",
-        label: `Student · ${student.name}`,
-        name: student.name,
-        phone: studentPhone,
-      });
-    }
-    if (guardianPhone) {
-      const guardianName = student.guardian?.name?.trim() || "Parent / guardian";
-      const relation = student.guardian?.relation?.trim();
-      recipients.push({
-        id: "guardian",
-        label: `${relation ? `${relation} · ` : "Guardian · "}${guardianName}`,
-        name: guardianName,
-        phone: guardianPhone,
-      });
-    }
-    return recipients;
-  }
-
   async function prepareWhatsAppShare(target: WhatsAppShareTarget) {
     setShareTarget(target);
-    setShareRecipients([]);
-    setShareRecipientId("");
-    setShareMessage("");
+    setSharePdfFile(null);
     setShareError(null);
     setShareNotice(null);
     setShareLoading(true);
     try {
-      const student = await getStudentContact(
-        target.kind === "reminder" ? target.order.studentId : target.payment.studentId,
-      );
-      const recipients = studentShareRecipients(student);
-      setShareRecipients(recipients);
-      const preferredRecipient =
-        recipients.find((recipient) => recipient.id === "student") ?? recipients[0];
-      if (preferredRecipient) {
-        setShareRecipientId(preferredRecipient.id);
-        setShareMessage(messageForRecipient(target, preferredRecipient.name));
-      } else {
-        setShareMessage(messageForRecipient(target, "Parent / Student"));
-      }
+      const document =
+        target.kind === "reminder"
+          ? await createFeeStatementPdf({
+              order: target.order,
+              campusName: target.campusName,
+              className: target.className,
+            })
+          : await getReceiptPdfFile(target.payment.id, "student-full-page");
+      setSharePdfFile(new File([document.blob], document.fileName, { type: "application/pdf" }));
     } catch (cause) {
       setShareError(
         cause instanceof Error
           ? cause.message
-          : "Student contact details could not be loaded. Check student access and try again.",
+          : "The PDF could not be prepared. Try again or download it from the receipt page.",
       );
     } finally {
       setShareLoading(false);
     }
   }
 
-  function selectShareRecipient(id: WhatsAppShareRecipient["id"]) {
-    if (!shareTarget) return;
-    const recipient = shareRecipients.find((item) => item.id === id);
-    if (!recipient) return;
-    setShareRecipientId(id);
-    setShareMessage(messageForRecipient(shareTarget, recipient.name));
-    setShareNotice(null);
+  function canSharePdfFromDevice(file: File | null): boolean {
+    if (
+      !file ||
+      typeof navigator.share !== "function" ||
+      typeof navigator.canShare !== "function"
+    ) {
+      return false;
+    }
+    try {
+      return navigator.canShare({ files: [file] });
+    } catch {
+      return false;
+    }
   }
 
-  function openWhatsAppChat() {
-    const recipient = shareRecipients.find((item) => item.id === shareRecipientId);
-    if (!recipient) return;
-    window.open(buildWhatsAppUrl(recipient.phone, shareMessage), "_blank", "noopener,noreferrer");
-    setShareNotice(
-      "WhatsApp opened with the message prepared. Review it and tap Send there; delivery is not confirmed by the ERP.",
-    );
-  }
-
-  async function shareReceiptPdf() {
-    if (shareTarget?.kind !== "receipt") return;
+  async function sharePdf() {
+    if (!sharePdfFile || !shareTarget) return;
+    if (!canSharePdfFromDevice(sharePdfFile)) {
+      downloadSharePdf();
+      setShareNotice(
+        "This browser cannot pass a PDF to WhatsApp. The PDF was downloaded; attach it in WhatsApp before sending.",
+      );
+      return;
+    }
     setSharePdfBusy(true);
     setShareError(null);
     setShareNotice(null);
     try {
-      const { blob, fileName } = await getReceiptPdfFile(
-        shareTarget.payment.id,
-        "student-full-page",
+      await navigator.share({
+        files: [sharePdfFile],
+        title:
+          shareTarget.kind === "receipt"
+            ? `Receipt ${shareTarget.payment.receiptNumber}`
+            : `Fee statement ${shareTarget.order.orderNumber}`,
+      });
+      setShareNotice(
+        "Share menu closed. The ERP cannot confirm whether the PDF was sent or delivered.",
       );
-      const file = new File([blob], fileName, { type: "application/pdf" });
-      const shareData: ShareData = {
-        files: [file],
-        title: `Receipt ${shareTarget.payment.receiptNumber}`,
-        text: shareMessage,
-      };
-      if (typeof navigator.share === "function" && navigator.canShare?.(shareData)) {
-        try {
-          await navigator.share(shareData);
-          setShareNotice(
-            "The device share sheet closed. Confirm the recipient and send in the selected app; delivery is not confirmed by the ERP.",
-          );
-        } catch (cause) {
-          if (cause instanceof Error && cause.name === "AbortError") {
-            setShareNotice("Receipt sharing was cancelled.");
-          } else {
-            saveReceiptPdf(blob, fileName);
-            setShareNotice(
-              "The device share sheet could not open. Receipt PDF downloaded; attach it in WhatsApp before sending.",
-            );
-          }
-        }
-      } else {
-        saveReceiptPdf(blob, fileName);
-        setShareNotice(
-          "Receipt PDF downloaded. Open the WhatsApp chat and attach the PDF before sending.",
-        );
-      }
     } catch (cause) {
-      setShareError(
-        cause instanceof Error ? cause.message : "Receipt PDF could not be prepared for sharing.",
-      );
+      if (cause instanceof Error && cause.name === "AbortError") {
+        setShareNotice("PDF sharing was cancelled. No message was sent.");
+      } else {
+        setShareError(cause instanceof Error ? cause.message : "The PDF could not be shared.");
+      }
     } finally {
       setSharePdfBusy(false);
     }
   }
 
+  function downloadSharePdf() {
+    if (!sharePdfFile) return;
+    saveReceiptPdf(sharePdfFile, sharePdfFile.name);
+  }
+
   function closeWhatsAppShare() {
     setShareTarget(null);
-    setShareRecipients([]);
-    setShareRecipientId("");
-    setShareMessage("");
+    setSharePdfFile(null);
     setShareError(null);
     setShareNotice(null);
   }
@@ -2256,37 +2169,30 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
       <Modal
         open={Boolean(shareTarget)}
-        title={shareTarget?.kind === "reminder" ? "Share fee reminder" : "Share payment receipt"}
-        description="Choose a saved contact and review the message before opening WhatsApp."
+        title={shareTarget?.kind === "reminder" ? "Share fee reminder PDF" : "Share receipt PDF"}
+        description="Share the PDF from your device, or download it to attach manually."
         className="sm:max-w-xl"
         onClose={closeWhatsAppShare}
       >
         {shareLoading ? (
-          <p className="py-5 text-center text-sm text-slate-500">Loading saved contact details…</p>
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-600">
+            <LoaderCircle size={16} className="animate-spin" /> Preparing PDF…
+          </div>
         ) : (
           <div className="space-y-4">
-            {shareRecipients.length ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="whatsapp-share-recipient">Send to</Label>
-                <select
-                  id="whatsapp-share-recipient"
-                  value={shareRecipientId}
-                  onChange={(event) =>
-                    selectShareRecipient(event.currentTarget.value as WhatsAppShareRecipient["id"])
-                  }
-                  className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
-                >
-                  {shareRecipients.map((recipient) => (
-                    <option key={recipient.id} value={recipient.id}>
-                      {recipient.label} · +{recipient.phone}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : !shareError ? (
-              <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                No valid student or guardian mobile number is saved. Update the contact in the
-                student profile before sharing.
+            {sharePdfFile ? (
+              <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <FileText className="mt-0.5 shrink-0 text-slate-600" size={20} />
+                <div className="min-w-0">
+                  <p className="break-all text-sm font-semibold text-slate-900">
+                    {sharePdfFile.name}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {shareTarget?.kind === "reminder"
+                      ? `${shareTarget.order.studentName} · ${shareTarget.order.orderNumber} · Balance ${money(shareTarget.order.balanceMinor)}`
+                      : `${shareTarget?.payment.studentName} · ${shareTarget?.payment.receiptNumber} · ${money(shareTarget?.payment.amountMinor ?? 0)}`}
+                  </p>
+                </div>
               </div>
             ) : null}
             {shareError ? (
@@ -2297,26 +2203,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 {shareError}
               </div>
             ) : null}
-            {!shareError ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="whatsapp-share-message">Message · editable</Label>
-                <textarea
-                  id="whatsapp-share-message"
-                  value={shareMessage}
-                  onChange={(event) => setShareMessage(event.currentTarget.value)}
-                  rows={shareTarget?.kind === "reminder" ? 11 : 9}
-                  className="w-full resize-y rounded-md border border-slate-200 bg-white px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-accent-600"
-                />
-              </div>
-            ) : null}
-            <p className="text-xs leading-relaxed text-slate-500">
-              WhatsApp opens with a prepared message. Review it and send it in WhatsApp; the ERP
-              cannot confirm delivery.
-            </p>
-            {shareTarget?.kind === "receipt" ? (
-              <p className="text-xs leading-relaxed text-slate-500">
-                On compatible phones, use the device share menu to attach the full-page receipt PDF.
-                Otherwise it downloads for you to attach manually.
+            {sharePdfFile ? (
+              <p className="text-xs leading-relaxed text-slate-600">
+                Select <strong>Share PDF</strong>, then choose WhatsApp and the recipient in your
+                device share menu. This ERP cannot confirm delivery. If file sharing is unavailable,
+                the PDF will download so you can attach it in WhatsApp.
               </p>
             ) : null}
             {shareNotice ? (
@@ -2331,23 +2222,27 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <Button type="button" variant="outline" onClick={closeWhatsAppShare}>
                 Close
               </Button>
-              {shareTarget?.kind === "receipt" ? (
+              {sharePdfFile ? (
                 <Button
                   type="button"
                   variant="outline"
                   disabled={sharePdfBusy || shareLoading}
-                  onClick={() => void shareReceiptPdf()}
+                  onClick={downloadSharePdf}
                 >
-                  {sharePdfBusy ? <LoaderCircle className="animate-spin" /> : null}
-                  Share receipt PDF
+                  Download PDF
                 </Button>
               ) : null}
               <Button
                 type="button"
-                disabled={shareLoading || !shareRecipients.length || !shareRecipientId}
-                onClick={openWhatsAppChat}
+                disabled={shareLoading || sharePdfBusy || !sharePdfFile}
+                onClick={() => void sharePdf()}
               >
-                <MessageCircle size={15} /> Open WhatsApp
+                {sharePdfBusy ? (
+                  <LoaderCircle size={15} className="animate-spin" />
+                ) : (
+                  <Share2 size={15} />
+                )}
+                {canSharePdfFromDevice(sharePdfFile) ? "Share PDF" : "Download PDF for WhatsApp"}
               </Button>
             </div>
           </div>
@@ -2524,11 +2419,11 @@ function OrderTable({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          title="Share fee reminder on WhatsApp"
-                          aria-label={`Share fee reminder for ${order.studentName}`}
+                          title="Share fee reminder PDF on WhatsApp"
+                          aria-label={`Share fee reminder PDF for ${order.studentName}`}
                           onClick={() => shareReminder?.(order)}
                         >
-                          <MessageCircle size={15} />
+                          <Share2 size={15} />
                         </Button>
                       ) : null}
                     </div>
@@ -2644,11 +2539,11 @@ function ReceiptTable({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      title="Share receipt on WhatsApp"
-                      aria-label={`Share receipt ${payment.receiptNumber} on WhatsApp`}
+                      title="Share receipt PDF on WhatsApp"
+                      aria-label={`Share receipt PDF ${payment.receiptNumber} on WhatsApp`}
                       onClick={() => shareReceipt(payment)}
                     >
-                      <MessageCircle size={15} />
+                      <Share2 size={15} />
                     </Button>
                   ) : null}
                   {payment.status !== "VOIDED" && payment.status !== "REFUNDED" && (
