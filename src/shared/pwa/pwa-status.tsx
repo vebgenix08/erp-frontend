@@ -1,4 +1,4 @@
-import { Download, RefreshCw, WifiOff, X } from "lucide-react";
+import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
 
@@ -6,6 +6,8 @@ export function PwaStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineReady, setOfflineReady] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateFailed, setUpdateFailed] = useState(false);
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
   const stopUpdateChecks = useRef<(() => void) | null>(null);
 
@@ -55,21 +57,32 @@ export function PwaStatus() {
     setNeedsRefresh(false);
   };
 
+  const updateApplication = () => {
+    const activateUpdate = updateServiceWorker.current;
+    if (!activateUpdate || isUpdating) return;
+
+    setIsUpdating(true);
+    setUpdateFailed(false);
+    void Promise.resolve(activateUpdate(true)).catch(() => {
+      setIsUpdating(false);
+      setUpdateFailed(true);
+    });
+  };
+
+  const updateBannerClass =
+    "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
+
   return (
     <aside
       aria-live="polite"
       className={
         needsRefresh
-          ? "fixed inset-x-3 top-3 z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:top-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:bottom-4 md:left-auto md:right-4 md:top-auto md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4"
+          ? updateBannerClass
           : "sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5"
       }
     >
       <div
-        className={`mx-auto flex w-full gap-3 ${
-          needsRefresh
-            ? "max-w-screen-2xl items-center md:mx-0 md:max-w-none md:items-start"
-            : "max-w-screen-2xl items-center"
-        }`}
+        className={`mx-auto flex w-full gap-3 ${needsRefresh ? "items-center md:mx-0 md:items-start" : "max-w-screen-2xl items-center"}`}
       >
         <div
           className={`shrink-0 rounded-lg bg-blue-500/15 p-2 text-blue-300 ${
@@ -79,7 +92,11 @@ export function PwaStatus() {
           {!online ? (
             <WifiOff aria-hidden="true" size={18} />
           ) : needsRefresh ? (
-            <RefreshCw aria-hidden="true" size={18} />
+            isUpdating ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
+            ) : (
+              <RefreshCw aria-hidden="true" size={18} />
+            )
           ) : (
             <Download aria-hidden="true" size={18} />
           )}
@@ -92,20 +109,29 @@ export function PwaStatus() {
                 ? "Application update available"
                 : "Application ready for offline launch"}
           </strong>
-          <p className="mt-0.5 hidden text-xs leading-5 text-slate-300 sm:block">
+          <p
+            className={`mt-0.5 text-xs leading-5 text-slate-300 ${isUpdating ? "block" : "hidden sm:block"}`}
+          >
             {!online
               ? "Saved screens can open, but live ERP data and changes require an internet connection."
               : needsRefresh
-                ? "Finish any unsaved work, then update to load the latest version."
+                ? isUpdating
+                  ? "Installing the latest version. This page will reload automatically."
+                  : updateFailed
+                    ? "The update could not start. Check your connection and try again."
+                    : "Finish any unsaved work, then update to load the latest version."
                 : "The application shell is stored on this device. Live records still require a connection."}
           </p>
           {needsRefresh && online && (
             <button
               type="button"
-              className="inline-flex h-9 shrink-0 items-center rounded-lg bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:ml-2 md:ml-0 md:mt-3"
-              onClick={() => void updateServiceWorker.current?.(true)}
+              className="mt-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 md:ml-0 md:mt-3"
+              onClick={updateApplication}
+              disabled={isUpdating}
+              aria-busy={isUpdating}
             >
-              Update now
+              {isUpdating && <LoaderCircle aria-hidden="true" className="animate-spin" size={14} />}
+              {isUpdating ? "Updating…" : updateFailed ? "Try again" : "Update now"}
             </button>
           )}
         </div>
