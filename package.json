@@ -23,7 +23,10 @@
       "brace-expansion@2": "2.1.7",
       "uuid": "11.1.1",
       "dompurify": "3.5.0",
-      "terser": "5.51.3"
+      "terser": "5.51.3",
+      "archiver-utils@2.1.0>glob": "14.0.6",
+      "archiver-utils@3.0.4>glob": "14.0.6",
+      "exceljs>unzipper": "0.12.5"
     }
   },
   "dependencies": {
