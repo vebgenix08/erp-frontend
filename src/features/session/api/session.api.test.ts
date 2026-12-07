@@ -40,6 +40,62 @@ describe("session API authentication", () => {
     }
   });
 
+  it("uses the signed Cognito super-admin group when the session API omits the platform role", async () => {
+    localStorage.setItem(
+      "erp.cognito.idToken",
+      createToken({
+        exp: Math.floor(Date.now() / 1000) + 3_600,
+        "cognito:groups": ["SUPER_ADMIN"],
+        "custom:role": "SUPER_ADMIN",
+      }),
+    );
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          user: { id: "platform-admin", roles: [], permissions: [], scopes: [] },
+          tenant: null,
+          selectedTenant: null,
+          capabilities: {},
+          authenticatedAt: new Date().toISOString(),
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const session = await fetchSession();
+
+    expect(session.user.role).toBe("SUPER_ADMIN");
+    expect(session.user.roles).toEqual([{ code: "SUPER_ADMIN", name: "Super Admin" }]);
+    expect(getSessionDashboardPath(session)).toBe("/platform/dashboard");
+  });
+
+  it("does not grant a platform role from the custom role claim without a Cognito group", async () => {
+    localStorage.setItem(
+      "erp.cognito.idToken",
+      createToken({
+        exp: Math.floor(Date.now() / 1000) + 3_600,
+        "custom:role": "SUPER_ADMIN",
+      }),
+    );
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          user: { id: "user-1", roles: [], permissions: [], scopes: [] },
+          tenant: null,
+          selectedTenant: null,
+          capabilities: {},
+          authenticatedAt: new Date().toISOString(),
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const session = await fetchSession();
+
+    expect(session.user.role).toBeUndefined();
+    expect(session.user.roles).toEqual([]);
+  });
+
   it.each([
     "PRINCIPAL",
     "DEAN",

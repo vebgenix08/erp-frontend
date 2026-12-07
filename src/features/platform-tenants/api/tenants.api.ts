@@ -8,6 +8,27 @@ import type {
 
 const tenantFields = `id name organizationName slug type status contactEmail contactPhone address academicYearStartMonth createdAt updatedAt deactivatedAt deletionRequestedAt deletionReason deletedAt purgeEligibleAt`;
 
+export async function getTenantCampusCounts(tenantIds: string[]): Promise<Record<string, number>> {
+  if (!tenantIds.length) return {};
+  const result = await graphqlClient<
+    { platformTenantCampusCounts: Array<{ tenantId: string; activeCampusCount: number }> },
+    { tenantIds: string[] }
+  >(
+    `
+    query PlatformTenantCampusCounts($tenantIds: [ID!]!) {
+      platformTenantCampusCounts(tenantIds: $tenantIds) { tenantId activeCampusCount }
+    }
+  `,
+    { tenantIds },
+  );
+  return Object.fromEntries(
+    result.platformTenantCampusCounts.map(({ tenantId, activeCampusCount }) => [
+      tenantId,
+      activeCampusCount,
+    ]),
+  );
+}
+
 export async function listTenants(): Promise<TenantRecord[]> {
   const result = await graphqlClient<
     { tenants: { edges: Array<{ node: TenantRecord }> } },

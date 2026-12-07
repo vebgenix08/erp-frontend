@@ -20,13 +20,46 @@ function decodeClaims(token: string): Record<string, unknown> {
   return claims;
 }
 
+function trustedCognitoGroups(value: unknown): string[] {
+  if (Array.isArray(value))
+    return value.filter((group): group is string => typeof group === "string");
+  if (typeof value !== "string") return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed))
+      return parsed.filter((group): group is string => typeof group === "string");
+  } catch {
+    // API Gateway and Cognito can serialize the same group claim differently.
+  }
+  return value
+    .split(",")
+    .map((group) => group.trim())
+    .filter(Boolean);
+}
+
+function applyTrustedPlatformRole(
+  session: SessionPayload,
+  claims: Record<string, unknown>,
+): SessionPayload {
+  if (!trustedCognitoGroups(claims["cognito:groups"]).includes("SUPER_ADMIN")) return session;
+  return {
+    ...session,
+    user: {
+      ...session.user,
+      role: "SUPER_ADMIN",
+      roles: [{ code: "SUPER_ADMIN", name: "Super Admin" }],
+    },
+  };
+}
+
 export async function fetchSession(): Promise<SessionPayload> {
   const token = await getCognitoIdToken();
   if (!token) throw new Error("No active Cognito session");
-  decodeClaims(token);
-  return httpClient<SessionPayload>("/session/me", {
+  const claims = decodeClaims(token);
+  const session = await httpClient<SessionPayload>("/session/me", {
     headers: { Authorization: `Bearer ${token}` },
   });
+  return applyTrustedPlatformRole(session, claims);
 }
 
 export interface CurrentTenantSummary {
