@@ -52,7 +52,9 @@ type PortalDefinition = {
 
 const portalLinkPermissions: Readonly<Record<string, readonly string[]>> = {
   "/accountant/dashboard": ["finance.dashboard.read"],
-  "/accountant/collections": ["finance.fee-order.read", "finance.payment.collect"],
+  // Fee-order visibility is independent from payment-collection access.
+  // The workspace renders a read-only notice when collection is not granted.
+  "/accountant/collections": ["finance.fee-order.read"],
   "/accountant/outstanding": ["finance.fee-order.read"],
   "/accountant/receipts": ["finance.payment.read", "finance.receipt.read"],
   "/accountant/reconciliation": ["finance.reconciliation.manage"],

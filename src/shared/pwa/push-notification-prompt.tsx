@@ -19,6 +19,9 @@ const UNSUPPORTED_BROWSER_MESSAGE =
 
 export function PushNotificationPrompt() {
   const { session, status } = useSession();
+  const isPlatformAdmin =
+    session?.user.role?.trim().toUpperCase() === "SUPER_ADMIN" ||
+    session?.user.roles?.some((role) => role.code.trim().toUpperCase() === "SUPER_ADMIN");
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [working, setWorking] = useState(false);
@@ -28,7 +31,7 @@ export function PushNotificationPrompt() {
 
   useEffect(() => {
     let active = true;
-    if (status !== "authenticated" || !session || !import.meta.env.PROD) {
+    if (status !== "authenticated" || !session || isPlatformAdmin || !import.meta.env.PROD) {
       setVisible(false);
       return;
     }
@@ -78,7 +81,7 @@ export function PushNotificationPrompt() {
     return () => {
       active = false;
     };
-  }, [dismissKey, session, status]);
+  }, [dismissKey, isPlatformAdmin, session, status]);
 
   function dismiss() {
     if (dismissKey) localStorage.setItem(dismissKey, String(Date.now()));

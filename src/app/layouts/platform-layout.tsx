@@ -2,7 +2,6 @@ import {
   Activity,
   Building2,
   ChevronRight,
-  Cloud,
   Flag,
   Home,
   LayoutDashboard,
@@ -35,7 +34,6 @@ export function PlatformLayout() {
     ["/platform/audit-logs", "Audit logs", ScrollText],
     ["/platform/features", "Features", Flag],
     ["/platform/entitlements", "Entitlements", PackageCheck],
-    ["/platform/integrations", "Integrations", Cloud],
     ["/platform/operations", "Operations", Activity],
   ] as const;
 
@@ -43,7 +41,7 @@ export function PlatformLayout() {
     { label: "Overview", links: links.slice(0, 1) },
     { label: "Institutions", links: links.slice(1, 2) },
     { label: "Product access", links: links.slice(3, 5) },
-    { label: "Integrations & operations", links: links.slice(5, 7) },
+    { label: "Operations", links: links.slice(5, 6) },
     { label: "Audit", links: links.slice(2, 3) },
   ];
 

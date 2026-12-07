@@ -79,4 +79,18 @@ describe("PushNotificationPrompt", () => {
     );
     expect(reconcilePushSubscription).not.toHaveBeenCalled();
   });
+
+  it("does not request tenant notifications for the platform Super Admin", async () => {
+    vi.mocked(useSession).mockReturnValue({
+      status: "authenticated",
+      session: {
+        user: { id: "platform-admin", role: "SUPER_ADMIN", roles: [] },
+      },
+    } as never);
+
+    render(<PushNotificationPrompt />);
+
+    await waitFor(() => expect(getPushNotificationStatus).not.toHaveBeenCalled());
+    expect(screen.queryByText("Enable notifications on this device")).toBeNull();
+  });
 });

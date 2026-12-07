@@ -154,6 +154,42 @@ export type NotificationPolicyInput = Pick<
   | "timezone"
   | "events"
 >;
+export type TwilioMessagingChannel = "SMS" | "WHATSAPP";
+export interface TwilioMessagingChannelSettings {
+  enabled: boolean;
+  messagingServiceSid?: string;
+  from?: string;
+  contentTemplateSid?: string;
+}
+export interface TwilioMessagingIntegration {
+  configured: boolean;
+  environment: "Development" | "Production" | "Local";
+  accountSid?: string;
+  hasCredentials: boolean;
+  sms: TwilioMessagingChannelSettings;
+  whatsapp: TwilioMessagingChannelSettings;
+  updatedAt?: string;
+  lastVerifiedAt?: string;
+  lastVerifiedChannel?: TwilioMessagingChannel;
+  lastVerificationMessage?: string;
+  lastTestAt?: string;
+  lastTestChannel?: TwilioMessagingChannel;
+  lastTestMessageSid?: string;
+  lastTestStatus?: string;
+  lastTestRecipientMasked?: string;
+}
+export interface TwilioMessagingConnectionTest {
+  channel: TwilioMessagingChannel;
+  connected: boolean;
+  message: string;
+  checkedAt: string;
+}
+export interface TwilioMessagingTestResult {
+  channel: TwilioMessagingChannel;
+  messageSid: string;
+  status: string;
+  recipientMasked: string;
+}
 export type AcademicYearInput = Pick<AcademicYear, "name" | "startDate" | "endDate">;
 export interface TenantAdminDashboardActivity {
   id: string;

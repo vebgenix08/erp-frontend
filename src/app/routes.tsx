@@ -81,10 +81,6 @@ const PlatformEntitlementsPage = lazyComponent(
   () => import("../pages/platform/entitlements-page"),
   "PlatformEntitlementsPage",
 );
-const PlatformIntegrationsPage = lazyComponent(
-  () => import("../pages/platform/integrations-page"),
-  "PlatformIntegrationsPage",
-);
 const PlatformOperationsPage = lazyComponent(
   () => import("../pages/platform/operations-page"),
   "PlatformOperationsPage",
@@ -428,7 +424,6 @@ export function AppRoutes() {
               <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
               <Route path="/platform/features" element={<PlatformFeaturesPage />} />
               <Route path="/platform/entitlements" element={<PlatformEntitlementsPage />} />
-              <Route path="/platform/integrations" element={<PlatformIntegrationsPage />} />
               <Route path="/platform/operations" element={<PlatformOperationsPage />} />
             </Route>
           </Route>

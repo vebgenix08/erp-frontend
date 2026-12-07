@@ -172,6 +172,14 @@ describe("accountant role layout", () => {
     expect(screen.queryByRole("link", { name: "Student Applications" })).not.toBeInTheDocument();
   });
 
+  it("keeps fee collections visible when the accountant has fee-order read access only", () => {
+    currentSession = accountantSession(["finance.dashboard.read", "finance.fee-order.read"]);
+    renderAccountant("/accountant/collections");
+
+    expect(screen.getByRole("link", { name: "Fee Collections" })).toBeInTheDocument();
+    expect(screen.getByText("Collections workspace")).toBeInTheDocument();
+  });
+
   it("blocks a direct admissions URL when its permission is absent", () => {
     renderAccountant("/accountant/admissions/enquiries");
 

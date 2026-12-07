@@ -21,64 +21,29 @@ const selectedContext = vi.hoisted(() => ({
   academicYear: { id: "year-1", name: "2026-27" },
 }));
 const academicApi = vi.hoisted(() => ({ listClasses: vi.fn(() => Promise.resolve([])) }));
-const feeStatementApi = vi.hoisted(() => ({ createFeeStatementPdf: vi.fn() }));
-const receiptDocumentApi = vi.hoisted(() => ({
-  downloadReceiptPdf: vi.fn(),
-  getReceiptPdfFile: vi.fn(),
-  printReceiptPdf: vi.fn(),
-  saveReceiptPdf: vi.fn(),
-}));
-const sessionContext = vi.hoisted(() => ({
-  session: {
-    user: {
-      permissions: [
-        "academics.student.read",
-        "finance.fee-order.read",
-        "finance.payment.read",
-        "finance.receipt.read",
-      ],
-    },
-  },
-}));
 const exportApi = vi.hoisted(() => ({
   exportRowsToExcel: vi.fn(),
   exportRowsToPdf: vi.fn(),
 }));
+const receiptDocApi = vi.hoisted(() => ({
+  downloadReceiptPdf: vi.fn(),
+  printReceiptPdf: vi.fn(),
+}));
+const sessionState = vi.hoisted(() => ({ session: null as unknown }));
 
 vi.mock("../api/finance-operations.api", () => financeApi);
-vi.mock("../lib/receipt-document", () => receiptDocumentApi);
-vi.mock("../lib/fee-statement-document", () => feeStatementApi);
-vi.mock("../../session/model/session-provider", () => ({
-  useSession: () => ({ session: sessionContext.session }),
-}));
 vi.mock("../../../shared/lib/tabular-export", () => exportApi);
+vi.mock("../lib/receipt-document", () => receiptDocApi);
 vi.mock("../../academic-structure/api/academic-structure.api", () => academicApi);
+vi.mock("../../session/model/session-provider", () => ({
+  useSession: () => ({ session: sessionState.session }),
+}));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({ selectedCampus: selectedContext.campus }),
 }));
 vi.mock("../../tenant-settings/model/selected-academic-year-provider", () => ({
   useSelectedAcademicYear: () => ({ selectedAcademicYear: selectedContext.academicYear }),
 }));
-
-let restoreNativeShare = () => {};
-
-function mockNativeFileShare(available: boolean) {
-  const previousShare = Object.getOwnPropertyDescriptor(navigator, "share");
-  const previousCanShare = Object.getOwnPropertyDescriptor(navigator, "canShare");
-  const share = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, "share", { configurable: true, value: share });
-  Object.defineProperty(navigator, "canShare", {
-    configurable: true,
-    value: vi.fn(() => available),
-  });
-  restoreNativeShare = () => {
-    if (previousShare) Object.defineProperty(navigator, "share", previousShare);
-    else Reflect.deleteProperty(navigator, "share");
-    if (previousCanShare) Object.defineProperty(navigator, "canShare", previousCanShare);
-    else Reflect.deleteProperty(navigator, "canShare");
-  };
-  return share;
-}
 
 function feeOrder(
   id: string,
@@ -120,16 +85,20 @@ describe("fee collection fee-order visibility", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    sessionState.session = {
+      user: {
+        permissions: [
+          "finance.payment.read",
+          "finance.receipt.read",
+          "academics.student.read",
+          "finance.payment.collect",
+          "finance.payment.void",
+          "finance.payment.refund",
+        ],
+      },
+    };
     financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
     financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
-    feeStatementApi.createFeeStatementPdf.mockResolvedValue({
-      blob: new Blob(["fee statement"], { type: "application/pdf" }),
-      fileName: "fee-statement-ORDER-open.pdf",
-    });
-    receiptDocumentApi.getReceiptPdfFile.mockResolvedValue({
-      blob: new Blob(["receipt"], { type: "application/pdf" }),
-      fileName: "receipt.pdf",
-    });
     exportApi.exportRowsToExcel.mockResolvedValue(undefined);
     exportApi.exportRowsToPdf.mockResolvedValue(undefined);
     financeApi.listFeeOrderPage.mockResolvedValue({
@@ -144,12 +113,7 @@ describe("fee collection fee-order visibility", () => {
     });
   });
 
-  afterEach(() => {
-    cleanup();
-    restoreNativeShare();
-    restoreNativeShare = () => {};
-    vi.restoreAllMocks();
-  });
+  afterEach(cleanup);
 
   it("shows paid orders alongside open and partial orders without offering another collection", async () => {
     render(
@@ -217,114 +181,67 @@ describe("fee collection fee-order visibility", () => {
     expect(financeApi.getRazorpayGatewayConfig).not.toHaveBeenCalled();
   });
 
-  it("shares the fee reminder PDF through the device share sheet", async () => {
-    const share = mockNativeFileShare(true);
-    const user = userEvent.setup();
+  it("shows fee orders as read-only when collection permission is missing", async () => {
+    sessionState.session = {
+      user: { permissions: ["finance.fee-order.read"] },
+    };
+
     render(
       <MemoryRouter>
         <FinanceOperations mode="collections" />
       </MemoryRouter>,
     );
 
-    await user.click(
-      await screen.findByRole("button", { name: "Share fee reminder PDF for Open Student" }),
+    expect(await screen.findByText("Open Student")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("View-only access");
+    expect(screen.getByRole("status").textContent).toContain(
+      "Collecting a payment is not permitted for your account.",
     );
-    expect(await screen.findByText("fee-statement-ORDER-open.pdf")).toBeTruthy();
-    expect(feeStatementApi.createFeeStatementPdf).toHaveBeenCalledWith(
-      expect.objectContaining({
-        order: expect.objectContaining({ studentName: "Open Student", balanceMinor: 100_000 }),
-        campusName: "Wisdom Wings",
-      }),
-    );
-    await user.click(screen.getByRole("button", { name: "Share PDF" }));
-    await waitFor(() => expect(share).toHaveBeenCalledOnce());
-    const shareData = share.mock.calls[0]?.[0];
-    expect(shareData.files[0]).toMatchObject({
-      name: "fee-statement-ORDER-open.pdf",
-      type: "application/pdf",
-    });
-    expect(shareData).not.toHaveProperty("text");
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "confirm whether the PDF was sent or delivered",
-    );
+    expect(screen.queryByRole("button", { name: "Collect" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Payment history" })).toBeNull();
   });
 
-  it("shares the official full-page receipt PDF through the device share sheet", async () => {
-    const share = mockNativeFileShare(true);
+  it("lets a read-only payments role view receipts without correction controls", async () => {
+    sessionState.session = {
+      user: { permissions: ["finance.payment.read", "finance.receipt.read"] },
+    };
     financeApi.listFinancePaymentPage.mockResolvedValue({
       items: [
         {
-          id: "payment-share",
+          id: "payment-readonly",
           campusId: "campus-1",
           academicYearId: "year-1",
-          studentId: "student-open",
-          studentName: "Open Student",
-          receiptNumber: "RCP/26-27/000008",
-          amountMinor: 25_000,
+          studentId: "student-readonly",
+          studentName: "Read Only Student",
+          receiptNumber: "RCP/26-27/000003",
+          amountMinor: 75_000,
           reversedMinor: 0,
           currency: "INR",
-          method: "UPI",
+          method: "CASH",
           status: "SUCCESS",
           allocations: [],
-          paidAt: "2026-12-05T10:00:00.000Z",
-          createdAt: "2026-12-05T10:00:00.000Z",
+          paidAt: "2026-11-21T10:00:00.000Z",
+          createdAt: "2026-11-21T10:00:00.000Z",
         },
       ],
       total: 1,
       limit: 25,
       offset: 0,
     });
-    const user = userEvent.setup();
+
     render(
       <MemoryRouter>
         <FinanceOperations mode="receipts" />
       </MemoryRouter>,
     );
 
-    await user.click(
-      await screen.findByRole("button", {
-        name: "Share receipt PDF RCP/26-27/000008 on WhatsApp",
-      }),
-    );
-    expect(await screen.findByText("receipt.pdf")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Share PDF" }));
-    await waitFor(() =>
-      expect(receiptDocumentApi.getReceiptPdfFile).toHaveBeenCalledWith(
-        "payment-share",
-        "student-full-page",
-      ),
-    );
-    await waitFor(() => expect(share).toHaveBeenCalledOnce());
-    const shareData = share.mock.calls[0]?.[0];
-    expect(shareData.files[0]).toMatchObject({
-      name: "receipt.pdf",
-      type: "application/pdf",
-    });
-    expect(shareData).not.toHaveProperty("text");
-    expect(receiptDocumentApi.saveReceiptPdf).not.toHaveBeenCalled();
-  });
-
-  it("downloads the PDF with clear WhatsApp instructions when file sharing is unavailable", async () => {
-    mockNativeFileShare(false);
-    const user = userEvent.setup();
-    render(
-      <MemoryRouter>
-        <FinanceOperations mode="collections" />
-      </MemoryRouter>,
-    );
-
-    await user.click(
-      await screen.findByRole("button", { name: "Share fee reminder PDF for Open Student" }),
-    );
-    await screen.findByText("fee-statement-ORDER-open.pdf");
-    await user.click(screen.getByRole("button", { name: "Download PDF for WhatsApp" }));
-    expect(receiptDocumentApi.saveReceiptPdf).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "application/pdf" }),
-      "fee-statement-ORDER-open.pdf",
-    );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "attach it in WhatsApp before sending",
-    );
+    expect(await screen.findByText("RCP/26-27/000003")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("View-only access");
+    expect(screen.getByRole("button", { name: "View receipt RCP/26-27/000003" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Share receipt RCP/26-27/000003 on WhatsApp" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review RCP/26-27/000003" })).toBeNull();
   });
 
   it("loads payment records and their own pagination in the collection payment-history tab", async () => {

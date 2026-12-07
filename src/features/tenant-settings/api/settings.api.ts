@@ -15,6 +15,10 @@ import type {
   TenantAdminDashboard,
   TenantTemplate,
   TenantTemplateInput,
+  TwilioMessagingChannel,
+  TwilioMessagingConnectionTest,
+  TwilioMessagingIntegration,
+  TwilioMessagingTestResult,
 } from "../model/settings.types";
 
 const institutionFields =
@@ -326,4 +330,68 @@ export async function saveNotificationPolicy(input: NotificationPolicyInput) {
       { input: graphqlInput },
     )
   ).updateNotificationPolicy;
+}
+
+const twilioMessagingFields =
+  "configured environment accountSid hasCredentials sms { enabled messagingServiceSid from contentTemplateSid } whatsapp { enabled messagingServiceSid from contentTemplateSid } updatedAt lastVerifiedAt lastVerifiedChannel lastVerificationMessage lastTestAt lastTestChannel lastTestMessageSid lastTestStatus lastTestRecipientMasked";
+
+export async function getTwilioMessagingIntegration() {
+  return (
+    await graphqlClient<{ twilioMessagingIntegration: TwilioMessagingIntegration }>(
+      `query TwilioMessagingIntegration { twilioMessagingIntegration { ${twilioMessagingFields} } }`,
+      undefined,
+      undefined,
+      { bypassCache: true },
+    )
+  ).twilioMessagingIntegration;
+}
+
+export interface SaveTwilioMessagingInput {
+  accountSid: string;
+  apiKeySid?: string;
+  apiKeySecret?: string;
+  sms: TwilioMessagingIntegration["sms"];
+  whatsapp: TwilioMessagingIntegration["whatsapp"];
+}
+
+export async function saveTwilioMessagingIntegration(input: SaveTwilioMessagingInput) {
+  return (
+    await graphqlClient<
+      { saveTwilioMessagingIntegration: TwilioMessagingIntegration },
+      { input: SaveTwilioMessagingInput }
+    >(
+      `mutation SaveTwilioMessagingIntegration($input: SaveTwilioMessagingIntegrationInput!) { saveTwilioMessagingIntegration(input: $input) { ${twilioMessagingFields} } }`,
+      { input },
+    )
+  ).saveTwilioMessagingIntegration;
+}
+
+export async function testTwilioMessagingConnection(channel: TwilioMessagingChannel) {
+  return (
+    await graphqlClient<
+      { testTwilioMessagingConnection: TwilioMessagingConnectionTest },
+      { channel: TwilioMessagingChannel }
+    >(
+      "mutation TestTwilioMessagingConnection($channel: TwilioMessagingChannel!) { testTwilioMessagingConnection(channel: $channel) { channel connected message checkedAt } }",
+      { channel },
+    )
+  ).testTwilioMessagingConnection;
+}
+
+export async function sendTwilioIntegrationTestMessage(input: {
+  channel: TwilioMessagingChannel;
+  to: string;
+  body: string;
+  contentSid?: string;
+  contentVariables?: string;
+}) {
+  return (
+    await graphqlClient<
+      { sendTwilioIntegrationTestMessage: TwilioMessagingTestResult },
+      { input: typeof input }
+    >(
+      "mutation SendTwilioIntegrationTestMessage($input: SendTwilioIntegrationTestMessageInput!) { sendTwilioIntegrationTestMessage(input: $input) { channel messageSid status recipientMasked } }",
+      { input },
+    )
+  ).sendTwilioIntegrationTestMessage;
 }

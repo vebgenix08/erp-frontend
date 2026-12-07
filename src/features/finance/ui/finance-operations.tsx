@@ -7,7 +7,6 @@ import {
   LoaderCircle,
   MoreHorizontal,
   Search,
-  Share2,
   WalletCards,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -44,13 +43,10 @@ import type {
 } from "../model/finance-operations.types";
 import {
   downloadReceiptPdf,
-  getReceiptPdfFile,
   printReceiptPdf,
-  saveReceiptPdf,
   type ReceiptCopyMode,
   type ReceiptDownloadStage,
 } from "../lib/receipt-document";
-import { createFeeStatementPdf } from "../lib/fee-statement-document";
 import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
@@ -80,6 +76,7 @@ import {
 } from "../../../shared/ui/table";
 import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
+import { AccessModeNotice } from "../../../shared/ui/access-mode-notice";
 import { useSession } from "../../session/model/session-provider";
 import { hasSessionPermission } from "../../session/api/session.api";
 
@@ -105,10 +102,6 @@ type PaymentReportColumnId =
   | "status"
   | "reference"
   | "collectedBy";
-
-type WhatsAppShareTarget =
-  | { kind: "reminder"; order: FeeOrder; className: string; campusName: string }
-  | { kind: "receipt"; payment: FinancePayment; campusName: string };
 
 function paymentDateCell(value: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -257,11 +250,12 @@ export function FinanceOperations({ mode }: { mode: Mode }) {
 
 function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const { session } = useSession();
-  const canShareFeeReminders =
-    hasSessionPermission(session, "finance.fee-order.read") ||
-    hasSessionPermission(session, "finance.payment.read") ||
-    hasSessionPermission(session, "finance.payment.collect");
-  const canShareReceipts = hasSessionPermission(session, "finance.receipt.read");
+  const canReadPayments = hasSessionPermission(session, "finance.payment.read");
+  const canReadReceipts = hasSessionPermission(session, "finance.receipt.read");
+  const canCollectPayments = hasSessionPermission(session, "finance.payment.collect");
+  const canVoidPayments = hasSessionPermission(session, "finance.payment.void");
+  const canRefundPayments = hasSessionPermission(session, "finance.payment.refund");
+  const canCorrectPayments = canVoidPayments || canRefundPayments;
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const selectedCampusId = selectedCampus?.id;
@@ -330,6 +324,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const viewingPayments = mode === "collections" && collectionTab !== "collect";
   const viewingReferences = mode === "collections" && collectionTab === "references";
   const viewingReceipts = mode === "receipts" || viewingPayments;
+  const readOnlyNotice =
+    mode === "collections" && collectionTab === "collect" && !canCollectPayments
+      ? "You can review fee orders, paid amounts, and balances. Collecting a payment is not permitted for your account. Ask your institution administrator to enable payment collection if you need it."
+      : (mode === "receipts" || viewingPayments) && !canCorrectPayments
+        ? `You can review payment history${canReadReceipts ? " and receipts" : ""}. Payment corrections and refunds are not permitted for your account.`
+        : null;
 
   const [selectedOrders, setSelectedOrders] = useState<Map<string, FeeOrder>>(new Map());
   const [exportScope, setExportScope] = useState<"FILTERED" | "SELECTED">("FILTERED");
@@ -411,12 +411,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [receiptDownloadStage, setReceiptDownloadStage] = useState<ReceiptDownloadStage | null>(
     null,
   );
-  const [shareTarget, setShareTarget] = useState<WhatsAppShareTarget | null>(null);
-  const [sharePdfFile, setSharePdfFile] = useState<File | null>(null);
-  const [shareLoading, setShareLoading] = useState(false);
-  const [sharePdfBusy, setSharePdfBusy] = useState(false);
-  const [shareError, setShareError] = useState<string | null>(null);
-  const [shareNotice, setShareNotice] = useState<string | null>(null);
   const [reviewPayment, setReviewPayment] = useState<FinancePayment | null>(null);
   const [adjustmentType, setAdjustmentType] = useState<FinancePaymentAdjustment["type"]>("VOID");
   const [adjustmentAmount, setAdjustmentAmount] = useState("");
@@ -506,6 +500,29 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     selectedCampusId,
   ]);
 
+  const beginCollection = useCallback(
+    (order: FeeOrder) => {
+      if (!canCollectPayments) {
+        setError(
+          "You have view-only access to fee orders. Payment collection is not permitted for your account.",
+        );
+        return;
+      }
+      setSelected(order);
+      setReference("");
+      setPaymentDate(todayForPaymentInput());
+      setPaymentTime(currentPaymentTimeInput());
+      setPaymentNote("");
+      setAdjustAllocation(false);
+      setManualAllocation({});
+      setCollectionRequestId(crypto.randomUUID());
+      setError(null);
+      setAmountNotice(null);
+      setAmount((order.balanceMinor / 100).toFixed(2));
+    },
+    [canCollectPayments],
+  );
+
   useEffect(() => {
     void load();
     return () => {
@@ -523,7 +540,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     params.delete("orderId");
     const query = params.toString();
     window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
-  }, [loading, orders, paymentOrderId]);
+  }, [beginCollection, loading, orders, paymentOrderId]);
 
   useEffect(() => {
     if (mode !== "collections" || collectionTab !== "collect") {
@@ -743,20 +760,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     });
   }
 
-  function beginCollection(order: FeeOrder) {
-    setSelected(order);
-    setReference("");
-    setPaymentDate(todayForPaymentInput());
-    setPaymentTime(currentPaymentTimeInput());
-    setPaymentNote("");
-    setAdjustAllocation(false);
-    setManualAllocation({});
-    setCollectionRequestId(crypto.randomUUID());
-    setError(null);
-    setAmountNotice(null);
-    setAmount((order.balanceMinor / 100).toFixed(2));
-  }
-
   async function openPaymentHistory(order: FeeOrder) {
     setHistoryStudent(order);
     setHistoryPayments([]);
@@ -787,6 +790,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   async function collect(event: FormEvent) {
     event.preventDefault();
+    if (!canCollectPayments) {
+      setError(
+        "You have view-only access to fee orders. Payment collection is not permitted for your account.",
+      );
+      return;
+    }
     if (!selected) return;
     const minor = Math.round(Number(amount) * 100);
     if (
@@ -917,97 +926,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     }
   }
 
-  async function prepareWhatsAppShare(target: WhatsAppShareTarget) {
-    setShareTarget(target);
-    setSharePdfFile(null);
-    setShareError(null);
-    setShareNotice(null);
-    setShareLoading(true);
-    try {
-      const document =
-        target.kind === "reminder"
-          ? await createFeeStatementPdf({
-              order: target.order,
-              campusName: target.campusName,
-              className: target.className,
-            })
-          : await getReceiptPdfFile(target.payment.id, "student-full-page");
-      setSharePdfFile(new File([document.blob], document.fileName, { type: "application/pdf" }));
-    } catch (cause) {
-      setShareError(
-        cause instanceof Error
-          ? cause.message
-          : "The PDF could not be prepared. Try again or download it from the receipt page.",
-      );
-    } finally {
-      setShareLoading(false);
-    }
-  }
-
-  function canSharePdfFromDevice(file: File | null): boolean {
-    if (
-      !file ||
-      typeof navigator.share !== "function" ||
-      typeof navigator.canShare !== "function"
-    ) {
-      return false;
-    }
-    try {
-      return navigator.canShare({ files: [file] });
-    } catch {
-      return false;
-    }
-  }
-
-  async function sharePdf() {
-    if (!sharePdfFile || !shareTarget) return;
-    if (!canSharePdfFromDevice(sharePdfFile)) {
-      downloadSharePdf();
-      setShareNotice(
-        "This browser cannot pass a PDF to WhatsApp. The PDF was downloaded; attach it in WhatsApp before sending.",
-      );
-      return;
-    }
-    setSharePdfBusy(true);
-    setShareError(null);
-    setShareNotice(null);
-    try {
-      await navigator.share({
-        files: [sharePdfFile],
-        title:
-          shareTarget.kind === "receipt"
-            ? `Receipt ${shareTarget.payment.receiptNumber}`
-            : `Fee statement ${shareTarget.order.orderNumber}`,
-      });
-      setShareNotice(
-        "Share menu closed. The ERP cannot confirm whether the PDF was sent or delivered.",
-      );
-    } catch (cause) {
-      if (cause instanceof Error && cause.name === "AbortError") {
-        setShareNotice("PDF sharing was cancelled. No message was sent.");
-      } else {
-        setShareError(cause instanceof Error ? cause.message : "The PDF could not be shared.");
-      }
-    } finally {
-      setSharePdfBusy(false);
-    }
-  }
-
-  function downloadSharePdf() {
-    if (!sharePdfFile) return;
-    saveReceiptPdf(sharePdfFile, sharePdfFile.name);
-  }
-
-  function closeWhatsAppShare() {
-    setShareTarget(null);
-    setSharePdfFile(null);
-    setShareError(null);
-    setShareNotice(null);
-  }
-
   function beginReview(payment: FinancePayment) {
+    if (!canCorrectPayments) return;
     setReviewPayment(payment);
-    setAdjustmentType("VOID");
+    setAdjustmentType(canVoidPayments ? "VOID" : "REFUND");
     setAdjustmentAmount(((payment.amountMinor - payment.reversedMinor) / 100).toFixed(2));
     setAdjustmentReason("");
     setError(null);
@@ -1020,6 +942,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   async function submitAdjustment(event: FormEvent) {
     event.preventDefault();
     if (!reviewPayment) return;
+    if (
+      (adjustmentType === "VOID" && !canVoidPayments) ||
+      (adjustmentType === "REFUND" && !canRefundPayments)
+    ) {
+      setError("This payment action is not permitted for your account.");
+      return;
+    }
     const parsed = Math.round(Number(adjustmentAmount) * 100);
     if (
       adjustmentType === "REFUND" &&
@@ -1121,7 +1050,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <p className="mt-1 text-sm text-slate-500">
             {selectedCampus.name} · {selectedAcademicYear.name}
           </p>
-          {mode === "collections" ? (
+          {mode === "collections" && (canCollectPayments || canReadPayments) ? (
             <div
               className="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
               role="tablist"
@@ -1134,26 +1063,30 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 onClick={() => switchCollectionTab("collect")}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "collect" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
               >
-                Collect fees
+                {canCollectPayments ? "Collect fees" : "Fee orders"}
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={collectionTab === "payments"}
-                onClick={() => switchCollectionTab("payments")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-              >
-                Payment history
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewingReferences}
-                onClick={() => switchCollectionTab("references")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-              >
-                References
-              </button>
+              {canReadPayments ? (
+                <>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={collectionTab === "payments"}
+                    onClick={() => switchCollectionTab("payments")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                  >
+                    Payment history
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewingReferences}
+                    onClick={() => switchCollectionTab("references")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold ${viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                  >
+                    References
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : null}
           {mode === "collections" && sourceId ? (
@@ -1209,6 +1142,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           </div>
         )}
       </header>
+
+      {readOnlyNotice ? <AccessModeNotice>{readOnlyNotice}</AccessModeNotice> : null}
 
       {viewingReceipts ? (
         <section
@@ -1581,19 +1516,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         <ReceiptTable
           payments={payments}
           visibleColumns={visibleColumnIds}
-          openReceipt={openReceipt}
-          reviewPayment={beginReview}
-          {...(canShareReceipts
-            ? {
-                shareReceipt: (payment: FinancePayment) => {
-                  void prepareWhatsAppShare({
-                    kind: "receipt",
-                    payment,
-                    campusName: selectedCampus?.name ?? "Institution",
-                  });
-                },
-              }
-            : {})}
+          {...(canReadReceipts ? { openReceipt } : {})}
+          {...(canCorrectPayments ? { reviewPayment: beginReview } : {})}
           referencesOnly={viewingReferences}
         />
       ) : (
@@ -1604,19 +1528,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           toggleOrder={toggleOrder}
           setSelected={setSelectedOrders}
           visibleColumns={visibleColumnIds}
-          {...(mode === "collections" ? { collect: beginCollection } : {})}
-          {...(mode === "collections" ? { viewHistory: openPaymentHistory } : {})}
-          {...(canShareFeeReminders
-            ? {
-                shareReminder: (order: FeeOrder) => {
-                  void prepareWhatsAppShare({
-                    kind: "reminder",
-                    order,
-                    className: classNameById.get(order.classId) ?? "Class not recorded",
-                    campusName: selectedCampus?.name ?? "Institution",
-                  });
-                },
-              }
+          {...(mode === "collections" && canCollectPayments ? { collect: beginCollection } : {})}
+          {...(mode === "collections" && canReadPayments
+            ? { viewHistory: openPaymentHistory }
             : {})}
           emptyTitle={mode === "collections" ? "No fee orders found" : "No outstanding fee orders"}
         />
@@ -2104,10 +2018,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               }
               className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 disabled:opacity-50"
             >
-              <option value="VOID">Void incorrect payment in full</option>
-              <option value="REFUND" disabled={refundableMinor <= 0}>
-                Refund eligible amount
-              </option>
+              {canVoidPayments ? (
+                <option value="VOID">Void incorrect payment in full</option>
+              ) : null}
+              {canRefundPayments ? (
+                <option value="REFUND" disabled={refundableMinor <= 0}>
+                  Refund eligible amount
+                </option>
+              ) : null}
             </select>
           </div>
 
@@ -2166,88 +2084,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           </div>
         </form>
       </Modal>
-
-      <Modal
-        open={Boolean(shareTarget)}
-        title={shareTarget?.kind === "reminder" ? "Share fee reminder PDF" : "Share receipt PDF"}
-        description="Share the PDF from your device, or download it to attach manually."
-        className="sm:max-w-xl"
-        onClose={closeWhatsAppShare}
-      >
-        {shareLoading ? (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-slate-600">
-            <LoaderCircle size={16} className="animate-spin" /> Preparing PDF…
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {sharePdfFile ? (
-              <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <FileText className="mt-0.5 shrink-0 text-slate-600" size={20} />
-                <div className="min-w-0">
-                  <p className="break-all text-sm font-semibold text-slate-900">
-                    {sharePdfFile.name}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {shareTarget?.kind === "reminder"
-                      ? `${shareTarget.order.studentName} · ${shareTarget.order.orderNumber} · Balance ${money(shareTarget.order.balanceMinor)}`
-                      : `${shareTarget?.payment.studentName} · ${shareTarget?.payment.receiptNumber} · ${money(shareTarget?.payment.amountMinor ?? 0)}`}
-                  </p>
-                </div>
-              </div>
-            ) : null}
-            {shareError ? (
-              <div
-                role="alert"
-                className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-              >
-                {shareError}
-              </div>
-            ) : null}
-            {sharePdfFile ? (
-              <p className="text-xs leading-relaxed text-slate-600">
-                Select <strong>Share PDF</strong>, then choose WhatsApp and the recipient in your
-                device share menu. This ERP cannot confirm delivery. If file sharing is unavailable,
-                the PDF will download so you can attach it in WhatsApp.
-              </p>
-            ) : null}
-            {shareNotice ? (
-              <p
-                role="status"
-                className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
-              >
-                {shareNotice}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
-              <Button type="button" variant="outline" onClick={closeWhatsAppShare}>
-                Close
-              </Button>
-              {sharePdfFile ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={sharePdfBusy || shareLoading}
-                  onClick={downloadSharePdf}
-                >
-                  Download PDF
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                disabled={shareLoading || sharePdfBusy || !sharePdfFile}
-                onClick={() => void sharePdf()}
-              >
-                {sharePdfBusy ? (
-                  <LoaderCircle size={15} className="animate-spin" />
-                ) : (
-                  <Share2 size={15} />
-                )}
-                {canSharePdfFromDevice(sharePdfFile) ? "Share PDF" : "Download PDF for WhatsApp"}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </section>
   );
 }
@@ -2261,7 +2097,6 @@ function OrderTable({
   visibleColumns,
   collect,
   viewHistory,
-  shareReminder,
   emptyTitle = "No outstanding fee orders",
 }: {
   orders: FeeOrder[];
@@ -2272,7 +2107,6 @@ function OrderTable({
   visibleColumns: ReadonlySet<FinanceColumnId>;
   collect?: (order: FeeOrder) => void;
   viewHistory?: (order: FeeOrder) => void;
-  shareReminder?: (order: FeeOrder) => void;
   emptyTitle?: string;
 }) {
   const location = useLocation();
@@ -2310,18 +2144,13 @@ function OrderTable({
             {visibleColumns.has("paid") && <TableHead>Paid</TableHead>}
             {visibleColumns.has("balance") && <TableHead>Balance</TableHead>}
             {visibleColumns.has("status") && <TableHead>Status</TableHead>}
-            {collect || shareReminder ? <TableHead>Actions</TableHead> : null}
+            {collect || viewHistory ? <TableHead>Actions</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
           {orders.map((order) => {
             const canCollect =
               Boolean(collect) &&
-              order.balanceMinor > 0 &&
-              order.status !== "CANCELLED" &&
-              order.status !== "CLOSED";
-            const canRemind =
-              Boolean(shareReminder) &&
               order.balanceMinor > 0 &&
               order.status !== "CANCELLED" &&
               order.status !== "CLOSED";
@@ -2384,9 +2213,9 @@ function OrderTable({
                     </Badge>
                   </TableCell>
                 )}
-                {collect || shareReminder ? (
+                {collect || viewHistory ? (
                   <TableCell onClick={(event) => event.stopPropagation()}>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       {viewHistory ? (
                         <Button
                           variant="ghost"
@@ -2414,18 +2243,6 @@ function OrderTable({
                           Paid in full
                         </span>
                       ) : null}
-                      {canRemind ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          title="Share fee reminder PDF on WhatsApp"
-                          aria-label={`Share fee reminder PDF for ${order.studentName}`}
-                          onClick={() => shareReminder?.(order)}
-                        >
-                          <Share2 size={15} />
-                        </Button>
-                      ) : null}
                     </div>
                   </TableCell>
                 ) : null}
@@ -2442,14 +2259,12 @@ function ReceiptTable({
   payments,
   openReceipt,
   reviewPayment,
-  shareReceipt,
   visibleColumns,
   referencesOnly = false,
 }: {
   payments: FinancePayment[];
-  openReceipt: (id: string) => void;
-  reviewPayment: (payment: FinancePayment) => void;
-  shareReceipt?: (payment: FinancePayment) => void;
+  openReceipt?: (id: string) => void;
+  reviewPayment?: (payment: FinancePayment) => void;
   visibleColumns: ReadonlySet<FinanceColumnId>;
   referencesOnly?: boolean;
 }) {
@@ -2478,7 +2293,7 @@ function ReceiptTable({
             {visibleColumns.has("status") && <TableHead>Status</TableHead>}
             {visibleColumns.has("date") && <TableHead>Date</TableHead>}
             {visibleColumns.has("reference") && <TableHead>Note / Reference</TableHead>}
-            <TableHead>Actions</TableHead>
+            {openReceipt || reviewPayment ? <TableHead>Actions</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -2524,41 +2339,36 @@ function ReceiptTable({
                     : payment.reference || payment.note || "—"}
                 </TableCell>
               )}
-              <TableCell>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title="View receipt"
-                    aria-label={`View receipt ${payment.receiptNumber}`}
-                    onClick={() => openReceipt(payment.id)}
-                  >
-                    <FileText size={15} />
-                  </Button>
-                  {shareReceipt && payment.status === "SUCCESS" ? (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title="Share receipt PDF on WhatsApp"
-                      aria-label={`Share receipt PDF ${payment.receiptNumber} on WhatsApp`}
-                      onClick={() => shareReceipt(payment)}
-                    >
-                      <Share2 size={15} />
-                    </Button>
-                  ) : null}
-                  {payment.status !== "VOIDED" && payment.status !== "REFUNDED" && (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title="Review correction or refund"
-                      aria-label={`Review ${payment.receiptNumber}`}
-                      onClick={() => void reviewPayment(payment)}
-                    >
-                      <MoreHorizontal size={15} />
-                    </Button>
-                  )}
-                </div>
-              </TableCell>
+              {openReceipt || reviewPayment ? (
+                <TableCell>
+                  <div className="flex items-center gap-1.5">
+                    {openReceipt ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="View receipt"
+                        aria-label={`View receipt ${payment.receiptNumber}`}
+                        onClick={() => openReceipt(payment.id)}
+                      >
+                        <FileText size={15} />
+                      </Button>
+                    ) : null}
+                    {reviewPayment &&
+                    payment.status !== "VOIDED" &&
+                    payment.status !== "REFUNDED" ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Review correction or refund"
+                        aria-label={`Review ${payment.receiptNumber}`}
+                        onClick={() => reviewPayment(payment)}
+                      >
+                        <MoreHorizontal size={15} />
+                      </Button>
+                    ) : null}
+                  </div>
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>
