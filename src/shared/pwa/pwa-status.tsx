@@ -2,6 +2,16 @@ import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
 
+export const UPDATE_RELOAD_FALLBACK_MS = 12_000;
+
+export function scheduleUpdateReloadFallback(
+  onTimeout: () => void,
+  delayMs = UPDATE_RELOAD_FALLBACK_MS,
+) {
+  const timer = window.setTimeout(onTimeout, delayMs);
+  return () => window.clearTimeout(timer);
+}
+
 export function PwaStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineReady, setOfflineReady] = useState(false);
@@ -10,6 +20,7 @@ export function PwaStatus() {
   const [updateFailed, setUpdateFailed] = useState(false);
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
   const stopUpdateChecks = useRef<(() => void) | null>(null);
+  const clearUpdateFallback = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -43,6 +54,8 @@ export function PwaStatus() {
     }
 
     return () => {
+      clearUpdateFallback.current?.();
+      clearUpdateFallback.current = null;
       stopUpdateChecks.current?.();
       stopUpdateChecks.current = null;
       window.removeEventListener("online", markOnline);
@@ -63,7 +76,19 @@ export function PwaStatus() {
 
     setIsUpdating(true);
     setUpdateFailed(false);
+    clearUpdateFallback.current?.();
+    clearUpdateFallback.current = scheduleUpdateReloadFallback(() => {
+      clearUpdateFallback.current = null;
+      if (navigator.onLine) {
+        window.location.reload();
+      } else {
+        setIsUpdating(false);
+        setUpdateFailed(true);
+      }
+    });
     void Promise.resolve(activateUpdate(true)).catch(() => {
+      clearUpdateFallback.current?.();
+      clearUpdateFallback.current = null;
       setIsUpdating(false);
       setUpdateFailed(true);
     });

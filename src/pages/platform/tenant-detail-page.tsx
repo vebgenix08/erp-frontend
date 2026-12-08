@@ -10,6 +10,7 @@ import {
   updateTenant,
 } from "../../features/platform-tenants/api/tenants.api";
 import type { TenantRecord } from "../../features/platform-tenants/model/tenant.types";
+import { TenantCampusPanel } from "../../features/platform-tenants/ui/tenant-campus-panel";
 import { TenantForm } from "../../features/platform-tenants/ui/tenant-form";
 import { Badge } from "../../shared/ui/badge";
 import { Button } from "../../shared/ui/button";
@@ -68,6 +69,7 @@ export function PlatformTenantDetailPage() {
           <Link to={`/platform/tenants/${tenant.id}/onboarding`}>Administrator onboarding</Link>
         </Button>
       </header>
+      <TenantCampusPanel tenantId={tenant.id} />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <Card>
           <CardHeader>

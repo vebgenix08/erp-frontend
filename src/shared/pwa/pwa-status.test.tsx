@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PwaStatus } from "./pwa-status";
+import { PwaStatus, scheduleUpdateReloadFallback, UPDATE_RELOAD_FALLBACK_MS } from "./pwa-status";
 import { registerPwaServiceWorker } from "./register-service-worker";
 
 vi.mock("./register-service-worker", () => ({ registerPwaServiceWorker: vi.fn() }));
@@ -38,5 +38,30 @@ describe("PwaStatus", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
     expect(updateServiceWorker).toHaveBeenCalledWith(true);
     expect(screen.getByRole("button", { name: "Updating…" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("exposes a retry action when service-worker activation fails", async () => {
+    updateServiceWorker.mockRejectedValueOnce(new Error("worker activation failed"));
+    render(<PwaStatus />);
+    act(() => onNeedRefresh?.());
+
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(
+      screen.getByText("The update could not start. Check your connection and try again."),
+    ).toBeInTheDocument();
+  });
+
+  it("runs the reload fallback if service-worker activation never reloads the page", () => {
+    vi.useFakeTimers();
+    const fallback = vi.fn();
+    scheduleUpdateReloadFallback(fallback);
+
+    act(() => vi.advanceTimersByTime(UPDATE_RELOAD_FALLBACK_MS - 1));
+    expect(fallback).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(fallback).toHaveBeenCalledOnce();
+    vi.useRealTimers();
   });
 });

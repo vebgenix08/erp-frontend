@@ -18,6 +18,9 @@ vi.mock("../../features/platform-tenants/api/tenants.api", () => tenantApi);
 vi.mock("../../features/platform-tenants/ui/tenant-form", () => ({
   TenantForm: () => <div>Institution form</div>,
 }));
+vi.mock("../../features/platform-tenants/ui/tenant-campus-panel", () => ({
+  TenantCampusPanel: () => <div>Tenant campuses</div>,
+}));
 
 const pendingTenant = {
   id: "tenant-e2e",
