@@ -13,7 +13,7 @@ import {
   UserMinus,
   Users,
 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -22,10 +22,8 @@ import type { Student } from "../model/student.types";
 import { studentDetailPath } from "../model/student-routes";
 import {
   directoryPageNumbers,
-  groupStudentsByClassAndSection,
   normalizeStudentSort,
   normalizeStudentStatus,
-  shouldGroupStudentDirectory,
 } from "../model/student-directory";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import type {
@@ -131,7 +129,6 @@ export function StudentDirectory() {
   const [exportScope, setExportScope] = useState<"PAGE" | "FILTERED" | "SELECTED">("FILTERED");
   const [exporting, setExporting] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [collapsedClassIds, setCollapsedClassIds] = useState<Set<string>>(() => new Set());
   const [selectedColumnIds, setSelectedColumnIds] = useState<StudentColumnId[]>(() =>
     loadColumnPreference(studentColumnPreferenceKey, defaultStudentColumns, allStudentColumns, [
       "student",
@@ -225,11 +222,6 @@ export function StudentDirectory() {
     () => (classId ? sections.filter((item) => item.classId === classId) : []),
     [classId, sections],
   );
-  const studentGroups = useMemo(
-    () => groupStudentsByClassAndSection(students, classes, sections),
-    [classes, sections, students],
-  );
-  const showClassGrouping = shouldGroupStudentDirectory(classId, sectionId);
   const columnDefinitions = useMemo<StudentColumn[]>(
     () => [
       { id: "student", label: "Student", width: 24, sortField: "name", value: (item) => item.name },
@@ -821,66 +813,7 @@ export function StudentDirectory() {
               </TableHeader>
 
               <TableBody className="divide-y divide-slate-100 text-xs">
-                {showClassGrouping
-                  ? studentGroups.map((group) => {
-                      const collapsed = collapsedClassIds.has(group.id);
-                      const columnSpan = visibleColumns.length + 2;
-                      return (
-                        <Fragment key={group.id}>
-                          <TableRow className="bg-brand-50/80 hover:bg-brand-50">
-                            <TableCell colSpan={columnSpan} className="py-2.5">
-                              <button
-                                type="button"
-                                aria-expanded={!collapsed}
-                                aria-label={`${collapsed ? "Expand" : "Collapse"} ${group.name} group`}
-                                onClick={() =>
-                                  setCollapsedClassIds((current) => {
-                                    const next = new Set(current);
-                                    if (next.has(group.id)) next.delete(group.id);
-                                    else next.add(group.id);
-                                    return next;
-                                  })
-                                }
-                                className="flex w-full items-center gap-2 text-left"
-                              >
-                                <ChevronRight
-                                  size={15}
-                                  className={cn(
-                                    "shrink-0 transition-transform",
-                                    !collapsed && "rotate-90",
-                                  )}
-                                />
-                                <span className="font-bold text-slate-900">{group.name}</span>
-                                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                  {group.students.length} on this page
-                                </span>
-                              </button>
-                            </TableCell>
-                          </TableRow>
-                          {!collapsed
-                            ? group.sections.map((section) => (
-                                <Fragment key={`${group.id}:${section.id}`}>
-                                  <TableRow className="bg-slate-50/70">
-                                    <TableCell colSpan={columnSpan} className="py-2 pl-10">
-                                      <span className="font-semibold text-slate-600">
-                                        {section.name === "Section not assigned" ||
-                                        section.name.toLocaleLowerCase().startsWith("section ")
-                                          ? section.name
-                                          : `Section ${section.name}`}
-                                      </span>
-                                      <span className="ml-2 text-[10px] text-slate-500">
-                                        {section.students.length} on this page
-                                      </span>
-                                    </TableCell>
-                                  </TableRow>
-                                  {section.students.map(renderStudentRow)}
-                                </Fragment>
-                              ))
-                            : null}
-                        </Fragment>
-                      );
-                    })
-                  : students.map(renderStudentRow)}
+                {students.map(renderStudentRow)}
               </TableBody>
             </Table>
           </div>
