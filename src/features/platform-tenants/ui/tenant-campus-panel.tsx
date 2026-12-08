@@ -443,7 +443,11 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
             role="note"
             className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
           >
-            <AlertTriangle aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" size={18} />
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 shrink-0 text-amber-700"
+              size={18}
+            />
             <div>
               <p className="font-semibold">Campus history will be kept</p>
               <p className="mt-1 text-xs leading-5 text-amber-900">
