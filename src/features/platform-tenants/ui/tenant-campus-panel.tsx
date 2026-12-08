@@ -1,4 +1,13 @@
-import { Building2, Eye, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  Eye,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   createTenantCampus,
@@ -36,8 +45,10 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
   const [formOpen, setFormOpen] = useState(false);
   const [viewing, setViewing] = useState<Campus | null>(null);
   const [editing, setEditing] = useState<Campus | null>(null);
+  const [removing, setRemoving] = useState<Campus | null>(null);
   const [form, setForm] = useState<CampusInput>(emptyCampus);
   const [busy, setBusy] = useState(false);
+  const [removeError, setRemoveError] = useState("");
 
   useEffect(() => {
     let current = true;
@@ -124,19 +135,24 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
     }
   }
 
-  async function removeCampus(campus: Campus) {
+  function requestCampusRemoval(campus: Campus) {
     if (campus.status !== "ACTIVE" || activeCount <= 1) return;
-    const confirmed = window.confirm(
-      `Remove ${campus.name} from active campus lists? Linked academic and finance records will be retained, and you can restore this campus later.`,
-    );
-    if (!confirmed) return;
+    setRemoveError("");
+    setRemoving(campus);
+  }
+
+  async function confirmCampusRemoval() {
+    if (!removing || removing.status !== "ACTIVE" || activeCount <= 1) return;
+    const campus = removing;
     setBusy(true);
     setError("");
+    setRemoveError("");
     try {
       const updated = await deactivateTenantCampus(tenantId, campus.id);
       setCampuses((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      setRemoving(null);
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to remove campus");
+      setRemoveError(value instanceof Error ? value.message : "Unable to remove campus");
     } finally {
       setBusy(false);
     }
@@ -283,7 +299,7 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
                                 : "Delete campus"
                             }
                             disabled={busy || activeCount <= 1}
-                            onClick={() => void removeCampus(campus)}
+                            onClick={() => requestCampusRemoval(campus)}
                           >
                             <Trash2 aria-hidden="true" size={15} />
                           </Button>
@@ -408,6 +424,62 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
             </p>
           </dl>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={Boolean(removing)}
+        title="Remove campus?"
+        description={
+          removing
+            ? `${removing.name} (${removing.code}) will be removed from active campus lists.`
+            : "Confirm campus removal."
+        }
+        onClose={() => {
+          if (!busy) setRemoving(null);
+        }}
+      >
+        <div className="space-y-4">
+          <div
+            role="note"
+            className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+          >
+            <AlertTriangle aria-hidden="true" className="mt-0.5 shrink-0 text-amber-700" size={18} />
+            <div>
+              <p className="font-semibold">Campus history will be kept</p>
+              <p className="mt-1 text-xs leading-5 text-amber-900">
+                Linked academic and finance records will remain available. This campus becomes
+                inactive and can be restored later.
+              </p>
+            </div>
+          </div>
+          {removeError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"
+            >
+              {removeError}
+            </div>
+          ) : null}
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setRemoving(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void confirmCampusRemoval()}
+            >
+              {busy ? <Spinner className="h-4 w-4" /> : <Trash2 aria-hidden="true" size={15} />}
+              {busy ? "Removing…" : "Remove campus"}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </Card>
   );

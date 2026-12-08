@@ -65,7 +65,6 @@ describe("TenantCampusPanel", () => {
     vi.mocked(createTenantCampus).mockResolvedValue(created);
     vi.mocked(updateTenantCampus).mockResolvedValue(updated);
     vi.mocked(deactivateTenantCampus).mockResolvedValue(inactive);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<TenantCampusPanel tenantId="tenant-1" />);
 
     await user.click(await screen.findByRole("button", { name: "Add campus" }));
@@ -91,10 +90,26 @@ describe("TenantCampusPanel", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Delete Main Campus" }));
+    expect(await screen.findByRole("dialog", { name: "Remove campus?" })).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Campus history will be kept");
+    expect(deactivateTenantCampus).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Remove campus" }));
     await waitFor(() =>
       expect(deactivateTenantCampus).toHaveBeenCalledWith("tenant-1", "campus-1"),
     );
     expect(await screen.findByText("INACTIVE")).toBeInTheDocument();
+  });
+
+  it("keeps the campus active when the app-styled removal dialog is cancelled", async () => {
+    const user = userEvent.setup();
+    render(<TenantCampusPanel tenantId="tenant-1" />);
+
+    await user.click(await screen.findByRole("button", { name: "Delete Main Campus" }));
+    expect(await screen.findByRole("dialog", { name: "Remove campus?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog", { name: "Remove campus?" })).not.toBeInTheDocument();
+    expect(deactivateTenantCampus).not.toHaveBeenCalled();
   });
 
   it("does not offer removal of the only active campus and can restore inactive campuses", async () => {
