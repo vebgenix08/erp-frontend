@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PwaStatus, scheduleUpdateReloadFallback, UPDATE_RELOAD_FALLBACK_MS } from "./pwa-status";
+import { PwaStatus } from "./pwa-status";
+import { scheduleUpdateReloadFallback, UPDATE_RELOAD_FALLBACK_MS } from "./pwa-update";
 import { registerPwaServiceWorker } from "./register-service-worker";
 
 vi.mock("./register-service-worker", () => ({ registerPwaServiceWorker: vi.fn() }));

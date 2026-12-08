@@ -1,16 +1,7 @@
 import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
-
-export const UPDATE_RELOAD_FALLBACK_MS = 12_000;
-
-export function scheduleUpdateReloadFallback(
-  onTimeout: () => void,
-  delayMs = UPDATE_RELOAD_FALLBACK_MS,
-) {
-  const timer = window.setTimeout(onTimeout, delayMs);
-  return () => window.clearTimeout(timer);
-}
+import { scheduleUpdateReloadFallback } from "./pwa-update";
 
 export function PwaStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
