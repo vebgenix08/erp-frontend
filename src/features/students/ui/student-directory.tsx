@@ -25,6 +25,7 @@ import {
   groupStudentsByClassAndSection,
   normalizeStudentSort,
   normalizeStudentStatus,
+  shouldGroupStudentDirectory,
 } from "../model/student-directory";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import type {
@@ -228,6 +229,7 @@ export function StudentDirectory() {
     () => groupStudentsByClassAndSection(students, classes, sections),
     [classes, sections, students],
   );
+  const showClassGrouping = shouldGroupStudentDirectory(classId, sectionId);
   const columnDefinitions = useMemo<StudentColumn[]>(
     () => [
       { id: "student", label: "Student", width: 24, sortField: "name", value: (item) => item.name },
@@ -424,6 +426,59 @@ export function StudentDirectory() {
       >
         {column.value(student)}
       </span>
+    );
+  }
+
+  function renderStudentRow(student: Student) {
+    return (
+      <TableRow
+        key={student.id}
+        role="link"
+        tabIndex={0}
+        onClick={() =>
+          navigate(studentDetailPath(location.pathname, student.id), {
+            state: { from: `${location.pathname}${location.search}` },
+          })
+        }
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            navigate(studentDetailPath(location.pathname, student.id), {
+              state: { from: `${location.pathname}${location.search}` },
+            });
+          }
+        }}
+        className="cursor-pointer transition-colors hover:bg-slate-50/70"
+      >
+        <TableCell onClick={(event) => event.stopPropagation()}>
+          <input
+            type="checkbox"
+            aria-label={`Select ${student.name}`}
+            checked={selected.has(student.id)}
+            onChange={() => toggleStudent(student)}
+            className="h-4 w-4 cursor-pointer rounded border-slate-300 text-brand-600 focus:ring-brand-600"
+          />
+        </TableCell>
+        {visibleColumns.map((column) => (
+          <TableCell key={column.id} className="whitespace-nowrap">
+            {renderStudentCell(student, column)}
+          </TableCell>
+        ))}
+        <TableCell onClick={(event) => event.stopPropagation()} className="text-right">
+          <Button
+            size="sm"
+            variant="outline"
+            title="View student profile"
+            onClick={() =>
+              navigate(studentDetailPath(location.pathname, student.id), {
+                state: { from: `${location.pathname}${location.search}` },
+              })
+            }
+            className="h-7 text-xs font-semibold text-brand-700"
+          >
+            <Eye size={14} /> View
+          </Button>
+        </TableCell>
+      </TableRow>
     );
   }
 
@@ -766,118 +821,66 @@ export function StudentDirectory() {
               </TableHeader>
 
               <TableBody className="divide-y divide-slate-100 text-xs">
-                {studentGroups.map((group) => {
-                  const collapsed = collapsedClassIds.has(group.id);
-                  const columnSpan = visibleColumns.length + 2;
-                  return (
-                    <Fragment key={group.id}>
-                      <TableRow className="bg-brand-50/80 hover:bg-brand-50">
-                        <TableCell colSpan={columnSpan} className="py-2.5">
-                          <button
-                            type="button"
-                            aria-expanded={!collapsed}
-                            aria-label={`${collapsed ? "Expand" : "Collapse"} ${group.name} group`}
-                            onClick={() =>
-                              setCollapsedClassIds((current) => {
-                                const next = new Set(current);
-                                if (next.has(group.id)) next.delete(group.id);
-                                else next.add(group.id);
-                                return next;
-                              })
-                            }
-                            className="flex w-full items-center gap-2 text-left"
-                          >
-                            <ChevronRight
-                              size={15}
-                              className={cn(
-                                "shrink-0 transition-transform",
-                                !collapsed && "rotate-90",
-                              )}
-                            />
-                            <span className="font-bold text-slate-900">{group.name}</span>
-                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                              {group.students.length} on this page
-                            </span>
-                          </button>
-                        </TableCell>
-                      </TableRow>
-                      {!collapsed
-                        ? group.sections.map((section) => (
-                            <Fragment key={`${group.id}:${section.id}`}>
-                              <TableRow className="bg-slate-50/70">
-                                <TableCell colSpan={columnSpan} className="py-2 pl-10">
-                                  <span className="font-semibold text-slate-600">
-                                    {section.name === "Section not assigned" ||
-                                    section.name.toLocaleLowerCase().startsWith("section ")
-                                      ? section.name
-                                      : `Section ${section.name}`}
-                                  </span>
-                                  <span className="ml-2 text-[10px] text-slate-500">
-                                    {section.students.length} on this page
-                                  </span>
-                                </TableCell>
-                              </TableRow>
-                              {section.students.map((student) => (
-                                <TableRow
-                                  key={student.id}
-                                  role="link"
-                                  tabIndex={0}
-                                  onClick={() =>
-                                    navigate(studentDetailPath(location.pathname, student.id), {
-                                      state: { from: `${location.pathname}${location.search}` },
-                                    })
-                                  }
-                                  onKeyDown={(event) => {
-                                    if (event.key === "Enter" || event.key === " ") {
-                                      navigate(studentDetailPath(location.pathname, student.id), {
-                                        state: { from: `${location.pathname}${location.search}` },
-                                      });
-                                    }
-                                  }}
-                                  className="cursor-pointer transition-colors hover:bg-slate-50/70"
-                                >
-                                  <TableCell onClick={(event) => event.stopPropagation()}>
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`Select ${student.name}`}
-                                      checked={selected.has(student.id)}
-                                      onChange={() => toggleStudent(student)}
-                                      className="h-4 w-4 cursor-pointer rounded border-slate-300 text-brand-600 focus:ring-brand-600"
-                                    />
-                                  </TableCell>
-                                  {visibleColumns.map((column) => (
-                                    <TableCell key={column.id} className="whitespace-nowrap">
-                                      {renderStudentCell(student, column)}
+                {showClassGrouping
+                  ? studentGroups.map((group) => {
+                      const collapsed = collapsedClassIds.has(group.id);
+                      const columnSpan = visibleColumns.length + 2;
+                      return (
+                        <Fragment key={group.id}>
+                          <TableRow className="bg-brand-50/80 hover:bg-brand-50">
+                            <TableCell colSpan={columnSpan} className="py-2.5">
+                              <button
+                                type="button"
+                                aria-expanded={!collapsed}
+                                aria-label={`${collapsed ? "Expand" : "Collapse"} ${group.name} group`}
+                                onClick={() =>
+                                  setCollapsedClassIds((current) => {
+                                    const next = new Set(current);
+                                    if (next.has(group.id)) next.delete(group.id);
+                                    else next.add(group.id);
+                                    return next;
+                                  })
+                                }
+                                className="flex w-full items-center gap-2 text-left"
+                              >
+                                <ChevronRight
+                                  size={15}
+                                  className={cn(
+                                    "shrink-0 transition-transform",
+                                    !collapsed && "rotate-90",
+                                  )}
+                                />
+                                <span className="font-bold text-slate-900">{group.name}</span>
+                                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                  {group.students.length} on this page
+                                </span>
+                              </button>
+                            </TableCell>
+                          </TableRow>
+                          {!collapsed
+                            ? group.sections.map((section) => (
+                                <Fragment key={`${group.id}:${section.id}`}>
+                                  <TableRow className="bg-slate-50/70">
+                                    <TableCell colSpan={columnSpan} className="py-2 pl-10">
+                                      <span className="font-semibold text-slate-600">
+                                        {section.name === "Section not assigned" ||
+                                        section.name.toLocaleLowerCase().startsWith("section ")
+                                          ? section.name
+                                          : `Section ${section.name}`}
+                                      </span>
+                                      <span className="ml-2 text-[10px] text-slate-500">
+                                        {section.students.length} on this page
+                                      </span>
                                     </TableCell>
-                                  ))}
-                                  <TableCell
-                                    onClick={(event) => event.stopPropagation()}
-                                    className="text-right"
-                                  >
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      title="View student profile"
-                                      onClick={() =>
-                                        navigate(studentDetailPath(location.pathname, student.id), {
-                                          state: {
-                                            from: `${location.pathname}${location.search}`,
-                                          },
-                                        })
-                                      }
-                                      className="h-7 text-xs font-semibold text-brand-700"
-                                    >
-                                      <Eye size={14} /> View
-                                    </Button>
-                                  </TableCell>
-                                </TableRow>
-                              ))}
-                            </Fragment>
-                          ))
-                        : null}
-                    </Fragment>
-                  );
-                })}
+                                  </TableRow>
+                                  {section.students.map(renderStudentRow)}
+                                </Fragment>
+                              ))
+                            : null}
+                        </Fragment>
+                      );
+                    })
+                  : students.map(renderStudentRow)}
               </TableBody>
             </Table>
           </div>

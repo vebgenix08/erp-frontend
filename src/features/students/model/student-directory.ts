@@ -42,6 +42,10 @@ export interface StudentClassGroup {
   sections: StudentSectionGroup[];
 }
 
+export function shouldGroupStudentDirectory(classId: string, sectionId: string): boolean {
+  return !classId && !sectionId;
+}
+
 export function groupStudentsByClassAndSection(
   students: Student[],
   classes: AcademicClass[],

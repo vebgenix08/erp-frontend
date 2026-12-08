@@ -8,6 +8,7 @@ import {
   groupStudentsByClassAndSection,
   normalizeStudentSort,
   normalizeStudentStatus,
+  shouldGroupStudentDirectory,
 } from "./student-directory";
 import type { Student } from "./student.types";
 
@@ -61,6 +62,13 @@ describe("student directory state", () => {
     expect(directoryPageNumbers(7, 12)).toEqual([5, 6, 7, 8, 9]);
     expect(directoryPageNumbers(12, 12)).toEqual([8, 9, 10, 11, 12]);
     expect(directoryPageNumbers(1, 2)).toEqual([1, 2]);
+  });
+
+  it("uses a flat list after a class or section filter is selected", () => {
+    expect(shouldGroupStudentDirectory("", "")).toBe(true);
+    expect(shouldGroupStudentDirectory("class-1", "")).toBe(false);
+    expect(shouldGroupStudentDirectory("class-1", "section-a")).toBe(false);
+    expect(shouldGroupStudentDirectory("", "section-a")).toBe(false);
   });
 
   it("groups the current page by class and section with stable class ordering", () => {
