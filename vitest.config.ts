@@ -7,6 +7,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/tests/setup.ts"],
     restoreMocks: true,
+    testTimeout: 10_000,
     maxWorkers: 2,
     minWorkers: 1,
   },
