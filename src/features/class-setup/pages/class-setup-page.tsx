@@ -1093,6 +1093,7 @@ export function ClassSetupPage() {
             busy={setup.busy}
             needsQualification={setup.teacherNeedsQualification}
             onAssign={setup.assignSectionSubjectTeacher}
+            onPrepareMissingSubjects={setup.prepareMissingSectionSubjects}
             onUpdateSubject={setup.updateClassSubject}
             onRemoveSubject={setup.removeClassSubject}
           />

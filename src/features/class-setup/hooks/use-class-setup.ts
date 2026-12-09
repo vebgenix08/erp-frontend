@@ -465,6 +465,32 @@ export function useClassSetup() {
     ],
   );
 
+  const prepareMissingSectionSubjects = useCallback(
+    async (targetSectionId: string) => {
+      if (!workspace || !targetSectionId) return;
+      const missingPlanIds = plans
+        .filter(
+          (plan) =>
+            plan.status === "ACTIVE" &&
+            plan.appliesToAllSections &&
+            !workspace.offerings.some(
+              (offering) =>
+                offering.subjectPlanId === plan.id &&
+                offering.sectionId === targetSectionId &&
+                offering.status === "ACTIVE",
+            ),
+        )
+        .map((plan) => plan.id);
+      if (!missingPlanIds.length) return;
+
+      await execute(async () => {
+        for (const planId of missingPlanIds) await activateSubjectPlan(planId);
+        await refresh();
+      }, "The selected section is now set up with its class subjects.");
+    },
+    [execute, plans, refresh, workspace],
+  );
+
   const updateClassSubject = useCallback(
     async (subjectPlanId: string, periodsByComponent: Record<string, number>) => {
       if (!selectedCampus || !selectedAcademicYear || !classId) return;
@@ -688,6 +714,7 @@ export function useClassSetup() {
     assignSectionSubjectTeacher,
     teacherNeedsQualification,
     addClassSubject,
+    prepareMissingSectionSubjects,
     updateClassSubject,
     removeClassSubject,
     saveTiming,
