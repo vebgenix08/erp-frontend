@@ -422,6 +422,8 @@ export function AccessManagement({ view }: { view: AccessView }) {
   function roleAccessLabel(roleId: string) {
     const role = roleOptions.find((item) => item.id === roleId);
     if (role?.code === "TENANT_ADMIN") return "System-managed · Full access";
+    if (role?.code === "STUDENT") return "Student portal access";
+    if (role?.code === "PARENT") return "Parent portal access";
     const summary = summarizeRoleAccess(access?.permissions ?? [], rolePermissionSet(roleId));
     const parts = [];
     if (summary.manage) parts.push(`${summary.manage} manage`);
@@ -444,6 +446,9 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
   const selectedPermissions = selectedRolePermissionSet();
   const selectedRoleLocked = selectedRole?.code === "TENANT_ADMIN";
+  const selectedRolePortalManaged =
+    selectedRole?.code === "STUDENT" || selectedRole?.code === "PARENT";
+  const selectedRoleManaged = selectedRoleLocked || selectedRolePortalManaged;
 
   return (
     <section className="space-y-6 pb-12 max-w-7xl mx-auto">
@@ -888,7 +893,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={busy || selectedRoleLocked || !selectedRoleDraftIsDirty()}
+                            disabled={busy || selectedRoleManaged || !selectedRoleDraftIsDirty()}
                             onClick={() =>
                               setDraftPermissionsByRole((drafts) => ({
                                 ...drafts,
@@ -902,7 +907,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                           <Button
                             type="button"
                             size="sm"
-                            disabled={busy || selectedRoleLocked || !selectedRoleDraftIsDirty()}
+                            disabled={busy || selectedRoleManaged || !selectedRoleDraftIsDirty()}
                             onClick={() => setReviewPermissionsModal(true)}
                             className="h-9 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
                           >
@@ -917,6 +922,17 @@ export function AccessManagement({ view }: { view: AccessView }) {
                         >
                           Tenant Admin always keeps full access. The system restores these
                           permissions when this role signs in, so changes are disabled here.
+                        </p>
+                      )}
+                      {selectedRolePortalManaged && (
+                        <p
+                          role="note"
+                          className="mt-4 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900"
+                        >
+                          {selectedRole.code === "STUDENT"
+                            ? "Student access is managed through the linked student portal account and its assigned class and section. Manage the account from the student details page."
+                            : "Parent access is managed through the linked parent portal account and its linked learners. Manage the account from the student details page."}{" "}
+                          This permission matrix does not control portal access.
                         </p>
                       )}
                       <div className="mt-4 flex flex-wrap gap-2">
@@ -941,7 +957,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                   );
                 })()}
 
-                {!selectedRoleLocked &&
+                {!selectedRoleManaged &&
                   selectedRole.isSystemRole &&
                   selectedRecommendedPermissions().length > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3">
@@ -1095,7 +1111,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                                             key={level.value}
                                             type="button"
                                             aria-pressed={currentLevel === level.value}
-                                            disabled={busy || selectedRoleLocked || level.disabled}
+                                            disabled={busy || selectedRoleManaged || level.disabled}
                                             onClick={() =>
                                               changeResourceLevel(resourcePermissions, level.value)
                                             }
@@ -1124,7 +1140,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                                                 <input
                                                   type="checkbox"
                                                   checked={selectedPermissions.has(permission.code)}
-                                                  disabled={busy || selectedRoleLocked}
+                                                  disabled={busy || selectedRoleManaged}
                                                   onChange={() =>
                                                     toggleAdvancedPermission(permission.code)
                                                   }

@@ -46,6 +46,24 @@ const tenantAdmin: IdentityRole = {
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
+const studentRole: IdentityRole = {
+  id: "role-student",
+  code: "STUDENT",
+  name: "Student",
+  isSystemRole: true,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+const parentRole: IdentityRole = {
+  id: "role-parent",
+  code: "PARENT",
+  name: "Parent",
+  isSystemRole: true,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
 
 const accessSnapshot: IdentityAccessSnapshot = {
   permissions: [
@@ -88,7 +106,7 @@ describe("AccessManagement permission editor", () => {
   beforeEach(() => {
     vi.mocked(getIdentityAccess).mockResolvedValue(accessSnapshot);
     vi.mocked(listIdentityRolePage).mockResolvedValue({
-      items: [accountant, tenantAdmin],
+      items: [accountant, tenantAdmin, studentRole, parentRole],
       page: 1,
       pageSize: 100,
       total: 1,
@@ -169,6 +187,25 @@ describe("AccessManagement permission editor", () => {
 
     await user.click(screen.getByText(/^Elevated actions \(/));
     expect(screen.getByRole("checkbox", { name: /Void/ })).toBeDisabled();
+    expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
+  });
+
+  it("explains that Student and Parent access is managed by linked portal accounts", async () => {
+    const user = userEvent.setup();
+    renderPermissionEditor();
+
+    expect(await screen.findByText("Student portal access")).toBeInTheDocument();
+    expect(screen.getByText("Parent portal access")).toBeInTheDocument();
+    await user.click(screen.getByText("Student portal access"));
+
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Student access is managed through the linked student portal account",
+    );
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "This permission matrix does not control portal access.",
+    );
+    expect(screen.queryByText("Recommended access for Student")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review and save" })).toBeDisabled();
     expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
   });
 });
