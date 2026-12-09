@@ -420,6 +420,8 @@ export function AccessManagement({ view }: { view: AccessView }) {
   }
 
   function roleAccessLabel(roleId: string) {
+    const role = roleOptions.find((item) => item.id === roleId);
+    if (role?.code === "TENANT_ADMIN") return "System-managed · Full access";
     const summary = summarizeRoleAccess(access?.permissions ?? [], rolePermissionSet(roleId));
     const parts = [];
     if (summary.manage) parts.push(`${summary.manage} manage`);
@@ -441,6 +443,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
   if (error && !access) return <ErrorState message={error} retry={() => void loadBase()} />;
 
   const selectedPermissions = selectedRolePermissionSet();
+  const selectedRoleLocked = selectedRole?.code === "TENANT_ADMIN";
 
   return (
     <section className="space-y-6 pb-12 max-w-7xl mx-auto">
@@ -885,7 +888,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={busy || !selectedRoleDraftIsDirty()}
+                            disabled={busy || selectedRoleLocked || !selectedRoleDraftIsDirty()}
                             onClick={() =>
                               setDraftPermissionsByRole((drafts) => ({
                                 ...drafts,
@@ -899,7 +902,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                           <Button
                             type="button"
                             size="sm"
-                            disabled={busy || !selectedRoleDraftIsDirty()}
+                            disabled={busy || selectedRoleLocked || !selectedRoleDraftIsDirty()}
                             onClick={() => setReviewPermissionsModal(true)}
                             className="h-9 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
                           >
@@ -907,6 +910,15 @@ export function AccessManagement({ view }: { view: AccessView }) {
                           </Button>
                         </div>
                       </div>
+                      {selectedRoleLocked && (
+                        <p
+                          role="note"
+                          className="mt-4 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900"
+                        >
+                          Tenant Admin always keeps full access. The system restores these
+                          permissions when this role signs in, so changes are disabled here.
+                        </p>
+                      )}
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Badge variant="secondary" className="bg-blue-50 text-blue-800">
                           {summary.manage} areas to manage
@@ -929,31 +941,34 @@ export function AccessManagement({ view }: { view: AccessView }) {
                   );
                 })()}
 
-                {selectedRole.isSystemRole && selectedRecommendedPermissions().length > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3">
-                    <div>
-                      <p className="text-sm font-semibold text-indigo-950">
-                        Recommended access for {selectedRole.name}
-                      </p>
-                      <p className="mt-0.5 text-xs leading-5 text-indigo-800">
-                        Restore the ERP&apos;s recommended access profile. Review it before saving.
-                      </p>
+                {!selectedRoleLocked &&
+                  selectedRole.isSystemRole &&
+                  selectedRecommendedPermissions().length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3">
+                      <div>
+                        <p className="text-sm font-semibold text-indigo-950">
+                          Recommended access for {selectedRole.name}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-5 text-indigo-800">
+                          Restore the ERP&apos;s recommended access profile. Review it before
+                          saving.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy || recommendationMatchesCurrent()}
+                        onClick={() => setRecommendedModal(true)}
+                        className="h-9 gap-1.5 rounded-xl border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        <RotateCcw size={14} />
+                        {recommendationMatchesCurrent()
+                          ? "Recommended access selected"
+                          : "Restore recommended access"}
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy || recommendationMatchesCurrent()}
-                      onClick={() => setRecommendedModal(true)}
-                      className="h-9 gap-1.5 rounded-xl border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
-                    >
-                      <RotateCcw size={14} />
-                      {recommendationMatchesCurrent()
-                        ? "Recommended access selected"
-                        : "Restore recommended access"}
-                    </Button>
-                  </div>
-                )}
+                  )}
                 <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
                   Elevated actions are kept separate. A role can include approvals, refunds,
                   deletion, publishing, or account changes only when you enable them explicitly.
@@ -1080,7 +1095,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                                             key={level.value}
                                             type="button"
                                             aria-pressed={currentLevel === level.value}
-                                            disabled={busy || level.disabled}
+                                            disabled={busy || selectedRoleLocked || level.disabled}
                                             onClick={() =>
                                               changeResourceLevel(resourcePermissions, level.value)
                                             }
@@ -1109,7 +1124,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                                                 <input
                                                   type="checkbox"
                                                   checked={selectedPermissions.has(permission.code)}
-                                                  disabled={busy}
+                                                  disabled={busy || selectedRoleLocked}
                                                   onChange={() =>
                                                     toggleAdvancedPermission(permission.code)
                                                   }

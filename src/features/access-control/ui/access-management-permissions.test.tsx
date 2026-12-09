@@ -37,6 +37,15 @@ const accountant: IdentityRole = {
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
+const tenantAdmin: IdentityRole = {
+  id: "role-tenant-admin",
+  code: "TENANT_ADMIN",
+  name: "Tenant Admin",
+  isSystemRole: true,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
 
 const accessSnapshot: IdentityAccessSnapshot = {
   permissions: [
@@ -79,7 +88,7 @@ describe("AccessManagement permission editor", () => {
   beforeEach(() => {
     vi.mocked(getIdentityAccess).mockResolvedValue(accessSnapshot);
     vi.mocked(listIdentityRolePage).mockResolvedValue({
-      items: [accountant],
+      items: [accountant, tenantAdmin],
       page: 1,
       pageSize: 100,
       total: 1,
@@ -143,5 +152,22 @@ describe("AccessManagement permission editor", () => {
     const saved = vi.mocked(saveIdentityRolePermissions).mock.calls[0]?.[0];
     expect(saved?.permissions).toContain("finance.payment.void");
     expect(saved?.permissions).not.toContain("finance.payment.collect");
+  });
+
+  it("explains and locks the system-managed Tenant Admin permissions", async () => {
+    const user = userEvent.setup();
+    renderPermissionEditor();
+
+    await user.click(await screen.findByRole("button", { name: /Tenant Admin/ }));
+    expect(screen.getByRole("note")).toHaveTextContent("Tenant Admin always keeps full access");
+    await user.click(screen.getByRole("button", { name: /Finance/ }));
+
+    const accessControls = screen.getByRole("group", { name: "Finance Payments access level" });
+    expect(within(accessControls).getByRole("button", { name: "Manage" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Review and save" })).toBeDisabled();
+
+    await user.click(screen.getByText(/^Elevated actions \(/));
+    expect(screen.getByRole("checkbox", { name: /Void/ })).toBeDisabled();
+    expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
   });
 });
