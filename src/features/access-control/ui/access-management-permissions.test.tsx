@@ -205,7 +205,24 @@ describe("AccessManagement permission editor", () => {
       "This permission matrix does not control portal access.",
     );
     expect(screen.queryByText("Recommended access for Student")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review and save" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Review and save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Discard changes" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Academics" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/0\s+areas to manage/)).not.toBeInTheDocument();
+    expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
+  });
+
+  it("keeps Parent portal access out of the generic permission matrix", async () => {
+    const user = userEvent.setup();
+    renderPermissionEditor();
+    await user.click(await screen.findByText("Parent portal access"));
+
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Parent access is managed through the linked parent portal account and its linked learners",
+    );
+    expect(screen.queryByRole("heading", { name: "Academics" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/0\s+areas to manage/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review and save" })).not.toBeInTheDocument();
     expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
   });
 });
