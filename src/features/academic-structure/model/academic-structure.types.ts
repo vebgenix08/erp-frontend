@@ -28,13 +28,25 @@ export type ProgramInput = {
   name: string;
   description?: string;
 };
+export type ProgramUpdateInput = {
+  name?: string;
+  description?: string;
+};
 export type ClassInput = {
   campusId: string;
   programId: string;
   name: string;
   description?: string;
 };
+export type ClassUpdateInput = {
+  name?: string;
+  description?: string;
+};
 export type SectionInput = ClassInput & { classId: string };
+export type SectionUpdateInput = {
+  name?: string;
+  description?: string;
+};
 export type SubjectInput = {
   campusId: string;
   programId: string;
