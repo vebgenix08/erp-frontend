@@ -802,7 +802,7 @@ export function StudentProfile() {
               <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal size={15} /> More Actions
               </summary>
-              <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-xl">
+              <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-xl lg:left-auto lg:right-0">
                 {profileActions.map(({ label, icon: Icon, action }) => (
                   <button
                     key={label}
