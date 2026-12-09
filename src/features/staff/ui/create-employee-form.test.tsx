@@ -1,0 +1,117 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { listIdentityRoles } from "../../access-control/api/access.api";
+import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
+import type { TenantTemplate } from "../../tenant-settings/model/settings.types";
+import { CreateEmployeeForm } from "./create-employee-form";
+
+vi.mock("../../access-control/api/access.api", () => ({ listIdentityRoles: vi.fn() }));
+vi.mock("../../tenant-settings/api/settings.api", () => ({ listTenantTemplates: vi.fn() }));
+vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({
+    campuses: [{ id: "campus-1", name: "Kaveri Learning Campus" }],
+    selectedCampus: { id: "campus-1", name: "Kaveri Learning Campus" },
+  }),
+}));
+vi.mock("../../tenant-settings/ui/template-fields", () => ({ TemplateFields: () => null }));
+vi.mock("../api/staff.api", () => ({ createEmployee: vi.fn() }));
+vi.mock("../../storage/api/files.api", () => ({ deleteFile: vi.fn(), uploadFile: vi.fn() }));
+vi.mock("../../../shared/navigation/unsaved-changes", () => ({
+  useUnsavedChanges: () => ({ runWithoutPrompt: (action: () => void) => action() }),
+}));
+
+const staffTemplate: TenantTemplate = {
+  id: "staff-template-1",
+  tenantId: "tenant-1",
+  name: "Staff Onboarding Form",
+  templateType: "FORM",
+  status: "PUBLISHED",
+  version: 1,
+  publishedVersion: 1,
+  layout: "STAFF_ONBOARDING",
+  sections: [],
+  fields: [],
+  requiredSystemKeys: [],
+  createdAt: "2026-12-09T00:00:00.000Z",
+  updatedAt: "2026-12-09T00:00:00.000Z",
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
+function renderForm() {
+  return render(
+    <MemoryRouter>
+      <CreateEmployeeForm />
+    </MemoryRouter>,
+  );
+}
+
+describe("CreateEmployeeForm configuration loading", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(cleanup);
+
+  it("shows a loading state until role and template requests finish", async () => {
+    const roles = deferred<Awaited<ReturnType<typeof listIdentityRoles>>>();
+    const templates = deferred<Awaited<ReturnType<typeof listTenantTemplates>>>();
+    vi.mocked(listIdentityRoles).mockReturnValue(roles.promise);
+    vi.mocked(listTenantTemplates).mockReturnValue(templates.promise);
+
+    renderForm();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Loading the staff form and available roles",
+    );
+    expect(
+      screen.queryByText(/published staff onboarding form is required/i),
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      roles.resolve([]);
+      templates.resolve([staffTemplate]);
+    });
+
+    expect(await screen.findByText("Staff Onboarding Form · version 1")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("keeps the published form available when loading roles fails", async () => {
+    vi.mocked(listIdentityRoles).mockRejectedValue(new Error("Role service unavailable"));
+    vi.mocked(listTenantTemplates).mockResolvedValue([staffTemplate]);
+
+    renderForm();
+
+    expect(await screen.findByText("Staff Onboarding Form · version 1")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to load available roles. Refresh the page before sending an invite.",
+    );
+  });
+
+  it("shows setup guidance only after the template request confirms no published form exists", async () => {
+    vi.mocked(listIdentityRoles).mockResolvedValue([]);
+    vi.mocked(listTenantTemplates).mockResolvedValue([]);
+
+    renderForm();
+
+    expect(
+      await screen.findByText(
+        "A published staff onboarding form is required before adding an employee.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open staff onboarding templates" })).toHaveAttribute(
+      "href",
+      "/admin/setup/templates",
+    );
+  });
+});
