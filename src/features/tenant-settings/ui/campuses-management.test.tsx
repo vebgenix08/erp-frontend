@@ -159,6 +159,23 @@ describe("CampusesManagement", () => {
     expect(await screen.findByText("Main Learning Campus")).toBeInTheDocument();
   });
 
+  it("shows a read-only campus view with contact and academic-unit details", async () => {
+    const user = userEvent.setup();
+    render(<CampusesManagement />);
+
+    await user.click(await screen.findByRole("button", { name: "View Main Campus" }));
+
+    const dialog = within(await screen.findByRole("dialog", { name: "Campus details" }));
+    expect(dialog.getByText("Main Campus")).toBeInTheDocument();
+    expect(dialog.getByText("CAMP-001")).toBeInTheDocument();
+    expect(dialog.getByText("Davanagere")).toBeInTheDocument();
+    expect(dialog.getByText("9876543210")).toBeInTheDocument();
+    expect(dialog.getByText("office@example.edu")).toBeInTheDocument();
+    expect(dialog.getAllByText("School")).toHaveLength(2);
+    expect(dialog.getByText("CBSE")).toBeInTheDocument();
+    expect(dialog.getByText("ACTIVE")).toBeInTheDocument();
+  });
+
   it("keeps an edit open and shows the server error when saving fails", async () => {
     const user = userEvent.setup();
     vi.mocked(updateCampus).mockRejectedValue(new Error("Campus update failed"));

@@ -1,4 +1,4 @@
-import { Ban, Building2, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Ban, Building2, Eye, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { EmptyState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
@@ -78,6 +78,13 @@ const academicUnitNameLabels: Record<AcademicUnitType, string> = {
   DIPLOMA: "Diploma unit name",
   OTHER: "Academic unit name",
 };
+const academicUnitTypeNames: Record<AcademicUnitType, string> = {
+  SCHOOL: "School",
+  PU: "PU college",
+  DEGREE: "Degree college",
+  DIPLOMA: "Diploma college",
+  OTHER: "Other academic unit",
+};
 const affiliationOptions: Record<AcademicUnitType, { label: string; value: string }[]> = {
   SCHOOL: [
     { label: "CBSE", value: "CBSE" },
@@ -108,6 +115,7 @@ export function CampusesManagement() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<CampusInput>(emptyForm);
   const [editing, setEditing] = useState<Campus | null>(null);
+  const [viewing, setViewing] = useState<Campus | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"ALL" | Campus["status"]>("ACTIVE");
   const [units, setUnits] = useState<CampusAcademicUnit[]>([]);
@@ -396,6 +404,15 @@ export function CampusesManagement() {
                       <Button
                         variant="ghost"
                         size="icon-sm"
+                        title="View campus details"
+                        aria-label={`View ${item.name}`}
+                        onClick={() => setViewing(item)}
+                      >
+                        <Eye size={14} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
                         title="Edit campus"
                         aria-label={`Edit ${item.name}`}
                         onClick={() => startEdit(item)}
@@ -429,6 +446,79 @@ export function CampusesManagement() {
           }
         />
       )}
+
+      <Modal
+        open={Boolean(viewing)}
+        title="Campus details"
+        {...(viewing ? { description: `${viewing.code} · ${viewing.status}` } : {})}
+        onClose={() => setViewing(null)}
+      >
+        {viewing && (
+          <div className="space-y-5">
+            <section className="grid gap-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2">
+              <div>
+                <p className="text-xs font-medium text-slate-500">Campus name</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{viewing.name}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Campus reference</p>
+                <p className="mt-1 text-sm font-semibold text-slate-900">{viewing.code}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Location</p>
+                <p className="mt-1 text-sm text-slate-800">{viewing.address || "Not added"}</p>
+              </div>
+              <div>
+                <p className="text-xs font-medium text-slate-500">Contact</p>
+                <div className="mt-1 space-y-0.5 text-sm text-slate-800">
+                  <p>{viewing.contactPhone || "Phone not added"}</p>
+                  <p>{viewing.contactEmail || "Email not added"}</p>
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Academic units</h3>
+                <p className="text-xs text-slate-500">
+                  School, PU, degree, diploma and other education units at this campus.
+                </p>
+              </div>
+              {units.filter((unit) => unit.campusId === viewing.id).length ? (
+                <div className="space-y-2">
+                  {units
+                    .filter((unit) => unit.campusId === viewing.id)
+                    .map((unit) => (
+                      <div
+                        key={unit.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-900">{unit.name}</p>
+                          <p className="text-xs text-slate-500">
+                            {affiliationOptions[unit.type].find(
+                              (option) => option.value === unit.curriculumOrAffiliationId,
+                            )?.label ?? unit.curriculumOrAffiliationId.replaceAll("_", " ")}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Badge variant="secondary">{academicUnitTypeNames[unit.type]}</Badge>
+                          <Badge variant={unit.status === "ACTIVE" ? "success" : "secondary"}>
+                            {unit.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <p className="rounded-md border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-500">
+                  No academic units are configured for this campus.
+                </p>
+              )}
+            </section>
+          </div>
+        )}
+      </Modal>
 
       {/* Modal */}
       <Modal

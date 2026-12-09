@@ -22,6 +22,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   const isPlatformAdmin =
     session?.user.role?.trim().toUpperCase() === "SUPER_ADMIN" ||
     session?.user.roles?.some((role) => role.code.trim().toUpperCase() === "SUPER_ADMIN");
+  const hasSession = Boolean(session);
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [working, setWorking] = useState(false);
@@ -31,7 +32,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
 
   useEffect(() => {
     let active = true;
-    if (status !== "authenticated" || !session || isPlatformAdmin || !import.meta.env.PROD) {
+    if (status !== "authenticated" || !hasSession || isPlatformAdmin || !import.meta.env.PROD) {
       setVisible(false);
       return;
     }
@@ -81,7 +82,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
     return () => {
       active = false;
     };
-  }, [dismissKey, isPlatformAdmin, session, status]);
+  }, [dismissKey, hasSession, isPlatformAdmin, status]);
 
   function dismiss() {
     if (dismissKey) localStorage.setItem(dismissKey, String(Date.now()));
