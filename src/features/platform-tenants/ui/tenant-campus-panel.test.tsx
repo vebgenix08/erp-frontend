@@ -57,6 +57,30 @@ describe("TenantCampusPanel", () => {
     expect((await screen.findAllByText("Bengaluru")).length).toBeGreaterThan(1);
   });
 
+  it("shows active campuses by default and lets platform admins inspect inactive campuses", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listTenantCampuses).mockResolvedValue([
+      campus,
+      secondCampus,
+      {
+        ...campus,
+        id: "campus-3",
+        code: "CAMP-003",
+        name: "Archived Campus",
+        status: "INACTIVE" as const,
+      },
+    ]);
+    render(<TenantCampusPanel tenantId="tenant-1" />);
+
+    expect(await screen.findByText("Main Campus")).toBeInTheDocument();
+    expect(screen.queryByText("Archived Campus")).not.toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter campus status" }),
+      "INACTIVE",
+    );
+    expect(await screen.findByText("Archived Campus")).toBeInTheDocument();
+  });
+
   it("creates, edits, and safely deactivates a campus", async () => {
     const user = userEvent.setup();
     const created = { ...campus, id: "campus-3", code: "CAMP-003", name: "South Campus" };
@@ -89,13 +113,17 @@ describe("TenantCampusPanel", () => {
       }),
     );
 
-    await user.click(screen.getByRole("button", { name: "Delete Main Campus" }));
-    expect(await screen.findByRole("dialog", { name: "Remove campus?" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Deactivate Main Campus" }));
+    expect(await screen.findByRole("dialog", { name: "Deactivate campus?" })).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("Campus history will be kept");
     expect(deactivateTenantCampus).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Remove campus" }));
+    await user.click(screen.getByRole("button", { name: "Deactivate campus" }));
     await waitFor(() =>
       expect(deactivateTenantCampus).toHaveBeenCalledWith("tenant-1", "campus-1"),
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter campus status" }),
+      "INACTIVE",
     );
     expect(await screen.findByText("INACTIVE")).toBeInTheDocument();
   });
@@ -104,11 +132,11 @@ describe("TenantCampusPanel", () => {
     const user = userEvent.setup();
     render(<TenantCampusPanel tenantId="tenant-1" />);
 
-    await user.click(await screen.findByRole("button", { name: "Delete Main Campus" }));
-    expect(await screen.findByRole("dialog", { name: "Remove campus?" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Deactivate Main Campus" }));
+    expect(await screen.findByRole("dialog", { name: "Deactivate campus?" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByRole("dialog", { name: "Remove campus?" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Deactivate campus?" })).not.toBeInTheDocument();
     expect(deactivateTenantCampus).not.toHaveBeenCalled();
   });
 
@@ -120,11 +148,19 @@ describe("TenantCampusPanel", () => {
     vi.mocked(reactivateTenantCampus).mockResolvedValue(restoredCampus);
     render(<TenantCampusPanel tenantId="tenant-1" />);
 
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter campus status" }),
+      "INACTIVE",
+    );
     await user.click(await screen.findByRole("button", { name: "Restore Main Campus" }));
     await waitFor(() =>
       expect(reactivateTenantCampus).toHaveBeenCalledWith("tenant-1", "campus-1"),
     );
-    expect(await screen.findByRole("button", { name: "Delete Main Campus" })).toBeDisabled();
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Filter campus status" }),
+      "ACTIVE",
+    );
+    expect(await screen.findByRole("button", { name: "Deactivate Main Campus" })).toBeDisabled();
     expect(deactivateTenantCampus).not.toHaveBeenCalled();
   });
 });

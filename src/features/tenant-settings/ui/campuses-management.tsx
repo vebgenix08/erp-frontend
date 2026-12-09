@@ -87,7 +87,7 @@ export function CampusesManagement() {
   const [form, setForm] = useState<CampusInput>(emptyForm);
   const [editing, setEditing] = useState<Campus | null>(null);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"ALL" | Campus["status"]>("ALL");
+  const [status, setStatus] = useState<"ALL" | Campus["status"]>("ACTIVE");
   const [units, setUnits] = useState<CampusAcademicUnit[]>([]);
   const [unitDrafts, setUnitDrafts] = useState<CampusAcademicUnitInput[]>([
     { ...unitDefaults.SCHOOL },

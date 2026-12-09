@@ -1,13 +1,4 @@
-import {
-  AlertTriangle,
-  Building2,
-  Eye,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Search,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, Ban, Building2, Eye, Pencil, Plus, RotateCcw, Search } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   createTenantCampus,
@@ -41,7 +32,7 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | Campus["status"]>("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | Campus["status"]>("ACTIVE");
   const [formOpen, setFormOpen] = useState(false);
   const [viewing, setViewing] = useState<Campus | null>(null);
   const [editing, setEditing] = useState<Campus | null>(null);
@@ -152,7 +143,7 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
       setCampuses((current) => current.map((item) => (item.id === updated.id ? updated : item)));
       setRemoving(null);
     } catch (value) {
-      setRemoveError(value instanceof Error ? value.message : "Unable to remove campus");
+      setRemoveError(value instanceof Error ? value.message : "Unable to deactivate campus");
     } finally {
       setBusy(false);
     }
@@ -292,16 +283,16 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
                           <Button
                             size="icon-sm"
                             variant="ghost"
-                            aria-label={`Delete ${campus.name}`}
+                            aria-label={`Deactivate ${campus.name}`}
                             title={
                               activeCount <= 1
-                                ? "The last active campus cannot be removed"
-                                : "Delete campus"
+                                ? "The last active campus cannot be deactivated"
+                                : "Deactivate campus"
                             }
                             disabled={busy || activeCount <= 1}
                             onClick={() => requestCampusRemoval(campus)}
                           >
-                            <Trash2 aria-hidden="true" size={15} />
+                            <Ban aria-hidden="true" size={15} />
                           </Button>
                         ) : (
                           <Button
@@ -428,11 +419,11 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
 
       <Modal
         open={Boolean(removing)}
-        title="Remove campus?"
+        title="Deactivate campus?"
         description={
           removing
-            ? `${removing.name} (${removing.code}) will be removed from active campus lists.`
-            : "Confirm campus removal."
+            ? `${removing.name} (${removing.code}) will be deactivated and hidden from active campus lists.`
+            : "Confirm campus deactivation."
         }
         onClose={() => {
           if (!busy) setRemoving(null);
@@ -479,8 +470,8 @@ export function TenantCampusPanel({ tenantId }: { tenantId: string }) {
               disabled={busy}
               onClick={() => void confirmCampusRemoval()}
             >
-              {busy ? <Spinner className="h-4 w-4" /> : <Trash2 aria-hidden="true" size={15} />}
-              {busy ? "Removing…" : "Remove campus"}
+              {busy ? <Spinner className="h-4 w-4" /> : <Ban aria-hidden="true" size={15} />}
+              {busy ? "Deactivating…" : "Deactivate campus"}
             </Button>
           </div>
         </div>
