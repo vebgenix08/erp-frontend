@@ -5,6 +5,7 @@ import type {
   Campus,
   CampusAcademicUnit,
   CampusAcademicUnitInput,
+  CampusAcademicUnitUpdateInput,
   CampusInput,
   InstitutionProfile,
   InstitutionProfileInput,
@@ -136,6 +137,17 @@ export async function createCampusAcademicUnit(campusId: string, input: CampusAc
       { campusId, input },
     )
   ).createCampusAcademicUnit;
+}
+export async function updateCampusAcademicUnit(id: string, input: CampusAcademicUnitUpdateInput) {
+  return (
+    await graphqlClient<
+      { updateCampusAcademicUnit: CampusAcademicUnit },
+      { id: string; input: CampusAcademicUnitUpdateInput }
+    >(
+      `mutation UpdateCampusAcademicUnit($id:ID!,$input:UpdateCampusAcademicUnitInput!){updateCampusAcademicUnit(id:$id,input:$input){${academicUnitFields}}}`,
+      { id, input },
+    )
+  ).updateCampusAcademicUnit;
 }
 export async function listAcademicYears() {
   return (

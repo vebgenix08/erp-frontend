@@ -10,12 +10,14 @@ import {
   listCampusAcademicUnits,
   reactivateCampus,
   updateCampus,
+  updateCampusAcademicUnit,
 } from "../api/settings.api";
 import type {
   AcademicUnitType,
   Campus,
   CampusAcademicUnit,
   CampusAcademicUnitInput,
+  CampusAcademicUnitUpdateInput,
   CampusInput,
 } from "../model/settings.types";
 import { useSelectedCampus } from "../model/selected-campus-provider";
@@ -76,6 +78,26 @@ const academicUnitNameLabels: Record<AcademicUnitType, string> = {
   DIPLOMA: "Diploma unit name",
   OTHER: "Academic unit name",
 };
+const affiliationOptions: Record<AcademicUnitType, { label: string; value: string }[]> = {
+  SCHOOL: [
+    { label: "CBSE", value: "CBSE" },
+    { label: "State Board", value: "STATE_BOARD" },
+    { label: "ICSE", value: "ICSE" },
+  ],
+  PU: [{ label: "Karnataka Pre-University Education", value: "KARNATAKA_PUE" }],
+  DEGREE: [
+    { label: "Bengaluru University", value: "BENGALURU_UNIVERSITY" },
+    { label: "Autonomous", value: "AUTONOMOUS" },
+  ],
+  DIPLOMA: [
+    { label: "State Technical Board", value: "STATE_TECHNICAL_BOARD" },
+    { label: "Autonomous", value: "AUTONOMOUS" },
+  ],
+  OTHER: [
+    { label: "Independent", value: "INDEPENDENT" },
+    { label: "Other affiliation", value: "OTHER" },
+  ],
+};
 
 export function CampusesManagement() {
   const { refreshCampuses } = useSelectedCampus();
@@ -92,6 +114,7 @@ export function CampusesManagement() {
   const [unitDrafts, setUnitDrafts] = useState<CampusAcademicUnitInput[]>([
     { ...unitDefaults.SCHOOL },
   ]);
+  const [unitEdits, setUnitEdits] = useState<Record<string, CampusAcademicUnitUpdateInput>>({});
 
   const load = () => {
     setLoading(true);
@@ -127,6 +150,8 @@ export function CampusesManagement() {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    let campusProfileSaved = false;
+    let academicUnitSaveStarted = false;
     try {
       if (!editing && unitDrafts.length === 0) throw new Error("Select at least one academic unit");
       const campusInput: CampusInput = {
@@ -139,12 +164,37 @@ export function CampusesManagement() {
         ? null
         : await createCampusSetup({ ...campusInput, academicUnits: unitDrafts });
       const saved = editing ? await updateCampus(editing.id, campusInput) : setup!.campus;
+      if (editing) {
+        campusProfileSaved = true;
+        setItems((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+        await refreshCampuses();
+        academicUnitSaveStarted = true;
+        for (const unit of units.filter(
+          (item) => item.campusId === editing.id && item.status === "ACTIVE",
+        )) {
+          const draft = unitEdits[unit.id];
+          if (!draft) continue;
+          const changes: CampusAcademicUnitUpdateInput = {};
+          const name = draft.name?.trim();
+          const affiliation = draft.curriculumOrAffiliationId?.trim();
+          if (name && name !== unit.name) changes.name = name;
+          if (affiliation && affiliation !== unit.curriculumOrAffiliationId)
+            changes.curriculumOrAffiliationId = affiliation;
+          if (Object.keys(changes).length === 0) continue;
+          const updated = await updateCampusAcademicUnit(unit.id, changes);
+          setUnits((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        }
+      }
       if (setup) setUnits((current) => [...current, ...setup.academicUnits]);
       if (editing && unitDrafts.length) {
-        const created: CampusAcademicUnit[] = [];
-        for (const draft of unitDrafts)
-          created.push(await createCampusAcademicUnit(editing.id, draft));
-        setUnits((current) => [...current, ...created]);
+        for (const draft of [...unitDrafts]) {
+          const created = await createCampusAcademicUnit(editing.id, draft);
+          setUnits((current) => [...current, created]);
+          setUnitDrafts((current) => {
+            const index = current.findIndex((item) => item === draft);
+            return index < 0 ? current : current.filter((_, itemIndex) => itemIndex !== index);
+          });
+        }
       }
       setItems((current) =>
         (editing
@@ -156,9 +206,21 @@ export function CampusesManagement() {
       setEditing(null);
       setForm(emptyForm);
       setUnitDrafts([{ ...unitDefaults.SCHOOL }]);
+      setUnitEdits({});
       await refreshCampuses();
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to create campus");
+      const message = value instanceof Error ? value.message : "Unable to save campus changes";
+      setError(
+        editing && campusProfileSaved && academicUnitSaveStarted
+          ? `Campus details were saved, but an academic-unit change failed: ${message}`
+          : editing && campusProfileSaved
+            ? `Campus details were saved, but the campus list could not be refreshed: ${message}`
+            : editing
+              ? message
+              : value instanceof Error
+                ? value.message
+                : "Unable to create campus",
+      );
     } finally {
       setBusy(false);
     }
@@ -169,6 +231,7 @@ export function CampusesManagement() {
     setEditing(null);
     setForm(emptyForm);
     setUnitDrafts([{ ...unitDefaults.SCHOOL }]);
+    setUnitEdits({});
     setOpen(true);
   }
 
@@ -182,6 +245,16 @@ export function CampusesManagement() {
       contactPhone: item.contactPhone ?? "",
     });
     setUnitDrafts([]);
+    setUnitEdits(
+      Object.fromEntries(
+        units
+          .filter((unit) => unit.campusId === item.id && unit.status === "ACTIVE")
+          .map((unit) => [
+            unit.id,
+            { name: unit.name, curriculumOrAffiliationId: unit.curriculumOrAffiliationId },
+          ]),
+      ),
+    );
     setOpen(true);
   }
 
@@ -294,9 +367,10 @@ export function CampusesManagement() {
                         .filter((unit) => unit.campusId === item.id && unit.status === "ACTIVE")
                         .map((unit) => (
                           <Badge key={unit.id} variant="secondary">
-                            {unit.type === "SCHOOL"
-                              ? unit.curriculumOrAffiliationId.replaceAll("_", " ")
-                              : unit.name}
+                            {unit.name} ·{" "}
+                            {affiliationOptions[unit.type].find(
+                              (option) => option.value === unit.curriculumOrAffiliationId,
+                            )?.label ?? unit.curriculumOrAffiliationId.replaceAll("_", " ")}
                           </Badge>
                         ))}
                       {!units.some(
@@ -389,9 +463,7 @@ export function CampusesManagement() {
             <fieldset className="space-y-3 sm:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <legend className="text-sm font-semibold text-slate-900">
-                  {editing
-                    ? "Add another board or academic unit"
-                    : "Education offered at this campus"}
+                  {editing ? "Academic units" : "Education offered at this campus"}
                 </legend>
                 <div className="flex flex-wrap gap-2">
                   {(["SCHOOL", "PU", "DEGREE", "DIPLOMA", "OTHER"] as AcademicUnitType[]).map(
@@ -411,6 +483,91 @@ export function CampusesManagement() {
                   )}
                 </div>
               </div>
+              {editing && (
+                <div className="space-y-3">
+                  {units
+                    .filter((unit) => unit.campusId === editing.id && unit.status === "ACTIVE")
+                    .map((unit) => {
+                      const draft = unitEdits[unit.id] ?? {
+                        name: unit.name,
+                        curriculumOrAffiliationId: unit.curriculumOrAffiliationId,
+                      };
+                      const affiliationLabel = ["DEGREE", "DIPLOMA"].includes(unit.type)
+                        ? "University / affiliation"
+                        : "Board / curriculum";
+                      const affiliation =
+                        draft.curriculumOrAffiliationId ?? unit.curriculumOrAffiliationId;
+                      const options = affiliationOptions[unit.type];
+                      return (
+                        <div
+                          key={unit.id}
+                          className="grid gap-3 rounded-md border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-[1fr_1fr]"
+                        >
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`academic-unit-${unit.id}-name`}>
+                              {academicUnitNameLabels[unit.type]} ({unit.code})
+                            </Label>
+                            <Input
+                              id={`academic-unit-${unit.id}-name`}
+                              required
+                              value={draft.name ?? unit.name}
+                              onChange={(event) =>
+                                setUnitEdits((current) => ({
+                                  ...current,
+                                  [unit.id]: { ...draft, name: event.target.value },
+                                }))
+                              }
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`academic-unit-${unit.id}-affiliation`}>
+                              {affiliationLabel} ({unit.code})
+                            </Label>
+                            <select
+                              id={`academic-unit-${unit.id}-affiliation`}
+                              aria-label={`${affiliationLabel} for ${unit.name}`}
+                              value={affiliation}
+                              onChange={(event) =>
+                                setUnitEdits((current) => ({
+                                  ...current,
+                                  [unit.id]: {
+                                    ...draft,
+                                    curriculumOrAffiliationId: event.target.value,
+                                  },
+                                }))
+                              }
+                              className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                            >
+                              {!options.some((option) => option.value === affiliation) && (
+                                <option value={affiliation}>
+                                  {affiliation === "UNSPECIFIED"
+                                    ? "Unspecified"
+                                    : affiliation.replaceAll("_", " ")}
+                                </option>
+                              )}
+                              {options.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <p className="text-xs text-slate-500 sm:col-span-2">
+                            Unit type and reference stay fixed; the name and affiliation are updated
+                            in place.
+                          </p>
+                        </div>
+                      );
+                    })}
+                  {!units.some(
+                    (unit) => unit.campusId === editing.id && unit.status === "ACTIVE",
+                  ) && (
+                    <p className="text-xs text-amber-700">
+                      No active academic units are configured for this campus.
+                    </p>
+                  )}
+                </div>
+              )}
               {unitDrafts.map((unit, index) => (
                 <div
                   key={`${unit.type}-${index}`}
@@ -449,34 +606,11 @@ export function CampusesManagement() {
                       }
                       className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                     >
-                      {unit.type === "SCHOOL" && (
-                        <>
-                          <option value="CBSE">CBSE</option>
-                          <option value="STATE_BOARD">State Board</option>
-                          <option value="ICSE">ICSE</option>
-                        </>
-                      )}
-                      {unit.type === "PU" && (
-                        <option value="KARNATAKA_PUE">Karnataka Pre-University Education</option>
-                      )}
-                      {unit.type === "DEGREE" && (
-                        <>
-                          <option value="BENGALURU_UNIVERSITY">Bengaluru University</option>
-                          <option value="AUTONOMOUS">Autonomous</option>
-                        </>
-                      )}
-                      {unit.type === "DIPLOMA" && (
-                        <>
-                          <option value="STATE_TECHNICAL_BOARD">State Technical Board</option>
-                          <option value="AUTONOMOUS">Autonomous</option>
-                        </>
-                      )}
-                      {unit.type === "OTHER" && (
-                        <>
-                          <option value="INDEPENDENT">Independent</option>
-                          <option value="OTHER">Other affiliation</option>
-                        </>
-                      )}
+                      {affiliationOptions[unit.type].map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <Button

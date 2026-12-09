@@ -43,6 +43,9 @@ export type CampusAcademicUnitInput = Pick<
   CampusAcademicUnit,
   "name" | "type" | "curriculumOrAffiliationId"
 >;
+export type CampusAcademicUnitUpdateInput = Partial<
+  Pick<CampusAcademicUnit, "name" | "curriculumOrAffiliationId" | "status">
+>;
 export interface AcademicYear {
   id: string;
   tenantId: string;

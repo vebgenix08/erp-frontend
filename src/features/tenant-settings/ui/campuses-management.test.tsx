@@ -8,6 +8,7 @@ import {
   listCampusAcademicUnits,
   reactivateCampus,
   updateCampus,
+  updateCampusAcademicUnit,
 } from "../api/settings.api";
 import type { Campus, CampusAcademicUnit } from "../model/settings.types";
 import { CampusesManagement } from "./campuses-management";
@@ -22,6 +23,7 @@ vi.mock("../api/settings.api", () => ({
   listCampusAcademicUnits: vi.fn(),
   reactivateCampus: vi.fn(),
   updateCampus: vi.fn(),
+  updateCampusAcademicUnit: vi.fn(),
 }));
 
 vi.mock("../model/selected-campus-provider", () => ({
@@ -82,6 +84,11 @@ describe("CampusesManagement", () => {
       academicUnits: [createdUnit],
     });
     vi.mocked(updateCampus).mockResolvedValue({ ...campus, name: "Main Learning Campus" });
+    vi.mocked(updateCampusAcademicUnit).mockResolvedValue({
+      ...academicUnit,
+      name: "Main School",
+      curriculumOrAffiliationId: "STATE_BOARD",
+    });
     vi.mocked(deactivateCampus).mockResolvedValue({
       ...campus,
       name: "Main Learning Campus",
@@ -111,6 +118,12 @@ describe("CampusesManagement", () => {
     const editDialog = within(screen.getByRole("dialog", { name: "Edit campus" }));
     await user.clear(editDialog.getByLabelText("Campus name"));
     await user.type(editDialog.getByLabelText("Campus name"), "Main Learning Campus");
+    await user.clear(editDialog.getByLabelText("School name (SCHOOL)"));
+    await user.type(editDialog.getByLabelText("School name (SCHOOL)"), "Main School");
+    await user.selectOptions(
+      editDialog.getByLabelText("Board / curriculum (SCHOOL)"),
+      "STATE_BOARD",
+    );
     await user.click(editDialog.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(updateCampus).toHaveBeenCalledWith("campus-1", {
@@ -120,7 +133,14 @@ describe("CampusesManagement", () => {
         contactPhone: "9876543210",
       }),
     );
+    await waitFor(() =>
+      expect(updateCampusAcademicUnit).toHaveBeenCalledWith("unit-1", {
+        name: "Main School",
+        curriculumOrAffiliationId: "STATE_BOARD",
+      }),
+    );
     expect(await screen.findByText("Main Learning Campus")).toBeInTheDocument();
+    expect(await screen.findByText(/Main School · State Board/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Deactivate Main Learning Campus" }));
     await waitFor(() => expect(deactivateCampus).toHaveBeenCalledWith("campus-1"));
@@ -150,5 +170,23 @@ describe("CampusesManagement", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Campus update failed");
     expect(screen.getByRole("dialog", { name: "Edit campus" })).toBeInTheDocument();
+  });
+
+  it("keeps existing academic-unit edits visible when the unit update fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateCampus).mockResolvedValue(campus);
+    vi.mocked(updateCampusAcademicUnit).mockRejectedValue(new Error("Affiliation already exists"));
+    render(<CampusesManagement />);
+
+    await user.click(await screen.findByRole("button", { name: "Edit Main Campus" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Edit campus" }));
+    await user.clear(dialog.getByLabelText("School name (SCHOOL)"));
+    await user.type(dialog.getByLabelText("School name (SCHOOL)"), "Updated School Name");
+    await user.selectOptions(dialog.getByLabelText("Board / curriculum (SCHOOL)"), "STATE_BOARD");
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Affiliation already exists");
+    expect(screen.getByRole("dialog", { name: "Edit campus" })).toBeInTheDocument();
+    expect(dialog.getByLabelText("School name (SCHOOL)")).toHaveValue("Updated School Name");
   });
 });
