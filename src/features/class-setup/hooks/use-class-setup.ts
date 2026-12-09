@@ -59,6 +59,15 @@ import { academicRouteKey, findByAcademicRouteKey } from "../model/class-setup-r
 const academicYearStart = (value: string) =>
   new Date(`${value.slice(0, 10)}T00:00:00.000Z`).toISOString();
 
+const withRequestLabel = async <T>(label: string, request: Promise<T>): Promise<T> => {
+  try {
+    return await request;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unexpected response.";
+    throw new Error(`${label}: ${message}`);
+  }
+};
+
 export interface AddClassSubjectInput {
   curriculumSubjectId: string;
   periodsByComponent: Record<string, number>;
@@ -166,34 +175,52 @@ export function useClassSetup() {
           nextEligibility,
           nextCampusAssignments,
         ] = await Promise.all([
-          getClassSetupWorkspace({
-            campusId: selectedCampus.id,
-            academicYearId: selectedAcademicYear.id,
-            classId: nextClassId,
-          }),
-          listEmployees({ campusId: selectedCampus.id, status: "ACTIVE" }),
-          listStudents({
-            campusId: selectedCampus.id,
-            academicYearId: selectedAcademicYear.id,
-            classId: nextClassId,
-            status: "ACTIVE",
-          }),
-          listAcademicResponsibilities({
-            campusId: selectedCampus.id,
-            academicYearId: selectedAcademicYear.id,
-            academicLevelId: nextClassId,
-            status: "ACTIVE",
-          }),
-          listCurriculumSubjects(),
-          listSubjectCatalogue({ status: "ACTIVE" }),
-          listSubjectComponents(),
-          listSubjectPlans({
-            campusId: selectedCampus.id,
-            academicYearId: selectedAcademicYear.id,
-            academicLevelId: nextClassId,
-          }),
-          listTeacherEligibility({ status: "ACTIVE" }),
-          listEmployeeCampusAssignments({ campusId: selectedCampus.id, status: "ACTIVE" }),
+          withRequestLabel(
+            "Class and timetable data",
+            getClassSetupWorkspace({
+              campusId: selectedCampus.id,
+              academicYearId: selectedAcademicYear.id,
+              classId: nextClassId,
+            }),
+          ),
+          withRequestLabel(
+            "Staff directory",
+            listEmployees({ campusId: selectedCampus.id, status: "ACTIVE" }),
+          ),
+          withRequestLabel(
+            "Class student list",
+            listStudents({
+              campusId: selectedCampus.id,
+              academicYearId: selectedAcademicYear.id,
+              classId: nextClassId,
+              status: "ACTIVE",
+            }),
+          ),
+          withRequestLabel(
+            "Class leadership assignments",
+            listAcademicResponsibilities({
+              campusId: selectedCampus.id,
+              academicYearId: selectedAcademicYear.id,
+              academicLevelId: nextClassId,
+              status: "ACTIVE",
+            }),
+          ),
+          withRequestLabel("Curriculum subject list", listCurriculumSubjects()),
+          withRequestLabel("Subject catalogue", listSubjectCatalogue({ status: "ACTIVE" })),
+          withRequestLabel("Subject components", listSubjectComponents()),
+          withRequestLabel(
+            "Academic year subject plans",
+            listSubjectPlans({
+              campusId: selectedCampus.id,
+              academicYearId: selectedAcademicYear.id,
+              academicLevelId: nextClassId,
+            }),
+          ),
+          withRequestLabel("Teacher qualifications", listTeacherEligibility({ status: "ACTIVE" })),
+          withRequestLabel(
+            "Staff campus assignments",
+            listEmployeeCampusAssignments({ campusId: selectedCampus.id, status: "ACTIVE" }),
+          ),
         ]);
         workspaceRef.current = nextWorkspace;
         setWorkspace(nextWorkspace);
