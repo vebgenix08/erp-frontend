@@ -11,7 +11,11 @@ describe("class setup option labels", () => {
       ],
       [
         { id: "bcom", name: "Bachelor of Commerce (B.Com.)", academicUnitId: "degree-unit" },
-        { id: "diploma", name: "Diploma in Computer Science", academicUnitId: "diploma-unit" },
+        {
+          id: "diploma",
+          name: "Diploma in Computer Science and Engineering",
+          academicUnitId: "diploma-unit",
+        },
         { id: "primary", name: "Primary School", academicUnitId: "school-unit" },
       ],
       [
@@ -21,8 +25,8 @@ describe("class setup option labels", () => {
       ],
     );
 
-    expect(labels.get("degree-s1")).toBe("Bachelor of Commerce (B.Com.) · Semester 1");
-    expect(labels.get("diploma-s1")).toBe("Diploma in Computer Science · Semester 1");
+    expect(labels.get("degree-s1")).toBe("Semester 1 · B.Com.");
+    expect(labels.get("diploma-s1")).toBe("Semester 1 · Diploma CSE");
     expect(labels.get("grade-1")).toBe("Class 1");
   });
 
@@ -42,7 +46,7 @@ describe("class setup option labels", () => {
       ],
     );
 
-    expect(labels.get("science-pu")).toBe("PU College · Science · Semester 1");
-    expect(labels.get("science-degree")).toBe("Degree College · Science · Semester 1");
+    expect(labels.get("science-pu")).toBe("Semester 1 · PU College · Science");
+    expect(labels.get("science-degree")).toBe("Semester 1 · Degree College · Science");
   });
 });

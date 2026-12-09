@@ -10,6 +10,24 @@ type ClassOptionUnit = Pick<CampusAcademicUnit, "id" | "name">;
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 
+function compactProgramName(name: string) {
+  const parentheticalShortName = name.match(/\(([^)]+)\)\s*$/)?.[1]?.trim();
+  if (parentheticalShortName) return parentheticalShortName;
+
+  const diplomaSpecialty = name.match(/^Diploma\s+in\s+(.+)$/i)?.[1];
+  if (diplomaSpecialty) {
+    const initials = diplomaSpecialty
+      .split(/\s+/)
+      .filter((word) => !["and", "of", "in", "the", "for"].includes(word.toLocaleLowerCase()))
+      .map((word) => word[0])
+      .join("")
+      .toLocaleUpperCase();
+    return initials ? `Diploma ${initials}` : name;
+  }
+
+  return name;
+}
+
 export function buildClassOptionLabels(
   classes: ClassOptionClass[],
   programs: ClassOptionProgram[],
@@ -40,7 +58,10 @@ export function buildClassOptionLabels(
         ? unitsById.get(program.academicUnitId)?.name
         : undefined;
       const context = hasDuplicateProgramName && unitName ? `${unitName} · ` : "";
-      return [academicClass.id, `${context}${program.name} · ${academicClass.name}`];
+      return [
+        academicClass.id,
+        `${academicClass.name} · ${context}${compactProgramName(program.name)}`,
+      ];
     }),
   );
 }
