@@ -128,6 +128,7 @@ describe("AccessManagement permission editor", () => {
     expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Review and save" }));
     expect(screen.getByRole("heading", { name: "Review access for Accountant" })).toBeTruthy();
+    expect(screen.getByText(/already signed in should refresh/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save access changes" }));
 
     await waitFor(() => expect(saveIdentityRolePermissions).toHaveBeenCalledOnce());

@@ -1230,8 +1230,9 @@ export function AccessManagement({ view }: { view: AccessView }) {
                     </div>
                   </div>
                   <p className="text-xs leading-5 text-slate-600">
-                    Saving updates the role for all assigned users. Their existing campus and class
-                    restrictions are not changed.
+                    Saving updates access for every assigned user immediately. Anyone already signed
+                    in should refresh to update their available pages. Campus and class restrictions
+                    stay unchanged.
                   </p>
                   <div className="flex justify-end gap-2">
                     <Button
