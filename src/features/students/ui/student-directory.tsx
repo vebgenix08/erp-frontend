@@ -60,7 +60,8 @@ const positiveInteger = (value: string | null, fallback: number) => {
 type StudentColumnId =
   | "student"
   | "rollNumber"
-  | "classSection"
+  | "class"
+  | "section"
   | "dateOfBirth"
   | "gender"
   | "phone"
@@ -79,7 +80,8 @@ interface StudentColumn {
 const defaultStudentColumns: StudentColumnId[] = [
   "student",
   "rollNumber",
-  "classSection",
+  "class",
+  "section",
   "dateOfBirth",
   "gender",
   "status",
@@ -87,7 +89,8 @@ const defaultStudentColumns: StudentColumnId[] = [
 const allStudentColumns: StudentColumnId[] = [
   "student",
   "rollNumber",
-  "classSection",
+  "class",
+  "section",
   "dateOfBirth",
   "gender",
   "phone",
@@ -95,7 +98,45 @@ const allStudentColumns: StudentColumnId[] = [
   "status",
   "updatedAt",
 ];
-const studentColumnPreferenceKey = "vebgenix.student-directory.columns.v2";
+const studentColumnPreferenceKey = "vebgenix.student-directory.columns.v3";
+const legacyStudentColumnPreferenceKey = "vebgenix.student-directory.columns.v2";
+
+function loadStudentColumnPreference(): StudentColumnId[] {
+  if (typeof window === "undefined") return [...defaultStudentColumns];
+
+  try {
+    const current = window.localStorage.getItem(studentColumnPreferenceKey);
+    if (current) {
+      return loadColumnPreference(
+        studentColumnPreferenceKey,
+        defaultStudentColumns,
+        allStudentColumns,
+        ["student"],
+      );
+    }
+
+    const legacy = window.localStorage.getItem(legacyStudentColumnPreferenceKey);
+    if (!legacy) return [...defaultStudentColumns];
+
+    const parsed: unknown = JSON.parse(legacy);
+    if (!Array.isArray(parsed)) return [...defaultStudentColumns];
+
+    const validColumns = new Set<string>(allStudentColumns);
+    const migrated = parsed
+      .flatMap((column) => (column === "classSection" ? ["class", "section"] : [column]))
+      .filter(
+        (column): column is StudentColumnId =>
+          typeof column === "string" && validColumns.has(column),
+      );
+    if (!migrated.includes("student")) migrated.unshift("student");
+
+    window.localStorage.setItem(studentColumnPreferenceKey, JSON.stringify(migrated));
+    window.localStorage.removeItem(legacyStudentColumnPreferenceKey);
+    return migrated;
+  } catch {
+    return [...defaultStudentColumns];
+  }
+}
 
 const formatDate = (value?: string) =>
   value
@@ -130,10 +171,7 @@ export function StudentDirectory() {
   const [exporting, setExporting] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [selectedColumnIds, setSelectedColumnIds] = useState<StudentColumnId[]>(() =>
-    loadColumnPreference(studentColumnPreferenceKey, defaultStudentColumns, allStudentColumns, [
-      "student",
-      "classSection",
-    ]),
+    loadStudentColumnPreference(),
   );
   const [total, setTotal] = useState(0);
   const [overall, setOverall] = useState({ total: 0, active: 0, inactive: 0, missingSection: 0 });
@@ -232,16 +270,17 @@ export function StudentDirectory() {
         value: (item) => item.enrollment.rollNumber || "-",
       },
       {
-        id: "classSection",
-        label: "Class - Section",
-        width: 20,
-        value: (item) => {
-          const className = classNameById.get(item.enrollment.classId) ?? "-";
-          const sectionName = item.enrollment.sectionId
-            ? sectionNameById.get(item.enrollment.sectionId)
-            : undefined;
-          return sectionName ? `${className} - ${sectionName}` : className;
-        },
+        id: "class",
+        label: "Class",
+        width: 16,
+        value: (item) => classNameById.get(item.enrollment.classId) ?? "-",
+      },
+      {
+        id: "section",
+        label: "Section",
+        width: 14,
+        value: (item) =>
+          item.enrollment.sectionId ? (sectionNameById.get(item.enrollment.sectionId) ?? "-") : "-",
       },
       {
         id: "dateOfBirth",
