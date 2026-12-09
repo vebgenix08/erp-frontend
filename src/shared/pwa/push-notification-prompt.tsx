@@ -17,7 +17,7 @@ const BLOCKED_PERMISSION_MESSAGE =
 const UNSUPPORTED_BROWSER_MESSAGE =
   "This browser cannot receive background notifications. Open this app in an installed version of Chrome, Edge, or Brave and try again.";
 
-export function PushNotificationPrompt() {
+export function PushNotificationPrompt({ suppressed = false }: { suppressed?: boolean }) {
   const { session, status } = useSession();
   const isPlatformAdmin =
     session?.user.role?.trim().toUpperCase() === "SUPER_ADMIN" ||
@@ -109,7 +109,7 @@ export function PushNotificationPrompt() {
     }
   }
 
-  if (!visible) return null;
+  if (!visible || suppressed) return null;
 
   return (
     <aside

@@ -93,4 +93,23 @@ describe("PushNotificationPrompt", () => {
     await waitFor(() => expect(getPushNotificationStatus).not.toHaveBeenCalled());
     expect(screen.queryByText("Enable notifications on this device")).toBeNull();
   });
+
+  it("hides the notification prompt while an application update is waiting", async () => {
+    vi.mocked(getPushNotificationStatus).mockResolvedValue({
+      configured: true,
+      subscribed: false,
+      deviceCount: 0,
+      publicKey: "test-key",
+    });
+    vi.mocked(currentPushSubscription).mockResolvedValue(null);
+
+    const view = render(<PushNotificationPrompt />);
+    expect(await screen.findByText("Enable notifications on this device")).toBeTruthy();
+
+    view.rerender(<PushNotificationPrompt suppressed />);
+    expect(screen.queryByText("Enable notifications on this device")).toBeNull();
+
+    view.rerender(<PushNotificationPrompt />);
+    expect(await screen.findByText("Enable notifications on this device")).toBeTruthy();
+  });
 });

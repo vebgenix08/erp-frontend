@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
 import { scheduleUpdateReloadFallback } from "./pwa-update";
 
-export function PwaStatus() {
+interface PwaStatusProps {
+  onUpdateAvailabilityChange?: (available: boolean) => void;
+}
+
+export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineReady, setOfflineReady] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
@@ -72,6 +76,10 @@ export function PwaStatus() {
       window.removeEventListener("offline", markOffline);
     };
   }, []);
+
+  useEffect(() => {
+    onUpdateAvailabilityChange?.(needsRefresh);
+  }, [needsRefresh, onUpdateAvailabilityChange]);
 
   if (online && !offlineReady && !needsRefresh) return null;
 

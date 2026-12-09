@@ -63,11 +63,13 @@ describe("PwaStatus", () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     } as unknown as ServiceWorkerRegistration;
-    render(<PwaStatus />);
+    const onUpdateAvailabilityChange = vi.fn();
+    render(<PwaStatus onUpdateAvailabilityChange={onUpdateAvailabilityChange} />);
     act(() => onRegisteredSW?.("/sw.js", registration));
 
     expect(screen.getByText("Application update available")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
+    expect(onUpdateAvailabilityChange).toHaveBeenCalledWith(true);
     expect(registration.update).toHaveBeenCalledOnce();
   });
 
