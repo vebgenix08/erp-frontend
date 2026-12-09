@@ -29,6 +29,51 @@ import type {
   TeacherWorkspaceCapabilities,
   TeacherWorkspaceSection,
 } from "./teacher-workspace.types";
+import { areTenantCapabilitiesEnabled } from "../../session/model/tenant-capability";
+import type { TenantCapabilityCode } from "../../session/model/session.types";
+
+const pageTenantCapabilityRequirements: Partial<Record<string, readonly TenantCapabilityCode[]>> = {
+  classes: ["STUDENT_MANAGEMENT"],
+  class_workspace: ["STUDENT_MANAGEMENT"],
+  section_workspace: ["STUDENT_MANAGEMENT"],
+  mentoring: ["STUDENT_MANAGEMENT"],
+  lesson_plans: ["STUDENT_MANAGEMENT"],
+  teaching_diary: ["STUDENT_MANAGEMENT"],
+  teaching_resources: ["STUDENT_MANAGEMENT"],
+  coursework: ["STUDENT_MANAGEMENT"],
+  submission_review: ["STUDENT_MANAGEMENT"],
+  academic_doubts: ["STUDENT_MANAGEMENT"],
+  schedule: ["TIMETABLE"],
+  attendance: ["ATTENDANCE"],
+  attendance_history: ["ATTENDANCE"],
+  attendance_timetable_mon: ["ATTENDANCE", "TIMETABLE"],
+  marks_entry: ["EXAMS_RESULTS"],
+  marks_history: ["EXAMS_RESULTS"],
+  formal_examinations: ["EXAMS_RESULTS"],
+  dept_gradebook: ["EXAMS_RESULTS"],
+  coord_marks: ["EXAMS_RESULTS"],
+  academic_reports: ["REPORTING"],
+  dept_reports: ["REPORTING"],
+  coord_reports: ["REPORTING"],
+  leadership_reports: ["REPORTING"],
+  daily_updates: ["COMMUNICATIONS"],
+  substitutions: ["STAFF_MANAGEMENT", "TIMETABLE"],
+  workload: ["STAFF_MANAGEMENT"],
+  dept_faculty: ["STAFF_MANAGEMENT"],
+  dept_workload: ["STAFF_MANAGEMENT"],
+  coord_allocation: ["STAFF_MANAGEMENT"],
+  leadership_faculty: ["STAFF_MANAGEMENT"],
+  dept_coverage: ["STAFF_MANAGEMENT", "TIMETABLE"],
+  coord_coverage: ["STAFF_MANAGEMENT", "TIMETABLE"],
+  dept_timetable: ["TIMETABLE"],
+  coord_timetable: ["TIMETABLE"],
+  coord_attendance: ["ATTENDANCE"],
+};
+
+function requiredTenantCapabilities(pageId: string): readonly TenantCapabilityCode[] {
+  if (pageId === "profile") return [];
+  return pageTenantCapabilityRequirements[pageId] ?? ["ACADEMICS"];
+}
 
 const page = (
   id: string,
@@ -624,6 +669,13 @@ export function canAccessTeacherPage(
   capabilities: TeacherWorkspaceCapabilities,
 ) {
   if (!capabilities.hasEmployee) return false;
+  if (
+    !areTenantCapabilitiesEnabled(
+      capabilities.tenantCapabilities,
+      requiredTenantCapabilities(page.id),
+    )
+  )
+    return false;
   if (page.id === "formal_examinations" && !capabilities.hasFormalExaminationAccess) return false;
   if (
     page.requiresTeachingAssignment &&

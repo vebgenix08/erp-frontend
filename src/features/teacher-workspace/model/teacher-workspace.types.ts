@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { TenantCapabilityCode } from "../../session/model/session.types";
 
 export type TeacherWorkspaceSection =
   | "teaching"
@@ -47,6 +48,7 @@ export interface TeacherWorkspaceCapabilities {
   hasFormalExaminationAccess: boolean;
   responsibilityTypes: ReadonlySet<string>;
   roleCodes: ReadonlySet<string>;
+  tenantCapabilities?: Partial<Record<TenantCapabilityCode, boolean>>;
 }
 
 export interface TeacherWorkspaceContext {

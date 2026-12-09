@@ -42,7 +42,12 @@ import { SelectedAcademicYearProvider } from "../../features/tenant-settings/mod
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
-import { isExamCoordinatorPathAllowed, isTenantSidebarLinkActive } from "./tenant-navigation";
+import {
+  getDisabledTenantCapabilityForPath,
+  isExamCoordinatorPathAllowed,
+  isTenantPathEnabled,
+  isTenantSidebarLinkActive,
+} from "./tenant-navigation";
 import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
@@ -100,11 +105,18 @@ function TenantWorkspace() {
   if (isExamCoordinator && !isExamCoordinatorPathAllowed(location.pathname)) {
     return <Navigate to="/admin/examinations" replace />;
   }
-  if (!financeEnabled && location.pathname.startsWith("/admin/finance")) {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-  if (!admissionsEnabled && location.pathname.startsWith("/admin/admissions")) {
-    return <Navigate to="/admin/dashboard" replace />;
+  const disabledRouteCapability = getDisabledTenantCapabilityForPath(
+    location.pathname,
+    session?.capabilities,
+  );
+  if (disabledRouteCapability) {
+    return (
+      <Navigate
+        to="/workspace-unavailable"
+        replace
+        state={{ reason: "TENANT_CAPABILITY_DISABLED", capability: disabledRouteCapability }}
+      />
+    );
   }
 
   const dashboardLink = ["/admin/dashboard", "Institution Health", LayoutDashboard] as const;
@@ -174,27 +186,61 @@ function TenantWorkspace() {
     ["/admin/access/permissions", "Permissions Matrix", KeyRound],
   ] as const;
 
+  const visibleSetupLinks = setupLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleAcademicSetupLinks = academicSetupLink.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleExamLinks = examLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleExamCoordinatorLinks = examCoordinatorLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleAdministrationLinks = administrationLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleReportLinks = reportLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleFinanceLinks = financeLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visiblePeopleLinks = peopleLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleAcademicOperationsLinks = academicOperationsLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleAdmissionsLinks = admissionsLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+  const visibleAccessLinks = accessLinks.filter(([to]) =>
+    isTenantPathEnabled(to, session?.capabilities),
+  );
+
   const allSearchItems = isExamCoordinator
-    ? examCoordinatorLinks.map(([to, label]) => ({ category: "Examinations", label, to }))
+    ? visibleExamCoordinatorLinks.map(([to, label]) => ({ category: "Examinations", label, to }))
     : [
-        ...setupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...academicSetupLink.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
+        ...visibleSetupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...visibleAcademicSetupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...visibleExamLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
         ...(financeEnabled
-          ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
+          ? visibleFinanceLinks.map(([to, label]) => ({ category: "Finance", label, to }))
           : []),
-        ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
-        ...academicOperationsLinks.map(([to, label]) => ({
+        ...visiblePeopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
+        ...visibleAcademicOperationsLinks.map(([to, label]) => ({
           category: "Academic Operations",
           label,
           to,
         })),
         ...(admissionsEnabled
-          ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
+          ? visibleAdmissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
           : []),
-        ...accessLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...administrationLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
+        ...visibleAccessLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...visibleAdministrationLinks.map(([to, label]) => ({ category: "Settings", label, to })),
+        ...visibleReportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
       ];
 
   const filteredSearch = cmdSearch.trim()
@@ -337,50 +383,58 @@ function TenantWorkspace() {
             {/* Categorized ERP Nav Groups */}
             {isExamCoordinator ? (
               <div className="space-y-3.5">
-                <SidebarGroup
-                  categoryLabel="Examinations"
-                  links={examCoordinatorLinks}
-                  defaultOpen
-                />
+                {visibleExamCoordinatorLinks.length ? (
+                  <SidebarGroup
+                    categoryLabel="Examinations"
+                    links={visibleExamCoordinatorLinks}
+                    defaultOpen
+                  />
+                ) : null}
               </div>
             ) : (
               <div className="space-y-3.5">
-                {admissionsEnabled ? (
+                {admissionsEnabled && visibleAdmissionsLinks.length ? (
                   <SidebarGroup
                     categoryLabel="Admissions"
-                    links={admissionsLinks}
+                    links={visibleAdmissionsLinks}
                     defaultOpen={location.pathname.startsWith("/admin/admissions")}
                   />
                 ) : null}
 
-                <SidebarGroup
-                  categoryLabel="Students & staff"
-                  links={peopleLinks}
-                  defaultOpen={
-                    location.pathname.startsWith("/admin/staff") ||
-                    location.pathname.startsWith("/admin/students")
-                  }
-                />
+                {visiblePeopleLinks.length ? (
+                  <SidebarGroup
+                    categoryLabel="Students & staff"
+                    links={visiblePeopleLinks}
+                    defaultOpen={
+                      location.pathname.startsWith("/admin/staff") ||
+                      location.pathname.startsWith("/admin/students")
+                    }
+                  />
+                ) : null}
 
-                <SidebarGroup
-                  categoryLabel="Academic operations"
-                  links={academicOperationsLinks}
-                  defaultOpen={location.pathname.startsWith("/admin/student-documents")}
-                />
+                {visibleAcademicOperationsLinks.length ? (
+                  <SidebarGroup
+                    categoryLabel="Academic operations"
+                    links={visibleAcademicOperationsLinks}
+                    defaultOpen={location.pathname.startsWith("/admin/student-documents")}
+                  />
+                ) : null}
 
-                <SidebarGroup
-                  categoryLabel="Examinations & assessments"
-                  links={examLinks}
-                  defaultOpen={
-                    location.pathname.startsWith("/admin/exams") ||
-                    location.pathname.startsWith("/admin/examinations")
-                  }
-                />
+                {visibleExamLinks.length ? (
+                  <SidebarGroup
+                    categoryLabel="Examinations & assessments"
+                    links={visibleExamLinks}
+                    defaultOpen={
+                      location.pathname.startsWith("/admin/exams") ||
+                      location.pathname.startsWith("/admin/examinations")
+                    }
+                  />
+                ) : null}
 
-                {financeEnabled ? (
+                {financeEnabled && visibleFinanceLinks.length ? (
                   <SidebarGroup
                     categoryLabel="Finance"
-                    links={financeLinks}
+                    links={visibleFinanceLinks}
                     defaultOpen={location.pathname.startsWith("/admin/finance")}
                   />
                 ) : null}
@@ -388,10 +442,10 @@ function TenantWorkspace() {
                 <SidebarGroup
                   categoryLabel="Settings"
                   links={[
-                    ...setupLinks,
-                    ...academicSetupLink,
-                    ...administrationLinks,
-                    ...accessLinks,
+                    ...visibleSetupLinks,
+                    ...visibleAcademicSetupLinks,
+                    ...visibleAdministrationLinks,
+                    ...visibleAccessLinks,
                   ]}
                   defaultOpen={
                     location.pathname.startsWith("/admin/setup/campuses") ||
@@ -403,11 +457,13 @@ function TenantWorkspace() {
                     location.pathname.startsWith("/admin/access")
                   }
                 />
-                <SidebarGroup
-                  categoryLabel="Reports"
-                  links={reportLinks}
-                  defaultOpen={location.pathname.startsWith("/admin/reports")}
-                />
+                {visibleReportLinks.length ? (
+                  <SidebarGroup
+                    categoryLabel="Reports"
+                    links={visibleReportLinks}
+                    defaultOpen={location.pathname.startsWith("/admin/reports")}
+                  />
+                ) : null}
               </div>
             )}
           </nav>

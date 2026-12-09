@@ -210,6 +210,49 @@ describe("session API authentication", () => {
     expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
   });
 
+  it.each([
+    ["STUDENT", "PARENT_STUDENT_PORTAL"],
+    ["STUDENT", "STUDENT_MANAGEMENT"],
+    ["PARENT", "PARENT_STUDENT_PORTAL"],
+    ["PARENT", "STUDENT_MANAGEMENT"],
+  ] as const)("blocks %s portal login when %s is disabled", (role, capability) => {
+    const session = {
+      user: {
+        id: "portal-user-1",
+        role,
+        roles: [],
+        scopes: [],
+        permissions: ["academics.student.read"],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { [capability]: false },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+  });
+
+  it("blocks dependent finance workspaces when a prerequisite capability is disabled", () => {
+    const session = {
+      user: {
+        id: "user-1",
+        role: "ACCOUNTANT",
+        roles: [],
+        scopes: [],
+        permissions: ["finance.dashboard.read"],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      capabilities: { ACADEMICS: false, STUDENT_MANAGEMENT: true, FINANCE: true },
+      authenticatedAt: new Date().toISOString(),
+    } as SessionPayload;
+
+    expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
+  });
+
   it("matches only explicitly granted permissions or the global wildcard", () => {
     const session = {
       user: {

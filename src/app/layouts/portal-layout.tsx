@@ -26,7 +26,10 @@ import {
   type NavLinkRenderProps,
 } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
-import { getSessionDashboardPath } from "../../features/session/api/session.api";
+import {
+  getSessionDashboardPath,
+  isTenantCapabilityEnabled,
+} from "../../features/session/api/session.api";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
 import { PortalContextProvider } from "../../features/portal/model/portal-context";
@@ -45,6 +48,24 @@ export function PortalLayout() {
   const { session } = useSession();
   const role = session?.user.role?.trim().toUpperCase();
   const portalRole: "STUDENT" | "PARENT" = role === "PARENT" ? "PARENT" : "STUDENT";
+
+  if (
+    !isTenantCapabilityEnabled(session, "PARENT_STUDENT_PORTAL") ||
+    !isTenantCapabilityEnabled(session, "STUDENT_MANAGEMENT")
+  ) {
+    return (
+      <Navigate
+        to="/workspace-unavailable"
+        replace
+        state={{
+          reason: "TENANT_CAPABILITY_DISABLED",
+          capability: !isTenantCapabilityEnabled(session, "PARENT_STUDENT_PORTAL")
+            ? "PARENT_STUDENT_PORTAL"
+            : "STUDENT_MANAGEMENT",
+        }}
+      />
+    );
+  }
 
   return (
     <PortalContextProvider role={portalRole}>

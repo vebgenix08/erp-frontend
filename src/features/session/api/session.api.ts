@@ -6,6 +6,7 @@ import type {
 } from "../model/session.types";
 import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
 import { graphqlClient } from "../../../shared/api/graphql-client";
+import { areTenantCapabilitiesEnabled } from "../model/tenant-capability";
 
 function decodeClaims(token: string): Record<string, unknown> {
   const payload = token.split(".")[1];
@@ -122,9 +123,11 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     hr_manager: "/workspace-unavailable",
   };
 
-  const requiredCapability: Partial<Record<string, TenantCapabilityCode>> = {
-    accountant: "FINANCE",
-    admission_officer: "ADMISSIONS",
+  const requiredCapabilities: Partial<Record<string, readonly TenantCapabilityCode[]>> = {
+    accountant: ["FINANCE"],
+    admission_officer: ["ADMISSIONS"],
+    parent: ["PARENT_STUDENT_PORTAL", "STUDENT_MANAGEMENT"],
+    student: ["PARENT_STUDENT_PORTAL", "STUDENT_MANAGEMENT"],
   };
 
   // A user can hold multiple tenant roles. The API's `role` is the first
@@ -139,8 +142,9 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
   for (const role of roleCandidates) {
     const path = map[role];
     if (!path || path === "/workspace-unavailable") continue;
-    const capability = requiredCapability[role];
-    if (capability && !isTenantCapabilityEnabled(session, capability)) continue;
+    const capabilities = requiredCapabilities[role];
+    if (capabilities?.some((capability) => !isTenantCapabilityEnabled(session, capability)))
+      continue;
     if (
       role === "admission_officer" &&
       !hasSessionPermission(session, "admissions.enquiry.read") &&
@@ -162,7 +166,7 @@ export function isTenantCapabilityEnabled(
   session: SessionPayload | null,
   capability: TenantCapabilityCode,
 ) {
-  return session?.capabilities?.[capability] !== false;
+  return areTenantCapabilitiesEnabled(session?.capabilities, [capability]);
 }
 
 export function hasSessionPermission(session: SessionPayload | null, permission: string) {

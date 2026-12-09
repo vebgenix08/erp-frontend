@@ -2318,6 +2318,7 @@ type TeacherWorkloadWorkspace {
   academicYear: TeacherWorkloadAcademicYear!
   viewMode: TeacherWorkloadViewMode!
   weekStartDate: AWSDateTime!
+  timetableAvailable: Boolean!
   selectedVersions: [TeacherWorkloadSelectedVersion!]!
   policy: TeacherWorkloadEffectivePolicy!
   summary: TeacherWorkloadSummary!

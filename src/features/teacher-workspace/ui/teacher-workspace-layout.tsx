@@ -33,7 +33,11 @@ import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-cont
 import type { TeacherInstitutionMode } from "../model/teacher-workspace.types";
 import { getTeacherWorkloadWorkspace } from "../../teacher-workload/api/teacher-workload.api";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
-import { getSessionDashboardPath, hasSessionPermission } from "../../session/api/session.api";
+import {
+  getSessionDashboardPath,
+  hasSessionPermission,
+  isTenantCapabilityEnabled,
+} from "../../session/api/session.api";
 import { useMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
 import { SidebarSection } from "../../../shared/ui/sidebar-section";
@@ -105,6 +109,7 @@ function TeacherWorkspaceShell() {
         hasSessionPermission(session, "academics.marks.approve"),
       responsibilityTypes,
       roleCodes,
+      ...(session?.capabilities ? { tenantCapabilities: session.capabilities } : {}),
     }),
     [responsibilityTypes, roleCodes, session, workspace?.assignments.length, workspace?.teacher.id],
   );
@@ -116,6 +121,8 @@ function TeacherWorkspaceShell() {
 
   const page = findTeacherPage(resolvedPageSlug);
   const activeNavigationGroup = findTeacherNavigationGroup(page);
+
+  const academicsEnabled = isTenantCapabilityEnabled(session, "ACADEMICS");
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -133,6 +140,12 @@ function TeacherWorkspaceShell() {
 
   useEffect(() => {
     if (yearLoading) return;
+    if (!academicsEnabled) {
+      setWorkspace(null);
+      setWorkspaceError(null);
+      setWorkspaceLoading(false);
+      return;
+    }
 
     let active = true;
     setWorkspaceLoading(true);
@@ -161,7 +174,7 @@ function TeacherWorkspaceShell() {
     return () => {
       active = false;
     };
-  }, [selectedAcademicYear?.id, workspaceRevision, yearLoading]);
+  }, [academicsEnabled, selectedAcademicYear?.id, workspaceRevision, yearLoading]);
 
   useEffect(() => {
     const refreshWhenVisible = () => {
@@ -197,8 +210,12 @@ function TeacherWorkspaceShell() {
     }
   }, [selectedWorkspaceCampus, workspaceCampusId]);
 
+  if (!academicsEnabled) return <Navigate to="/workspace-unavailable" replace />;
   if (!workspaceLoading && workspace && !canAccessTeacherPage(page, capabilities)) {
-    return <Navigate to="/workspace/dashboard" replace />;
+    const fallback = visibleNavigation.flatMap((group) => group.pages)[0];
+    return (
+      <Navigate to={fallback ? teacherPagePath(fallback) : "/workspace-unavailable"} replace />
+    );
   }
   const defaultDashboard = getSessionDashboardPath(session);
   const missingTeacher = /active teacher|not linked to an active teaching employee/i.test(

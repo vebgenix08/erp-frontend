@@ -5,6 +5,7 @@ import {
   teacherWorkspacePages,
 } from "./teacher-workspace.config";
 import type { TeacherWorkspaceCapabilities } from "./teacher-workspace.types";
+import type { TenantCapabilityCode } from "../../session/model/session.types";
 
 function capabilities(
   input: Partial<{
@@ -12,6 +13,7 @@ function capabilities(
     hasFormalExaminationAccess: boolean;
     responsibilityTypes: string[];
     roleCodes: string[];
+    tenantCapabilities: Partial<Record<TenantCapabilityCode, boolean>>;
   }> = {},
 ): TeacherWorkspaceCapabilities {
   return {
@@ -20,6 +22,7 @@ function capabilities(
     hasFormalExaminationAccess: input.hasFormalExaminationAccess ?? false,
     responsibilityTypes: new Set(input.responsibilityTypes ?? []),
     roleCodes: new Set(input.roleCodes ?? ["TEACHER"]),
+    ...(input.tenantCapabilities ? { tenantCapabilities: input.tenantCapabilities } : {}),
   };
 }
 
@@ -83,6 +86,54 @@ describe("teacher workspace navigation", () => {
 
   it("keeps the exam work queue hidden when the role has no examination permission", () => {
     expect(visiblePageIds(capabilities())).not.toContain("formal_examinations");
+  });
+
+  it("hides teacher and leadership areas when their tenant modules are disabled", () => {
+    const ids = visiblePageIds(
+      capabilities({
+        hasTeachingAssignments: true,
+        hasFormalExaminationAccess: true,
+        responsibilityTypes: ["CLASS_TEACHER", "HOD", "PROGRAM_COORDINATOR"],
+        roleCodes: ["TEACHER", "PRINCIPAL"],
+        tenantCapabilities: {
+          STUDENT_MANAGEMENT: false,
+          ATTENDANCE: false,
+          TIMETABLE: false,
+          EXAMS_RESULTS: false,
+          COMMUNICATIONS: false,
+          STAFF_MANAGEMENT: false,
+          REPORTING: false,
+        },
+      }),
+    );
+
+    for (const disabledPage of [
+      "classes",
+      "section_workspace",
+      "mentoring",
+      "attendance",
+      "attendance_history",
+      "coord_attendance",
+      "schedule",
+      "dept_timetable",
+      "coord_timetable",
+      "marks_entry",
+      "formal_examinations",
+      "dept_gradebook",
+      "academic_reports",
+      "dept_reports",
+      "coord_reports",
+      "leadership_reports",
+      "daily_updates",
+      "workload",
+      "dept_faculty",
+      "leadership_faculty",
+    ]) {
+      expect(ids).not.toContain(disabledPage);
+    }
+    expect(ids).toContain("profile");
+    expect(ids).not.toContain("dashboard");
+    expect(ids).toContain("dept_overview");
   });
 
   it("shows no workspace navigation without an authoritative employee record", () => {

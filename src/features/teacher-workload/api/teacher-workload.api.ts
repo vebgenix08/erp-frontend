@@ -8,7 +8,7 @@ import type {
 
 const workspaceFields = `
   teacher{id employeeCode fullName email phone department designation staffType employmentType joiningDate status profilePhotoFileId primaryCampusId campusIds}
-  academicYear{id name startDate endDate} viewMode weekStartDate
+  academicYear{id name startDate endDate} viewMode weekStartDate timetableAvailable
   selectedVersions{id name status campusId}
   policy{id scopeType inheritedFrom isOverride maximumWeeklyPeriods maximumDailyPeriods maximumConsecutivePeriods effectiveFrom effectiveUntil reason}
   summary{requiredPeriods scheduledPeriods unscheduledPeriods permanentPeriods actualWeeklyPeriods teachingSessions substitutionPeriods cancelledPeriods maximumWeeklyPeriods remainingCapacity overloadPeriods maximumConsecutivePeriods weightedUnits}
