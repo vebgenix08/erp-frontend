@@ -8,6 +8,10 @@ vi.mock("./register-service-worker", () => ({ registerPwaServiceWorker: vi.fn() 
 
 describe("PwaStatus", () => {
   let onNeedRefresh: (() => void) | undefined;
+  let onRegisteredSW:
+    | ((serviceWorkerUrl: string, registration: ServiceWorkerRegistration | undefined) => void)
+    | undefined;
+  let originalServiceWorkerDescriptor: PropertyDescriptor | undefined;
   const updateServiceWorker = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -15,6 +19,7 @@ describe("PwaStatus", () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
     vi.mocked(registerPwaServiceWorker).mockImplementation((options) => {
       onNeedRefresh = options?.onNeedRefresh;
+      onRegisteredSW = options?.onRegisteredSW;
       return updateServiceWorker;
     });
   });
@@ -22,8 +27,13 @@ describe("PwaStatus", () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllEnvs();
+    if (originalServiceWorkerDescriptor)
+      Object.defineProperty(navigator, "serviceWorker", originalServiceWorkerDescriptor);
+    else Reflect.deleteProperty(navigator, "serviceWorker");
+    originalServiceWorkerDescriptor = undefined;
     vi.clearAllMocks();
     onNeedRefresh = undefined;
+    onRegisteredSW = undefined;
   });
 
   it("activates the waiting service worker when the user chooses Update now", () => {
@@ -39,6 +49,26 @@ describe("PwaStatus", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
     expect(updateServiceWorker).toHaveBeenCalledWith(true);
     expect(screen.getByRole("button", { name: "Updating…" })).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("shows the update prompt when registration already has a waiting worker", () => {
+    originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { controller: {} },
+    });
+    const registration = {
+      waiting: { state: "installed" },
+      update: vi.fn().mockResolvedValue(undefined),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as ServiceWorkerRegistration;
+    render(<PwaStatus />);
+    act(() => onRegisteredSW?.("/sw.js", registration));
+
+    expect(screen.getByText("Application update available")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
+    expect(registration.update).toHaveBeenCalledOnce();
   });
 
   it("exposes a retry action when service-worker activation fails", async () => {

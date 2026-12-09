@@ -27,10 +27,28 @@ export function PwaStatus() {
         onRegisteredSW: (_serviceWorkerUrl, registration) => {
           if (!registration) return;
 
-          const checkForUpdate = () => {
-            if (!navigator.onLine || document.visibilityState !== "visible") return;
-            void registration.update().catch(() => undefined);
+          const showWaitingUpdate = () => {
+            if (registration.waiting && navigator.serviceWorker.controller) setNeedsRefresh(true);
           };
+          const onUpdateFound = () => {
+            const worker = registration.installing;
+            if (!worker) return;
+            worker.addEventListener("statechange", () => {
+              if (worker.state === "installed" && navigator.serviceWorker.controller)
+                setNeedsRefresh(true);
+            });
+          };
+          const checkForUpdate = async () => {
+            if (!navigator.onLine || document.visibilityState !== "visible") return;
+            try {
+              await registration.update();
+              showWaitingUpdate();
+            } catch {
+              // Keep the current app available if a background version check fails.
+            }
+          };
+          showWaitingUpdate();
+          registration.addEventListener("updatefound", onUpdateFound);
           const interval = window.setInterval(checkForUpdate, 5 * 60 * 1000);
           window.addEventListener("online", checkForUpdate);
           document.addEventListener("visibilitychange", checkForUpdate);
@@ -38,8 +56,9 @@ export function PwaStatus() {
             window.clearInterval(interval);
             window.removeEventListener("online", checkForUpdate);
             document.removeEventListener("visibilitychange", checkForUpdate);
+            registration.removeEventListener("updatefound", onUpdateFound);
           };
-          checkForUpdate();
+          void checkForUpdate();
         },
       });
     }
