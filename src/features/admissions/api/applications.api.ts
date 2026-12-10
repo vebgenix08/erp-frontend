@@ -66,26 +66,31 @@ export interface ApplicationPage {
   pageSize: number;
   totalPages: number;
 }
-export async function listApplicationPage(filter: {
-  status?: ApplicationStatus;
-  campusId?: string;
-  academicYearId?: string;
-  academicTargetId?: string;
-  sectionId?: string;
-  createdFrom?: string;
-  createdTo?: string;
-  confirmedFrom?: string;
-  confirmedTo?: string;
-  search?: string;
-  page: number;
-  pageSize: number;
-}): Promise<ApplicationPage> {
+export async function listApplicationPage(
+  filter: {
+    status?: ApplicationStatus;
+    campusId?: string;
+    academicYearId?: string;
+    academicTargetId?: string;
+    sectionId?: string;
+    createdFrom?: string;
+    createdTo?: string;
+    confirmedFrom?: string;
+    confirmedTo?: string;
+    search?: string;
+    page: number;
+    pageSize: number;
+  },
+  options: { bypassCache?: boolean } = {},
+): Promise<ApplicationPage> {
   const result = await graphqlClient<
     { applicationPage: Omit<ApplicationPage, "items"> & { items: Wire[] } },
     { filter: typeof filter }
   >(
     `query ApplicationPage($filter:ApplicationFilter!){ applicationPage(filter:$filter){ items { ${fields} } total page pageSize totalPages } }`,
     { filter },
+    undefined,
+    options.bypassCache ? { cacheTimeMs: 0, bypassCache: true } : undefined,
   );
   return { ...result.applicationPage, items: result.applicationPage.items.map(map) };
 }

@@ -47,11 +47,16 @@ export interface StudentPageFilter {
   sortBy: StudentPage["sortBy"];
   sortDirection: StudentPage["sortDirection"];
 }
-export async function listStudentPage(filter: StudentPageFilter) {
+export async function listStudentPage(
+  filter: StudentPageFilter,
+  options: { bypassCache?: boolean } = {},
+) {
   return (
     await graphqlClient<{ studentPage: StudentPage }, { filter: StudentPageFilter }>(
       `query StudentPage($filter: StudentFilter) { studentPage(filter:$filter) { items { ${fields} } overall { total active inactive missingSection } page pageSize total totalPages sortBy sortDirection } }`,
       { filter },
+      undefined,
+      options.bypassCache ? { cacheTimeMs: 0, bypassCache: true } : undefined,
     )
   ).studentPage;
 }

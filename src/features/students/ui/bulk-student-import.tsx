@@ -14,96 +14,44 @@ import type {
   Section,
 } from "../../academic-structure/model/academic-structure.types";
 import type { Student } from "../model/student.types";
-import { listStudentPage } from "../api/students.api";
+import { getStudentByAdmissionApplicationId, listStudentPage } from "../api/students.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
+import {
+  importableStudentRows,
+  parseStudentImportWorkbook,
+  studentImportDuplicateKeys,
+  studentImportValidationErrorCount,
+} from "../lib/student-import-workbook";
+import type { ImportRow, ImportState } from "../lib/student-import-workbook";
 import { Button } from "../../../shared/ui/button";
 import { Modal } from "../../../shared/ui/modal";
 
-type ImportState = "READY" | "IMPORTING" | "IMPORTED" | "FAILED" | "DUPLICATE";
-interface ImportRow {
-  rowNumber: number;
-  rowKey: string;
-  studentName: string;
-  dateOfBirth?: string;
-  gender?: "MALE" | "FEMALE" | "OTHER";
-  phone: string;
-  email?: string;
-  address?: string;
-  guardianName?: string;
-  guardianPhone?: string;
-  guardianRelation?: string;
-  classId: string;
-  sectionId?: string;
-  error?: string;
-  state: ImportState;
-  applicationId?: string;
-}
-
-const normalized = (value: unknown) =>
-  String(value ?? "")
-    .trim()
-    .toLowerCase();
-const digits = (value: string) => value.replace(/\D/g, "");
-const normalizedHeader = (value: unknown) =>
-  String(value ?? "")
-    .toLowerCase()
-    .replace(/\(.*?\)/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-function stableRowKey(row: Omit<ImportRow, "rowNumber" | "rowKey" | "state">) {
-  const source = [
-    normalized(row.studentName),
-    row.dateOfBirth ?? "",
-    digits(row.phone),
-    normalized(row.email),
-    row.classId,
-    row.sectionId ?? "",
-  ].join("|");
-  let hash = 2166136261;
-  for (let index = 0; index < source.length; index += 1) {
-    hash ^= source.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+async function ensureStudentProfile(applicationId: string) {
+  try {
+    return await getStudentByAdmissionApplicationId(applicationId);
+  } catch (value) {
+    if (!(value instanceof Error) || !value.message.includes("student was not created"))
+      throw value;
+    await confirmApplication(applicationId, true, true);
+    let lastError: unknown = value;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1_000));
+      try {
+        return await getStudentByAdmissionApplicationId(applicationId);
+      } catch (retryError) {
+        lastError = retryError;
+        if (
+          !(retryError instanceof Error) ||
+          !retryError.message.includes("student was not created")
+        )
+          throw retryError;
+      }
+    }
+    throw new Error(
+      "Admission is confirmed, but the student profile is still unavailable. Retry this row after checking its campus and class setup.",
+      { cause: lastError },
+    );
   }
-  return `student-import-${(hash >>> 0).toString(16).padStart(8, "0")}`;
-}
-
-function excelDate(value: unknown, text: string): string | undefined {
-  if (value instanceof Date && !Number.isNaN(value.getTime()))
-    return value.toISOString().slice(0, 10);
-  if (typeof value === "number" && Number.isFinite(value)) {
-    const date = new Date(Date.UTC(1899, 11, 30) + value * 86_400_000);
-    return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10);
-  }
-  const raw = String(text || value || "").trim();
-  if (!raw) return undefined;
-  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-  const dmy = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
-  const parts = iso
-    ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
-    : dmy
-      ? [Number(dmy[3]), Number(dmy[2]), Number(dmy[1])]
-      : null;
-  if (!parts) return undefined;
-  const year = parts[0];
-  const month = parts[1];
-  const day = parts[2];
-  if (year === undefined || month === undefined || day === undefined) return undefined;
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-    ? date.toISOString().slice(0, 10)
-    : undefined;
-}
-
-function duplicateKey(student: Pick<Student, "name" | "phone" | "email" | "dateOfBirth">) {
-  return [
-    normalized(student.name),
-    student.dateOfBirth?.slice(0, 10) ?? "",
-    digits(student.phone ?? ""),
-    normalized(student.email),
-  ].join("|");
 }
 
 export function BulkStudentImport({
@@ -136,9 +84,11 @@ export function BulkStudentImport({
     () => sections.filter((item) => item.status === "ACTIVE"),
     [sections],
   );
-  const rowErrors = rows.filter((row) => row.error).length;
-  const readyRows = rows.filter((row) => !row.error && row.state !== "IMPORTED");
+  const rowErrors = studentImportValidationErrorCount(rows);
+  const readyRows = importableStudentRows(rows);
   const importedCount = rows.filter((row) => row.state === "IMPORTED").length;
+  const failedCount = rows.filter((row) => row.state === "FAILED").length;
+  const duplicateCount = rows.filter((row) => row.state === "DUPLICATE").length;
 
   function downloadTemplate() {
     const anchor = document.createElement("a");
@@ -156,122 +106,10 @@ export function BulkStudentImport({
     setRows([]);
     setFileName(file.name);
     try {
-      const { default: ExcelJS } = await import("exceljs");
-      const workbook = new ExcelJS.Workbook();
-      await workbook.xlsx.load(await file.arrayBuffer());
-      const sheet = workbook.getWorksheet("Students") ?? workbook.worksheets[0];
-      if (!sheet || sheet.rowCount < 2) throw new Error("The workbook has no student rows.");
-      const headerMap = new Map<string, number>();
-      sheet
-        .getRow(1)
-        .eachCell((cell, column) => headerMap.set(normalizedHeader(cell.text), column));
-      const column = (...names: string[]) =>
-        names
-          .map(normalizedHeader)
-          .map((name) => headerMap.get(name))
-          .find(Boolean);
-      const nameColumn = column("Student Name", "Name");
-      const classColumn = column("Class Name or Code", "Class", "Class Name");
-      if (!nameColumn || !classColumn)
-        throw new Error(
-          "Required columns are missing. Download the current template and include Student Name and Class Name or Code.",
-        );
-      const dobColumn = column("Date of Birth");
-      const genderColumn = column("Gender");
-      const phoneColumn = column("Student Phone", "Phone", "Mobile");
-      const emailColumn = column("Student Email", "Email");
-      const addressColumn = column("Address");
-      const guardianColumn = column("Guardian Name", "Parent Name");
-      const guardianPhoneColumn = column("Guardian Phone", "Parent Phone");
-      const relationColumn = column("Guardian Relation", "Parent Relation");
-      const sectionColumn = column("Section Name or Code", "Section", "Section Name");
-      const parsed: ImportRow[] = [];
-      const seen = new Set<string>();
-      sheet.eachRow((line, rowNumber) => {
-        if (rowNumber === 1) return;
-        const value = (index?: number) => (index ? line.getCell(index).text.trim() : "");
-        const studentName = value(nameColumn);
-        const classValue = value(classColumn);
-        const sectionValue = value(sectionColumn);
-        if (!studentName && !classValue && !sectionValue) return;
-        const errors: string[] = [];
-        if (!studentName) errors.push("Student name is required.");
-        const classMatches = activeClasses.filter(
-          (item) =>
-            normalized(item.name) === normalized(classValue) ||
-            normalized(item.code) === normalized(classValue),
-        );
-        if (!classValue || classMatches.length !== 1)
-          errors.push(
-            classMatches.length > 1
-              ? "Class name is ambiguous; use its class code."
-              : "Class does not match an active class in this campus.",
-          );
-        const matchedClass = classMatches.length === 1 ? classMatches[0] : undefined;
-        const sectionMatches =
-          matchedClass && sectionValue
-            ? activeSections.filter(
-                (item) =>
-                  item.classId === matchedClass.id &&
-                  (normalized(item.name) === normalized(sectionValue) ||
-                    normalized(item.code) === normalized(sectionValue)),
-              )
-            : [];
-        if (sectionValue && sectionMatches.length !== 1)
-          errors.push("Section does not match an active section in the selected class.");
-        const rawDobCell = dobColumn ? line.getCell(dobColumn) : undefined;
-        const dateOfBirth = rawDobCell ? excelDate(rawDobCell.value, rawDobCell.text) : undefined;
-        if (rawDobCell?.text.trim() && !dateOfBirth)
-          errors.push("Date of birth must be a valid date.");
-        const rawGender = value(genderColumn).toUpperCase();
-        const gender = rawGender
-          ? ({ MALE: "MALE", FEMALE: "FEMALE", OTHER: "OTHER" } as const)[rawGender]
-          : undefined;
-        if (rawGender && !gender) errors.push("Gender must be Male, Female, or Other.");
-        const phone = value(phoneColumn);
-        const guardianPhone = value(guardianPhoneColumn);
-        if (phone && (digits(phone).length < 8 || digits(phone).length > 15))
-          errors.push("Student phone must contain 8–15 digits.");
-        if (
-          guardianPhone &&
-          (digits(guardianPhone).length < 8 || digits(guardianPhone).length > 15)
-        )
-          errors.push("Guardian phone must contain 8–15 digits.");
-        const email = value(emailColumn);
-        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-          errors.push("Student email is invalid.");
-        const base = {
-          studentName,
-          ...(dateOfBirth ? { dateOfBirth } : {}),
-          ...(gender ? { gender } : {}),
-          phone,
-          ...(email ? { email } : {}),
-          ...(value(addressColumn) ? { address: value(addressColumn) } : {}),
-          ...(value(guardianColumn) ? { guardianName: value(guardianColumn) } : {}),
-          ...(guardianPhone ? { guardianPhone } : {}),
-          ...(value(relationColumn) ? { guardianRelation: value(relationColumn) } : {}),
-          classId: matchedClass?.id ?? "",
-          ...(sectionMatches[0] ? { sectionId: sectionMatches[0].id } : {}),
-        };
-        const rowKey = stableRowKey(base);
-        if (seen.has(rowKey)) errors.push("This row repeats another student in the workbook.");
-        seen.add(rowKey);
-        parsed.push({
-          rowNumber,
-          rowKey,
-          ...base,
-          ...(errors.length ? { error: errors.join(" ") } : {}),
-          state: "READY",
-        });
-      });
-      if (!parsed.length) throw new Error("No student rows were found below the header row.");
-      if (parsed.length > 1000)
-        throw new Error(
-          "A workbook may contain at most 1,000 student rows. Split larger files into separate workbooks.",
-        );
+      const parsed = await parseStudentImportWorkbook(await file.arrayBuffer(), classes, sections);
       setRows(parsed);
       setMessage(
-        `${parsed.length} student rows loaded. Resolve all highlighted rows before importing.`,
+        `${parsed.length} student rows loaded. Invalid and duplicate rows will be skipped; eligible rows can be imported now.`,
       );
     } catch (value) {
       setMessage(value instanceof Error ? value.message : "Unable to read this Excel workbook.");
@@ -282,7 +120,7 @@ export function BulkStudentImport({
   }
 
   async function importStudents() {
-    const candidates = rows.filter((row) => !row.error && row.state !== "IMPORTED");
+    const candidates = importableStudentRows(rows);
     if (!candidates.length || busy) return;
     setBusy(true);
     setMessage("Checking existing records before import…");
@@ -293,14 +131,17 @@ export function BulkStudentImport({
           let page = 1;
           let totalPages = 1;
           do {
-            const result = await listStudentPage({
-              campusId: campus.id,
-              academicYearId,
-              page,
-              pageSize: 100,
-              sortBy: "name",
-              sortDirection: "ASC",
-            });
+            const result = await listStudentPage(
+              {
+                campusId: campus.id,
+                academicYearId,
+                page,
+                pageSize: 100,
+                sortBy: "name",
+                sortDirection: "ASC",
+              },
+              { bypassCache: true },
+            );
             all.push(...result.items);
             totalPages = result.totalPages;
             page += 1;
@@ -312,12 +153,15 @@ export function BulkStudentImport({
           let page = 1;
           let totalPages = 1;
           do {
-            const result = await listApplicationPage({
-              campusId: campus.id,
-              academicYearId,
-              page,
-              pageSize: 100,
-            });
+            const result = await listApplicationPage(
+              {
+                campusId: campus.id,
+                academicYearId,
+                page,
+                pageSize: 100,
+              },
+              { bypassCache: true },
+            );
             all.push(...result.items);
             totalPages = result.totalPages;
             page += 1;
@@ -340,17 +184,24 @@ export function BulkStudentImport({
         const key = item.customFields?.bulkImportRowKey;
         if (typeof key === "string" && key) alreadyImported.set(key, item);
       }
-      const baseStudentKeys = new Set(existingStudents.map(duplicateKey));
-      const baseApplicationKeys = new Set(
-        existingApplications.map((item) =>
-          duplicateKey({
+      const existingIdentityKeys = new Set([
+        ...existingStudents.flatMap((item) =>
+          studentImportDuplicateKeys({
+            name: item.name,
+            ...(item.dateOfBirth ? { dateOfBirth: item.dateOfBirth } : {}),
+            phone: item.phone,
+            ...(item.email ? { email: item.email } : {}),
+          }),
+        ),
+        ...existingApplications.flatMap((item) =>
+          studentImportDuplicateKeys({
             name: item.studentName,
             phone: item.phone,
             ...(item.email ? { email: item.email } : {}),
             ...(item.dateOfBirth ? { dateOfBirth: item.dateOfBirth } : {}),
           }),
         ),
-      );
+      ]);
       const results = new Map<
         string,
         { state: ImportState; error?: string; applicationId?: string }
@@ -358,13 +209,13 @@ export function BulkStudentImport({
       for (const row of candidates) {
         const existing = alreadyImported.get(row.rowKey);
         if (!existing) {
-          const key = [
-            normalized(row.studentName),
-            row.dateOfBirth ?? "",
-            digits(row.phone),
-            normalized(row.email),
-          ].join("|");
-          if (baseStudentKeys.has(key) || baseApplicationKeys.has(key)) {
+          const keys = studentImportDuplicateKeys({
+            name: row.studentName,
+            ...(row.dateOfBirth ? { dateOfBirth: row.dateOfBirth } : {}),
+            phone: row.phone,
+            ...(row.email ? { email: row.email } : {}),
+          });
+          if (keys.some((key) => existingIdentityKeys.has(key))) {
             results.set(row.rowKey, {
               state: "DUPLICATE",
               error:
@@ -380,20 +231,23 @@ export function BulkStudentImport({
         }),
       );
       const work = candidates.filter((row) => !results.has(row.rowKey));
-      setMessage(
-        `Importing ${work.length} rows. Each is processed through the admission workflow; no email or invite is sent.`,
-      );
-      for (const row of work) {
-        setRows((current) =>
-          current.map((item) =>
-            item.rowKey === row.rowKey ? { ...item, state: "IMPORTING" } : item,
-          ),
-        );
+      if (work.length) {
         setMessage(
-          `Processing student ${results.size + 1} of ${candidates.length}: ${row.studentName}…`,
+          `Importing ${work.length} rows one at a time through the admission workflow. No email or invite is sent.`,
         );
+      }
+      for (const [workIndex, row] of work.entries()) {
+        setRows((current) =>
+          current.map((item) => {
+            if (item.rowKey !== row.rowKey) return item;
+            const retrying = { ...item, state: "IMPORTING" as const };
+            delete retrying.error;
+            return retrying;
+          }),
+        );
+        setMessage(`Processing student ${workIndex + 1} of ${work.length}: ${row.studentName}…`);
+        let application = alreadyImported.get(row.rowKey);
         try {
-          let application = alreadyImported.get(row.rowKey);
           if (!application) {
             application = await createApplication({
               campusId: campus.id,
@@ -420,6 +274,7 @@ export function BulkStudentImport({
               },
             });
           }
+          if (!application) throw new Error("The admission application was not created.");
           if (application.status === "DRAFT") application = await submitApplication(application.id);
           if (application.status === "SUBMITTED")
             application = await approveApplication(
@@ -430,26 +285,48 @@ export function BulkStudentImport({
             application = await confirmApplication(application.id, false);
           if (application.status !== "CONFIRMED")
             throw new Error(`Admission stopped at ${application.status}.`);
-          results.set(row.rowKey, { state: "IMPORTED", applicationId: application.id });
+          const confirmedApplication = application;
+          await ensureStudentProfile(confirmedApplication.id);
+          results.set(row.rowKey, {
+            state: "IMPORTED",
+            applicationId: confirmedApplication.id,
+          });
           setRows((current) =>
             current.map((item) =>
               item.rowKey === row.rowKey
-                ? { ...item, state: "IMPORTED", applicationId: application.id }
+                ? { ...item, state: "IMPORTED", applicationId: confirmedApplication.id }
                 : item,
             ),
           );
         } catch (value) {
           const error = value instanceof Error ? value.message : "Import failed.";
           const state = error.toLowerCase().includes("duplicate") ? "DUPLICATE" : "FAILED";
-          results.set(row.rowKey, { state, error });
+          results.set(row.rowKey, {
+            state,
+            error,
+            ...(application ? { applicationId: application.id } : {}),
+          });
           setRows((current) =>
-            current.map((item) => (item.rowKey === row.rowKey ? { ...item, state, error } : item)),
+            current.map((item) =>
+              item.rowKey === row.rowKey
+                ? {
+                    ...item,
+                    state,
+                    error,
+                    ...(application ? { applicationId: application.id } : {}),
+                  }
+                : item,
+            ),
           );
         }
       }
       const succeeded = [...results.values()].filter((item) => item.state === "IMPORTED").length;
+      const failed = [...results.values()].filter((item) => item.state === "FAILED").length;
+      const duplicates =
+        rows.filter((row) => row.state === "DUPLICATE").length +
+        [...results.values()].filter((item) => item.state === "DUPLICATE").length;
       setMessage(
-        `${succeeded} student${succeeded === 1 ? "" : "s"} imported. Check each row’s status below; possible duplicates need review before retry.`,
+        `${succeeded} imported · ${rowErrors} invalid skipped · ${duplicates} duplicates skipped · ${failed} failed. Failed rows can be retried here; correct invalid rows and upload the workbook again.`,
       );
       if (succeeded) onComplete();
     } catch (value) {
@@ -480,9 +357,9 @@ export function BulkStudentImport({
           <div>
             <p className="font-bold">For students already admitted</p>
             <p className="mt-1 max-w-2xl text-blue-800">
-              Each clean row is submitted, approved, and confirmed through the existing admission
-              workflow. It receives ERP numbers and triggers normal student and fee processing. Use
-              Admission Applications for new applicants.
+              Each eligible row is submitted, approved, and confirmed through the admission
+              workflow. Invalid rows and possible duplicates are skipped, so they do not block valid
+              rows. Correct invalid rows and upload them again after this import.
             </p>
           </div>
           <Button
@@ -554,7 +431,7 @@ export function BulkStudentImport({
                   const sectionName = activeSections.find(
                     (item) => item.id === row.sectionId,
                   )?.name;
-                  const status = row.error
+                  const status = row.validationError
                     ? "Needs correction"
                     : row.state === "IMPORTED"
                       ? "Imported"
@@ -579,7 +456,9 @@ export function BulkStudentImport({
                         {sectionName ? ` · ${sectionName}` : ""}
                       </td>
                       <td className="px-3 py-2">{status}</td>
-                      <td className="max-w-[360px] px-3 py-2 text-rose-700">{row.error || "—"}</td>
+                      <td className="max-w-[360px] px-3 py-2 text-rose-700">
+                        {row.validationError || row.error || "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -589,8 +468,8 @@ export function BulkStudentImport({
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="text-[11px] text-slate-500">
-            {importedCount} imported · {rowErrors} invalid ·{" "}
-            {rows.filter((row) => row.state === "DUPLICATE").length} duplicates
+            {importedCount} imported · {rowErrors} invalid · {duplicateCount} duplicates ·{" "}
+            {failedCount} failed
           </p>
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={close} disabled={busy}>
@@ -601,11 +480,11 @@ export function BulkStudentImport({
               variant="brand"
               size="sm"
               onClick={() => void importStudents()}
-              disabled={busy || !readyRows.length || rowErrors > 0}
+              disabled={busy || !readyRows.length}
             >
               {busy
                 ? "Processing…"
-                : `Import ${readyRows.length} active student${readyRows.length === 1 ? "" : "s"}`}
+                : `Import ${readyRows.length} eligible student${readyRows.length === 1 ? "" : "s"}`}
             </Button>
           </div>
         </div>
