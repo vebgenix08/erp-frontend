@@ -4,6 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import {
+  createClass,
+  createProgram,
+  createSection,
   listClasses,
   listPrograms,
   listSections,
@@ -11,6 +14,7 @@ import {
   updateProgram,
   updateSection,
 } from "../api/academic-structure.api";
+import type { AcademicClass, Program, Section } from "../model/academic-structure.types";
 import { AcademicStructureManagement } from "./academic-structure-management";
 
 const sessionState = vi.hoisted(() => ({ permissions: ["*"] as string[] }));
@@ -120,6 +124,102 @@ describe("AcademicStructureManagement", () => {
     );
   });
 
+  it("creates a program, then its class and section under the selected parents", async () => {
+    const user = userEvent.setup();
+    const programRows: Program[] = [program];
+    const classRows: AcademicClass[] = [academicClass];
+    const sectionRows: Section[] = [section];
+    vi.mocked(listPrograms).mockImplementation(async () => [...programRows]);
+    vi.mocked(listClasses).mockImplementation(async () => [...classRows]);
+    vi.mocked(listSections).mockImplementation(async () => [...sectionRows]);
+    vi.mocked(createProgram).mockImplementation(async (input) => {
+      const created: Program = {
+        ...program,
+        id: "program-2",
+        code: "PROG-002",
+        academicUnitId: input.academicUnitId,
+        name: input.name,
+        description: input.description ?? "",
+      };
+      programRows.push(created);
+      return created;
+    });
+    vi.mocked(createClass).mockImplementation(async (input) => {
+      const created: AcademicClass = {
+        ...academicClass,
+        id: "class-2",
+        code: "CLASS-002",
+        programId: input.programId,
+        name: input.name,
+        description: input.description ?? "",
+      };
+      classRows.push(created);
+      return created;
+    });
+    vi.mocked(createSection).mockImplementation(async (input) => {
+      const created: Section = {
+        ...section,
+        id: "section-2",
+        code: "SEC-002",
+        programId: input.programId,
+        classId: input.classId,
+        name: input.name,
+        description: input.description ?? "",
+      };
+      sectionRows.push(created);
+      return created;
+    });
+
+    render(
+      <MemoryRouter>
+        <AcademicStructureManagement />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Add program" }));
+    const programDialog = within(screen.getByRole("dialog", { name: "Add program or level" }));
+    await user.type(programDialog.getByLabelText("Name"), "Higher Secondary");
+    await user.click(programDialog.getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(createProgram).toHaveBeenCalledWith({
+        campusId: "campus-1",
+        academicUnitId: "unit-1",
+        name: "Higher Secondary",
+      }),
+    );
+    expect(await screen.findByText("Higher Secondary")).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Add class" })[1]!);
+    const classDialog = within(screen.getByRole("dialog", { name: "Add class, year or semester" }));
+    await user.type(classDialog.getByLabelText("Name"), "Grade 11");
+    await user.click(classDialog.getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(createClass).toHaveBeenCalledWith({
+        campusId: "campus-1",
+        programId: "program-2",
+        name: "Grade 11",
+      }),
+    );
+    expect(await screen.findByText("Grade 11")).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: "Add section" })[1]!);
+    const sectionDialog = within(screen.getByRole("dialog", { name: "Add section" }));
+    const classSelect = sectionDialog.getByLabelText("Class, year or semester");
+    expect(classSelect.querySelectorAll("option")).toHaveLength(2);
+    expect(classSelect).toHaveValue("class-2");
+    await user.type(sectionDialog.getByLabelText("Name"), "Section B");
+    await user.click(sectionDialog.getByRole("button", { name: "Create" }));
+    await waitFor(() =>
+      expect(createSection).toHaveBeenCalledWith({
+        campusId: "campus-1",
+        programId: "program-2",
+        classId: "class-2",
+        name: "Section B",
+      }),
+    );
+    expect(await screen.findByText("Section B")).toBeInTheDocument();
+  });
+
   it("shows a clear view-only message and hides all edit and create actions", async () => {
     sessionState.permissions = ["academics.programs.read", "academics.classes.read"];
     render(
@@ -128,12 +228,54 @@ describe("AcademicStructureManagement", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent("View-only access");
+    expect(await screen.findByText(/View-only access/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Add program" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add class" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add section" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Primary School" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Grade 1" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Section A" })).not.toBeInTheDocument();
+  });
+
+  it("shows an academic-unit loading error with a retry instead of a false empty state", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listCampusAcademicUnits)
+      .mockRejectedValueOnce(new Error("Settings service is unavailable"))
+      .mockResolvedValueOnce([academicUnit]);
+    render(
+      <MemoryRouter>
+        <AcademicStructureManagement />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Settings service is unavailable")).toBeVisible();
+    expect(screen.queryByText("Configure an academic unit first")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Primary School")).toBeVisible();
+  });
+
+  it("shows create validation and server errors inside the open form", async () => {
+    const user = userEvent.setup();
+    vi.mocked(createProgram).mockRejectedValue(new Error("Program name already exists"));
+    render(
+      <MemoryRouter>
+        <AcademicStructureManagement />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Add program" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Add program or level" }));
+    await user.type(dialog.getByLabelText("Name"), "   ");
+    await user.click(dialog.getByRole("button", { name: "Create" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "Enter a name for this academic record.",
+    );
+    expect(createProgram).not.toHaveBeenCalled();
+
+    await user.clear(dialog.getByLabelText("Name"));
+    await user.type(dialog.getByLabelText("Name"), "Primary Education");
+    await user.click(dialog.getByRole("button", { name: "Create" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Program name already exists");
+    expect(screen.getByRole("dialog", { name: "Add program or level" })).toBeVisible();
   });
 });

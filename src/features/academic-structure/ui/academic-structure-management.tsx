@@ -45,6 +45,8 @@ export function AcademicStructureManagement() {
   const campusId = selectedCampus?.id ?? "";
   const [academicUnits, setAcademicUnits] = useState<CampusAcademicUnit[]>([]);
   const [academicUnitId, setAcademicUnitId] = useState("");
+  const [academicUnitsLoading, setAcademicUnitsLoading] = useState(true);
+  const [academicUnitsError, setAcademicUnitsError] = useState<string | null>(null);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
@@ -52,6 +54,7 @@ export function AcademicStructureManagement() {
   const [error, setError] = useState<string | null>(null);
   const [createTarget, setCreateTarget] = useState<CreateTarget | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [programId, setProgramId] = useState("");
   const [classId, setClassId] = useState("");
   const [name, setName] = useState("");
@@ -75,26 +78,38 @@ export function AcademicStructureManagement() {
   const selectedAcademicUnit =
     academicUnits.find((unit) => unit.id === academicUnitId) ?? academicUnits[0];
 
-  useEffect(() => {
+  const loadAcademicUnits = useCallback(async () => {
     if (!campusId) {
       setAcademicUnits([]);
       setAcademicUnitId("");
-      setLoading(false);
+      setAcademicUnitsError(null);
+      setAcademicUnitsLoading(false);
       return;
     }
-    setError(null);
-    void listCampusAcademicUnits(campusId)
-      .then((records) => {
-        const active = records.filter((record) => record.status === "ACTIVE");
-        setAcademicUnits(active);
-        setAcademicUnitId((current) =>
-          active.some((record) => record.id === current) ? current : (active[0]?.id ?? ""),
-        );
-      })
-      .catch((value) =>
-        setError(value instanceof Error ? value.message : "Unable to load academic units"),
+    setAcademicUnitsLoading(true);
+    setAcademicUnitsError(null);
+    setAcademicUnits([]);
+    setAcademicUnitId("");
+    setPrograms([]);
+    setClasses([]);
+    setSections([]);
+    try {
+      const records = await listCampusAcademicUnits(campusId);
+      const active = records.filter((record) => record.status === "ACTIVE");
+      setAcademicUnits(active);
+      setAcademicUnitId(active[0]?.id ?? "");
+    } catch (value) {
+      setAcademicUnitsError(
+        value instanceof Error ? value.message : "Unable to load academic units",
       );
+    } finally {
+      setAcademicUnitsLoading(false);
+    }
   }, [campusId]);
+
+  useEffect(() => {
+    void loadAcademicUnits();
+  }, [loadAcademicUnits]);
 
   const load = useCallback(async () => {
     if (!campusId || !selectedAcademicUnit?.id) {
@@ -143,7 +158,7 @@ export function AcademicStructureManagement() {
     setClassId(selectedClassId);
     setName("");
     setDescription("");
-    setError(null);
+    setFormError(null);
   }
 
   function openEdit(target: CreateTarget, record: EditTarget["record"]) {
@@ -151,23 +166,29 @@ export function AcademicStructureManagement() {
     setEditTarget({ type: target, record });
     setName(record.name);
     setDescription(record.description ?? "");
-    setError(null);
+    setFormError(null);
   }
 
   function closeForm() {
     setCreateTarget(null);
     setEditTarget(null);
+    setFormError(null);
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const target = editTarget?.type ?? createTarget;
     if (!target || !selectedAcademicUnit) return;
+    const normalizedName = name.trim();
+    if (!normalizedName) {
+      setFormError("Enter a name for this academic record.");
+      return;
+    }
     setBusy(true);
-    setError(null);
+    setFormError(null);
     try {
       if (editTarget) {
-        const input = { name: name.trim(), description: description.trim() };
+        const input = { name: normalizedName, description: description.trim() };
         if (editTarget.type === "program") {
           await updateProgram(editTarget.record.id, input);
         } else if (editTarget.type === "class") {
@@ -179,14 +200,14 @@ export function AcademicStructureManagement() {
         await createProgram({
           campusId,
           academicUnitId: selectedAcademicUnit.id,
-          name,
+          name: normalizedName,
           ...(description.trim() ? { description: description.trim() } : {}),
         });
       } else if (target === "class") {
         await createClass({
           campusId,
           programId,
-          name,
+          name: normalizedName,
           ...(description.trim() ? { description: description.trim() } : {}),
         });
       } else {
@@ -196,14 +217,14 @@ export function AcademicStructureManagement() {
           campusId,
           programId: academicClass.programId,
           classId: academicClass.id,
-          name,
+          name: normalizedName,
           ...(description.trim() ? { description: description.trim() } : {}),
         });
       }
       closeForm();
       await load();
     } catch (value) {
-      setError(
+      setFormError(
         value instanceof Error
           ? value.message
           : `Unable to ${editTarget ? "update" : "create"} ${targetLabel[target]}`,
@@ -213,7 +234,8 @@ export function AcademicStructureManagement() {
     }
   }
 
-  if (campusLoading || loading) return <LoadingState label="Loading academic structure" />;
+  if (campusLoading || academicUnitsLoading || loading)
+    return <LoadingState label="Loading academic structure" />;
   if (campusError) return <ErrorState message={campusError} />;
   if (!selectedCampus) {
     return (
@@ -223,6 +245,8 @@ export function AcademicStructureManagement() {
       />
     );
   }
+  if (academicUnitsError)
+    return <ErrorState message={academicUnitsError} retry={() => void loadAcademicUnits()} />;
   if (!academicUnits.length) {
     return (
       <EmptyState
@@ -470,6 +494,14 @@ export function AcademicStructureManagement() {
         onClose={() => !busy && closeForm()}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            >
+              {formError}
+            </div>
+          ) : null}
           {!editTarget && createTarget === "class" ? (
             <FieldSelect
               label="Program or level"
@@ -556,10 +588,12 @@ function FieldSelect({
   onChange: (value: string) => void;
   options: Array<{ id: string; name: string }>;
 }) {
+  const id = label === "Program or level" ? "academic-record-program" : "academic-record-class";
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <select
+        id={id}
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
