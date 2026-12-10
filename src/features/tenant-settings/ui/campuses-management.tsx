@@ -116,6 +116,7 @@ export function CampusesManagement() {
   const [form, setForm] = useState<CampusInput>(emptyForm);
   const [editing, setEditing] = useState<Campus | null>(null);
   const [viewing, setViewing] = useState<Campus | null>(null);
+  const [deactivationTarget, setDeactivationTarget] = useState<Campus | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"ALL" | Campus["status"]>("ACTIVE");
   const [units, setUnits] = useState<CampusAcademicUnit[]>([]);
@@ -266,7 +267,7 @@ export function CampusesManagement() {
     setOpen(true);
   }
 
-  async function changeStatus(item: Campus) {
+  async function changeStatus(item: Campus): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
@@ -276,11 +277,18 @@ export function CampusesManagement() {
           : await reactivateCampus(item.id);
       setItems((current) => current.map((campus) => (campus.id === updated.id ? updated : campus)));
       await refreshCampuses();
+      return true;
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to change campus status");
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function confirmDeactivation() {
+    if (!deactivationTarget) return;
+    if (await changeStatus(deactivationTarget)) setDeactivationTarget(null);
   }
 
   if (loading) return <LoadingState label="Loading campuses" />;
@@ -300,7 +308,7 @@ export function CampusesManagement() {
         </Button>
       </header>
 
-      {error && (
+      {error && !deactivationTarget && (
         <div
           role="alert"
           className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 font-medium"
@@ -425,7 +433,14 @@ export function CampusesManagement() {
                         title={item.status === "ACTIVE" ? "Deactivate campus" : "Reactivate campus"}
                         aria-label={`${item.status === "ACTIVE" ? "Deactivate" : "Reactivate"} ${item.name}`}
                         disabled={busy}
-                        onClick={() => void changeStatus(item)}
+                        onClick={() => {
+                          if (item.status === "ACTIVE") {
+                            setError(null);
+                            setDeactivationTarget(item);
+                          } else {
+                            void changeStatus(item);
+                          }
+                        }}
                       >
                         {item.status === "ACTIVE" ? <Ban size={14} /> : <RotateCcw size={14} />}
                       </Button>
@@ -518,6 +533,53 @@ export function CampusesManagement() {
             </section>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deactivationTarget)}
+        title="Deactivate campus?"
+        {...(deactivationTarget
+          ? {
+              description: `${deactivationTarget.name} will be removed from active campus selection. Its records are retained, and the campus can be reactivated later.`,
+            }
+          : {})}
+        onClose={() => {
+          if (!busy) {
+            setDeactivationTarget(null);
+            setError(null);
+          }
+        }}
+      >
+        {deactivationTarget && error && (
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {error}
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setDeactivationTarget(null);
+              setError(null);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy}
+            onClick={() => void confirmDeactivation()}
+          >
+            {busy ? <Spinner className="h-4 w-4" /> : null}
+            Deactivate campus
+          </Button>
+        </div>
       </Modal>
 
       {/* Modal */}

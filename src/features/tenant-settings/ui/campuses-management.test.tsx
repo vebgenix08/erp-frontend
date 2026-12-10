@@ -156,6 +156,17 @@ describe("CampusesManagement", () => {
     expect(await screen.findByText(/Main School · State Board/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Deactivate Main Learning Campus" }));
+    const deactivateDialog = within(screen.getByRole("dialog", { name: "Deactivate campus?" }));
+    expect(deactivateDialog.getByText(/Its records are retained/)).toBeInTheDocument();
+    await user.click(deactivateDialog.getByRole("button", { name: "Cancel" }));
+    expect(deactivateCampus).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Deactivate Main Learning Campus" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Deactivate campus?" })).getByRole("button", {
+        name: "Deactivate campus",
+      }),
+    );
     await waitFor(() => expect(deactivateCampus).toHaveBeenCalledWith("campus-1"));
     expect(screen.queryByText("Main Learning Campus")).not.toBeInTheDocument();
 
@@ -218,5 +229,22 @@ describe("CampusesManagement", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Affiliation already exists");
     expect(screen.getByRole("dialog", { name: "Edit campus" })).toBeInTheDocument();
     expect(dialog.getByLabelText("School name (SCHOOL)")).toHaveValue("Updated School Name");
+  });
+
+  it("keeps the deactivation confirmation open and shows the server error when deactivation fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(deactivateCampus).mockRejectedValue(
+      new Error("The only active campus cannot be deactivated"),
+    );
+    render(<CampusesManagement />);
+
+    await user.click(await screen.findByRole("button", { name: "Deactivate Main Campus" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Deactivate campus?" }));
+    await user.click(dialog.getByRole("button", { name: "Deactivate campus" }));
+
+    expect(await dialog.findByRole("alert")).toHaveTextContent(
+      "The only active campus cannot be deactivated",
+    );
+    expect(screen.getByRole("dialog", { name: "Deactivate campus?" })).toBeInTheDocument();
   });
 });
