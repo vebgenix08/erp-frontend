@@ -304,7 +304,7 @@ export const listTeacherEligibility = (filter: Record<string, unknown>) =>
 export const listAcademicResponsibilities = (filter: Record<string, unknown>) =>
   query<AcademicResponsibility[]>(
     "academicResponsibilities(filter:$filter)",
-    "id employeeId campusId academicYearId responsibilityType academicLevelId sectionId status",
+    "id employeeId campusId academicYearId responsibilityType academicUnitId programId academicLevelId sectionId effectiveFrom effectiveUntil status",
     { filter },
     "($filter:FacultyPlanningFilter)",
   );
@@ -313,7 +313,7 @@ export const addAcademicResponsibility = (input: Record<string, unknown>) =>
     { addAcademicResponsibility: AcademicResponsibility },
     { input: Record<string, unknown> }
   >(
-    `mutation($input:AddAcademicResponsibilityInput!){addAcademicResponsibility(input:$input){id employeeId campusId academicYearId responsibilityType academicLevelId sectionId status}}`,
+    `mutation($input:AddAcademicResponsibilityInput!){addAcademicResponsibility(input:$input){id employeeId campusId academicYearId responsibilityType academicUnitId programId academicLevelId sectionId effectiveFrom effectiveUntil status}}`,
     { input },
   ).then((r) => r.addAcademicResponsibility);
 export const getFacultyWorkload = (employeeId: string) =>

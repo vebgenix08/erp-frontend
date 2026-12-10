@@ -1091,6 +1091,7 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByText("Anitha Rao")).not.toBeInTheDocument();
     expect(getTeacherDepartmentWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
@@ -1455,6 +1456,7 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(getTeacherCoordinationWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
@@ -1489,6 +1491,7 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(getTeacherLeadershipWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
@@ -1523,6 +1526,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("columnheader", { name: "Faculty" })).toBeInTheDocument();
     expect(getTeacherLeadershipWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
     });
   });
