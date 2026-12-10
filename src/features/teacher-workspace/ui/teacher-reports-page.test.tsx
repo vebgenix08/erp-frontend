@@ -58,6 +58,28 @@ const workspace: TeacherMarksWorkspace = {
       sectionName: "C",
       subjectName: "English",
     },
+    {
+      id: "offering-school-class-1",
+      campusId: "campus-1",
+      campusName: "Main Campus",
+      programName: "School Education",
+      classId: "class-1-school",
+      className: "Class 1",
+      sectionId: "section-1-school-a",
+      sectionName: "A",
+      subjectName: "English",
+    },
+    {
+      id: "offering-pu-class-1",
+      campusId: "campus-1",
+      campusName: "Main Campus",
+      programName: "Pre-University",
+      classId: "class-1-pu",
+      className: "Class 1",
+      sectionId: "section-1-pu-a",
+      sectionName: "A",
+      subjectName: "English",
+    },
   ],
   assessments: [],
   students: [],
@@ -80,6 +102,15 @@ describe("TeacherReportsPage", () => {
     const classFilter = await screen.findByLabelText("Report class");
     const sectionFilter = screen.getByLabelText("Report section");
     const subjectFilter = screen.getByLabelText("Report subject");
+    expect(
+      within(classFilter).getByRole("option", { name: "Class 1 · School Education" }),
+    ).toBeInTheDocument();
+    expect(
+      within(classFilter).getByRole("option", { name: "Class 1 · Pre-University" }),
+    ).toBeInTheDocument();
+    expect(
+      within(classFilter).queryByRole("option", { name: "class-1-school" }),
+    ).not.toBeInTheDocument();
     expect(sectionFilter).toBeDisabled();
     expect(subjectFilter).toBeDisabled();
 

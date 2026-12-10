@@ -26,6 +26,7 @@ import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-st
 import { formatClockTime } from "../../../shared/lib/time-format";
 import { formatAppDate, formatAppDateTime, formatAppMonth } from "../../../shared/lib/date-format";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
+import { offeringClassKey, teacherReportClassOptions } from "../model/teacher-report-filters";
 import {
   WorkspaceDataTable,
   WorkspaceButton,
@@ -134,8 +135,6 @@ const reports: Array<{ id: ReportType; label: string; description: string }> = [
 
 const classSection = (row: { className?: string; sectionName?: string }) =>
   [row.className, row.sectionName].filter(Boolean).join(" · ") || "Assigned group";
-const offeringClassKey = (offering: TeacherMarksWorkspace["offerings"][number]) =>
-  offering.classId ?? `class:${offering.className ?? ""}`;
 const offeringSectionKey = (offering: TeacherMarksWorkspace["offerings"][number]) =>
   offering.sectionId ??
   (offering.sectionName
@@ -240,13 +239,10 @@ export function TeacherReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [operatingContext.academicYearId]);
 
-  const classOptions = useMemo(() => {
-    const options = new Map<string, string>();
-    for (const offering of workspace?.offerings ?? []) {
-      if (offering.className) options.set(offeringClassKey(offering), offering.className);
-    }
-    return [...options].map(([value, label]) => ({ value, label }));
-  }, [workspace?.offerings]);
+  const classOptions = useMemo(
+    () => teacherReportClassOptions(workspace?.offerings ?? []),
+    [workspace?.offerings],
+  );
   const selectedClassName =
     classOptions.find((option) => option.value === classFilter)?.label ?? "";
   const sectionOptions = useMemo(() => {
