@@ -173,6 +173,54 @@ describe("AccessManagement permission editor", () => {
     expect(saved?.permissions).not.toContain("finance.payment.collect");
   });
 
+  it("applies Manage all to routine permissions without granting elevated actions", async () => {
+    const user = userEvent.setup();
+    renderPermissionEditor();
+
+    await user.click(await screen.findByRole("button", { name: /Accountant/ }));
+    await user.click(screen.getByRole("button", { name: /Finance/ }));
+    await user.click(
+      screen.getByRole("button", { name: "Manage all available routine areas in Finance" }),
+    );
+
+    expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Review and save" }));
+    await user.click(screen.getByRole("button", { name: "Save access changes" }));
+
+    await waitFor(() => expect(saveIdentityRolePermissions).toHaveBeenCalledOnce());
+    const saved = vi.mocked(saveIdentityRolePermissions).mock.calls[0]?.[0];
+    expect(saved?.permissions).toContain("finance.payment.read");
+    expect(saved?.permissions).toContain("finance.payment.collect");
+    expect(saved?.permissions).not.toContain("finance.payment.void");
+  });
+
+  it("applies View all while preserving already enabled elevated actions", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getIdentityAccess).mockResolvedValue({
+      ...accessSnapshot,
+      rolePermissions: [
+        { id: "binding-read", roleId: accountant.id, permission: "finance.payment.read" },
+        { id: "binding-collect", roleId: accountant.id, permission: "finance.payment.collect" },
+        { id: "binding-void", roleId: accountant.id, permission: "finance.payment.void" },
+      ],
+    });
+    renderPermissionEditor();
+
+    await user.click(await screen.findByRole("button", { name: /Accountant/ }));
+    await user.click(screen.getByRole("button", { name: /Finance/ }));
+    await user.click(
+      screen.getByRole("button", { name: "View all available routine areas in Finance" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Review and save" }));
+    await user.click(screen.getByRole("button", { name: "Save access changes" }));
+
+    await waitFor(() => expect(saveIdentityRolePermissions).toHaveBeenCalledOnce());
+    const saved = vi.mocked(saveIdentityRolePermissions).mock.calls[0]?.[0];
+    expect(saved?.permissions).toContain("finance.payment.read");
+    expect(saved?.permissions).not.toContain("finance.payment.collect");
+    expect(saved?.permissions).toContain("finance.payment.void");
+  });
+
   it("explains and locks the system-managed Tenant Admin permissions", async () => {
     const user = userEvent.setup();
     renderPermissionEditor();

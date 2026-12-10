@@ -411,6 +411,44 @@ export function AccessManagement({ view }: { view: AccessView }) {
     }
   }
 
+  function changeDomainRoutineLevel(
+    permissions: PermissionCatalogItem[],
+    level: Exclude<PermissionLevel, "NONE">,
+  ) {
+    if (!selectedRole) return;
+    const current = selectedRolePermissionSet();
+    const next = new Set(current);
+    const resources = new Map<string, PermissionCatalogItem[]>();
+
+    for (const permission of permissions) {
+      if (isAdvancedPermission(permission)) continue;
+      resources.set(permission.resource, [
+        ...(resources.get(permission.resource) ?? []),
+        permission,
+      ]);
+    }
+
+    for (const resourcePermissions of resources.values()) {
+      const canView = resourcePermissions.some(
+        (permission) => permission.action.toLowerCase() === "read",
+      );
+      const canManage = resourcePermissions.some(
+        (permission) => permission.action.toLowerCase() !== "read",
+      );
+      const targetLevel: PermissionLevel =
+        level === "MANAGE" && canManage ? "MANAGE" : canView ? "VIEW" : "NONE";
+
+      for (const permission of resourcePermissions) next.delete(permission.code);
+      for (const code of permissionsForLevel(resourcePermissions, targetLevel, current))
+        next.add(code);
+    }
+
+    setDraftPermissionsByRole((drafts) => ({
+      ...drafts,
+      [selectedRole.id]: [...next],
+    }));
+  }
+
   function toggleAdvancedPermission(code: string) {
     if (!selectedRole) return;
     const next = selectedRolePermissionSet();
@@ -1056,6 +1094,56 @@ export function AccessManagement({ view }: { view: AccessView }) {
                                 id={`permission-domain-${domainSlug}`}
                                 className="space-y-2 border-t border-slate-100 bg-slate-50/50 p-3"
                               >
+                                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                                  <span className="mr-1 text-[11px] font-semibold text-slate-600">
+                                    Set routine access for all:
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                      busy ||
+                                      selectedRoleManaged ||
+                                      !domainPermissions.some(
+                                        (permission) =>
+                                          !isAdvancedPermission(permission) &&
+                                          permission.action.toLowerCase() === "read",
+                                      )
+                                    }
+                                    aria-label={`View all available routine areas in ${domain}`}
+                                    onClick={() =>
+                                      changeDomainRoutineLevel(domainPermissions, "VIEW")
+                                    }
+                                    className="h-8 rounded-lg px-2.5 text-[11px] font-semibold"
+                                  >
+                                    View all
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                      busy ||
+                                      selectedRoleManaged ||
+                                      !domainPermissions.some(
+                                        (permission) =>
+                                          !isAdvancedPermission(permission) &&
+                                          permission.action.toLowerCase() !== "read",
+                                      )
+                                    }
+                                    aria-label={`Manage all available routine areas in ${domain}`}
+                                    onClick={() =>
+                                      changeDomainRoutineLevel(domainPermissions, "MANAGE")
+                                    }
+                                    className="h-8 rounded-lg px-2.5 text-[11px] font-semibold"
+                                  >
+                                    Manage all
+                                  </Button>
+                                  <span className="text-[10px] text-slate-500">
+                                    Elevated actions stay unchanged.
+                                  </span>
+                                </div>
                                 {[...resources.entries()]
                                   .sort(([left], [right]) => left.localeCompare(right))
                                   .map(([resource, resourcePermissions]) => {
