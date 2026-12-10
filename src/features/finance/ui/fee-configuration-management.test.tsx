@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { FeeConfigurationManagement } from "./fee-configuration-management";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
-import { listStudentPage } from "../../students/api/students.api";
 
 const financeApi = vi.hoisted(() => ({
   createFeeHead: vi.fn(),
@@ -20,9 +19,6 @@ vi.mock("../api/fee-configuration.api", () => financeApi);
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
   listClasses: vi.fn(),
   listSections: vi.fn(),
-}));
-vi.mock("../../students/api/students.api", () => ({
-  listStudentPage: vi.fn(),
 }));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({
@@ -94,9 +90,6 @@ describe("fee structure duplication", () => {
     financeApi.createFeeStructure.mockResolvedValue({ id: "created_structure" });
     financeApi.createFeeSchedule.mockResolvedValue({ id: "created_schedule" });
     financeApi.createFeeMapping.mockResolvedValue({ id: "created_mapping" });
-    vi.mocked(listStudentPage).mockResolvedValue({ total: 0 } as Awaited<
-      ReturnType<typeof listStudentPage>
-    >);
     vi.mocked(listClasses).mockResolvedValue([
       {
         id: "class_5",
@@ -148,9 +141,7 @@ describe("fee structure duplication", () => {
     expect(name).toHaveValue("Copy of Previous Year Tuition Plan");
     expect(amounts[0]).toHaveValue("990.00");
     expect(screen.getByText(/payment history is not copied/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/class fee assignment is intentionally left pending/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/class mappings are not copied/i)).toBeInTheDocument();
 
     fireEvent.change(name, { target: { value: "Tuition Plan 2026-27" } });
     fireEvent.change(amounts[0]!, { target: { value: "1300.00" } });
@@ -229,32 +220,7 @@ describe("fee structure duplication", () => {
     expect(sourceStructure.name).toBe("Grade 5 Annual Fees");
   });
 
-  it("requires a promoted student before assigning a class fee schedule", async () => {
-    financeApi.getFeeConfiguration.mockResolvedValue({
-      feeHeads: [],
-      schedules: [previousYearSchedule],
-      structures: [sourceStructure],
-      mappings: [],
-    });
-    render(
-      <MemoryRouter>
-        <FeeConfigurationManagement tab="mappings" />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Add mapping" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /promote students first, then assign its fee schedule/i,
-    );
-    expect(financeApi.createFeeMapping).not.toHaveBeenCalled();
-  });
-
-  it("allows class fee assignment after promotion created a student enrollment", async () => {
-    vi.mocked(listStudentPage).mockResolvedValue({ total: 1 } as Awaited<
-      ReturnType<typeof listStudentPage>
-    >);
+  it("allows mapping a class fee schedule before students are promoted", async () => {
     financeApi.getFeeConfiguration.mockResolvedValue({
       feeHeads: [],
       schedules: [previousYearSchedule],

@@ -13,7 +13,6 @@ import {
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
-import { listStudentPage } from "../../students/api/students.api";
 import type {
   AcademicClass,
   Section,
@@ -402,20 +401,6 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       if (tab === "mappings") {
         if (!structureId || !scheduleId || !classId)
           throw new Error("Structure, schedule, and class are required");
-        const promotedStudents = await listStudentPage({
-          campusId,
-          academicYearId,
-          classId,
-          ...(sectionId ? { sectionId } : {}),
-          page: 1,
-          pageSize: 1,
-          sortBy: "name",
-          sortDirection: "ASC",
-        });
-        if (!promotedStudents.total)
-          throw new Error(
-            "No students are enrolled in this class for the selected academic year. Promote students first, then assign its fee schedule.",
-          );
         await createFeeMapping({
           campusId,
           academicYearId,
@@ -708,7 +693,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
         title={`${editingHeadId ? "Edit" : duplicatingStructureName ? "Duplicate" : "Add"} ${tab === "heads" ? "fee head" : tab === "schedules" ? "fee schedule" : tab === "structures" ? "fee structure" : "class mapping"}`}
         description={
           copyingYearSetup
-            ? `Copying ${duplicatingStructureName} into ${selectedAcademicYear.name}, with ${copySchedules.length} collection schedule${copySchedules.length === 1 ? "" : "s"}. Class fee assignment is intentionally left pending until students are promoted into this academic year. Review amounts before saving. Payment history is not copied.`
+            ? `Copying ${duplicatingStructureName} into ${selectedAcademicYear.name}, with ${copySchedules.length} collection schedule${copySchedules.length === 1 ? "" : "s"}. Class mappings are not copied; configure the destination class mappings separately. Students promoted later will receive fee orders from the active mapping. Review amounts before saving. Payment history is not copied.`
             : duplicatingStructureName
               ? `Editing a separate copy of ${duplicatingStructureName}. The original structure will not change.`
               : "Reference codes are generated automatically by backend."
@@ -1073,7 +1058,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
         <Modal
           open={yearCopyOpen}
           title="Copy fee setup from another year"
-          description={`Choose a source structure to copy its fee amounts and collection schedule into ${selectedAcademicYear.name}. Class fee assignments must wait until students are promoted. Existing payment history is never copied.`}
+          description={`Choose a source structure to copy its fee amounts and collection schedule into ${selectedAcademicYear.name}. Class mappings remain a separate setup step and can be configured before student promotion. Students promoted later will receive fee orders from the active mapping. Existing payment history is never copied.`}
           onClose={() => !busy && setYearCopyOpen(false)}
         >
           <div className="space-y-3">
