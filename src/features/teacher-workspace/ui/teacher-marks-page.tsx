@@ -65,6 +65,10 @@ export function TeacherMarksPage() {
     (location.state as { offeringId?: string } | null)?.offeringId ??
     new URLSearchParams(location.search).get("offering") ??
     "";
+  const requestedAssessmentId =
+    (location.state as { assessmentId?: string } | null)?.assessmentId ??
+    new URLSearchParams(location.search).get("assessment") ??
+    "";
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [offeringId, setOfferingId] = useState(requestedOfferingId);
   const [assessmentId, setAssessmentId] = useState("");
@@ -74,9 +78,11 @@ export function TeacherMarksPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const loadSequence = useRef(0);
 
   const load = useCallback(
     async (selection?: { offeringId?: string; assessmentId?: string }) => {
+      const sequence = ++loadSequence.current;
       setLoading(true);
       setError(null);
       try {
@@ -88,6 +94,7 @@ export function TeacherMarksPage() {
           ...(selection?.offeringId ? { subjectOfferingId: selection.offeringId } : {}),
           ...(selection?.assessmentId ? { assessmentId: selection.assessmentId } : {}),
         });
+        if (sequence !== loadSequence.current) return;
         setWorkspace(result);
         setOfferingId(result.selectedOffering?.id ?? "");
         setAssessmentId(result.selectedAssessment?.id ?? "");
@@ -110,23 +117,62 @@ export function TeacherMarksPage() {
           ),
         );
       } catch (value) {
+        if (sequence !== loadSequence.current) return;
         setWorkspace(null);
         setError(value instanceof Error ? value.message : "Unable to load marks register");
       } finally {
-        setLoading(false);
+        if (sequence === loadSequence.current) setLoading(false);
       }
     },
     [operatingContext.academicYearId, operatingContext.campusId],
   );
 
   useEffect(() => {
-    void load(requestedOfferingId ? { offeringId: requestedOfferingId } : undefined);
-  }, [load, requestedOfferingId]);
+    void load({
+      ...(requestedOfferingId ? { offeringId: requestedOfferingId } : {}),
+      ...(requestedAssessmentId ? { assessmentId: requestedAssessmentId } : {}),
+    });
+  }, [load, requestedAssessmentId, requestedOfferingId]);
 
   const recorded = useMemo(
     () => Object.values(draft).filter((entry) => entry.status !== "NOT_RECORDED").length,
     [draft],
   );
+  const canSubmitMarks = useMemo(() => {
+    const assessment = workspace?.selectedAssessment;
+    const students = workspace?.students ?? [];
+    if (!workspace?.canEdit || !assessment || !students.length) return false;
+
+    return students.every((student) => {
+      const entry = draft[student.studentId] ?? {
+        status: "NOT_RECORDED" as const,
+        marks: "",
+        comment: "",
+        rubricScores: {},
+      };
+      if (entry.status === "ABSENT") return true;
+      if (entry.status !== "RECORDED") return false;
+
+      if (assessment.scoringMode === "RUBRIC") {
+        return assessment.rubricCriteria.every((criterion) => {
+          const rawScore = entry.rubricScores[criterion.id] ?? "";
+          const score = Number(rawScore);
+          return (
+            rawScore.trim() !== "" &&
+            Number.isFinite(score) &&
+            score >= 0 &&
+            score <= criterion.maximumMarks
+          );
+        });
+      }
+
+      const rawMarks = entry.marks.trim();
+      const marks = Number(rawMarks);
+      return (
+        rawMarks !== "" && Number.isFinite(marks) && marks >= 0 && marks <= assessment.maximumMarks
+      );
+    });
+  }, [draft, workspace?.canEdit, workspace?.selectedAssessment, workspace?.students]);
 
   function updateStatus(studentId: string, status: StudentMarkStatus) {
     setDraft((current) => ({
@@ -338,21 +384,21 @@ export function TeacherMarksPage() {
           <>
             <WorkspaceButton
               icon={Download}
-              disabled={!workspace?.selectedAssessment || !students.length}
+              disabled={loading || !workspace?.selectedAssessment || !students.length}
               onClick={() => void downloadTemplate()}
             >
               Excel template
             </WorkspaceButton>
             <WorkspaceButton
               icon={Upload}
-              disabled={busy || !workspace?.canEdit || !students.length}
+              disabled={loading || busy || !workspace?.canEdit || !students.length}
               onClick={() => importInputRef.current?.click()}
             >
               Import Excel
             </WorkspaceButton>
             <WorkspaceButton
               icon={Save}
-              disabled={busy || !workspace?.canEdit || !students.length}
+              disabled={loading || busy || !workspace?.canEdit || !students.length}
               onClick={() => void persist(false)}
             >
               Save draft
@@ -360,7 +406,7 @@ export function TeacherMarksPage() {
             <WorkspaceButton
               variant="primary"
               icon={Send}
-              disabled={busy || !workspace?.canEdit || !students.length}
+              disabled={loading || busy || !canSubmitMarks}
               onClick={() => void persist(true)}
             >
               {workspace?.selectedAssessment?.moderationRequired
@@ -385,10 +431,19 @@ export function TeacherMarksPage() {
 
       {notice ? <WorkspaceAlert tone="success">{notice}</WorkspaceAlert> : null}
       {error ? <WorkspaceAlert tone="danger">{error}</WorkspaceAlert> : null}
+      {loading && workspace ? (
+        <WorkspaceAlert tone="info">Loading the selected class and assessment…</WorkspaceAlert>
+      ) : null}
       {workspace?.sheet?.status === "CHANGES_REQUESTED" ? (
         <WorkspaceAlert tone="info">
           Changes requested by the moderator
           {workspace.sheet.moderationNote ? `: ${workspace.sheet.moderationNote}` : "."}
+        </WorkspaceAlert>
+      ) : null}
+      {workspace?.canEdit && students.length > 0 && !canSubmitMarks ? (
+        <WorkspaceAlert tone="info">
+          Before submitting, enter valid marks for each student or mark them absent. Complete every
+          rubric criterion when rubric grading is used.
         </WorkspaceAlert>
       ) : null}
 
@@ -401,7 +456,7 @@ export function TeacherMarksPage() {
             <ModernSelect
               aria-label="Assigned class and subject"
               value={offeringId}
-              disabled={!workspace?.offerings.length}
+              disabled={loading || !workspace?.offerings.length}
               onValueChange={(value) => {
                 setOfferingId(value);
                 setAssessmentId("");
@@ -432,7 +487,7 @@ export function TeacherMarksPage() {
             <ModernSelect
               aria-label="Assessment"
               value={assessmentId}
-              disabled={!workspace?.assessments.length}
+              disabled={loading || !workspace?.assessments.length}
               onValueChange={(value) => {
                 setAssessmentId(value);
                 void load({ offeringId, assessmentId: value });
@@ -568,7 +623,7 @@ export function TeacherMarksPage() {
                       <td className="px-4 py-3">
                         <select
                           aria-label={`${student.studentName} result state`}
-                          disabled={!workspace.canEdit}
+                          disabled={loading || !workspace.canEdit}
                           value={entry.status}
                           onChange={(event) =>
                             updateStatus(student.studentId, event.target.value as StudentMarkStatus)
@@ -585,7 +640,9 @@ export function TeacherMarksPage() {
                           <td key={criterion.id} className="px-4 py-3">
                             <input
                               aria-label={`${student.studentName} ${criterion.name} score`}
-                              disabled={!workspace.canEdit || entry.status !== "RECORDED"}
+                              disabled={
+                                loading || !workspace.canEdit || entry.status !== "RECORDED"
+                              }
                               inputMode="decimal"
                               value={entry.rubricScores[criterion.id] ?? ""}
                               onChange={(event) =>
@@ -609,7 +666,7 @@ export function TeacherMarksPage() {
                         <td className="px-4 py-3">
                           <input
                             aria-label={`${student.studentName} marks`}
-                            disabled={!workspace.canEdit || entry.status !== "RECORDED"}
+                            disabled={loading || !workspace.canEdit || entry.status !== "RECORDED"}
                             type="text"
                             inputMode="decimal"
                             value={entry.marks}
@@ -650,7 +707,7 @@ export function TeacherMarksPage() {
                         <td className="px-4 py-3">
                           <input
                             aria-label={`${student.studentName} teacher comment`}
-                            disabled={!workspace.canEdit}
+                            disabled={loading || !workspace.canEdit}
                             value={entry.comment}
                             onChange={(event) =>
                               setDraft((current) => ({

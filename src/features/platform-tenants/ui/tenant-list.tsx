@@ -28,7 +28,13 @@ const tenantStatusVariant = (status: string) => {
   }
 };
 
-export function TenantList({ tenants }: { tenants: TenantRecord[] }) {
+export function TenantList({
+  tenants,
+  campusCounts,
+}: {
+  tenants: TenantRecord[];
+  campusCounts: Record<string, number>;
+}) {
   if (!tenants.length)
     return (
       <EmptyState
@@ -51,6 +57,7 @@ export function TenantList({ tenants }: { tenants: TenantRecord[] }) {
           <TableRow>
             <TableHead>Institution</TableHead>
             <TableHead>Workspace</TableHead>
+            <TableHead>Campuses</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Updated</TableHead>
             <TableHead aria-label="Open" />
@@ -76,6 +83,9 @@ export function TenantList({ tenants }: { tenants: TenantRecord[] }) {
                 <code className="text-xs font-medium bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">
                   {tenant.slug}
                 </code>
+              </TableCell>
+              <TableCell className="font-medium text-slate-700">
+                {campusCounts[tenant.id] ?? "—"}
               </TableCell>
               <TableCell>
                 <Badge variant={tenantStatusVariant(tenant.status)}>

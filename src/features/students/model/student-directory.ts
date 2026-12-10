@@ -2,12 +2,7 @@ import type { StudentPage } from "../api/students.api";
 import type { Student } from "./student.types";
 
 const statuses = new Set<Student["status"]>(["ACTIVE", "INACTIVE", "GRADUATED", "TRANSFERRED"]);
-const sortFields = new Set<StudentPage["sortBy"]>([
-  "name",
-  "admissionNumber",
-  "registrationNumber",
-  "createdAt",
-]);
+const sortFields = new Set<StudentPage["sortBy"]>(["name", "registrationNumber", "createdAt"]);
 
 export function normalizeStudentStatus(value: string | null): Student["status"] | "" {
   return value && statuses.has(value as Student["status"]) ? (value as Student["status"]) : "";

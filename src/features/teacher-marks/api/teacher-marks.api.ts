@@ -7,7 +7,7 @@ import type {
 } from "../model/teacher-marks.types";
 
 const offeringFields =
-  "id campusId campusName subjectName classId className sectionId sectionName subjectBatchId subjectBatchName";
+  "id campusId campusName programId programName subjectName classId className sectionId sectionName subjectBatchId subjectBatchName";
 const assessmentFields =
   "id campusId academicYearId classId name assessmentKind assessmentDate attendanceWindowStart attendanceWindowEnd maximumMarks passMarks weightage decimalPlaces deliveryMode scoringMode commentsEnabled moderationRequired gradeScale{code label minimumPercentage maximumPercentage gradePoint} rubricCriteria{id name description maximumMarks} sequence status version";
 const studentFields =

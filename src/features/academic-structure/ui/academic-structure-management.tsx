@@ -1,4 +1,4 @@
-import { ArrowRight, FolderTree, GraduationCap, Layers3, Plus, School } from "lucide-react";
+import { ArrowRight, FolderTree, GraduationCap, Layers3, Pencil, Plus, School } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../../../shared/ui/badge";
@@ -10,6 +10,8 @@ import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-st
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import type { CampusAcademicUnit } from "../../tenant-settings/model/settings.types";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 import {
   createClass,
   createProgram,
@@ -17,12 +19,19 @@ import {
   listClasses,
   listPrograms,
   listSections,
+  updateClass,
+  updateProgram,
+  updateSection,
 } from "../api/academic-structure.api";
 import type { AcademicClass, Program, Section } from "../model/academic-structure.types";
 import { academicRouteKey } from "../../class-setup/model/class-setup-route";
 import { AcademicStructurePlanner } from "./academic-structure-planner";
 
 type CreateTarget = "program" | "class" | "section";
+type EditTarget = {
+  type: CreateTarget;
+  record: { id: string; name: string; description?: string };
+};
 
 const targetLabel = {
   program: "program or level",
@@ -32,6 +41,7 @@ const targetLabel = {
 
 export function AcademicStructureManagement() {
   const { selectedCampus, loading: campusLoading, error: campusError } = useSelectedCampus();
+  const { session } = useSession();
   const campusId = selectedCampus?.id ?? "";
   const [academicUnits, setAcademicUnits] = useState<CampusAcademicUnit[]>([]);
   const [academicUnitId, setAcademicUnitId] = useState("");
@@ -41,11 +51,26 @@ export function AcademicStructureManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createTarget, setCreateTarget] = useState<CreateTarget | null>(null);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [programId, setProgramId] = useState("");
   const [classId, setClassId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const canCreateProgram = hasSessionPermission(session, "academics.programs.create");
+  const canCreateClass = hasSessionPermission(session, "academics.classes.create");
+  const canCreateSection = hasSessionPermission(session, "academics.sections.create");
+  const canUpdateProgram = hasSessionPermission(session, "academics.programs.update");
+  const canUpdateClass = hasSessionPermission(session, "academics.classes.update");
+  const canUpdateSection = hasSessionPermission(session, "academics.sections.update");
+  const canChangeStructure =
+    canCreateProgram ||
+    canCreateClass ||
+    canCreateSection ||
+    canUpdateProgram ||
+    canUpdateClass ||
+    canUpdateSection;
 
   const selectedAcademicUnit =
     academicUnits.find((unit) => unit.id === academicUnitId) ?? academicUnits[0];
@@ -113,6 +138,7 @@ export function AcademicStructureManagement() {
 
   function openCreate(target: CreateTarget, selectedProgramId = "", selectedClassId = "") {
     setCreateTarget(target);
+    setEditTarget(null);
     setProgramId(selectedProgramId || programs[0]?.id || "");
     setClassId(selectedClassId);
     setName("");
@@ -120,20 +146,43 @@ export function AcademicStructureManagement() {
     setError(null);
   }
 
+  function openEdit(target: CreateTarget, record: EditTarget["record"]) {
+    setCreateTarget(null);
+    setEditTarget({ type: target, record });
+    setName(record.name);
+    setDescription(record.description ?? "");
+    setError(null);
+  }
+
+  function closeForm() {
+    setCreateTarget(null);
+    setEditTarget(null);
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!createTarget || !selectedAcademicUnit) return;
+    const target = editTarget?.type ?? createTarget;
+    if (!target || !selectedAcademicUnit) return;
     setBusy(true);
     setError(null);
     try {
-      if (createTarget === "program") {
+      if (editTarget) {
+        const input = { name: name.trim(), description: description.trim() };
+        if (editTarget.type === "program") {
+          await updateProgram(editTarget.record.id, input);
+        } else if (editTarget.type === "class") {
+          await updateClass(editTarget.record.id, input);
+        } else {
+          await updateSection(editTarget.record.id, input);
+        }
+      } else if (target === "program") {
         await createProgram({
           campusId,
           academicUnitId: selectedAcademicUnit.id,
           name,
           ...(description.trim() ? { description: description.trim() } : {}),
         });
-      } else if (createTarget === "class") {
+      } else if (target === "class") {
         await createClass({
           campusId,
           programId,
@@ -151,11 +200,13 @@ export function AcademicStructureManagement() {
           ...(description.trim() ? { description: description.trim() } : {}),
         });
       }
-      setCreateTarget(null);
+      closeForm();
       await load();
     } catch (value) {
       setError(
-        value instanceof Error ? value.message : `Unable to create ${targetLabel[createTarget]}`,
+        value instanceof Error
+          ? value.message
+          : `Unable to ${editTarget ? "update" : "create"} ${targetLabel[target]}`,
       );
     } finally {
       setBusy(false);
@@ -212,11 +263,22 @@ export function AcademicStructureManagement() {
             classes={classes}
             onApplied={() => void load()}
           />
-          <Button size="sm" onClick={() => openCreate("program")}>
-            <Plus size={14} /> Add program
-          </Button>
+          {canCreateProgram ? (
+            <Button size="sm" onClick={() => openCreate("program")}>
+              <Plus size={14} /> Add program
+            </Button>
+          ) : null}
         </div>
       </header>
+
+      {!canChangeStructure ? (
+        <div
+          role="status"
+          className="rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800"
+        >
+          View-only access. You can review the academic structure, but your role cannot change it.
+        </div>
+      ) : null}
 
       {error ? (
         <div
@@ -265,13 +327,29 @@ export function AcademicStructureManagement() {
                         </p>
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openCreate("class", program.id)}
-                    >
-                      <Plus size={13} /> Add class
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      {canUpdateProgram ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-8 p-0"
+                          aria-label={`Edit ${program.name}`}
+                          title={`Edit ${program.name}`}
+                          onClick={() => openEdit("program", program)}
+                        >
+                          <Pencil size={14} />
+                        </Button>
+                      ) : null}
+                      {canCreateClass ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openCreate("class", program.id)}
+                        >
+                          <Plus size={13} /> Add class
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div className="mt-3 space-y-2 pl-0 sm:pl-10">
@@ -297,13 +375,29 @@ export function AcademicStructureManagement() {
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openCreate("section", program.id, academicClass.id)}
-                              >
-                                <Plus size={13} /> Add section
-                              </Button>
+                              {canUpdateClass ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 w-8 p-0"
+                                  aria-label={`Edit ${academicClass.name}`}
+                                  title={`Edit ${academicClass.name}`}
+                                  onClick={() => openEdit("class", academicClass)}
+                                >
+                                  <Pencil size={14} />
+                                </Button>
+                              ) : null}
+                              {canCreateSection ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    openCreate("section", program.id, academicClass.id)
+                                  }
+                                >
+                                  <Plus size={13} /> Add section
+                                </Button>
+                              ) : null}
                               <Button asChild size="sm" variant="ghost">
                                 <Link
                                   to={`/admin/academics/class-setup?class=${encodeURIComponent(academicRouteKey(academicClass))}`}
@@ -316,13 +410,26 @@ export function AcademicStructureManagement() {
                           <div className="mt-3 flex flex-wrap gap-2">
                             {classSections.length ? (
                               classSections.map((section) => (
-                                <Link
-                                  key={section.id}
-                                  to={`/admin/academics/class-setup?class=${encodeURIComponent(academicRouteKey(academicClass))}&section=${encodeURIComponent(academicRouteKey(section))}`}
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"
-                                >
-                                  <Layers3 size={13} /> {section.name}
-                                </Link>
+                                <div key={section.id} className="inline-flex items-center gap-1">
+                                  <Link
+                                    to={`/admin/academics/class-setup?class=${encodeURIComponent(academicRouteKey(academicClass))}&section=${encodeURIComponent(academicRouteKey(section))}`}
+                                    className="inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50"
+                                  >
+                                    <Layers3 size={13} /> {section.name}
+                                  </Link>
+                                  {canUpdateSection ? (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-8 w-8 p-0"
+                                      aria-label={`Edit ${section.name}`}
+                                      title={`Edit ${section.name}`}
+                                      onClick={() => openEdit("section", section)}
+                                    >
+                                      <Pencil size={13} />
+                                    </Button>
+                                  ) : null}
+                                </div>
                               ))
                             ) : (
                               <span className="text-[11px] text-slate-400">
@@ -347,13 +454,23 @@ export function AcademicStructureManagement() {
       </div>
 
       <Modal
-        open={Boolean(createTarget)}
-        title={createTarget ? `Add ${targetLabel[createTarget]}` : "Add academic record"}
-        description="Reference codes are generated by the backend."
-        onClose={() => !busy && setCreateTarget(null)}
+        open={Boolean(createTarget || editTarget)}
+        title={
+          editTarget
+            ? `Edit ${targetLabel[editTarget.type]}`
+            : createTarget
+              ? `Add ${targetLabel[createTarget]}`
+              : "Academic record"
+        }
+        description={
+          editTarget
+            ? "Update the display name or description. The generated reference stays unchanged."
+            : "Reference codes are generated by the backend."
+        }
+        onClose={() => !busy && closeForm()}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
-          {createTarget === "class" ? (
+          {!editTarget && createTarget === "class" ? (
             <FieldSelect
               label="Program or level"
               value={programId}
@@ -361,7 +478,7 @@ export function AcademicStructureManagement() {
               options={programs}
             />
           ) : null}
-          {createTarget === "section" ? (
+          {!editTarget && createTarget === "section" ? (
             <FieldSelect
               label="Class, year or semester"
               value={classId}
@@ -389,16 +506,17 @@ export function AcademicStructureManagement() {
             />
           </div>
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setCreateTarget(null)}
-            >
+            <Button type="button" variant="outline" disabled={busy} onClick={closeForm}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Creating..." : "Create"}
+              {busy
+                ? editTarget
+                  ? "Saving…"
+                  : "Creating…"
+                : editTarget
+                  ? "Save changes"
+                  : "Create"}
             </Button>
           </div>
         </form>

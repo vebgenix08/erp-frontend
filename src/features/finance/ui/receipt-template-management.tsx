@@ -118,7 +118,6 @@ export function ReceiptTemplateManagement() {
       student: {
         name: "{{student.name}}",
         dateOfBirth: "{{student.dateOfBirth}}",
-        admissionNumber: "{{student.admissionNumber}}",
         registrationNumber: "{{student.registrationNumber}}",
         className: "{{student.className}}",
         sectionName: "{{student.sectionName}}",

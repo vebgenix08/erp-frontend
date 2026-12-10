@@ -128,3 +128,16 @@ export async function createFeeMapping(input: {
     )
   ).createFeeMapping;
 }
+
+export async function setFeeConfigurationStatus(input: {
+  entity: "schedule" | "mapping";
+  id: string;
+  status: "ACTIVE" | "INACTIVE";
+}) {
+  return (
+    await graphqlClient<{ setFeeConfigurationStatus: { updated: boolean } }, typeof input>(
+      `mutation SetFeeConfigurationStatus($entity:String!,$id:ID!,$status:FinanceRecordStatus!){setFeeConfigurationStatus(entity:$entity,id:$id,status:$status){updated}}`,
+      input,
+    )
+  ).setFeeConfigurationStatus;
+}

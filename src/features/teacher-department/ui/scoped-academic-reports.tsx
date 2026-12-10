@@ -25,6 +25,7 @@ import {
   getTeacherDepartmentWorkspace,
   getTeacherLeadershipWorkspace,
 } from "../api/teacher-department.api";
+import { formatAppDate, formatAppDateTime } from "../../../shared/lib/date-format";
 
 type ScopedReportType =
   | "SECTION_READINESS"
@@ -40,6 +41,8 @@ type ScopedReportType =
 interface ReportRow {
   id: string;
   classSection?: string;
+  filterClass?: string;
+  filterSection?: string;
   subject?: string;
   faculty?: string;
   designation?: string;
@@ -391,9 +394,12 @@ export function ScopedAcademicReports({
     ];
     const unique = new Map<string, ReportRow>();
     candidates.forEach((row) => {
+      const [filterClass = "", filterSection = ""] = String(row.scope ?? "").split(" · ");
+      const scopedRow =
+        filterClass && !row.filterClass ? { ...row, filterClass, filterSection } : row;
       const key = `${row.category}|${row.scope}`.toLowerCase();
       const current = unique.get(key);
-      if (!current || row.severity === "Error") unique.set(key, row);
+      if (!current || row.severity === "Error") unique.set(key, scopedRow);
     });
     return [...unique.values()];
   }, [data]);
@@ -405,11 +411,7 @@ export function ScopedAcademicReports({
         const total = item.presentStudents + item.absentStudents;
         return {
           id: item.date,
-          reportDate: new Intl.DateTimeFormat("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }).format(new Date(item.date)),
+          reportDate: formatAppDate(item.date),
           submittedSections: item.submittedSections,
           submittedSessions: item.submittedSessions,
           present: item.presentStudents,
@@ -423,12 +425,10 @@ export function ScopedAcademicReports({
       return data.assessments.map((item) => ({
         id: item.id,
         assessment: item.assessmentName,
-        assessmentDate: new Intl.DateTimeFormat("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }).format(new Date(item.assessmentDate)),
+        assessmentDate: formatAppDate(item.assessmentDate),
         classSection: classSection(item.className, item.sectionName),
+        filterClass: item.className,
+        filterSection: item.sectionName ?? "",
         subject: item.subjectName,
         faculty: item.facultyNames.join(", ") || "Unassigned",
         maximumMarks: item.maximumMarks,
@@ -456,7 +456,7 @@ export function ScopedAcademicReports({
       return [
         {
           id: "current-period",
-          period: `${periodFrom} to ${periodTo}`,
+          period: `${formatAppDate(periodFrom)} to ${formatAppDate(periodTo)}`,
           submittedSessions: current.sessions,
           submittedSections: current.sections,
           present: current.present,
@@ -466,7 +466,7 @@ export function ScopedAcademicReports({
         },
         {
           id: "previous-period",
-          period: `${previousFrom} to ${previousTo}`,
+          period: `${formatAppDate(previousFrom)} to ${formatAppDate(previousTo)}`,
           submittedSessions: previous.sessions,
           submittedSections: previous.sections,
           present: previous.present,
@@ -501,6 +501,8 @@ export function ScopedAcademicReports({
       return data.timetables.map((item) => ({
         id: item.sectionId,
         classSection: classSection(item.className, item.sectionName),
+        filterClass: item.className,
+        filterSection: item.sectionName,
         version: item.versionName ?? "Not created",
         timetable: titleCase(item.status),
         timetablePeriods: item.entryCount,
@@ -523,12 +525,10 @@ export function ScopedAcademicReports({
     if (reportType === "DAILY_ATTENDANCE") {
       return data.completion.map((item) => ({
         id: item.sectionId,
-        reportDate: new Intl.DateTimeFormat("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }).format(new Date(data.date)),
+        reportDate: formatAppDate(data.date),
         classSection: classSection(item.className, item.sectionName),
+        filterClass: item.className,
+        filterSection: item.sectionName,
         attendance: titleCase(item.attendanceStatus),
         submittedSessions: item.submittedAttendanceSessions,
         status: item.attendanceStatus === "SUBMITTED" ? "Submitted" : "Pending",
@@ -542,6 +542,8 @@ export function ScopedAcademicReports({
         return {
           id: item.sectionId,
           classSection: classSection(item.className, item.sectionName),
+          filterClass: item.className,
+          filterSection: item.sectionName,
           marksSubmitted: item.marksSubmitted,
           marksPending: item.marksPending,
           completionRate: percentage(item.marksSubmitted, total),
@@ -559,6 +561,8 @@ export function ScopedAcademicReports({
       return {
         id: item.sectionId,
         classSection: classSection(item.className, item.sectionName),
+        filterClass: item.className,
+        filterSection: item.sectionName,
         timetable: timetable ? titleCase(timetable.status) : "Not created",
         attendance: titleCase(item.attendanceStatus),
         marks: `${item.marksSubmitted} submitted · ${item.marksPending} pending`,
@@ -722,12 +726,22 @@ export function ScopedAcademicReports({
   const initialTableFilters = useMemo(() => {
     const initial: Record<string, string> = {};
     const section = data.completion.find((item) => item.sectionId === requestedSectionId);
-    if (section) initial.classSection = classSection(section.className, section.sectionName);
+    if (section) {
+      initial.filterClass = section.className;
+      initial.filterSection = section.sectionName;
+    }
+    const legacyClassSection = searchParams.get("table_classSection");
+    if (legacyClassSection) {
+      const [className = "", sectionName = ""] = legacyClassSection.split(" · ");
+      initial.filterClass ||= className;
+      initial.filterSection ||= sectionName;
+    }
     const filter = searchParams.get("filter");
     if (filter === "attendance-pending" || filter === "marks-pending") initial.status = "Pending";
     if (filter === "attention") initial.status = "Attention required";
     for (const key of [
-      "classSection",
+      "filterClass",
+      "filterSection",
       "subject",
       "faculty",
       "assessment",
@@ -745,7 +759,8 @@ export function ScopedAcademicReports({
       (current) => {
         const next = new URLSearchParams(current);
         for (const key of [
-          "classSection",
+          "filterClass",
+          "filterSection",
           "subject",
           "faculty",
           "assessment",
@@ -809,13 +824,7 @@ export function ScopedAcademicReports({
             </div>
             <div>
               <dt className="font-bold uppercase tracking-wide text-slate-400">As of</dt>
-              <dd className="mt-1 font-semibold text-slate-800">
-                {new Intl.DateTimeFormat("en-IN", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                }).format(new Date(data.date))}
-              </dd>
+              <dd className="mt-1 font-semibold text-slate-800">{formatAppDate(data.date)}</dd>
             </div>
           </dl>
         </div>
@@ -936,7 +945,7 @@ export function ScopedAcademicReports({
             <h2 className="text-sm font-extrabold text-slate-950">{selectedReport.label}</h2>
             <p className="mt-1 text-xs font-medium text-slate-500">
               {generatedAt
-                ? `${selectedReport.description} Generated ${new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(generatedAt)}.`
+                ? `${selectedReport.description} Generated ${formatAppDateTime(generatedAt)}.`
                 : "Choose the report type and filters, then select Generate report to create the preview."}
             </p>
           </div>
@@ -976,9 +985,18 @@ export function ScopedAcademicReports({
             initialFilters={initialTableFilters}
             onFiltersChange={persistTableFilters}
             filters={[
-              ...(rows.some((row) => row.classSection)
-                ? ([{ key: "classSection", label: "Class / section" }] as const)
-                : []),
+              ...(rows.some((row) => row.filterClass)
+                ? ([
+                    { key: "filterClass", label: "Class" },
+                    {
+                      key: "filterSection",
+                      label: "Section",
+                      dependsOn: "filterClass",
+                    },
+                  ] as const)
+                : rows.some((row) => row.classSection)
+                  ? ([{ key: "classSection", label: "Class / section" }] as const)
+                  : []),
               ...(rows.some((row) => row.subject)
                 ? ([
                     {

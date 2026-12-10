@@ -1,6 +1,15 @@
-import { ChevronLeft, ChevronRight, GraduationCap, LogOut, Menu, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
+import {
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  LogOut,
+  Menu,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
 import { useSession } from "../../session/model/session-provider";
 import {
@@ -24,10 +33,14 @@ import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-cont
 import type { TeacherInstitutionMode } from "../model/teacher-workspace.types";
 import { getTeacherWorkloadWorkspace } from "../../teacher-workload/api/teacher-workload.api";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
-import { getSessionDashboardPath } from "../../session/api/session.api";
+import {
+  getSessionDashboardPath,
+  hasSessionPermission,
+  isTenantCapabilityEnabled,
+} from "../../session/api/session.api";
 import { useMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
-import { invalidateRequestCache } from "../../../shared/api/request-coordinator";
+import { SidebarSection } from "../../../shared/ui/sidebar-section";
 
 export function TeacherWorkspaceLayout() {
   return (
@@ -60,13 +73,16 @@ function TeacherWorkspaceShell() {
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [workspaceRevision, setWorkspaceRevision] = useState(0);
+  const lastFocusRefreshAt = useRef(0);
   const [workspaceCampusId, setWorkspaceCampusId] = useState("");
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(
     workspace?.teacher.profilePhotoFileId ?? session?.user.profilePhotoFileId,
   );
-  const resolvedPageSlug = pageSlug ?? location.pathname.split("/")[2];
+  const resolvedPageSlug = location.pathname.startsWith("/examinations/")
+    ? "formal-examinations"
+    : (pageSlug ?? location.pathname.split("/")[2]);
 
   const roleCodes = useMemo(
     () =>
@@ -88,10 +104,14 @@ function TeacherWorkspaceShell() {
     () => ({
       hasEmployee: Boolean(workspace?.teacher.id),
       hasTeachingAssignments: Boolean(workspace?.assignments.length),
+      hasFormalExaminationAccess:
+        hasSessionPermission(session, "academics.examination.evaluate") ||
+        hasSessionPermission(session, "academics.marks.approve"),
       responsibilityTypes,
       roleCodes,
+      ...(session?.capabilities ? { tenantCapabilities: session.capabilities } : {}),
     }),
-    [responsibilityTypes, roleCodes, workspace?.assignments.length, workspace?.teacher.id],
+    [responsibilityTypes, roleCodes, session, workspace?.assignments.length, workspace?.teacher.id],
   );
 
   const visibleNavigation = useMemo(
@@ -101,6 +121,8 @@ function TeacherWorkspaceShell() {
 
   const page = findTeacherPage(resolvedPageSlug);
   const activeNavigationGroup = findTeacherNavigationGroup(page);
+
+  const academicsEnabled = isTenantCapabilityEnabled(session, "ACADEMICS");
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -118,15 +140,24 @@ function TeacherWorkspaceShell() {
 
   useEffect(() => {
     if (yearLoading) return;
+    if (!academicsEnabled) {
+      setWorkspace(null);
+      setWorkspaceError(null);
+      setWorkspaceLoading(false);
+      return;
+    }
 
     let active = true;
     setWorkspaceLoading(true);
     setWorkspaceError(null);
-    void getTeacherWorkloadWorkspace({
-      ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
-      viewMode: "PUBLISHED",
-      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
-    })
+    void getTeacherWorkloadWorkspace(
+      {
+        ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
+        viewMode: "PUBLISHED",
+        weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+      },
+      { refresh: workspaceRevision > 0 },
+    )
       .then((value) => {
         if (active) setWorkspace(value);
       })
@@ -143,7 +174,23 @@ function TeacherWorkspaceShell() {
     return () => {
       active = false;
     };
-  }, [selectedAcademicYear?.id, workspaceRevision, yearLoading]);
+  }, [academicsEnabled, selectedAcademicYear?.id, workspaceRevision, yearLoading]);
+
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastFocusRefreshAt.current < 15_000) return;
+      lastFocusRefreshAt.current = now;
+      setWorkspaceRevision((value) => value + 1);
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, []);
 
   const scopedCampuses = workspace
     ? workspace.campusBreakdown
@@ -163,8 +210,12 @@ function TeacherWorkspaceShell() {
     }
   }, [selectedWorkspaceCampus, workspaceCampusId]);
 
+  if (!academicsEnabled) return <Navigate to="/workspace-unavailable" replace />;
   if (!workspaceLoading && workspace && !canAccessTeacherPage(page, capabilities)) {
-    return <Navigate to="/workspace/dashboard" replace />;
+    const fallback = visibleNavigation.flatMap((group) => group.pages)[0];
+    return (
+      <Navigate to={fallback ? teacherPagePath(fallback) : "/workspace-unavailable"} replace />
+    );
   }
   const defaultDashboard = getSessionDashboardPath(session);
   const missingTeacher = /active teacher|not linked to an active teaching employee/i.test(
@@ -256,7 +307,6 @@ function TeacherWorkspaceShell() {
         workspaceLoading,
         workspaceError,
         retryWorkspace: () => {
-          invalidateRequestCache();
           setWorkspaceRevision((value) => value + 1);
         },
       }}
@@ -323,7 +373,7 @@ function TeacherWorkspaceShell() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-[#0f172a] text-slate-200 shadow-xl transition-all lg:relative lg:translate-x-0",
+            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-all lg:relative lg:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
             collapsed ? "w-[80px]" : "w-[280px]",
           )}
@@ -370,47 +420,45 @@ function TeacherWorkspaceShell() {
           {/* Navigation Items (Clean Grouping with Dashboard under Overview) */}
           <nav
             aria-label={`${accessLabel} workspace navigation`}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
+            className="sidebar-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
           >
             {visibleNavigation.map((group) => (
-              <div key={group.label}>
-                {!collapsed ? (
-                  <div className="mb-1.5 px-3 text-[14px] font-semibold leading-5 text-slate-300">
-                    {group.label}
-                  </div>
-                ) : null}
-                <div className="space-y-1">
-                  {group.pages.map((item) => {
-                    const active = item.id === page.id;
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        title={collapsed ? item.label : undefined}
-                        key={item.id}
-                        onClick={() => navigate(teacherPagePath(item))}
-                        className={cn(
-                          "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium leading-5 transition-colors",
-                          active
-                            ? "bg-brand-600 text-white shadow-sm font-semibold"
-                            : "text-slate-300 hover:bg-slate-800/70 hover:text-white",
-                          collapsed && "justify-center px-0",
-                        )}
-                      >
-                        <Icon
-                          size={16}
-                          className={cn("shrink-0", active ? "text-white" : "text-slate-400")}
-                        />
-                        {!collapsed ? <span className="truncate">{item.label}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              <SidebarSection
+                key={group.id}
+                label={group.label}
+                active={group.id === activeNavigationGroup.id}
+                collapsed={collapsed}
+              >
+                {group.pages.map((item) => {
+                  const active = item.id === page.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      title={collapsed ? item.label : undefined}
+                      key={item.id}
+                      onClick={() => navigate(teacherPagePath(item))}
+                      className={cn(
+                        "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium leading-5 transition-colors",
+                        active
+                          ? "bg-brand-600 text-white shadow-sm font-semibold"
+                          : "text-slate-300 hover:bg-slate-800/70 hover:text-white",
+                        collapsed && "justify-center px-0",
+                      )}
+                    >
+                      <Icon
+                        size={16}
+                        className={cn("shrink-0", active ? "text-white" : "text-slate-400")}
+                      />
+                      {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                    </button>
+                  );
+                })}
+              </SidebarSection>
             ))}
           </nav>
 
           {/* Sidebar Footer User Info */}
-          <div className="border-t border-slate-800/80 p-3 bg-slate-950/40">
+          <div className="border-t border-slate-800 p-3 bg-slate-900">
             <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
               <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-xs">
                 {memberPhoto ? (
@@ -537,8 +585,24 @@ function TeacherWorkspaceShell() {
                 </kbd>
               </button>
 
+              <button
+                type="button"
+                aria-label="Refresh teaching assignments"
+                title="Refresh teaching assignments"
+                disabled={workspaceLoading || yearLoading}
+                onClick={() => setWorkspaceRevision((value) => value + 1)}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <RefreshCw size={16} className={workspaceLoading ? "animate-spin" : undefined} />
+              </button>
+
               {/* Unified User Profile Pill */}
-              <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
+              <Link
+                to="/workspace/profile"
+                aria-label="Open profile"
+                title="Open profile"
+                className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs transition-shadow hover:ring-2 hover:ring-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              >
                 <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-2xs">
                   {memberPhoto ? (
                     <img
@@ -562,14 +626,17 @@ function TeacherWorkspaceShell() {
                     {primaryAccessLabel}
                   </span>
                 </div>
-              </div>
+              </Link>
             </div>
           </header>
 
           {/* Page Content Body */}
           <div
             aria-label="Page content"
-            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain"
+            className={cn(
+              "app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain",
+              location.pathname.startsWith("/examinations/") && "p-5 md:p-6",
+            )}
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>

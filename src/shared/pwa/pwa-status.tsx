@@ -1,14 +1,21 @@
-import { Download, RefreshCw, WifiOff, X } from "lucide-react";
+import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { registerSW } from "virtual:pwa-register";
+import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
+import { scheduleUpdateReloadFallback } from "./pwa-update";
 
-type UpdateServiceWorker = (reloadPage?: boolean) => Promise<void>;
+interface PwaStatusProps {
+  onUpdateAvailabilityChange?: (available: boolean) => void;
+}
 
-export function PwaStatus() {
+export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [offlineReady, setOfflineReady] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateFailed, setUpdateFailed] = useState(false);
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
+  const stopUpdateChecks = useRef<(() => void) | null>(null);
+  const clearUpdateFallback = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -17,18 +24,62 @@ export function PwaStatus() {
     window.addEventListener("offline", markOffline);
 
     if (import.meta.env.PROD) {
-      updateServiceWorker.current = registerSW({
+      updateServiceWorker.current = registerPwaServiceWorker({
         immediate: true,
         onOfflineReady: () => setOfflineReady(true),
         onNeedRefresh: () => setNeedsRefresh(true),
+        onRegisteredSW: (_serviceWorkerUrl, registration) => {
+          if (!registration) return;
+
+          const showWaitingUpdate = () => {
+            if (registration.waiting && navigator.serviceWorker.controller) setNeedsRefresh(true);
+          };
+          const onUpdateFound = () => {
+            const worker = registration.installing;
+            if (!worker) return;
+            worker.addEventListener("statechange", () => {
+              if (worker.state === "installed" && navigator.serviceWorker.controller)
+                setNeedsRefresh(true);
+            });
+          };
+          const checkForUpdate = async () => {
+            if (!navigator.onLine || document.visibilityState !== "visible") return;
+            try {
+              await registration.update();
+              showWaitingUpdate();
+            } catch {
+              // Keep the current app available if a background version check fails.
+            }
+          };
+          showWaitingUpdate();
+          registration.addEventListener("updatefound", onUpdateFound);
+          const interval = window.setInterval(checkForUpdate, 5 * 60 * 1000);
+          window.addEventListener("online", checkForUpdate);
+          document.addEventListener("visibilitychange", checkForUpdate);
+          stopUpdateChecks.current = () => {
+            window.clearInterval(interval);
+            window.removeEventListener("online", checkForUpdate);
+            document.removeEventListener("visibilitychange", checkForUpdate);
+            registration.removeEventListener("updatefound", onUpdateFound);
+          };
+          void checkForUpdate();
+        },
       });
     }
 
     return () => {
+      clearUpdateFallback.current?.();
+      clearUpdateFallback.current = null;
+      stopUpdateChecks.current?.();
+      stopUpdateChecks.current = null;
       window.removeEventListener("online", markOnline);
       window.removeEventListener("offline", markOffline);
     };
   }, []);
+
+  useEffect(() => {
+    onUpdateAvailabilityChange?.(needsRefresh);
+  }, [needsRefresh, onUpdateAvailabilityChange]);
 
   if (online && !offlineReady && !needsRefresh) return null;
 
@@ -37,43 +88,93 @@ export function PwaStatus() {
     setNeedsRefresh(false);
   };
 
+  const updateApplication = () => {
+    const activateUpdate = updateServiceWorker.current;
+    if (!activateUpdate || isUpdating) return;
+
+    setIsUpdating(true);
+    setUpdateFailed(false);
+    clearUpdateFallback.current?.();
+    clearUpdateFallback.current = scheduleUpdateReloadFallback(() => {
+      clearUpdateFallback.current = null;
+      if (navigator.onLine) {
+        window.location.reload();
+      } else {
+        setIsUpdating(false);
+        setUpdateFailed(true);
+      }
+    });
+    void Promise.resolve(activateUpdate(true)).catch(() => {
+      clearUpdateFallback.current?.();
+      clearUpdateFallback.current = null;
+      setIsUpdating(false);
+      setUpdateFailed(true);
+    });
+  };
+
+  const updateBannerClass =
+    "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
+
   return (
     <aside
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-[100] w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-slate-700 bg-slate-950 p-4 text-sm text-white shadow-2xl"
+      className={
+        needsRefresh
+          ? updateBannerClass
+          : "sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5"
+      }
     >
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-lg bg-blue-500/15 p-2 text-blue-300">
+      <div
+        className={`mx-auto flex w-full gap-3 ${needsRefresh ? "items-center md:mx-0 md:items-start" : "max-w-screen-2xl items-center"}`}
+      >
+        <div
+          className={`shrink-0 rounded-lg p-2 ${needsRefresh ? "bg-blue-50 text-blue-700" : "bg-blue-500/15 text-blue-300"} ${
+            needsRefresh ? "hidden md:mt-0.5 md:block" : "hidden sm:block"
+          }`}
+        >
           {!online ? (
             <WifiOff aria-hidden="true" size={18} />
           ) : needsRefresh ? (
-            <RefreshCw aria-hidden="true" size={18} />
+            isUpdating ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
+            ) : (
+              <RefreshCw aria-hidden="true" size={18} />
+            )
           ) : (
             <Download aria-hidden="true" size={18} />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <strong className="block font-semibold">
+          <strong className="block truncate font-semibold">
             {!online
               ? "You are offline"
               : needsRefresh
                 ? "Application update available"
                 : "Application ready for offline launch"}
           </strong>
-          <p className="mt-1 text-xs leading-5 text-slate-300">
+          <p
+            className={`mt-0.5 text-xs leading-5 ${needsRefresh ? "text-slate-600" : "text-slate-300"} ${isUpdating ? "block" : "hidden sm:block"}`}
+          >
             {!online
               ? "Saved screens can open, but live ERP data and changes require an internet connection."
               : needsRefresh
-                ? "Finish any unsaved work, then update to load the latest version."
+                ? isUpdating
+                  ? "Installing the latest version. This page will reload automatically."
+                  : updateFailed
+                    ? "The update could not start. Check your connection and try again."
+                    : "Finish any unsaved work, then update to load the latest version."
                 : "The application shell is stored on this device. Live records still require a connection."}
           </p>
           {needsRefresh && online && (
             <button
               type="button"
-              className="mt-3 inline-flex h-8 items-center rounded-md bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
-              onClick={() => void updateServiceWorker.current?.(true)}
+              className="mt-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 md:ml-0 md:mt-3"
+              onClick={updateApplication}
+              disabled={isUpdating}
+              aria-busy={isUpdating}
             >
-              Update now
+              {isUpdating && <LoaderCircle aria-hidden="true" className="animate-spin" size={14} />}
+              {isUpdating ? "Updating…" : updateFailed ? "Try again" : "Update now"}
             </button>
           )}
         </div>
@@ -81,7 +182,7 @@ export function PwaStatus() {
           <button
             type="button"
             aria-label="Dismiss application status"
-            className="rounded-md p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${needsRefresh ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800" : "text-slate-400 hover:bg-white/10 hover:text-white"}`}
             onClick={dismiss}
           >
             <X aria-hidden="true" size={16} />

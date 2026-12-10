@@ -9,7 +9,7 @@ describe("student directory state", () => {
   it("rejects unsupported status and sort query values", () => {
     expect(normalizeStudentStatus("ACTIVE")).toBe("ACTIVE");
     expect(normalizeStudentStatus("DELETED")).toBe("");
-    expect(normalizeStudentSort("admissionNumber")).toBe("admissionNumber");
+    expect(normalizeStudentSort("admissionNumber")).toBe("name");
     expect(normalizeStudentSort("rollNumber")).toBe("name");
   });
 

@@ -16,7 +16,7 @@ export async function getTeacherClassWorkspace(input: {
     { teacherClassWorkspace: TeacherClassWorkspace },
     { input: typeof input }
   >(
-    `query TeacherClassWorkspace($input:TeacherClassWorkspaceInput!){teacherClassWorkspace(input:$input){teacher{${teacherFields}} academicYear{id name startDate endDate} assignment{${assignmentFields}} students{studentId studentName registrationNumber rollNumber status} timetableEntries{${timetableFields}}}}`,
+    `query TeacherClassWorkspace($input:TeacherClassWorkspaceInput!){teacherClassWorkspace(input:$input){teacher{${teacherFields}} academicYear{id name startDate endDate} assignment{${assignmentFields}} students{studentId studentName registrationNumber rollNumber status} timetableEntries{${timetableFields}} attendanceSummary{sessionCount presentCount absentCount recordedCount attendanceRate}}}`,
     { input },
   );
   return result.teacherClassWorkspace;

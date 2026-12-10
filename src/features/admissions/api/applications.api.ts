@@ -138,13 +138,26 @@ export async function checkApplicationDuplicates(id: string) {
     )
   ).applicationDuplicateCheck;
 }
-export async function confirmApplication(id: string, duplicateReviewAcknowledged: boolean) {
+export async function confirmApplication(
+  id: string,
+  duplicateReviewAcknowledged: boolean,
+  retryStudentCreation = false,
+) {
   const value = await graphqlClient<
     { confirmApplication: Wire },
-    { id: string; input: { duplicateReviewAcknowledged: boolean } }
+    {
+      id: string;
+      input: { duplicateReviewAcknowledged: boolean; retryStudentCreation?: boolean };
+    }
   >(
     `mutation ConfirmApplication($id:ID!,$input:AdmissionConfirmationInput!){ confirmApplication(id:$id,input:$input){ ${fields} } }`,
-    { id, input: { duplicateReviewAcknowledged } },
+    {
+      id,
+      input: {
+        duplicateReviewAcknowledged,
+        ...(retryStudentCreation ? { retryStudentCreation: true } : {}),
+      },
+    },
   );
   return map(value.confirmApplication);
 }

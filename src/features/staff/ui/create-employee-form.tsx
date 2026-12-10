@@ -1,4 +1,4 @@
-import { ArrowLeft, Save, Send } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Save, Send } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listIdentityRoles } from "../../access-control/api/access.api";
@@ -13,6 +13,7 @@ import type { EmploymentType, StaffCategory, StaffType } from "../model/staff.ty
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { Card, CardContent } from "../../../shared/ui/card";
 import { Separator } from "../../../shared/ui/separator";
 import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
@@ -40,6 +41,8 @@ export function CreateEmployeeForm() {
   const { campuses, selectedCampus } = useSelectedCampus();
   const [roles, setRoles] = useState<IdentityRole[]>([]);
   const [template, setTemplate] = useState<TenantTemplate | null>(null);
+  const [configurationLoading, setConfigurationLoading] = useState(true);
+  const [configurationErrors, setConfigurationErrors] = useState<string[]>([]);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,23 +77,42 @@ export function CreateEmployeeForm() {
   const { runWithoutPrompt } = useUnsavedChanges("create-employee", hasDraft);
 
   useEffect(() => {
-    void Promise.all([listIdentityRoles(), listTenantTemplates()])
-      .then(([roleItems, templates]) => {
-        setRoles(roleItems.filter((item) => item.isActive));
+    let cancelled = false;
+    const loadConfiguration = async () => {
+      const [roleResult, templateResult] = await Promise.allSettled([
+        listIdentityRoles(),
+        listTenantTemplates(),
+      ]);
+      if (cancelled) return;
+
+      const failures: string[] = [];
+      if (roleResult.status === "fulfilled") {
+        setRoles(roleResult.value.filter((item) => item.isActive));
+      } else {
+        failures.push("Unable to load available roles. Refresh the page before sending an invite.");
+      }
+
+      if (templateResult.status === "fulfilled") {
         setTemplate(
-          templates
+          templateResult.value
             .filter((item) => item.layout === "STAFF_ONBOARDING" && item.status === "PUBLISHED")
             .sort(
               (left, right) =>
                 (right.publishedVersion ?? right.version) - (left.publishedVersion ?? left.version),
             )[0] ?? null,
         );
-      })
-      .catch((value) =>
-        setError(
-          value instanceof Error ? value.message : "Unable to load employee form configuration",
-        ),
-      );
+      } else {
+        failures.push("Unable to load the staff onboarding form. Refresh the page and try again.");
+      }
+
+      setConfigurationErrors(failures);
+      setConfigurationLoading(false);
+    };
+
+    void loadConfiguration();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -206,11 +228,34 @@ export function CreateEmployeeForm() {
       <header>
         <h2 className="text-xl font-bold text-slate-900">Add employee</h2>
         <p className="mt-1 text-sm text-slate-500">
-          {template
-            ? `${template.name} · version ${template.publishedVersion ?? template.version}`
-            : "A published staff onboarding template is required."}
+          {configurationLoading
+            ? "Loading employee setup…"
+            : template
+              ? `${template.name} · version ${template.publishedVersion ?? template.version}`
+              : "Staff onboarding form configuration"}
         </p>
       </header>
+
+      {configurationLoading && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm text-slate-600"
+        >
+          <LoaderCircle size={18} className="animate-spin text-blue-600" aria-hidden="true" />
+          Loading the staff form and available roles…
+        </div>
+      )}
+
+      {configurationErrors.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {configurationErrors.map((message) => (
+            <p key={message}>{message}</p>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div
@@ -221,16 +266,22 @@ export function CreateEmployeeForm() {
         </div>
       )}
 
-      {!template && (
+      {!configurationLoading && !template && configurationErrors.length === 0 && (
         <div
           role="alert"
           className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700"
         >
-          Publish a staff onboarding form under Setup → Templates before adding an employee.
+          <p>A published staff onboarding form is required before adding an employee.</p>
+          <Link
+            to="/admin/setup/templates"
+            className="mt-2 inline-flex font-semibold underline underline-offset-2"
+          >
+            Open staff onboarding templates
+          </Link>
         </div>
       )}
 
-      {template && (
+      {!configurationLoading && template && (
         <Card>
           <CardContent className="pt-6">
             <form onSubmit={(e) => void submit(e, form.loginEnabled)} className="space-y-6">
@@ -322,12 +373,11 @@ export function CreateEmployeeForm() {
                 {/* Joining Date */}
                 <div className="space-y-1.5">
                   <Label htmlFor="joiningDate">{fieldLabel("joiningDate", "Joining date")}</Label>
-                  <Input
+                  <DateInput
                     id="joiningDate"
                     required
-                    type="date"
                     value={form.joiningDate}
-                    onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
+                    onChange={(value) => setForm({ ...form, joiningDate: value })}
                   />
                 </div>
 

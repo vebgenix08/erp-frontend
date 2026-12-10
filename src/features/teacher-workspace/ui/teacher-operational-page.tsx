@@ -60,8 +60,16 @@ export function TeacherOperationalPage({ page }: { page: TeacherPageDefinition }
               .filter(Boolean)
               .join(" - ") || "Assigned group",
           owner: workspace.teacher.fullName,
-          allocation: `${item.scheduledPeriods} / ${item.requiredPeriods} periods`,
-          status: item.status === "COMPLETE" ? "Complete" : "Action needed",
+          allocation:
+            item.status === "UNAVAILABLE"
+              ? "Timetable access not enabled"
+              : `${item.scheduledPeriods} / ${item.requiredPeriods} periods`,
+          status:
+            item.status === "COMPLETE"
+              ? "Complete"
+              : item.status === "UNAVAILABLE"
+                ? "Timetable unavailable"
+                : "Action needed",
         }));
     }
     if (responsibilityPages.has(page.id)) {
@@ -104,9 +112,11 @@ export function TeacherOperationalPage({ page }: { page: TeacherPageDefinition }
             tone={
               row.status === "Complete" || row.status === "Active"
                 ? "success"
-                : row.status === "Action needed"
-                  ? "danger"
-                  : "warning"
+                : row.status === "Timetable unavailable"
+                  ? "info"
+                  : row.status === "Action needed"
+                    ? "danger"
+                    : "warning"
             }
           >
             {row.status}

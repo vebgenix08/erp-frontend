@@ -20,14 +20,16 @@ function setup() {
   return xhr;
 }
 const file = new File(["photo"], "photo.png", { type: "image/png" });
+const form = new FormData();
+form.append("key", "tenant/file/photo.png");
+form.append("file", file);
 describe("uploadTransfer", () => {
   it("reports transferred bytes and waits for successful HTTP completion", async () => {
     const xhr = setup();
     const progress = vi.fn();
     const transfer = uploadTransfer(
       "https://storage.test/upload",
-      file,
-      { "content-type": "image/png" },
+      form,
       new AbortController().signal,
       progress,
     );
@@ -35,8 +37,8 @@ describe("uploadTransfer", () => {
       new ProgressEvent("progress", { lengthComputable: true, loaded: 5, total: 10 }),
     );
     expect(progress).toHaveBeenCalledWith(50);
-    expect(xhr.setRequestHeader).toHaveBeenCalledWith("content-type", "image/png");
-    expect(xhr.send).toHaveBeenCalledWith(file);
+    expect(xhr.open).toHaveBeenCalledWith("POST", "https://storage.test/upload");
+    expect(xhr.send).toHaveBeenCalledWith(form);
     xhr.onload?.();
     await expect(transfer).resolves.toBeUndefined();
   });
@@ -45,8 +47,7 @@ describe("uploadTransfer", () => {
     const controller = new AbortController();
     const transfer = uploadTransfer(
       "https://storage.test/upload",
-      file,
-      {},
+      form,
       controller.signal,
       vi.fn(),
     );
@@ -58,8 +59,7 @@ describe("uploadTransfer", () => {
     const xhr = setup();
     const transfer = uploadTransfer(
       "https://storage.test/upload",
-      file,
-      {},
+      form,
       new AbortController().signal,
       vi.fn(),
     );

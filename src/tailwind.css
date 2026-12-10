@@ -142,6 +142,30 @@ select option {
   outline-offset: -2px;
 }
 
+.sidebar-scroll-region {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 45%) transparent;
+  scrollbar-gutter: stable;
+}
+
+.sidebar-scroll-region::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.sidebar-scroll-region::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll-region::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 45%);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll-region::-webkit-scrollbar-thumb:hover {
+  background: rgb(203 213 225 / 70%);
+}
+
 /* Keep scrollbars visible enough to drag without making them visually heavy. */
 ::-webkit-scrollbar {
   width: 10px;

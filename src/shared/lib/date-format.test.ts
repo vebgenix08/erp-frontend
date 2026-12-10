@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAppDate } from "./date-format";
+import { formatAppDate, formatAppDateTime, formatAppMonth } from "./date-format";
 
 describe("formatAppDate", () => {
   it("formats dates in India time without showing the clock", () => {
@@ -12,5 +12,17 @@ describe("formatAppDate", () => {
   it("returns a safe placeholder for missing or invalid dates", () => {
     expect(formatAppDate()).toBe("—");
     expect(formatAppDate("not-a-date")).toBe("—");
+  });
+});
+
+describe("report date and time formatting", () => {
+  it("uses India time and a consistent 12-hour clock for timestamps", () => {
+    expect(formatAppDateTime("2026-11-29T04:38:00.000Z")).toBe("29 Nov 2026, 10:08 AM");
+    expect(formatAppDateTime("invalid timestamp")).toBe("—");
+  });
+
+  it("formats year-month keys without timezone shifts", () => {
+    expect(formatAppMonth("2026-11")).toBe("November 2026");
+    expect(formatAppMonth("invalid")).toBe("—");
   });
 });

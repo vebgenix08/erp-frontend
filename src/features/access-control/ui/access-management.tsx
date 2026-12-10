@@ -1,7 +1,6 @@
 import {
   Ban,
   Building2,
-  Check,
   ChevronDown,
   ChevronRight,
   KeyRound,
@@ -35,10 +34,19 @@ import {
 import type {
   AccessScopeType,
   IdentityAccessSnapshot,
+  PermissionCatalogItem,
   IdentityRole,
   IdentityUser,
   UserRoleAssignment,
 } from "../model/access.types";
+import {
+  hasSamePermissions,
+  isAdvancedPermission,
+  permissionLevelForGroup,
+  permissionsForLevel,
+  summarizeRoleAccess,
+  type PermissionLevel,
+} from "../model/permission-editor";
 import { cn } from "../../../shared/ui/utils";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -71,8 +79,12 @@ export function AccessManagement({ view }: { view: AccessView }) {
   const [roleModal, setRoleModal] = useState(false);
   const [assignModal, setAssignModal] = useState(false);
   const [recommendedModal, setRecommendedModal] = useState(false);
+  const [reviewPermissionsModal, setReviewPermissionsModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<IdentityUser | null>(null);
   const [selectedRole, setSelectedRole] = useState<IdentityRole | null>(null);
+  const [draftPermissionsByRole, setDraftPermissionsByRole] = useState<Record<string, string[]>>(
+    {},
+  );
   const [collapsedDomains, setCollapsedDomains] = useState<Set<string>>(new Set());
   const [roleForm, setRoleForm] = useState({ code: "", name: "", description: "" });
   const [assignment, setAssignment] = useState({
@@ -81,6 +93,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
     campusIds: [] as string[],
   });
   const skipFirstPageLoad = useRef(true);
+  const permissionDomainsInitialized = useRef(false);
 
   const loadBase = async () => {
     setLoading(true);
@@ -184,6 +197,12 @@ export function AccessManagement({ view }: { view: AccessView }) {
   }, [loading, page, pageSize, search, view]);
 
   useEffect(() => setPage(1), [search, view]);
+
+  useEffect(() => {
+    if (!access?.permissions.length || permissionDomainsInitialized.current) return;
+    permissionDomainsInitialized.current = true;
+    setCollapsedDomains(new Set(access.permissions.map((permission) => permission.domain)));
+  }, [access?.permissions]);
 
   const roleName = (id: string) =>
     roleOptions.find((item) => item.id === id)?.name ?? "Unavailable role";
@@ -299,9 +318,26 @@ export function AccessManagement({ view }: { view: AccessView }) {
     }
   }
 
-  async function savePermissions(permissions: string[]) {
+  function rolePermissionSet(roleId: string) {
+    return new Set(
+      access?.rolePermissions
+        .filter((item) => item.roleId === roleId)
+        .map((item) => item.permission) ?? [],
+    );
+  }
+
+  function selectPermissionRole(role: IdentityRole) {
+    setSelectedRole(role);
+    setDraftPermissionsByRole((current) =>
+      role.id in current ? current : { ...current, [role.id]: [...rolePermissionSet(role.id)] },
+    );
+    setError(null);
+  }
+
+  async function persistPermissions(permissions: string[]) {
     if (!selectedRole || !access) return;
     setBusy(true);
+    setError(null);
     try {
       const saved = await saveIdentityRolePermissions({
         roleId: selectedRole.id,
@@ -318,6 +354,11 @@ export function AccessManagement({ view }: { view: AccessView }) {
             }
           : value,
       );
+      setDraftPermissionsByRole((current) => ({
+        ...current,
+        [selectedRole.id]: saved.map((item) => item.permission),
+      }));
+      setReviewPermissionsModal(false);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to save permissions");
     } finally {
@@ -326,11 +367,16 @@ export function AccessManagement({ view }: { view: AccessView }) {
   }
 
   function selectedRolePermissionSet() {
-    return new Set(
-      access?.rolePermissions
-        .filter((item) => item.roleId === selectedRole?.id)
-        .map((item) => item.permission) ?? [],
-    );
+    if (!selectedRole) return new Set<string>();
+    return new Set(draftPermissionsByRole[selectedRole.id] ?? rolePermissionSet(selectedRole.id));
+  }
+
+  function selectedRoleSavedPermissionSet() {
+    return selectedRole ? rolePermissionSet(selectedRole.id) : new Set<string>();
+  }
+
+  function selectedRoleDraftIsDirty() {
+    return !hasSamePermissions(selectedRolePermissionSet(), selectedRoleSavedPermissionSet());
   }
 
   function selectedRecommendedPermissions() {
@@ -346,27 +392,82 @@ export function AccessManagement({ view }: { view: AccessView }) {
     return current.size === recommended.length && recommended.every((code) => current.has(code));
   }
 
-  async function applyRecommendedPermissions() {
-    await savePermissions(selectedRecommendedPermissions());
+  function applyRecommendedPermissions() {
+    if (!selectedRole) return;
+    setDraftPermissionsByRole((current) => ({
+      ...current,
+      [selectedRole.id]: selectedRecommendedPermissions(),
+    }));
     setRecommendedModal(false);
   }
 
-  async function togglePermission(code: string) {
+  function changeResourceLevel(permissions: PermissionCatalogItem[], level: PermissionLevel) {
     const current = selectedRolePermissionSet();
-    if (current.has(code)) current.delete(code);
-    else current.add(code);
-    await savePermissions([...current]);
+    const next = new Set(current);
+    for (const permission of permissions) next.delete(permission.code);
+    for (const code of permissionsForLevel(permissions, level, current)) next.add(code);
+    if (selectedRole) {
+      setDraftPermissionsByRole((drafts) => ({ ...drafts, [selectedRole.id]: [...next] }));
+    }
   }
 
-  async function toggleDomainPermissions(domain: string) {
-    if (!access) return;
+  function changeDomainRoutineLevel(
+    permissions: PermissionCatalogItem[],
+    level: Exclude<PermissionLevel, "NONE">,
+  ) {
+    if (!selectedRole) return;
     const current = selectedRolePermissionSet();
-    const domainCodes = access.permissions
-      .filter((item) => item.domain === domain)
-      .map((item) => item.code);
-    const allSelected = domainCodes.every((code) => current.has(code));
-    domainCodes.forEach((code) => (allSelected ? current.delete(code) : current.add(code)));
-    await savePermissions([...current]);
+    const next = new Set(current);
+    const resources = new Map<string, PermissionCatalogItem[]>();
+
+    for (const permission of permissions) {
+      if (isAdvancedPermission(permission)) continue;
+      resources.set(permission.resource, [
+        ...(resources.get(permission.resource) ?? []),
+        permission,
+      ]);
+    }
+
+    for (const resourcePermissions of resources.values()) {
+      const canView = resourcePermissions.some(
+        (permission) => permission.action.toLowerCase() === "read",
+      );
+      const canManage = resourcePermissions.some(
+        (permission) => permission.action.toLowerCase() !== "read",
+      );
+      const targetLevel: PermissionLevel =
+        level === "MANAGE" && canManage ? "MANAGE" : canView ? "VIEW" : "NONE";
+
+      for (const permission of resourcePermissions) next.delete(permission.code);
+      for (const code of permissionsForLevel(resourcePermissions, targetLevel, current))
+        next.add(code);
+    }
+
+    setDraftPermissionsByRole((drafts) => ({
+      ...drafts,
+      [selectedRole.id]: [...next],
+    }));
+  }
+
+  function toggleAdvancedPermission(code: string) {
+    if (!selectedRole) return;
+    const next = selectedRolePermissionSet();
+    if (next.has(code)) next.delete(code);
+    else next.add(code);
+    setDraftPermissionsByRole((drafts) => ({ ...drafts, [selectedRole.id]: [...next] }));
+  }
+
+  function roleAccessLabel(roleId: string) {
+    const role = roleOptions.find((item) => item.id === roleId);
+    if (role?.code === "TENANT_ADMIN") return "System-managed · Full access";
+    if (role?.code === "STUDENT") return "Student portal access";
+    if (role?.code === "PARENT") return "Parent portal access";
+    const summary = summarizeRoleAccess(access?.permissions ?? [], rolePermissionSet(roleId));
+    const parts = [];
+    if (summary.manage) parts.push(`${summary.manage} manage`);
+    if (summary.view) parts.push(`${summary.view} view`);
+    if (summary.advanced) parts.push(`${summary.advanced} advanced`);
+    return parts.length ? parts.join(" · ") : "No access configured";
   }
 
   function toggleDomainCollapsed(domain: string) {
@@ -381,6 +482,12 @@ export function AccessManagement({ view }: { view: AccessView }) {
   if (loading) return <LoadingState label="Loading users and access directory..." />;
   if (error && !access) return <ErrorState message={error} retry={() => void loadBase()} />;
 
+  const selectedPermissions = selectedRolePermissionSet();
+  const selectedRoleLocked = selectedRole?.code === "TENANT_ADMIN";
+  const selectedRolePortalManaged =
+    selectedRole?.code === "STUDENT" || selectedRole?.code === "PARENT";
+  const selectedRoleManaged = selectedRoleLocked || selectedRolePortalManaged;
+
   return (
     <section className="space-y-6 pb-12 max-w-7xl mx-auto">
       {/* Header */}
@@ -392,7 +499,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
                 ? "User Management & Identity"
                 : view === "roles"
                   ? "Access Roles Catalog"
-                  : "Permission Security Matrix"}
+                  : "Role Access"}
             </h1>
             <Badge
               variant="secondary"
@@ -744,13 +851,14 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
       {/* PERMISSIONS VIEW */}
       {view === "permissions" && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-4">
           {/* Roles list */}
-          <Card className="md:col-span-1 h-fit border border-slate-200/90 shadow-2xs rounded-2xl bg-white p-0 overflow-hidden">
-            <CardHeader className="p-3.5 pb-2 border-b border-slate-100">
-              <CardTitle className="text-xs font-bold text-slate-900">
-                Select Security Role
-              </CardTitle>
+          <Card className="h-fit overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xs md:col-span-1">
+            <CardHeader className="border-b border-slate-100 p-4">
+              <CardTitle className="text-sm font-bold text-slate-900">Choose a role</CardTitle>
+              <CardDescription className="text-xs">
+                Set the areas this role can access.
+              </CardDescription>
             </CardHeader>
             <div className="p-2 space-y-1">
               {roleOptions
@@ -758,12 +866,13 @@ export function AccessManagement({ view }: { view: AccessView }) {
                 .map((role) => (
                   <button
                     key={role.id}
-                    onClick={() => setSelectedRole(role)}
+                    type="button"
+                    onClick={() => selectPermissionRole(role)}
                     className={cn(
-                      "w-full text-left rounded-xl px-3 py-2 text-xs transition-all",
+                      "w-full rounded-xl border px-3 py-2.5 text-left text-xs transition-colors",
                       selectedRole?.id === role.id
-                        ? "bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold"
-                        : "text-slate-600 hover:bg-slate-50",
+                        ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                        : "border-transparent text-slate-700 hover:border-slate-200 hover:bg-slate-50",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -774,11 +883,9 @@ export function AccessManagement({ view }: { view: AccessView }) {
                         }
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-bold">{role.name}</p>
-                        <p className="text-[10px] text-slate-400 font-medium mt-0.5">
-                          {access?.rolePermissions.filter((item) => item.roleId === role.id)
-                            .length ?? 0}{" "}
-                          permissions
+                        <p className="truncate font-semibold">{role.name}</p>
+                        <p className="mt-1 truncate text-[10px] font-medium text-slate-500">
+                          {roleAccessLabel(role.id)}
                         </p>
                       </div>
                     </div>
@@ -788,134 +895,389 @@ export function AccessManagement({ view }: { view: AccessView }) {
           </Card>
 
           {/* Permissions grid */}
-          <div className="md:col-span-3 space-y-4">
+          <div className="space-y-4 md:col-span-3">
             {selectedRole ? (
               <>
-                {selectedRole.isSystemRole && selectedRecommendedPermissions().length > 0 && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3">
-                    <div>
-                      <p className="text-xs font-bold text-indigo-950">
-                        Recommended least-privilege profile
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-medium text-indigo-700">
-                        {selectedRecommendedPermissions().length} permissions for{" "}
-                        {selectedRole.name}. Applying it replaces this role&apos;s current
-                        permissions.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy || recommendationMatchesCurrent()}
-                      onClick={() => setRecommendedModal(true)}
-                      className="h-9 gap-1.5 rounded-xl border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
-                    >
-                      <RotateCcw size={14} />
-                      {recommendationMatchesCurrent()
-                        ? "Recommended profile applied"
-                        : "Apply recommended profile"}
-                    </Button>
-                  </div>
-                )}
-                {[...new Set(access?.permissions.map((item) => item.domain) ?? [])].map(
-                  (domain) => {
-                    const domainPermissions =
-                      access?.permissions.filter((item) => item.domain === domain) ?? [];
-                    const selectedPermissions = selectedRolePermissionSet();
-                    const selectedCount = domainPermissions.filter((item) =>
-                      selectedPermissions.has(item.code),
-                    ).length;
-                    const allSelected =
-                      domainPermissions.length > 0 && selectedCount === domainPermissions.length;
-                    const partiallySelected = selectedCount > 0 && !allSelected;
-                    const collapsed = collapsedDomains.has(domain);
+                {(() => {
+                  const savedPermissions = selectedRoleSavedPermissionSet();
+                  const summary = summarizeRoleAccess(
+                    access?.permissions ?? [],
+                    selectedPermissions,
+                  );
+                  const addedCount = [...selectedPermissions].filter(
+                    (code) => !savedPermissions.has(code),
+                  ).length;
+                  const removedCount = [...savedPermissions].filter(
+                    (code) => !selectedPermissions.has(code),
+                  ).length;
 
-                    return (
-                      <Card
-                        key={domain}
-                        className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xs"
-                      >
-                        <CardHeader className="flex-row items-center gap-3 border-b border-slate-100 p-3.5">
-                          <button
-                            type="button"
-                            onClick={() => toggleDomainCollapsed(domain)}
-                            className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                            aria-expanded={!collapsed}
-                            aria-controls={`permission-domain-${domain}`}
-                          >
-                            {collapsed ? (
-                              <ChevronRight size={16} className="shrink-0 text-slate-400" />
-                            ) : (
-                              <ChevronDown size={16} className="shrink-0 text-slate-400" />
-                            )}
-                            <div className="min-w-0">
-                              <CardTitle className="text-xs font-bold capitalize text-slate-800">
-                                {domain}
-                              </CardTitle>
-                              <p className="mt-0.5 text-[10px] font-medium text-slate-400">
-                                {selectedCount} of {domainPermissions.length} selected
-                              </p>
-                            </div>
-                          </button>
-                          <label className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50">
-                            <input
-                              type="checkbox"
-                              checked={allSelected}
-                              ref={(element) => {
-                                if (element) element.indeterminate = partiallySelected;
-                              }}
-                              disabled={busy || domainPermissions.length === 0}
-                              onChange={() => void toggleDomainPermissions(domain)}
-                              className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                            />
-                            Select all
-                          </label>
-                        </CardHeader>
-                        {!collapsed && (
-                          <CardContent
-                            id={`permission-domain-${domain}`}
-                            className="divide-y divide-slate-100 p-3"
-                          >
-                            {domainPermissions.map((permission) => {
-                              const checked = selectedPermissions.has(permission.code);
-                              return (
-                                <label
-                                  key={permission.code}
-                                  className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 transition-colors hover:bg-slate-50/70"
-                                >
-                                  <div className="flex items-center gap-3">
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      disabled={busy}
-                                      onChange={() => void togglePermission(permission.code)}
-                                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                                    />
-                                    <div>
-                                      <p className="text-xs font-bold text-slate-800">
-                                        {permission.resource}
-                                      </p>
-                                      <p className="text-[10px] font-medium text-slate-400">
-                                        {permission.action}
-                                      </p>
-                                    </div>
-                                  </div>
-                                  {checked && <Check size={14} className="text-indigo-600" />}
-                                </label>
-                              );
-                            })}
-                          </CardContent>
+                  return (
+                    <Card className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+                            Role access
+                          </p>
+                          <h2 className="mt-1 text-lg font-bold text-slate-900">
+                            {selectedRole.name}
+                          </h2>
+                          <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
+                            {selectedRolePortalManaged
+                              ? "Portal access follows the linked learner accounts and their assigned campus, class and section."
+                              : "Choose what people assigned this role can do. Campus and class limits are set separately when assigning the role to a person."}
+                          </p>
+                        </div>
+                        {!selectedRolePortalManaged && (
+                          <div className="flex shrink-0 flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || selectedRoleManaged || !selectedRoleDraftIsDirty()}
+                              onClick={() =>
+                                setDraftPermissionsByRole((drafts) => ({
+                                  ...drafts,
+                                  [selectedRole.id]: [...savedPermissions],
+                                }))
+                              }
+                              className="h-9 rounded-xl px-3 text-xs font-semibold"
+                            >
+                              Discard changes
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={busy || selectedRoleManaged || !selectedRoleDraftIsDirty()}
+                              onClick={() => setReviewPermissionsModal(true)}
+                              className="h-9 rounded-xl bg-indigo-600 px-3 text-xs font-semibold text-white hover:bg-indigo-700"
+                            >
+                              Review and save
+                            </Button>
+                          </div>
                         )}
-                      </Card>
-                    );
-                  },
+                      </div>
+                      {selectedRoleLocked && (
+                        <p
+                          role="note"
+                          className="mt-4 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900"
+                        >
+                          Tenant Admin always keeps full access. The system restores these
+                          permissions when this role signs in, so changes are disabled here.
+                        </p>
+                      )}
+                      {selectedRolePortalManaged && (
+                        <p
+                          role="note"
+                          className="mt-4 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900"
+                        >
+                          {selectedRole.code === "STUDENT"
+                            ? "Student access is managed through the linked student portal account and its assigned class and section. Manage the account from the student details page."
+                            : "Parent access is managed through the linked parent portal account and its linked learners. Manage the account from the student details page."}{" "}
+                          This permission matrix does not control portal access.
+                        </p>
+                      )}
+                      {!selectedRolePortalManaged && (
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <Badge variant="secondary" className="bg-blue-50 text-blue-800">
+                            {summary.manage} areas to manage
+                          </Badge>
+                          <Badge variant="secondary" className="bg-slate-100 text-slate-700">
+                            {summary.view} view only
+                          </Badge>
+                          {summary.advanced > 0 && (
+                            <Badge variant="secondary" className="bg-amber-50 text-amber-800">
+                              {summary.advanced} elevated actions enabled
+                            </Badge>
+                          )}
+                          {selectedRoleDraftIsDirty() && (
+                            <Badge variant="secondary" className="bg-orange-50 text-orange-800">
+                              Unsaved changes · +{addedCount} / −{removedCount}
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+                    </Card>
+                  );
+                })()}
+
+                {!selectedRoleManaged &&
+                  selectedRole.isSystemRole &&
+                  selectedRecommendedPermissions().length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3">
+                      <div>
+                        <p className="text-sm font-semibold text-indigo-950">
+                          Recommended access for {selectedRole.name}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-5 text-indigo-800">
+                          Restore the ERP&apos;s recommended access profile. Review it before
+                          saving.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={busy || recommendationMatchesCurrent()}
+                        onClick={() => setRecommendedModal(true)}
+                        className="h-9 gap-1.5 rounded-xl border-indigo-300 bg-white px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        <RotateCcw size={14} />
+                        {recommendationMatchesCurrent()
+                          ? "Recommended access selected"
+                          : "Restore recommended access"}
+                      </Button>
+                    </div>
+                  )}
+                {!selectedRolePortalManaged && (
+                  <>
+                    <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-900">
+                      Elevated actions are kept separate. A role can include approvals, refunds,
+                      deletion, publishing, or account changes only when you enable them explicitly.
+                    </p>
+                    {[...new Set(access?.permissions.map((item) => item.domain) ?? [])]
+                      .sort((left, right) => left.localeCompare(right))
+                      .map((domain) => {
+                        const domainPermissions = (access?.permissions ?? []).filter(
+                          (item) => item.domain === domain,
+                        );
+                        const resources = new Map<string, PermissionCatalogItem[]>();
+                        for (const permission of domainPermissions) {
+                          resources.set(permission.resource, [
+                            ...(resources.get(permission.resource) ?? []),
+                            permission,
+                          ]);
+                        }
+                        const domainSummary = summarizeRoleAccess(
+                          domainPermissions,
+                          selectedPermissions,
+                        );
+                        const collapsed = collapsedDomains.has(domain);
+                        const domainSlug = domain.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+                        return (
+                          <Card
+                            key={domain}
+                            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-0 shadow-2xs"
+                          >
+                            <CardHeader className="p-0">
+                              <button
+                                type="button"
+                                onClick={() => toggleDomainCollapsed(domain)}
+                                className="flex w-full items-center gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"
+                                aria-expanded={!collapsed}
+                                aria-controls={`permission-domain-${domainSlug}`}
+                              >
+                                {collapsed ? (
+                                  <ChevronRight size={17} className="shrink-0 text-slate-400" />
+                                ) : (
+                                  <ChevronDown size={17} className="shrink-0 text-slate-400" />
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <CardTitle className="text-sm font-semibold text-slate-900">
+                                    {domain}
+                                  </CardTitle>
+                                  <CardDescription className="mt-0.5">
+                                    {domainSummary.manage} areas to manage · {domainSummary.view}{" "}
+                                    view only
+                                    {domainSummary.advanced > 0
+                                      ? ` · ${domainSummary.advanced} elevated actions enabled`
+                                      : ""}
+                                  </CardDescription>
+                                </div>
+                                <span className="hidden text-xs font-medium text-slate-500 sm:inline">
+                                  {resources.size} {resources.size === 1 ? "area" : "areas"}
+                                </span>
+                              </button>
+                            </CardHeader>
+                            {!collapsed && (
+                              <CardContent
+                                id={`permission-domain-${domainSlug}`}
+                                className="space-y-2 border-t border-slate-100 bg-slate-50/50 p-3"
+                              >
+                                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                                  <span className="mr-1 text-[11px] font-semibold text-slate-600">
+                                    Set routine access for all:
+                                  </span>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                      busy ||
+                                      selectedRoleManaged ||
+                                      !domainPermissions.some(
+                                        (permission) =>
+                                          !isAdvancedPermission(permission) &&
+                                          permission.action.toLowerCase() === "read",
+                                      )
+                                    }
+                                    aria-label={`View all available routine areas in ${domain}`}
+                                    onClick={() =>
+                                      changeDomainRoutineLevel(domainPermissions, "VIEW")
+                                    }
+                                    className="h-8 rounded-lg px-2.5 text-[11px] font-semibold"
+                                  >
+                                    View all
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={
+                                      busy ||
+                                      selectedRoleManaged ||
+                                      !domainPermissions.some(
+                                        (permission) =>
+                                          !isAdvancedPermission(permission) &&
+                                          permission.action.toLowerCase() !== "read",
+                                      )
+                                    }
+                                    aria-label={`Manage all available routine areas in ${domain}`}
+                                    onClick={() =>
+                                      changeDomainRoutineLevel(domainPermissions, "MANAGE")
+                                    }
+                                    className="h-8 rounded-lg px-2.5 text-[11px] font-semibold"
+                                  >
+                                    Manage all
+                                  </Button>
+                                  <span className="text-[10px] text-slate-500">
+                                    Elevated actions stay unchanged.
+                                  </span>
+                                </div>
+                                {[...resources.entries()]
+                                  .sort(([left], [right]) => left.localeCompare(right))
+                                  .map(([resource, resourcePermissions]) => {
+                                    const routinePermissions = resourcePermissions.filter(
+                                      (permission) => !isAdvancedPermission(permission),
+                                    );
+                                    const advancedPermissions =
+                                      resourcePermissions.filter(isAdvancedPermission);
+                                    const selectedAdvancedCount = advancedPermissions.filter(
+                                      (permission) => selectedPermissions.has(permission.code),
+                                    ).length;
+                                    const currentLevel = permissionLevelForGroup(
+                                      resourcePermissions,
+                                      selectedPermissions,
+                                    );
+                                    const canView = routinePermissions.some(
+                                      (permission) => permission.action.toLowerCase() === "read",
+                                    );
+                                    const canManage = routinePermissions.some(
+                                      (permission) => permission.action.toLowerCase() !== "read",
+                                    );
+                                    const levels: Array<{
+                                      value: PermissionLevel;
+                                      label: string;
+                                      disabled?: boolean;
+                                    }> = [
+                                      { value: "NONE", label: "None" },
+                                      { value: "VIEW", label: "View", disabled: !canView },
+                                      { value: "MANAGE", label: "Manage", disabled: !canManage },
+                                    ];
+
+                                    return (
+                                      <article
+                                        key={resource}
+                                        className="rounded-xl border border-slate-200 bg-white p-3 sm:flex sm:items-center sm:justify-between sm:gap-4"
+                                      >
+                                        <div className="min-w-0">
+                                          <h3 className="text-sm font-semibold text-slate-800">
+                                            {resource}
+                                          </h3>
+                                          <p className="mt-0.5 text-[11px] text-slate-500">
+                                            {currentLevel === "MANAGE"
+                                              ? "Can view and perform routine tasks"
+                                              : currentLevel === "VIEW"
+                                                ? "Can view information only"
+                                                : "No routine access"}
+                                            {selectedAdvancedCount > 0
+                                              ? ` · ${selectedAdvancedCount} elevated actions enabled`
+                                              : ""}
+                                          </p>
+                                        </div>
+                                        <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-0 sm:justify-end">
+                                          <div
+                                            role="group"
+                                            aria-label={`${domain} ${resource} access level`}
+                                            className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
+                                          >
+                                            {levels.map((level) => (
+                                              <button
+                                                key={level.value}
+                                                type="button"
+                                                aria-pressed={currentLevel === level.value}
+                                                disabled={
+                                                  busy || selectedRoleManaged || level.disabled
+                                                }
+                                                onClick={() =>
+                                                  changeResourceLevel(
+                                                    resourcePermissions,
+                                                    level.value,
+                                                  )
+                                                }
+                                                className={cn(
+                                                  "rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                                                  currentLevel === level.value
+                                                    ? "bg-white text-indigo-700 shadow-sm ring-1 ring-slate-200"
+                                                    : "text-slate-600 hover:text-slate-900",
+                                                )}
+                                              >
+                                                {level.label}
+                                              </button>
+                                            ))}
+                                          </div>
+                                          {advancedPermissions.length > 0 && (
+                                            <details className="group w-full sm:w-auto">
+                                              <summary className="cursor-pointer list-none rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-center text-[11px] font-semibold text-amber-900 hover:bg-amber-100 sm:text-left">
+                                                Elevated actions ({selectedAdvancedCount} enabled)
+                                              </summary>
+                                              <div className="mt-2 space-y-1 rounded-lg border border-amber-200 bg-amber-50/60 p-2 sm:min-w-64">
+                                                {advancedPermissions.map((permission) => (
+                                                  <label
+                                                    key={permission.code}
+                                                    className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-xs text-slate-700 hover:bg-white/80"
+                                                  >
+                                                    <input
+                                                      type="checkbox"
+                                                      checked={selectedPermissions.has(
+                                                        permission.code,
+                                                      )}
+                                                      disabled={busy || selectedRoleManaged}
+                                                      onChange={() =>
+                                                        toggleAdvancedPermission(permission.code)
+                                                      }
+                                                      className="mt-0.5 h-4 w-4 rounded border-amber-300 text-amber-700 focus:ring-amber-500"
+                                                    />
+                                                    <span>
+                                                      <span className="block font-semibold">
+                                                        {permission.action}
+                                                      </span>
+                                                      <span className="mt-0.5 block text-[10px] text-slate-500">
+                                                        Elevated access for{" "}
+                                                        {permission.resource.toLowerCase()}.
+                                                      </span>
+                                                    </span>
+                                                  </label>
+                                                ))}
+                                              </div>
+                                            </details>
+                                          )}
+                                        </div>
+                                      </article>
+                                    );
+                                  })}
+                              </CardContent>
+                            )}
+                          </Card>
+                        );
+                      })}
+                  </>
                 )}
               </>
             ) : (
               <EmptyState
-                title="Select a security role"
-                description="Choose a role to review and grant permissions."
+                title="Choose a role to continue"
+                description="Select a role on the left to review its access by area."
               />
             )}
           </div>
@@ -924,14 +1286,14 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
       <Modal
         open={recommendedModal}
-        title={`Apply ${selectedRole?.name ?? "role"} profile?`}
-        description="This replaces the role's current permission set with the backend-maintained least-privilege recommendation."
+        title={`Use recommended access for ${selectedRole?.name ?? "role"}?`}
+        description="This replaces the current choices in your draft. Nothing changes for users until you review and save."
         onClose={() => setRecommendedModal(false)}
       >
         <div className="space-y-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
-            Current: {selectedRolePermissionSet().size} permissions · Recommended:{" "}
-            {selectedRecommendedPermissions().length} permissions
+            Recommended access follows the ERP&apos;s role profile. Any custom or elevated choices
+            currently staged for this role will be replaced in the draft.
           </div>
           <div className="flex justify-end gap-2">
             <Button
@@ -950,10 +1312,74 @@ export function AccessManagement({ view }: { view: AccessView }) {
               onClick={() => void applyRecommendedPermissions()}
               className="h-9 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700"
             >
-              Apply profile
+              Use recommended access
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={reviewPermissionsModal}
+        title={`Review access for ${selectedRole?.name ?? "role"}`}
+        description="These choices apply to everyone assigned this role after you save. Individual campus and class scope stays unchanged."
+        onClose={() => setReviewPermissionsModal(false)}
+      >
+        {selectedRole ? (
+          <div className="space-y-4">
+            {(() => {
+              const draft = selectedRolePermissionSet();
+              const saved = selectedRoleSavedPermissionSet();
+              const summary = summarizeRoleAccess(access?.permissions ?? [], draft);
+              const added = [...draft].filter((code) => !saved.has(code)).length;
+              const removed = [...saved].filter((code) => !draft.has(code)).length;
+              return (
+                <>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-sm font-semibold text-slate-900">{selectedRole.name}</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                      {summary.manage} areas will allow routine changes; {summary.view} areas will
+                      be view-only. {summary.advanced} elevated actions will remain enabled.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Badge variant="secondary" className="bg-emerald-50 text-emerald-800">
+                        {added} access choices added
+                      </Badge>
+                      <Badge variant="secondary" className="bg-rose-50 text-rose-800">
+                        {removed} access choices removed
+                      </Badge>
+                    </div>
+                  </div>
+                  <p className="text-xs leading-5 text-slate-600">
+                    Saving updates access for every assigned user immediately. Anyone already signed
+                    in should refresh to update their available pages. Campus and class restrictions
+                    stay unchanged.
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => setReviewPermissionsModal(false)}
+                      className="h-9 rounded-xl px-4 text-xs font-semibold"
+                    >
+                      Keep editing
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy || !selectedRoleDraftIsDirty()}
+                      onClick={() => void persistPermissions([...draft])}
+                      className="h-9 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white hover:bg-indigo-700"
+                    >
+                      {busy ? "Saving…" : "Save access changes"}
+                    </Button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        ) : null}
       </Modal>
 
       {/* User Profile History Modal */}

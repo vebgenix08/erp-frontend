@@ -1,4 +1,5 @@
 import { graphqlClient } from "../../../shared/api/graphql-client";
+import type { Campus, CampusInput } from "../../tenant-settings/model/settings.types";
 import type {
   ProvisionTenantInput,
   ProvisionTenantResult,
@@ -7,6 +8,88 @@ import type {
 } from "../model/tenant.types";
 
 const tenantFields = `id name organizationName slug type status contactEmail contactPhone address academicYearStartMonth createdAt updatedAt deactivatedAt deletionRequestedAt deletionReason deletedAt purgeEligibleAt`;
+const campusFields = `id tenantId code name status address contactEmail contactPhone createdAt updatedAt deactivatedAt`;
+
+export async function listTenantCampuses(
+  tenantId: string,
+  status?: Campus["status"],
+): Promise<Campus[]> {
+  const result = await graphqlClient<
+    { platformTenantCampuses: Campus[] },
+    { tenantId: string; status?: Campus["status"] }
+  >(
+    `query PlatformTenantCampuses($tenantId:ID!,$status:CampusStatus){platformTenantCampuses(tenantId:$tenantId,status:$status){${campusFields}}}`,
+    { tenantId, ...(status ? { status } : {}) },
+  );
+  return result.platformTenantCampuses;
+}
+
+export async function createTenantCampus(tenantId: string, input: CampusInput): Promise<Campus> {
+  const result = await graphqlClient<
+    { platformCreateTenantCampus: Campus },
+    { tenantId: string; input: CampusInput }
+  >(
+    `mutation PlatformCreateTenantCampus($tenantId:ID!,$input:CreateCampusInput!){platformCreateTenantCampus(tenantId:$tenantId,input:$input){${campusFields}}}`,
+    { tenantId, input },
+  );
+  return result.platformCreateTenantCampus;
+}
+
+export async function updateTenantCampus(
+  tenantId: string,
+  id: string,
+  input: Partial<CampusInput>,
+): Promise<Campus> {
+  const result = await graphqlClient<
+    { platformUpdateTenantCampus: Campus },
+    { tenantId: string; id: string; input: Partial<CampusInput> }
+  >(
+    `mutation PlatformUpdateTenantCampus($tenantId:ID!,$id:ID!,$input:UpdateCampusInput!){platformUpdateTenantCampus(tenantId:$tenantId,id:$id,input:$input){${campusFields}}}`,
+    { tenantId, id, input },
+  );
+  return result.platformUpdateTenantCampus;
+}
+
+async function updateTenantCampusStatus(
+  field: "platformDeactivateTenantCampus" | "platformReactivateTenantCampus",
+  tenantId: string,
+  id: string,
+): Promise<Campus> {
+  const result = await graphqlClient<
+    Record<typeof field, Campus>,
+    { tenantId: string; id: string }
+  >(
+    `mutation PlatformTenantCampusStatus($tenantId:ID!,$id:ID!){${field}(tenantId:$tenantId,id:$id){${campusFields}}}`,
+    { tenantId, id },
+  );
+  return result[field];
+}
+
+export const deactivateTenantCampus = (tenantId: string, id: string) =>
+  updateTenantCampusStatus("platformDeactivateTenantCampus", tenantId, id);
+export const reactivateTenantCampus = (tenantId: string, id: string) =>
+  updateTenantCampusStatus("platformReactivateTenantCampus", tenantId, id);
+
+export async function getTenantCampusCounts(tenantIds: string[]): Promise<Record<string, number>> {
+  if (!tenantIds.length) return {};
+  const result = await graphqlClient<
+    { platformTenantCampusCounts: Array<{ tenantId: string; activeCampusCount: number }> },
+    { tenantIds: string[] }
+  >(
+    `
+    query PlatformTenantCampusCounts($tenantIds: [ID!]!) {
+      platformTenantCampusCounts(tenantIds: $tenantIds) { tenantId activeCampusCount }
+    }
+  `,
+    { tenantIds },
+  );
+  return Object.fromEntries(
+    result.platformTenantCampusCounts.map(({ tenantId, activeCampusCount }) => [
+      tenantId,
+      activeCampusCount,
+    ]),
+  );
+}
 
 export async function listTenants(): Promise<TenantRecord[]> {
   const result = await graphqlClient<

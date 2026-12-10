@@ -4,6 +4,21 @@ import type { CreateEnquiryInput, Enquiry, EnquiryStatus } from "../model/enquir
 const fields =
   "id enquiryNumber campusId academicYearId academicTargetId studentName dateOfBirth gender parentName phone email interestedClass source status notes templateId templateVersion customFields createdAt updatedAt closedAt";
 
+function mapEnquiry(value: Enquiry & { customFields?: string | Record<string, unknown> }): Enquiry {
+  let customFields: Record<string, unknown> | undefined;
+  if (typeof value.customFields === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value.customFields);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        customFields = parsed as Record<string, unknown>;
+      }
+    } catch {
+      customFields = undefined;
+    }
+  } else customFields = value.customFields;
+  return { ...value, ...(customFields ? { customFields } : {}) };
+}
+
 export interface EnquiryFilter {
   campusId?: string;
   academicYearId?: string;
@@ -30,16 +45,17 @@ export async function listEnquiries(filter?: EnquiryFilter) {
       `query Enquiries($filter: EnquiryFilter){ enquiries(filter:$filter){ ${fields} } }`,
       filter ? { filter } : {},
     )
-  ).enquiries;
+  ).enquiries.map(mapEnquiry);
 }
 
 export async function listEnquiryPage(filter?: EnquiryFilter) {
-  return (
+  const result = (
     await graphqlClient<{ enquiryPage: EnquiryPage }, { filter?: EnquiryFilter }>(
       `query EnquiryPage($filter: EnquiryFilter){ enquiryPage(filter:$filter){ items { ${fields} } total limit offset } }`,
       filter ? { filter } : {},
     )
   ).enquiryPage;
+  return { ...result, items: result.items.map(mapEnquiry) };
 }
 export async function createEnquiry(input: CreateEnquiryInput) {
   const wire = {

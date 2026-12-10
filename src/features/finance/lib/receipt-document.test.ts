@@ -80,6 +80,16 @@ describe("receipt PDF actions", () => {
     expect(frame?.isConnected).toBe(false);
   });
 
+  it("requests a portrait full-page student receipt when selected", async () => {
+    await downloadReceiptPdf(receipt, "student-full-page");
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "/v1/payments/payment-001/receipt.pdf?copies=student&layout=full-page",
+      ),
+      { headers: { authorization: "Bearer session-token" } },
+    );
+  });
+
   it("shows a useful error instead of saving a non-PDF response", async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,

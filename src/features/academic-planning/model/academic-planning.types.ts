@@ -185,8 +185,12 @@ export interface AcademicResponsibility {
     | "HOD"
     | "PROGRAM_COORDINATOR"
     | "TIMETABLE_COORDINATOR";
+  academicUnitId?: string;
+  programId?: string;
   academicLevelId?: string;
   sectionId?: string;
+  effectiveFrom?: string;
+  effectiveUntil?: string;
   status: string;
 }
 export interface ClassTimetableGenerationResult extends ClassSetupWorkspace {

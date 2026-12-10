@@ -40,6 +40,8 @@ const date = (value: string) =>
   new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium",
     timeStyle: "short",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
   }).format(new Date(value));
 
 export function FinanceReconciliation() {

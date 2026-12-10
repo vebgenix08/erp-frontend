@@ -8,7 +8,10 @@ import {
 } from "../model/teacher-workspace.config";
 import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-context";
 import { TeacherWorkspacePage } from "./teacher-workspace-page";
-import { getTeacherAttendanceWorkspace } from "../../teacher-attendance/api/teacher-attendance.api";
+import {
+  createTeacherAttendanceSession,
+  getTeacherAttendanceWorkspace,
+} from "../../teacher-attendance/api/teacher-attendance.api";
 import { getTeacherMarksWorkspace } from "../../teacher-marks/api/teacher-marks.api";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
 import { getTeacherWorkloadWorkspace } from "../../teacher-workload/api/teacher-workload.api";
@@ -37,6 +40,7 @@ import { updateEmployee } from "../../staff/api/staff.api";
 import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
 
 vi.mock("../../teacher-attendance/api/teacher-attendance.api", () => ({
+  createTeacherAttendanceSession: vi.fn(),
   getTeacherAttendanceWorkspace: vi.fn(),
   saveTeacherAttendance: vi.fn(),
 }));
@@ -248,6 +252,7 @@ function renderPage(
   const capabilities = {
     hasEmployee: state.hasEmployee ?? true,
     hasTeachingAssignments: Boolean(workspace?.assignments.length),
+    hasFormalExaminationAccess: false,
     responsibilityTypes: new Set(
       workspace?.responsibilities.map((item) => item.responsibilityType) ?? [],
     ),
@@ -523,6 +528,13 @@ describe("teacher workspace pages", () => {
         },
       ],
       timetableEntries: assignedTeacherWorkspace.timetableEntries,
+      attendanceSummary: {
+        sessionCount: 0,
+        presentCount: 0,
+        absentCount: 0,
+        recordedCount: 0,
+        attendanceRate: null,
+      },
     });
     vi.mocked(getTeacherAttendanceWorkspace).mockResolvedValue({
       date: "2026-08-15",
@@ -858,6 +870,29 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByDisplayValue("null")).not.toBeInTheDocument();
   });
 
+  it("blocks marks submission until every student has valid marks or is absent", async () => {
+    renderPage("/workspace/marks-entry", assignedTeacherWorkspace);
+
+    const submit = await screen.findByRole("button", { name: "Submit for moderation" });
+    expect(submit).toBeDisabled();
+    expect(
+      screen.getByText(/enter valid marks for each student or mark them absent/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Aarav Sharma result state" }), {
+      target: { value: "RECORDED" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Aarav Sharma marks" }), {
+      target: { value: "80" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Ananya Verma result state" }), {
+      target: { value: "ABSENT" },
+    });
+
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(screen.queryByText(/enter valid marks for each student/i)).not.toBeInTheDocument();
+  });
+
   it("renders Present and Absent as the only attendance states", async () => {
     renderPage("/workspace/attendance", assignedTeacherWorkspace);
     const presentButtons = await screen.findAllByRole("button", { name: "Present" });
@@ -871,6 +906,23 @@ describe("teacher workspace pages", () => {
     expect(absentButtons[0]).toHaveClass("bg-rose-600");
     expect(presentButtons[0]).not.toHaveClass("bg-emerald-600");
     expect(screen.queryByRole("button", { name: /late/i })).not.toBeInTheDocument();
+  });
+
+  it("opens the extra-class form and allows cancellation without creating a session", async () => {
+    renderPage("/workspace/attendance", assignedTeacherWorkspace);
+    expect(
+      await screen.findByRole("heading", { name: "Student Roll Call & Attendance" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /add extra class/i }));
+    expect(screen.getByRole("heading", { name: "Add an extra class" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Class date")).toBeInTheDocument();
+    expect(screen.getByLabelText("Starts at")).toBeInTheDocument();
+    expect(screen.getByLabelText("Ends at")).toBeInTheDocument();
+    expect(screen.getByLabelText("Reason for extra class")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(createTeacherAttendanceSession).not.toHaveBeenCalled();
   });
 
   it("renders the academic report catalog", async () => {
@@ -1046,6 +1098,7 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByText("Anitha Rao")).not.toBeInTheDocument();
     expect(getTeacherDepartmentWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
@@ -1410,6 +1463,7 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(getTeacherCoordinationWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
@@ -1444,6 +1498,7 @@ describe("teacher workspace pages", () => {
     ).toBeInTheDocument();
     expect(getTeacherLeadershipWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
@@ -1478,6 +1533,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("columnheader", { name: "Faculty" })).toBeInTheDocument();
     expect(getTeacherLeadershipWorkspace).toHaveBeenCalledWith({
       academicYearId: "year-1",
+      campusId: "campus-1",
       date: expect.any(String),
     });
   });

@@ -24,7 +24,9 @@ import type {
 } from "../../teacher-history/model/teacher-history.types";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { formatClockTime } from "../../../shared/lib/time-format";
+import { formatAppDate, formatAppDateTime, formatAppMonth } from "../../../shared/lib/date-format";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
+import { offeringClassKey, teacherReportClassOptions } from "../model/teacher-report-filters";
 import {
   WorkspaceDataTable,
   WorkspaceButton,
@@ -44,6 +46,8 @@ type ReportType =
 
 interface DailyRow {
   id: string;
+  filterClass: string;
+  filterSection: string;
   date: string;
   classSection: string;
   subject: string;
@@ -57,6 +61,8 @@ interface DailyRow {
 
 interface MonthlyRow {
   id: string;
+  filterClass: string;
+  filterSection: string;
   month: string;
   classSection: string;
   subject: string;
@@ -69,6 +75,8 @@ interface MonthlyRow {
 
 interface TestRow {
   id: string;
+  filterClass: string;
+  filterSection: string;
   rollNumber: string;
   registrationNumber: string;
   student: string;
@@ -83,6 +91,8 @@ interface TestRow {
 
 interface SubmissionRow {
   id: string;
+  filterClass: string;
+  filterSection: string;
   assessment: string;
   classSection: string;
   subject: string;
@@ -125,23 +135,16 @@ const reports: Array<{ id: ReportType; label: string; description: string }> = [
 
 const classSection = (row: { className?: string; sectionName?: string }) =>
   [row.className, row.sectionName].filter(Boolean).join(" · ") || "Assigned group";
+const offeringSectionKey = (offering: TeacherMarksWorkspace["offerings"][number]) =>
+  offering.sectionId ??
+  (offering.sectionName
+    ? `section:${offering.sectionName}`
+    : offering.subjectBatchId
+      ? `batch:${offering.subjectBatchId}`
+      : "common");
 
-const displayDate = (value: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(new Date(value));
-
-const displayDateTime = (value: string) =>
-  new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(value));
+const displayDate = (value: string) => formatAppDate(value);
+const displayDateTime = (value: string) => formatAppDateTime(value);
 
 const percentage = (part: number, total: number) =>
   total ? `${Math.round((part * 1000) / total) / 10}%` : "Not available";
@@ -160,7 +163,10 @@ async function loadAll<Item>(
   return [first, ...remaining].flatMap((page) => page.items);
 }
 
-function toTestRow(student: TeacherMarksStudent, maximumMarks?: number): TestRow {
+function toTestRow(
+  student: TeacherMarksStudent,
+  maximumMarks?: number,
+): Omit<TestRow, "filterClass" | "filterSection"> {
   const hasMarks = student.status === "RECORDED" && student.marks != null;
   return {
     id: student.studentId,
@@ -188,6 +194,8 @@ export function TeacherReportsPage() {
   const [attendanceHistory, setAttendanceHistory] = useState<TeacherAttendanceHistoryItem[]>([]);
   const [marksHistory, setMarksHistory] = useState<TeacherMarksHistoryItem[]>([]);
   const [reportType, setReportType] = useState<ReportType>("DAILY_ATTENDANCE");
+  const [classFilter, setClassFilter] = useState("");
+  const [sectionFilter, setSectionFilter] = useState("");
   const [offeringId, setOfferingId] = useState("");
   const [assessmentId, setAssessmentId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -231,6 +239,39 @@ export function TeacherReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [operatingContext.academicYearId]);
 
+  const classOptions = useMemo(
+    () => teacherReportClassOptions(workspace?.offerings ?? []),
+    [workspace?.offerings],
+  );
+  const selectedClassName =
+    classOptions.find((option) => option.value === classFilter)?.label ?? "";
+  const sectionOptions = useMemo(() => {
+    const options = new Map<string, string>();
+    if (classFilter) {
+      for (const offering of workspace?.offerings ?? []) {
+        if (offeringClassKey(offering) !== classFilter) continue;
+        options.set(
+          offeringSectionKey(offering),
+          offering.sectionName ?? offering.subjectBatchName ?? "Common / no section",
+        );
+      }
+    }
+    return [...options].map(([value, label]) => ({ value, label }));
+  }, [classFilter, workspace?.offerings]);
+  const selectedSectionName =
+    sectionOptions.find((option) => option.value === sectionFilter)?.label ?? "";
+  const subjectOptions = useMemo(
+    () =>
+      (workspace?.offerings ?? []).filter(
+        (offering) =>
+          classFilter &&
+          sectionFilter &&
+          offeringClassKey(offering) === classFilter &&
+          offeringSectionKey(offering) === sectionFilter,
+      ),
+    [classFilter, sectionFilter, workspace?.offerings],
+  );
+
   const generateReport = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -260,16 +301,21 @@ export function TeacherReportsPage() {
       attendanceHistory.filter(
         (row) =>
           (!offeringId || row.subjectOfferingId === offeringId) &&
+          (!selectedClassName || row.className === selectedClassName) &&
+          (!selectedSectionName ||
+            (row.sectionName ?? "Common / no section") === selectedSectionName) &&
           (!dateFrom || row.date >= dateFrom) &&
           (!dateTo || row.date <= dateTo),
       ),
-    [attendanceHistory, dateFrom, dateTo, offeringId],
+    [attendanceHistory, dateFrom, dateTo, offeringId, selectedClassName, selectedSectionName],
   );
 
   const dailyRows = useMemo<DailyRow[]>(
     () =>
       filteredAttendance.map((row) => ({
         id: row.id,
+        filterClass: row.className ?? "",
+        filterSection: row.sectionName ?? "",
         date: displayDate(row.date),
         classSection: classSection(row),
         subject: row.subjectName,
@@ -286,13 +332,12 @@ export function TeacherReportsPage() {
   const monthlyRows = useMemo<MonthlyRow[]>(() => {
     const groups = new Map<string, MonthlyRow>();
     for (const row of filteredAttendance) {
-      const month = new Intl.DateTimeFormat("en-IN", {
-        month: "long",
-        year: "numeric",
-      }).format(new Date(row.date));
+      const month = formatAppMonth(row.date.slice(0, 7));
       const key = `${row.date.slice(0, 7)}:${row.subjectOfferingId}`;
       const current = groups.get(key) ?? {
         id: key,
+        filterClass: row.className ?? "",
+        filterSection: row.sectionName ?? "",
         month,
         classSection: classSection(row),
         subject: row.subjectName,
@@ -314,18 +359,28 @@ export function TeacherReportsPage() {
 
   const testRows = useMemo(
     () =>
-      (workspace?.students ?? []).map((student) =>
-        toTestRow(student, workspace?.selectedAssessment?.maximumMarks),
-      ),
+      (workspace?.students ?? []).map((student) => ({
+        ...toTestRow(student, workspace?.selectedAssessment?.maximumMarks),
+        filterClass: workspace?.selectedOffering?.className ?? "",
+        filterSection: workspace?.selectedOffering?.sectionName ?? "",
+      })),
     [workspace],
   );
 
   const submissionRows = useMemo<SubmissionRow[]>(
     () =>
       marksHistory
-        .filter((row) => !offeringId || row.subjectOfferingId === offeringId)
+        .filter(
+          (row) =>
+            (!offeringId || row.subjectOfferingId === offeringId) &&
+            (!selectedClassName || row.className === selectedClassName) &&
+            (!selectedSectionName ||
+              (row.sectionName ?? "Common / no section") === selectedSectionName),
+        )
         .map((row) => ({
           id: row.id,
+          filterClass: row.className ?? "",
+          filterSection: row.sectionName ?? "",
           assessment: row.assessmentName,
           classSection: classSection(row),
           subject: row.subjectName,
@@ -337,7 +392,7 @@ export function TeacherReportsPage() {
           status: row.status === "SUBMITTED" ? "Submitted" : "Draft",
           lastUpdated: displayDateTime(row.updatedAt),
         })),
-    [marksHistory, offeringId],
+    [marksHistory, offeringId, selectedClassName, selectedSectionName],
   );
 
   const attendanceColumns: WorkspaceTableColumn<DailyRow>[] = [
@@ -452,8 +507,12 @@ export function TeacherReportsPage() {
                 if (
                   (next === "TEST_REGISTER" || next === "TEST_ANALYSIS") &&
                   !offeringId &&
+                  !classFilter &&
+                  !sectionFilter &&
                   workspace?.selectedOffering
                 ) {
+                  setClassFilter(offeringClassKey(workspace.selectedOffering));
+                  setSectionFilter(offeringSectionKey(workspace.selectedOffering));
                   setOfferingId(workspace.selectedOffering.id);
                 }
               }}
@@ -468,29 +527,72 @@ export function TeacherReportsPage() {
           </label>
           <label>
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Assigned class and subject
+              Class
             </span>
             <select
-              aria-label="Assigned class and subject"
+              aria-label="Report class"
+              value={classFilter}
+              onChange={(event) => {
+                setClassFilter(event.target.value);
+                setSectionFilter("");
+                setOfferingId("");
+                setGeneratedAt(null);
+              }}
+              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
+            >
+              <option value="">All assigned classes</option>
+              {classOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
+              Section
+            </span>
+            <select
+              aria-label="Report section"
+              value={sectionFilter}
+              disabled={!classFilter}
+              onChange={(event) => {
+                setSectionFilter(event.target.value);
+                setOfferingId("");
+                setGeneratedAt(null);
+              }}
+              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:bg-slate-50"
+            >
+              <option value="">{classFilter ? "All sections" : "Select a class first"}</option>
+              {sectionOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
+              Subject
+            </span>
+            <select
+              aria-label="Report subject"
               value={offeringId}
+              disabled={!classFilter || !sectionFilter}
               onChange={(event) => {
                 const value = event.target.value;
                 setOfferingId(value);
                 setGeneratedAt(null);
-                if (isTest) void load({ offeringId: value }, true);
+                if (isTest && value) void load({ offeringId: value }, true);
               }}
-              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
+              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:bg-slate-50"
             >
-              <option value="">All assigned classes and subjects</option>
-              {workspace?.offerings.map((offering) => (
+              <option value="">
+                {classFilter && sectionFilter ? "All subjects" : "Select class and section first"}
+              </option>
+              {subjectOptions.map((offering) => (
                 <option key={offering.id} value={offering.id}>
-                  {[
-                    offering.className,
-                    offering.sectionName ?? offering.subjectBatchName,
-                    offering.subjectName,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {offering.subjectName}
                 </option>
               ))}
             </select>
@@ -693,6 +795,13 @@ export function TeacherReportsPage() {
             title="No teaching assignment"
             description="No active subject offering is assigned in the selected academic year."
           />
+        ) : isTest && !offeringId ? (
+          <EmptyState
+            title="Select a subject"
+            description="Choose a class, then one of its sections and subjects before opening a marks report."
+          />
+        ) : isTest && loading ? (
+          <LoadingState label="Loading the selected class, section and subject" />
         ) : isTest && !workspace?.selectedAssessment ? (
           <EmptyState
             title="No configured assessment"
@@ -704,7 +813,8 @@ export function TeacherReportsPage() {
             columns={attendanceColumns}
             downloadName="daily-attendance-register"
             filters={[
-              { key: "classSection", label: "Class / section" },
+              { key: "filterClass", label: "Class" },
+              { key: "filterSection", label: "Section", dependsOn: "filterClass" },
               { key: "subject", label: "Subject" },
               { key: "status", label: "Status" },
             ]}
@@ -716,7 +826,8 @@ export function TeacherReportsPage() {
             downloadName="monthly-attendance-summary"
             filters={[
               { key: "month", label: "Month" },
-              { key: "classSection", label: "Class / section" },
+              { key: "filterClass", label: "Class" },
+              { key: "filterSection", label: "Section", dependsOn: "filterClass" },
               { key: "subject", label: "Subject" },
             ]}
           />
@@ -727,7 +838,8 @@ export function TeacherReportsPage() {
             downloadName="assessment-submission-status"
             filters={[
               { key: "assessment", label: "Assessment" },
-              { key: "classSection", label: "Class / section" },
+              { key: "filterClass", label: "Class" },
+              { key: "filterSection", label: "Section", dependsOn: "filterClass" },
               { key: "subject", label: "Subject" },
               { key: "status", label: "Status" },
             ]}
