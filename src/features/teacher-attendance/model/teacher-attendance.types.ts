@@ -25,7 +25,8 @@ export interface TeacherAttendanceSession {
   sectionName?: string;
   startTime: string;
   endTime: string;
-  state: "PERMANENT" | "SUBSTITUTION";
+  state: "PERMANENT" | "SUBSTITUTION" | "EXTRA";
+  extraClassReason?: string;
 }
 
 export interface AttendanceSession {

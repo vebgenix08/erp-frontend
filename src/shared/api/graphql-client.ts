@@ -23,6 +23,7 @@ const DEFAULT_QUERY_CACHE_MS = 30_000;
 export interface GraphqlClientOptions {
   cacheTimeMs?: number;
   cacheKey?: string;
+  bypassCache?: boolean;
   timeoutMs?: number;
 }
 
@@ -135,6 +136,7 @@ export async function graphqlClient<
     {
       key: `graphql:${endpoint}:${token}:${options.cacheKey ?? `${query}:${JSON.stringify(variables ?? {})}`}`,
       cacheTimeMs: readOnly ? (options.cacheTimeMs ?? DEFAULT_QUERY_CACHE_MS) : 0,
+      ...(options.bypassCache ? { bypassCache: true } : {}),
       readOnly,
       ...(signal ? { signal } : {}),
     },

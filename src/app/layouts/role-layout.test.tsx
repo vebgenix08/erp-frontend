@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionPayload } from "../../features/session/model/session.types";
@@ -23,6 +23,8 @@ vi.mock("../../features/session/model/use-member-profile-photo", () => ({
   useMemberProfilePhoto: () => null,
 }));
 vi.mock("./operating-context-controls", () => ({
+  OperatingAcademicYearControl: () => null,
+  OperatingCampusControl: () => null,
   OperatingContextControls: () => null,
 }));
 
@@ -108,15 +110,39 @@ describe("accountant role layout", () => {
     currentSession = accountantSession();
   });
 
-  it("uses the shared dark-blue application sidebar", () => {
+  it("uses the shared dark navy application sidebar", () => {
     renderAccountant();
 
-    expect(screen.getByRole("complementary")).toHaveClass("bg-[#0f172a]");
+    expect(screen.getByRole("complementary")).toHaveClass("bg-slate-900");
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
+  });
+
+  it("links the top-right profile shortcut to the accountant profile", () => {
+    renderAccountant();
+
+    expect(screen.getByRole("link", { name: "Open profile" })).toHaveAttribute(
+      "href",
+      "/accountant/profile",
+    );
+  });
+
+  it("lets accountant navigation groups collapse while keeping the active section clear", () => {
+    renderAccountant();
+
+    const section = screen.getByRole("button", { name: "Finance operations" });
+    expect(section).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Fee Collections" })).toBeVisible();
+
+    fireEvent.click(section);
+    expect(section).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("link", { name: "Fee Collections", hidden: true })).not.toBeVisible();
+
+    fireEvent.click(section);
+    expect(section).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Fee Collections" })).toBeVisible();
   });
 
-  it("provides Accountant access to the student directory with read permission", () => {
+  it("shows the student directory when student read access is enabled", () => {
     currentSession = accountantSession(["finance.dashboard.read", "academics.student.read"]);
     renderAccountant("/accountant/students");
 
@@ -124,7 +150,7 @@ describe("accountant role layout", () => {
     expect(screen.getByText("Student directory workspace")).toBeInTheDocument();
   });
 
-  it("accepts an assigned Accountant role when it is not the session primary role", () => {
+  it("opens the Accountant workspace when Accountant is an assigned secondary role", () => {
     currentSession = {
       ...accountantSession(),
       user: {
@@ -144,6 +170,14 @@ describe("accountant role layout", () => {
 
     expect(screen.getByRole("link", { name: "Admission Enquiries" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Student Applications" })).not.toBeInTheDocument();
+  });
+
+  it("keeps fee collections visible when the accountant has fee-order read access only", () => {
+    currentSession = accountantSession(["finance.dashboard.read", "finance.fee-order.read"]);
+    renderAccountant("/accountant/collections");
+
+    expect(screen.getByRole("link", { name: "Fee Collections" })).toBeInTheDocument();
+    expect(screen.getByText("Collections workspace")).toBeInTheDocument();
   });
 
   it("blocks a direct admissions URL when its permission is absent", () => {

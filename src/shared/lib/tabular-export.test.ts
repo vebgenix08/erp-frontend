@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exportRowsToExcel } from "./tabular-export";
+import { exportRowsToCsv, exportRowsToExcel, exportRowsToPdf } from "./tabular-export";
 
 type ExampleRow = { name: string; amount: number };
 
@@ -53,6 +53,20 @@ describe("tabular exports", () => {
     vi.restoreAllMocks();
   });
 
+  it("downloads filtered rows as correctly escaped UTF-8 CSV", async () => {
+    exportRowsToCsv("exam-results", columns, rows);
+
+    expect(clickedFileName).toBe("exam-results.csv");
+    expect(createdBlob?.type).toBe("text/csv;charset=utf-8");
+    const bytes = new Uint8Array(await readBlobAsArrayBuffer(createdBlob!));
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const csv = new TextDecoder().decode(bytes.slice(3));
+    expect(csv).toContain('"Student","Amount"');
+    expect(csv).toContain('"Asha ""Rao""","42"');
+    expect(csv).toContain('"Kiran","0"');
+    expect(document.querySelector('a[download="exam-results.csv"]')).toBeNull();
+  });
+
   it("creates a readable Excel workbook with headers and rows", async () => {
     await exportRowsToExcel("exam-results", "Results", columns, rows);
 
@@ -93,4 +107,22 @@ describe("tabular exports", () => {
     expect(sheet?.getCell("A2").numFmt).toBe("dd mmm yyyy");
     expect(sheet?.autoFilter).toBe("A1:A2");
   }, 30_000);
+
+  it("downloads a valid PDF report", async () => {
+    await exportRowsToPdf("exam-results", "Examination results", columns, rows);
+
+    expect(clickedFileName).toBe("exam-results.pdf");
+    expect(createdBlob?.type).toBe("application/pdf");
+    const signature = new TextDecoder().decode(
+      new Uint8Array(await readBlobAsArrayBuffer(createdBlob!)).slice(0, 4),
+    );
+    expect(signature).toBe("%PDF");
+  });
+
+  it("rejects empty reports instead of producing a blank CSV", () => {
+    expect(() => exportRowsToCsv("empty", columns, [])).toThrow(
+      "There are no report rows to export.",
+    );
+    expect(clickedFileName).toBeUndefined();
+  });
 });

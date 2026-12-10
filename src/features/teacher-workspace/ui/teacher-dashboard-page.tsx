@@ -132,6 +132,7 @@ export function TeacherDashboardPage() {
     .filter((item) => item.dayOfWeek === today)
     .sort((left, right) => left.startTime.localeCompare(right.startTime));
   const substitutionsToday = todayEntries.filter((item) => item.state === "SUBSTITUTION").length;
+  const timetableAvailable = workspace?.timetableAvailable !== false;
   const openAttention = visibleIssues.length + incompleteAssignments.length;
   const responsibilityPath = (type: string) => {
     if (type === "CLASS_TEACHER") return pagePath("section_workspace");
@@ -141,21 +142,21 @@ export function TeacherDashboardPage() {
   const dailyMetrics = [
     {
       label: "Periods today",
-      value: todayEntries.length,
+      value: timetableAvailable ? todayEntries.length : "—",
       icon: CalendarClock,
-      detail: "Published timetable",
+      detail: timetableAvailable ? "Published timetable" : "Timetable access not enabled",
     },
     {
       label: "Substitutions",
-      value: substitutionsToday,
+      value: timetableAvailable ? substitutionsToday : "—",
       icon: CalendarCheck,
-      detail: "Temporary coverage today",
+      detail: timetableAvailable ? "Temporary coverage today" : "Timetable access not enabled",
     },
     {
       label: "Needs attention",
-      value: openAttention,
+      value: timetableAvailable ? openAttention : "—",
       icon: AlertTriangle,
-      detail: "Allocation or setup issues",
+      detail: timetableAvailable ? "Allocation or setup issues" : "Timetable access not enabled",
     },
   ];
   const quickActions = [
@@ -205,6 +206,37 @@ export function TeacherDashboardPage() {
         }
       />
 
+      {accessLabel === "Teacher" &&
+      assignments.length === 0 &&
+      !responsibilities.some((item) => item.responsibilityType === "CLASS_TEACHER") ? (
+        <section
+          aria-label="Teaching assignment setup"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <div className="max-w-3xl">
+            <h2 className="text-sm font-extrabold text-slate-950">
+              No teaching groups are assigned yet
+            </h2>
+            <p className="mt-1 text-sm leading-5 text-slate-700">
+              Your Teacher account is active, but no class/section, program/batch or course/subject
+              is assigned in {operatingContext.campusName} for {workspace.academicYear.name}. Exam
+              evaluator access is separate from regular teaching. Ask your institution administrator
+              to assign you under Settings → Academic Setup → Class Setup → Subjects &amp; Teachers,
+              or assign your class-teacher responsibility to a section.
+            </p>
+            <p className="mt-1 text-xs font-semibold text-slate-600">
+              Once assigned, your student groups, timetable, attendance and marks will appear in
+              this workspace.
+            </p>
+          </div>
+          {pagePath("classes") ? (
+            <WorkspaceButton onClick={() => navigate(pagePath("classes")!)}>
+              View my classes
+            </WorkspaceButton>
+          ) : null}
+        </section>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <WorkspaceKpi
           label="Teaching groups"
@@ -220,10 +252,10 @@ export function TeacherDashboardPage() {
         />
         <WorkspaceKpi
           label="Weekly periods"
-          value={`${scheduled} / ${required}`}
-          detail="Scheduled / required"
+          value={timetableAvailable ? `${scheduled} / ${required}` : "—"}
+          detail={timetableAvailable ? "Scheduled / required" : "Timetable access not enabled"}
           icon={CalendarClock}
-          tone={scheduled < required ? "amber" : "navy"}
+          tone={timetableAvailable && scheduled < required ? "amber" : "navy"}
         />
         <WorkspaceKpi
           label="Responsibilities"
@@ -240,14 +272,18 @@ export function TeacherDashboardPage() {
               Daily teaching control
             </p>
             <p className="mt-2 text-lg font-semibold text-slate-950">
-              {todayEntries.length
-                ? `${todayEntries.length} ${todayEntries.length === 1 ? "period" : "periods"} scheduled today`
-                : "No teaching periods scheduled today"}
+              {!timetableAvailable
+                ? "Timetable access is not enabled for your role"
+                : todayEntries.length
+                  ? `${todayEntries.length} ${todayEntries.length === 1 ? "period" : "periods"} scheduled today`
+                  : "No teaching periods scheduled today"}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {todayEntries[0]
-                ? `First session: ${formatClockTime(todayEntries[0].startTime)} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
-                : "Use the next teaching-day schedule below to prepare upcoming work."}
+              {!timetableAvailable
+                ? "Your assigned class and subject details remain available in My Classes."
+                : todayEntries[0]
+                  ? `First session: ${formatClockTime(todayEntries[0].startTime)} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
+                  : "Use the next teaching-day schedule below to prepare upcoming work."}
             </p>
           </div>
           {dailyMetrics.map((metric) => {
@@ -291,7 +327,12 @@ export function TeacherDashboardPage() {
               ) : undefined
             }
           />
-          {schedule.entries.length ? (
+          {!timetableAvailable ? (
+            <p className="px-4 py-10 text-center text-sm font-semibold text-slate-600">
+              Timetable access has not been enabled for your role. Contact your institution
+              administrator if you need timetable access.
+            </p>
+          ) : schedule.entries.length ? (
             <div className="divide-y divide-slate-100">
               {schedule.entries.map((item) => (
                 <button
@@ -410,11 +451,25 @@ export function TeacherDashboardPage() {
                         {responsibilityLabel(item.assignmentRole)}
                       </td>
                       <td className="px-4 py-3 text-xs font-bold text-slate-800">
-                        {item.scheduledPeriods} / {item.requiredPeriods}
+                        {timetableAvailable
+                          ? `${item.scheduledPeriods} / ${item.requiredPeriods}`
+                          : "—"}
                       </td>
                       <td className="px-4 py-3">
-                        <WorkspaceStatus tone={item.status === "COMPLETE" ? "success" : "warning"}>
-                          {item.status === "COMPLETE" ? "Ready" : "Incomplete"}
+                        <WorkspaceStatus
+                          tone={
+                            item.status === "COMPLETE"
+                              ? "success"
+                              : item.status === "UNAVAILABLE"
+                                ? "info"
+                                : "warning"
+                          }
+                        >
+                          {item.status === "COMPLETE"
+                            ? "Ready"
+                            : item.status === "UNAVAILABLE"
+                              ? "Timetable unavailable"
+                              : "Incomplete"}
                         </WorkspaceStatus>
                       </td>
                     </tr>

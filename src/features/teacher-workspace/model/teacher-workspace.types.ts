@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import type { TenantCapabilityCode } from "../../session/model/session.types";
 
 export type TeacherWorkspaceSection =
   | "teaching"
@@ -30,6 +31,7 @@ export interface TeacherPageDefinition {
   section: TeacherWorkspaceSection;
   showInNavigation?: boolean;
   requiresTeachingAssignment?: boolean;
+  showWithoutTeachingAssignment?: boolean;
   requiredResponsibilityTypes?: string[];
   requiredRoleCodes?: string[];
 }
@@ -43,8 +45,10 @@ export interface TeacherNavigationGroup {
 export interface TeacherWorkspaceCapabilities {
   hasEmployee: boolean;
   hasTeachingAssignments: boolean;
+  hasFormalExaminationAccess: boolean;
   responsibilityTypes: ReadonlySet<string>;
   roleCodes: ReadonlySet<string>;
+  tenantCapabilities?: Partial<Record<TenantCapabilityCode, boolean>>;
 }
 
 export interface TeacherWorkspaceContext {

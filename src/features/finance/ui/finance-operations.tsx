@@ -5,7 +5,7 @@ import {
   FileSpreadsheet,
   History,
   LoaderCircle,
-  RotateCcw,
+  MoreHorizontal,
   Search,
   WalletCards,
 } from "lucide-react";
@@ -51,6 +51,7 @@ import { formatFinanceDate } from "../lib/finance-date";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../lib/razorpay-checkout";
 import { constrainPaymentAmountInput, isPaymentAmountAllowed } from "../lib/payment-amount";
 import {
+  currentPaymentTimeInput,
   paymentDateRangeForPreset,
   paymentDateToIso,
   todayForPaymentInput,
@@ -61,6 +62,7 @@ import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
+import { DateInput } from "../../../shared/ui/date-input";
 import { ModernSelect } from "../../../shared/ui/select";
 import { MultiSelectFilter } from "../../../shared/ui/multi-select-filter";
 import { Badge } from "../../../shared/ui/badge";
@@ -74,6 +76,9 @@ import {
 } from "../../../shared/ui/table";
 import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
+import { AccessModeNotice } from "../../../shared/ui/access-mode-notice";
+import { useSession } from "../../session/model/session-provider";
+import { hasSessionPermission } from "../../session/api/session.api";
 
 type Mode = "collections" | "outstanding" | "receipts";
 type OrderColumnId = "student" | "class" | "total" | "paid" | "balance" | "status";
@@ -244,8 +249,17 @@ export function FinanceOperations({ mode }: { mode: Mode }) {
 }
 
 function FinanceOperationsContent({ mode }: { mode: Mode }) {
+  const { session } = useSession();
+  const canReadPayments = hasSessionPermission(session, "finance.payment.read");
+  const canReadReceipts = hasSessionPermission(session, "finance.receipt.read");
+  const canCollectPayments = hasSessionPermission(session, "finance.payment.collect");
+  const canVoidPayments = hasSessionPermission(session, "finance.payment.void");
+  const canRefundPayments = hasSessionPermission(session, "finance.payment.refund");
+  const canCorrectPayments = canVoidPayments || canRefundPayments;
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
+  const selectedCampusId = selectedCampus?.id;
+  const selectedAcademicYearId = selectedAcademicYear?.id;
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
@@ -258,7 +272,20 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [error, setError] = useState<string | null>(null);
   const loadRequestId = useRef(0);
 
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [studentId, setStudentId] = useState(
+    () => new URLSearchParams(window.location.search).get("studentId") ?? "",
+  );
+  const [paymentOrderId, setPaymentOrderId] = useState(
+    () => new URLSearchParams(window.location.search).get("orderId") ?? "",
+  );
+  const [studentCampusId, setStudentCampusId] = useState(
+    () => new URLSearchParams(window.location.search).get("campusId") ?? "",
+  );
+  const [studentAcademicYearId, setStudentAcademicYearId] = useState(
+    () => new URLSearchParams(window.location.search).get("academicYearId") ?? "",
+  );
   const [classId, setClassId] = useState("");
   const [paymentClassIds, setPaymentClassIds] = useState<string[]>([]);
   const [orderStatus, setOrderStatus] = useState<FeeOrder["status"] | "">("");
@@ -297,6 +324,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const viewingPayments = mode === "collections" && collectionTab !== "collect";
   const viewingReferences = mode === "collections" && collectionTab === "references";
   const viewingReceipts = mode === "receipts" || viewingPayments;
+  const readOnlyNotice =
+    mode === "collections" && collectionTab === "collect" && !canCollectPayments
+      ? "You can review fee orders, paid amounts, and balances. Collecting a payment is not permitted for your account. Ask your institution administrator to enable payment collection if you need it."
+      : (mode === "receipts" || viewingPayments) && !canCorrectPayments
+        ? `You can review payment history${canReadReceipts ? " and receipts" : ""}. Payment corrections and refunds are not permitted for your account.`
+        : null;
 
   const [selectedOrders, setSelectedOrders] = useState<Map<string, FeeOrder>>(new Map());
   const [exportScope, setExportScope] = useState<"FILTERED" | "SELECTED">("FILTERED");
@@ -349,6 +382,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setPaymentMethods([]);
     setPaymentStatuses([]);
     setFeeStatuses([]);
+    setSearchInput("");
     setSearch("");
     changePaymentDatePreset("ALL");
   }
@@ -363,6 +397,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [amountNotice, setAmountNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [paymentDate, setPaymentDate] = useState(() => todayForPaymentInput());
+  const [paymentTime, setPaymentTime] = useState(() => currentPaymentTimeInput());
   const [reference, setReference] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
   const [adjustAllocation, setAdjustAllocation] = useState(false);
@@ -384,7 +419,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const load = useCallback(async () => {
     const requestId = ++loadRequestId.current;
     const isCurrentRequest = () => requestId === loadRequestId.current;
-    if (!selectedCampus || !selectedAcademicYear) {
+    const campusId = studentCampusId || selectedCampusId;
+    const academicYearId = studentAcademicYearId || selectedAcademicYearId;
+    if (!campusId || !academicYearId) {
       if (isCurrentRequest()) {
         setOrders([]);
         setPayments([]);
@@ -399,8 +436,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     try {
       if (mode === "receipts" || viewingPayments) {
         const result = await listFinancePaymentPage({
-          campusId: selectedCampus.id,
-          academicYearId: selectedAcademicYear.id,
+          campusId,
+          academicYearId,
           ...(paymentClassIds.length ? { classIds: paymentClassIds } : {}),
           ...(feeStatuses.length ? { feeOrderStatuses: feeStatuses } : {}),
           ...(viewingReferences ? { hasReference: true } : {}),
@@ -417,9 +454,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         setTotal(result.total);
       } else {
         const result = await listFeeOrderPage({
-          campusId: selectedCampus.id,
-          academicYearId: selectedAcademicYear.id,
+          campusId,
+          academicYearId,
           ...(classId ? { classId } : {}),
+          ...(studentId ? { studentId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
           ...(sourceType ? { sourceType } : {}),
           ...(sourceId ? { sourceId } : {}),
@@ -444,6 +482,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     paymentStatuses,
     feeStatuses,
     paymentMethods,
+    studentId,
+    studentCampusId,
+    studentAcademicYearId,
     mode,
     viewingPayments,
     viewingReferences,
@@ -455,9 +496,32 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     paidFrom,
     paidTo,
     search,
-    selectedAcademicYear,
-    selectedCampus,
+    selectedAcademicYearId,
+    selectedCampusId,
   ]);
+
+  const beginCollection = useCallback(
+    (order: FeeOrder) => {
+      if (!canCollectPayments) {
+        setError(
+          "You have view-only access to fee orders. Payment collection is not permitted for your account.",
+        );
+        return;
+      }
+      setSelected(order);
+      setReference("");
+      setPaymentDate(todayForPaymentInput());
+      setPaymentTime(currentPaymentTimeInput());
+      setPaymentNote("");
+      setAdjustAllocation(false);
+      setManualAllocation({});
+      setCollectionRequestId(crypto.randomUUID());
+      setError(null);
+      setAmountNotice(null);
+      setAmount((order.balanceMinor / 100).toFixed(2));
+    },
+    [canCollectPayments],
+  );
 
   useEffect(() => {
     void load();
@@ -467,20 +531,36 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [load]);
 
   useEffect(() => {
+    if (!paymentOrderId || loading) return;
+    const order = orders.find((item) => item.id === paymentOrderId);
+    if (!order) return;
+    beginCollection(order);
+    setPaymentOrderId("");
+    const params = new URLSearchParams(window.location.search);
+    params.delete("orderId");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, [beginCollection, loading, orders, paymentOrderId]);
+
+  useEffect(() => {
+    if (mode !== "collections" || collectionTab !== "collect") {
+      setRazorpayConfig(null);
+      return;
+    }
     void getRazorpayGatewayConfig()
       .then(setRazorpayConfig)
       .catch(() => setRazorpayConfig(null));
-  }, []);
+  }, [collectionTab, mode]);
 
   useEffect(() => {
-    if (!selectedCampus || mode !== "collections") {
+    if (!selectedCampusId || mode !== "collections") {
       setClasses([]);
       return;
     }
-    void listClasses(selectedCampus.id).then((rows) =>
+    void listClasses(selectedCampusId).then((rows) =>
       setClasses(rows.filter((item) => item.status === "ACTIVE")),
     );
-  }, [mode, selectedCampus]);
+  }, [mode, selectedCampusId]);
 
   useEffect(() => {
     setClassId("");
@@ -489,11 +569,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     setFeeStatuses([]);
     setPaymentMethods([]);
     setPage(1);
-  }, [selectedCampus?.id]);
+  }, [selectedCampusId]);
 
   useEffect(() => {
     setSelectedOrders(new Map());
-    setPage(1);
   }, [
     classId,
     mode,
@@ -518,6 +597,17 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   useEffect(() => {
     saveColumnPreference("vebgenix.finance.payment-report.columns.v1", selectedReportColumnIds);
   }, [selectedReportColumnIds]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      const nextSearch = searchInput.trim();
+      if (nextSearch !== search) {
+        setPage(1);
+        setSearch(nextSearch);
+      }
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [search, searchInput]);
 
   const classNameById = useMemo(
     () => new Map(classes.map((item) => [item.id, item.name])),
@@ -557,7 +647,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             (item.balanceMinor > 0 && item.status !== "CANCELLED" && item.status !== "CLOSED"),
         ),
       );
-      if (batch.items.length < 100) return all;
+      if (batch.items.length < 100 || offset + batch.items.length >= batch.total) return all;
     }
   }
 
@@ -670,19 +760,6 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     });
   }
 
-  function beginCollection(order: FeeOrder) {
-    setSelected(order);
-    setReference("");
-    setPaymentDate(todayForPaymentInput());
-    setPaymentNote("");
-    setAdjustAllocation(false);
-    setManualAllocation({});
-    setCollectionRequestId(crypto.randomUUID());
-    setError(null);
-    setAmountNotice(null);
-    setAmount((order.balanceMinor / 100).toFixed(2));
-  }
-
   async function openPaymentHistory(order: FeeOrder) {
     setHistoryStudent(order);
     setHistoryPayments([]);
@@ -713,6 +790,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
   async function collect(event: FormEvent) {
     event.preventDefault();
+    if (!canCollectPayments) {
+      setError(
+        "You have view-only access to fee orders. Payment collection is not permitted for your account.",
+      );
+      return;
+    }
     if (!selected) return;
     const minor = Math.round(Number(amount) * 100);
     if (
@@ -814,7 +897,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           : await collectFinancePayment({
               studentId: selected.studentId,
               method,
-              paidAt: paymentDateToIso(paymentDate),
+              paidAt: paymentDateToIso(paymentDate, paymentTime),
               reference: reference.trim(),
               note: paymentNote.trim(),
               allocations,
@@ -822,8 +905,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             });
       setSelected(null);
       setCollectionRequestId("");
-      await load();
-      setReceipt(await getFinanceReceipt(payload.id));
+      const [, receiptDetails] = await Promise.all([load(), getFinanceReceipt(payload.id)]);
+      setReceipt(receiptDetails);
     } catch (value) {
       setError(
         value instanceof Error ? value.message : "Payment collection could not be completed",
@@ -844,8 +927,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }
 
   function beginReview(payment: FinancePayment) {
+    if (!canCorrectPayments) return;
     setReviewPayment(payment);
-    setAdjustmentType("VOID");
+    setAdjustmentType(canVoidPayments ? "VOID" : "REFUND");
     setAdjustmentAmount(((payment.amountMinor - payment.reversedMinor) / 100).toFixed(2));
     setAdjustmentReason("");
     setError(null);
@@ -858,6 +942,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   async function submitAdjustment(event: FormEvent) {
     event.preventDefault();
     if (!reviewPayment) return;
+    if (
+      (adjustmentType === "VOID" && !canVoidPayments) ||
+      (adjustmentType === "REFUND" && !canRefundPayments)
+    ) {
+      setError("This payment action is not permitted for your account.");
+      return;
+    }
     const parsed = Math.round(Number(adjustmentAmount) * 100);
     if (
       adjustmentType === "REFUND" &&
@@ -959,7 +1050,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <p className="mt-1 text-sm text-slate-500">
             {selectedCampus.name} · {selectedAcademicYear.name}
           </p>
-          {mode === "collections" ? (
+          {mode === "collections" && (canCollectPayments || canReadPayments) ? (
             <div
               className="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
               role="tablist"
@@ -972,26 +1063,30 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 onClick={() => switchCollectionTab("collect")}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "collect" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
               >
-                Collect fees
+                {canCollectPayments ? "Collect fees" : "Fee orders"}
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={collectionTab === "payments"}
-                onClick={() => switchCollectionTab("payments")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-              >
-                Payment history
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewingReferences}
-                onClick={() => switchCollectionTab("references")}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
-              >
-                References
-              </button>
+              {canReadPayments ? (
+                <>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={collectionTab === "payments"}
+                    onClick={() => switchCollectionTab("payments")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                  >
+                    Payment history
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewingReferences}
+                    onClick={() => switchCollectionTab("references")}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold ${viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                  >
+                    References
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : null}
           {mode === "collections" && sourceId ? (
@@ -999,6 +1094,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               type="button"
               className="mt-2 text-xs font-semibold text-accent-700 underline"
               onClick={() => {
+                setPage(1);
                 setSourceId("");
                 const params = new URLSearchParams(window.location.search);
                 params.delete("sourceId");
@@ -1013,14 +1109,41 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               Showing one additional fee assignment · Clear
             </button>
           ) : null}
+          {mode === "collections" && studentId ? (
+            <button
+              type="button"
+              className="mt-2 text-xs font-semibold text-accent-700 underline"
+              onClick={() => {
+                setPage(1);
+                setStudentId("");
+                setStudentCampusId("");
+                setStudentAcademicYearId("");
+                const params = new URLSearchParams(window.location.search);
+                params.delete("studentId");
+                params.delete("campusId");
+                params.delete("academicYearId");
+                params.delete("orderId");
+                const query = params.toString();
+                window.history.replaceState(
+                  {},
+                  "",
+                  `${window.location.pathname}${query ? `?${query}` : ""}`,
+                );
+              }}
+            >
+              Showing this student’s fee orders · Clear
+            </button>
+          ) : null}
         </div>
-        {mode !== "receipts" && !viewingReferences && (
+        {mode !== "receipts" && !viewingReceipts && (
           <div className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">
             <WalletCards size={14} className="text-slate-400" />
             <span>{money(totalOutstanding)} outstanding on this page</span>
           </div>
         )}
       </header>
+
+      {readOnlyNotice ? <AccessModeNotice>{readOnlyNotice}</AccessModeNotice> : null}
 
       {viewingReceipts ? (
         <section
@@ -1039,7 +1162,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             paymentStatuses.length ||
             feeStatuses.length ||
             paymentDatePreset !== "ALL" ||
-            search.trim() ? (
+            search ||
+            searchInput.trim() ? (
               <button
                 type="button"
                 onClick={clearPaymentFilters}
@@ -1123,26 +1247,24 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 className={`space-y-1.5 sm:col-start-1 ${mode === "collections" ? "xl:col-start-5" : "xl:col-start-4"}`}
               >
                 <span className="block text-[11px] font-semibold text-slate-600">From date</span>
-                <Input
+                <DateInput
                   aria-label="Payment date from"
-                  type="date"
                   value={paidFrom}
-                  onChange={(event) => {
+                  onChange={(value) => {
                     setPage(1);
-                    setPaidFrom(event.target.value);
+                    setPaidFrom(value);
                   }}
                   className="h-10 w-full rounded-lg"
                 />
               </label>
               <label className="space-y-1.5">
                 <span className="block text-[11px] font-semibold text-slate-600">To date</span>
-                <Input
+                <DateInput
                   aria-label="Payment date to"
-                  type="date"
                   value={paidTo}
-                  onChange={(event) => {
+                  onChange={(value) => {
                     setPage(1);
-                    setPaidTo(event.target.value);
+                    setPaidTo(value);
                   }}
                   className="h-10 w-full rounded-lg"
                 />
@@ -1160,8 +1282,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
           />
           <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
             placeholder={
               viewingReceipts
                 ? viewingReferences
@@ -1177,7 +1299,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter class"
               value={classId}
-              onChange={(event) => setClassId(event.target.value)}
+              onChange={(event) => {
+                setPage(1);
+                setClassId(event.target.value);
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">All classes</option>
@@ -1190,7 +1315,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter fee type"
               value={sourceType}
-              onChange={(event) => setSourceType(event.target.value as FeeOrder["sourceType"] | "")}
+              onChange={(event) => {
+                setPage(1);
+                setSourceType(event.target.value as FeeOrder["sourceType"] | "");
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">All fee types</option>
@@ -1201,7 +1329,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <select
               aria-label="Filter order status"
               value={orderStatus}
-              onChange={(event) => setOrderStatus(event.target.value as FeeOrder["status"] | "")}
+              onChange={(event) => {
+                setPage(1);
+                setOrderStatus(event.target.value as FeeOrder["status"] | "");
+              }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
               <option value="">{mode === "collections" ? "All fee orders" : "Outstanding"}</option>
@@ -1385,8 +1516,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         <ReceiptTable
           payments={payments}
           visibleColumns={visibleColumnIds}
-          openReceipt={openReceipt}
-          reviewPayment={beginReview}
+          {...(canReadReceipts ? { openReceipt } : {})}
+          {...(canCorrectPayments ? { reviewPayment: beginReview } : {})}
           referencesOnly={viewingReferences}
         />
       ) : (
@@ -1397,8 +1528,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           toggleOrder={toggleOrder}
           setSelected={setSelectedOrders}
           visibleColumns={visibleColumnIds}
-          {...(mode === "collections" ? { collect: beginCollection } : {})}
-          {...(mode === "collections" ? { viewHistory: openPaymentHistory } : {})}
+          {...(mode === "collections" && canCollectPayments ? { collect: beginCollection } : {})}
+          {...(mode === "collections" && canReadPayments
+            ? { viewHistory: openPaymentHistory }
+            : {})}
           emptyTitle={mode === "collections" ? "No fee orders found" : "No outstanding fee orders"}
         />
       )}
@@ -1505,15 +1638,30 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-payment-date">Payment date</Label>
-              <Input
+              <DateInput
                 id="col-payment-date"
-                type="date"
                 required
                 value={paymentDate}
-                onChange={(event) => setPaymentDate(event.target.value)}
+                onChange={setPaymentDate}
                 disabled={method === "ONLINE"}
                 max={todayForPaymentInput()}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="col-payment-time">Payment time (IST)</Label>
+              <Input
+                id="col-payment-time"
+                type="text"
+                required
+                inputMode="text"
+                placeholder="10:38 AM"
+                value={paymentTime}
+                onChange={(event) => setPaymentTime(event.target.value.toUpperCase())}
+                disabled={method === "ONLINE"}
+                pattern="(0?[1-9]|1[0-2]):[0-5][0-9]\s?(AM|PM)"
+                title="Enter time as HH:MM AM/PM"
+              />
+              <p className="text-xs text-slate-500">Enter the actual collection time.</p>
             </div>
             {method !== "ONLINE" ? (
               <div className="space-y-1.5 sm:col-span-2">
@@ -1679,7 +1827,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   onClick={() => setReceiptCopies("student")}
                   className={`rounded px-3 py-1.5 text-xs font-semibold ${receiptCopies === "student" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
                 >
-                  Student copy
+                  Student copy · half page
                 </button>
                 <button
                   type="button"
@@ -1688,8 +1836,15 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 >
                   Student + office
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setReceiptCopies("student-full-page")}
+                  className={`rounded px-3 py-1.5 text-xs font-semibold ${receiptCopies === "student-full-page" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
+                >
+                  Student copy · full page
+                </button>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -1738,8 +1893,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   aria-live="polite"
                 >
                   {receiptDownloadStage === "generating"
-                    ? "Generating your receipt PDF…"
-                    : "Your receipt is ready. Starting download…"}
+                    ? "Generating the receipt PDF…"
+                    : "Starting the receipt download…"}
                 </p>
               )}
             </div>
@@ -1863,10 +2018,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               }
               className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 disabled:opacity-50"
             >
-              <option value="VOID">Void incorrect payment in full</option>
-              <option value="REFUND" disabled={refundableMinor <= 0}>
-                Refund eligible amount
-              </option>
+              {canVoidPayments ? (
+                <option value="VOID">Void incorrect payment in full</option>
+              ) : null}
+              {canRefundPayments ? (
+                <option value="REFUND" disabled={refundableMinor <= 0}>
+                  Refund eligible amount
+                </option>
+              ) : null}
             </select>
           </div>
 
@@ -1985,7 +2144,7 @@ function OrderTable({
             {visibleColumns.has("paid") && <TableHead>Paid</TableHead>}
             {visibleColumns.has("balance") && <TableHead>Balance</TableHead>}
             {visibleColumns.has("status") && <TableHead>Status</TableHead>}
-            {collect ? <TableHead>Action</TableHead> : null}
+            {collect || viewHistory ? <TableHead>Actions</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -1993,7 +2152,6 @@ function OrderTable({
             const canCollect =
               Boolean(collect) &&
               order.balanceMinor > 0 &&
-              order.status !== "PAID" &&
               order.status !== "CANCELLED" &&
               order.status !== "CLOSED";
             return (
@@ -2055,7 +2213,7 @@ function OrderTable({
                     </Badge>
                   </TableCell>
                 )}
-                {collect ? (
+                {collect || viewHistory ? (
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     <div className="flex items-center gap-1">
                       {viewHistory ? (
@@ -2105,8 +2263,8 @@ function ReceiptTable({
   referencesOnly = false,
 }: {
   payments: FinancePayment[];
-  openReceipt: (id: string) => void;
-  reviewPayment: (payment: FinancePayment) => void;
+  openReceipt?: (id: string) => void;
+  reviewPayment?: (payment: FinancePayment) => void;
   visibleColumns: ReadonlySet<FinanceColumnId>;
   referencesOnly?: boolean;
 }) {
@@ -2135,7 +2293,7 @@ function ReceiptTable({
             {visibleColumns.has("status") && <TableHead>Status</TableHead>}
             {visibleColumns.has("date") && <TableHead>Date</TableHead>}
             {visibleColumns.has("reference") && <TableHead>Note / Reference</TableHead>}
-            <TableHead>Actions</TableHead>
+            {openReceipt || reviewPayment ? <TableHead>Actions</TableHead> : null}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -2181,30 +2339,36 @@ function ReceiptTable({
                     : payment.reference || payment.note || "—"}
                 </TableCell>
               )}
-              <TableCell>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    title="View receipt"
-                    aria-label={`View receipt ${payment.receiptNumber}`}
-                    onClick={() => openReceipt(payment.id)}
-                  >
-                    <FileText size={15} />
-                  </Button>
-                  {payment.status !== "VOIDED" && payment.status !== "REFUNDED" && (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title="Review correction or refund"
-                      aria-label={`Review ${payment.receiptNumber}`}
-                      onClick={() => void reviewPayment(payment)}
-                    >
-                      <RotateCcw size={15} />
-                    </Button>
-                  )}
-                </div>
-              </TableCell>
+              {openReceipt || reviewPayment ? (
+                <TableCell>
+                  <div className="flex items-center gap-1.5">
+                    {openReceipt ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="View receipt"
+                        aria-label={`View receipt ${payment.receiptNumber}`}
+                        onClick={() => openReceipt(payment.id)}
+                      >
+                        <FileText size={15} />
+                      </Button>
+                    ) : null}
+                    {reviewPayment &&
+                    payment.status !== "VOIDED" &&
+                    payment.status !== "REFUNDED" ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Review correction or refund"
+                        aria-label={`Review ${payment.receiptNumber}`}
+                        onClick={() => reviewPayment(payment)}
+                      >
+                        <MoreHorizontal size={15} />
+                      </Button>
+                    ) : null}
+                  </div>
+                </TableCell>
+              ) : null}
             </TableRow>
           ))}
         </TableBody>

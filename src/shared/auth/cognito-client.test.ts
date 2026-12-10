@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { normalizeCognitoUsername } from "./cognito-client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { changeCognitoPassword, normalizeCognitoUsername } from "./cognito-client";
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("normalizeCognitoUsername", () => {
   it("normalizes regular email sign-in without changing its identity", () => {
@@ -8,5 +10,54 @@ describe("normalizeCognitoUsername", () => {
 
   it("maps a portal login ID to the internal Cognito email alias", () => {
     expect(normalizeCognitoUsername(" TBL-S12345 ")).toBe("tbl-s12345@login.vebgenix.internal");
+  });
+});
+
+describe("Cognito password update", () => {
+  it("uses the signed-in access token and current password", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+
+    await changeCognitoPassword({
+      accessToken: "access-token",
+      currentPassword: "Old@Password123",
+      newPassword: "New@Password123",
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining("cognito-idp.ap-south-1.amazonaws.com"),
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          "x-amz-target": "AWSCognitoIdentityProviderService.ChangePassword",
+        }),
+        body: JSON.stringify({
+          AccessToken: "access-token",
+          PreviousPassword: "Old@Password123",
+          ProposedPassword: "New@Password123",
+        }),
+      }),
+    );
+  });
+
+  it("shows a clear error when the current password is wrong", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ __type: "NotAuthorizedException", message: "Not authorized" }),
+            { status: 400 },
+          ),
+        ),
+    );
+
+    await expect(
+      changeCognitoPassword({
+        accessToken: "access-token",
+        currentPassword: "wrong",
+        newPassword: "New@Password123",
+      }),
+    ).rejects.toThrow("The current password is incorrect.");
   });
 });

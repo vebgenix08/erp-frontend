@@ -8,6 +8,7 @@ describe("TenantList", () => {
     const view = render(
       <MemoryRouter>
         <TenantList
+          campusCounts={{ "tenant-1": 6 }}
           tenants={[
             {
               id: "tenant-1",
@@ -26,6 +27,8 @@ describe("TenantList", () => {
     );
     expect(view.getByText("Northstar College")).toBeInTheDocument();
     expect(view.getByText("ACTIVE")).toBeInTheDocument();
+    expect(view.getByRole("columnheader", { name: "Campuses" })).toBeInTheDocument();
+    expect(view.getByText("6")).toBeInTheDocument();
     expect(view.getByRole("link", { name: "Open Northstar College" })).toHaveAttribute(
       "href",
       "/platform/tenants/tenant-1",

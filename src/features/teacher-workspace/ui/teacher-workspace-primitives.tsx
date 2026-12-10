@@ -204,6 +204,7 @@ export interface WorkspaceTableFilter<Row extends object> {
   key: keyof Row & string;
   label: string;
   allLabel?: string;
+  dependsOn?: keyof Row & string;
 }
 
 function readVisibleColumns(storageKey: string, columnKeys: string[]) {
@@ -267,13 +268,23 @@ export function WorkspaceDataTable<Row extends { id: string }>({
 
   const filterOptions = useMemo(
     () =>
-      filters.map((filter) => ({
-        ...filter,
-        values: [...new Set(rows.map((row) => String(row[filter.key] ?? "")).filter(Boolean))].sort(
-          (left, right) => left.localeCompare(right, undefined, { sensitivity: "base" }),
-        ),
-      })),
-    [filters, rows],
+      filters.map((filter) => {
+        const dependency = filter.dependsOn;
+        const optionsRows = dependency
+          ? rows.filter(
+              (row) =>
+                Boolean(activeFilters[dependency]) &&
+                String(row[dependency] ?? "") === activeFilters[dependency],
+            )
+          : rows;
+        return {
+          ...filter,
+          values: [
+            ...new Set(optionsRows.map((row) => String(row[filter.key] ?? "")).filter(Boolean)),
+          ].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: "base" })),
+        };
+      }),
+    [activeFilters, filters, rows],
   );
 
   const filtered = useMemo(() => {
@@ -352,23 +363,35 @@ export function WorkspaceDataTable<Row extends { id: string }>({
           <div className="flex flex-wrap items-center gap-2" aria-label="Table filters">
             <ListFilter size={15} className="text-slate-500" aria-hidden="true" />
             {filterOptions.map((filter) => (
-              <label key={filter.key}>
-                <span className="sr-only">Filter by {filter.label}</span>
+              <label key={filter.key} className="grid gap-1">
+                <span className="text-[9px] font-extrabold uppercase tracking-wide text-slate-500">
+                  {filter.label}
+                </span>
                 <select
                   aria-label={`Filter by ${filter.label}`}
                   value={activeFilters[filter.key] ?? ""}
+                  disabled={Boolean(filter.dependsOn && !activeFilters[filter.dependsOn])}
                   onChange={(event) => {
                     const next = {
                       ...activeFilters,
                       [filter.key]: event.target.value,
                     };
+                    filters
+                      .filter((candidate) => candidate.dependsOn === filter.key)
+                      .forEach((candidate) => {
+                        next[candidate.key] = "";
+                      });
                     setActiveFilters(next);
                     onFiltersChange?.(next);
                     setPage(1);
                   }}
                   className="min-h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
                 >
-                  <option value="">{filter.allLabel ?? `All ${filter.label.toLowerCase()}`}</option>
+                  <option value="">
+                    {filter.dependsOn && !activeFilters[filter.dependsOn]
+                      ? `Select ${filterOptions.find((option) => option.key === filter.dependsOn)?.label.toLowerCase() ?? "parent"} first`
+                      : (filter.allLabel ?? `All ${filter.label.toLowerCase()}`)}
+                  </option>
                   {filter.values.map((value) => (
                     <option key={value} value={value}>
                       {value}

@@ -19,6 +19,7 @@ export interface TeacherWorkloadWorkspace {
   academicYear: { id: string; name: string; startDate?: string; endDate?: string };
   viewMode: WorkloadViewMode;
   weekStartDate: string;
+  timetableAvailable?: boolean;
   selectedVersions: Array<{
     id: string;
     name: string;
@@ -91,7 +92,7 @@ export interface TeacherWorkloadWorkspace {
     requiredPeriods: number;
     scheduledPeriods: number;
     unscheduledPeriods: number;
-    status: "COMPLETE" | "INCOMPLETE";
+    status: "COMPLETE" | "INCOMPLETE" | "UNAVAILABLE";
     classSetupPath?: string;
   }>;
   timetableEntries: Array<{

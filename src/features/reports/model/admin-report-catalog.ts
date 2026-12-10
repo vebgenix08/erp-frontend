@@ -15,10 +15,82 @@ export interface AdminReportDefinition {
   label: string;
   description: string;
   source: AdminReportSource;
-  permission: string;
+  permissions: string[];
   available: boolean;
   unavailableReason?: string;
 }
+
+const reportDescriptions: Record<string, string> = {
+  "Campus-wise Admission Report":
+    "Compare application volume, submissions, confirmed admissions, and conversion across campuses for the selected academic year.",
+  "Campus-wise Staff Report":
+    "Compare active teaching and non-teaching staff, total active staff, and all staff records by campus.",
+  "Published Class Timetable":
+    "View each published class or section timetable by day, period, subject, assigned teachers, and room.",
+  "Teacher Timetable":
+    "View each teacher’s published teaching periods with subject, class or section, day, and room.",
+  "Room Timetable":
+    "View published room bookings by day and period, including the class, subject, and assigned teachers.",
+  "Department Timetable":
+    "View published teaching periods grouped by the assigned teachers’ department.",
+};
+
+const reportPermissionsByLabel: Record<string, string[]> = {
+  "Student Master Report": ["academics.student.read", "academics.structure.read"],
+  "Student Strength Report": ["academics.student.read", "academics.structure.read"],
+  "Academic-Year Enrollment Report": ["academics.student.read", "academics.structure.read"],
+  "New Admission Report": ["academics.student.read", "academics.structure.read"],
+  "Transfer Report": ["academics.student.read", "academics.structure.read"],
+  "Program/Class/Section Strength Report": ["academics.student.read", "academics.structure.read"],
+  "Student Status Report": ["academics.student.read", "academics.structure.read"],
+  "Parent/Guardian Report": ["academics.student.read", "academics.structure.read"],
+  "Student Profile Completeness Report": ["academics.student.read", "academics.structure.read"],
+  "Student Document Status Report": ["academics.student-document.read"],
+  "Student Certificate Issuance Report": ["academics.student-document.read"],
+  "Campus-wise Admission Report": [
+    "admissions.application.read",
+    "academics.structure.read",
+    "settings.campuses.read",
+  ],
+  "Application Report": ["admissions.application.read", "academics.structure.read"],
+  "Admission Conversion Report": ["admissions.application.read", "academics.structure.read"],
+  "Admitted Students Report": ["admissions.application.read", "academics.structure.read"],
+  "Rejected Applications Report": ["admissions.application.read", "academics.structure.read"],
+  "Pending Applications Report": ["admissions.application.read", "academics.structure.read"],
+  "Withdrawn Applications Report": ["admissions.application.read", "academics.structure.read"],
+  "Program-wise Admission Report": ["admissions.application.read", "academics.structure.read"],
+  "Campus-wise Staff Report": ["identity.employee.read", "settings.campuses.read"],
+  "User Account Report": ["identity.user.read"],
+  "Active / Inactive User Report": ["identity.user.read"],
+  "Role Assignment Report": ["identity.user.read", "identity.role.read"],
+  "Permission Assignment Report": ["identity.role.read"],
+  "Published Class Timetable": [
+    "academics.timetable.read",
+    "academics.subject-offering.read",
+    "academics.structure.read",
+  ],
+  "Teacher Timetable": [
+    "academics.timetable.read",
+    "academics.subject-offering.read",
+    "academics.faculty-planning.read",
+    "academics.structure.read",
+    "identity.employee.read",
+  ],
+  "Room Timetable": [
+    "academics.timetable.read",
+    "academics.subject-offering.read",
+    "academics.structure.read",
+  ],
+  "Department Timetable": [
+    "academics.timetable.read",
+    "academics.subject-offering.read",
+    "academics.faculty-planning.read",
+    "academics.structure.read",
+    "identity.employee.read",
+  ],
+  "Timetable Conflict Report": ["academics.timetable.read"],
+  "Room Utilization Report": ["academics.timetable.read"],
+};
 
 const definitions = (
   category: string,
@@ -35,9 +107,11 @@ const definitions = (
         .replaceAll(/^_|_$/g, "")}`,
       category,
       label,
-      description: `Build the ${label.toLowerCase()} for the selected campus and academic year.`,
+      description:
+        reportDescriptions[label] ??
+        `Build the ${label.toLowerCase()} for the selected campus and academic year.`,
       source,
-      permission,
+      permissions: reportPermissionsByLabel[label] ?? [permission],
       available: unavailableReason === undefined,
       ...(unavailableReason ? { unavailableReason } : {}),
     };
@@ -119,23 +193,10 @@ const reportCatalog: AdminReportDefinition[] = [
     ["Teacher Utilization Report", "Teacher utilization requires the assignment reporting view."],
     ["Substitute Allocation Report", "Substitute allocation history is not recorded yet."],
   ]),
-  ...definitions("Examinations & Tests", "EXAMINATION", "academics.assessment.read", [
-    "Examination & Test Schedule",
-    ["Subject / Paper Schedule", "Exam papers and sessions are not configured yet."],
-    ["Room Allocation", "Exam room allocation is not configured yet."],
-    ["Seating Arrangement", "Exam seating is not configured yet."],
-    ["Invigilation Allocation", "Invigilation duties are not configured yet."],
-    ["Student Exam Attendance", "Exam attendance is not recorded yet."],
-    ["Marks Entry Status", "Institution-wide marks completion reporting is not available yet."],
-    ["Missing Marks", "Institution-wide marks completion reporting is not available yet."],
-    ["Result Processing Status", "Result processing workflow is not configured yet."],
-    ["Result Publication Status", "Result publication workflow is not configured yet."],
-    [
-      "Hall Ticket Generation Status",
-      "Hall-ticket eligibility and generation are not configured yet.",
-    ],
+  ...definitions("Class Tests & Assessments", "EXAMINATION", "academics.assessment.read", [
+    "Class Test & Assessment Schedule",
   ]),
-  ...definitions("Users & Access", "ACCESS", "access.users.read", [
+  ...definitions("Users & Access", "ACCESS", "identity.user.read", [
     "User Account Report",
     "Active / Inactive User Report",
     ["Locked Account Report", "Account lock events are not available to tenant reporting yet."],
@@ -161,5 +222,3 @@ const reportCatalog: AdminReportDefinition[] = [
 // Do not put unfinished reports in a working report selector. A disabled report
 // is a dead end, and it makes the report centre look larger than it really is.
 export const adminReportCatalog = reportCatalog.filter((item) => item.available);
-
-export const adminReportCategories = [...new Set(adminReportCatalog.map((item) => item.category))];

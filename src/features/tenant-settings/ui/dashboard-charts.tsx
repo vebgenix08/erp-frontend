@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { paymentMethodColor } from "./dashboard-chart-utils";
 
 // --- SVG LINE & AREA CHART COMPONENT ---
 export interface LineSeries {
@@ -422,17 +423,6 @@ export interface PaymentMethodItem {
   color?: string;
 }
 
-const METHOD_COLORS: Record<string, string> = {
-  CASH: "#10b981",
-  UPI: "#6366f1",
-  ONLINE: "#3b82f6",
-  NET_BANKING: "#0ea5e9",
-  CHEQUE: "#f59e0b",
-  DEMAND_DRAFT: "#8b5cf6",
-  CARD: "#ec4899",
-  BANK_TRANSFER: "#14b8a6",
-};
-
 export function PaymentMethodsBreakdown({
   items,
   totalAmountMinor,
@@ -457,7 +447,7 @@ export function PaymentMethodsBreakdown({
           displayItems.map((item) => {
             const pct = totalAmountMinor > 0 ? (item.amountMinor / totalAmountMinor) * 100 : 0;
             if (pct <= 0) return null;
-            const color = item.color || METHOD_COLORS[item.method] || "#64748b";
+            const color = item.color || paymentMethodColor(item.method);
             return (
               <div
                 key={item.method}
@@ -477,7 +467,7 @@ export function PaymentMethodsBreakdown({
         <div className="grid grid-cols-2 gap-2">
           {displayItems.map((item) => {
             const pct = totalAmountMinor > 0 ? (item.amountMinor / totalAmountMinor) * 100 : 0;
-            const color = item.color || METHOD_COLORS[item.method] || "#64748b";
+            const color = item.color || paymentMethodColor(item.method);
             const label = item.method.replace(/_/g, " ");
 
             return (

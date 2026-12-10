@@ -133,7 +133,7 @@ export function TeacherClassesPage() {
         ) : (
           <EmptyState
             title="No assigned classes found"
-            description="No active teaching assignment matches the selected campus and filters."
+            description="No active subject-teaching assignment matches this campus and academic year. Ask an institution administrator to assign you under Settings → Academic Setup → Class Setup → Subjects & Teachers. For whole-section responsibility, ask them to set you as Class Teacher for the section."
           />
         )}
       </WorkspaceSurface>

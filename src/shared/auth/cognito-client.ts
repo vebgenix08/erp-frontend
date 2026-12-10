@@ -2,6 +2,7 @@ import { env } from "../config/env";
 
 interface CognitoAuthenticationResult {
   IdToken?: string;
+  AccessToken?: string;
   RefreshToken?: string;
 }
 
@@ -34,11 +35,12 @@ export function validateNewPassword(password: string): string[] {
 }
 
 export type SignInResult =
-  | { type: "authenticated"; idToken: string; refreshToken?: string }
+  | { type: "authenticated"; idToken: string; accessToken: string; refreshToken?: string }
   | { type: "new-password-required"; session: string; username: string };
 
 export interface CognitoSessionTokens {
   idToken: string;
+  accessToken?: string;
   refreshToken?: string;
 }
 
@@ -89,11 +91,13 @@ export async function signIn(username: string, password: string): Promise<SignIn
     };
   }
   const idToken = payload.AuthenticationResult?.IdToken;
-  if (!idToken)
+  const accessToken = payload.AuthenticationResult?.AccessToken;
+  if (!idToken || !accessToken)
     throw new Error(`Unsupported Cognito challenge: ${payload.ChallengeName ?? "unknown"}`);
   return {
     type: "authenticated",
     idToken,
+    accessToken,
     ...(payload.AuthenticationResult?.RefreshToken
       ? { refreshToken: payload.AuthenticationResult.RefreshToken }
       : {}),
@@ -116,9 +120,12 @@ export async function completeNewPassword(input: {
   });
   const authenticationResult = payload.AuthenticationResult;
   const idToken = authenticationResult?.IdToken;
-  if (!idToken) throw new Error("Cognito did not return an ID token after password change");
+  const accessToken = authenticationResult?.AccessToken;
+  if (!idToken || !accessToken)
+    throw new Error("Cognito did not return a complete session after password change");
   return {
     idToken,
+    accessToken,
     ...(authenticationResult.RefreshToken
       ? { refreshToken: authenticationResult.RefreshToken }
       : {}),
@@ -132,7 +139,7 @@ export async function refreshCognitoSession(refreshToken: string): Promise<Cogni
     AuthParameters: { REFRESH_TOKEN: refreshToken },
   });
   const authenticationResult = payload.AuthenticationResult;
-  if (!authenticationResult?.IdToken) {
+  if (!authenticationResult?.IdToken || !authenticationResult.AccessToken) {
     throw new CognitoAuthError(
       "Cognito did not return an ID token during session refresh",
       "RefreshError",
@@ -140,8 +147,28 @@ export async function refreshCognitoSession(refreshToken: string): Promise<Cogni
   }
   return {
     idToken: authenticationResult.IdToken,
+    accessToken: authenticationResult.AccessToken,
     ...(authenticationResult.RefreshToken
       ? { refreshToken: authenticationResult.RefreshToken }
       : {}),
   };
+}
+
+export async function changeCognitoPassword(input: {
+  accessToken: string;
+  currentPassword: string;
+  newPassword: string;
+}): Promise<void> {
+  try {
+    await cognitoRequest("ChangePassword", {
+      AccessToken: input.accessToken,
+      PreviousPassword: input.currentPassword,
+      ProposedPassword: input.newPassword,
+    });
+  } catch (error) {
+    if (error instanceof CognitoAuthError && error.code === "NotAuthorizedException") {
+      throw new CognitoAuthError("The current password is incorrect.", error.code);
+    }
+    throw error;
+  }
 }

@@ -23,7 +23,6 @@ export interface FeeReceiptData {
   student: {
     name: string;
     dateOfBirth?: string;
-    admissionNumber: string;
     registrationNumber: string;
     className: string;
     sectionName: string;

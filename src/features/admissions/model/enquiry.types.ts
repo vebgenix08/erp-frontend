@@ -8,11 +8,12 @@ export interface Enquiry {
   studentName: string;
   dateOfBirth?: string;
   gender?: "MALE" | "FEMALE" | "OTHER";
-  parentName: string;
+  parentName?: string;
   phone: string;
   email?: string;
   interestedClass?: string;
   source?: string;
+  customFields?: Record<string, unknown>;
   status: EnquiryStatus;
   notes?: string;
   createdAt: string;
@@ -24,7 +25,7 @@ export interface CreateEnquiryInput {
   academicYearId?: string;
   academicTargetId?: string;
   studentName: string;
-  parentName: string;
+  parentName?: string;
   phone: string;
   email?: string;
   interestedClass?: string;

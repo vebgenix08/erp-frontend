@@ -25,7 +25,6 @@ const teacher: Employee = {
 const student: Student = {
   id: "student-1",
   admissionApplicationId: "application-1",
-  admissionNumber: "ADM-001",
   registrationNumber: "REG-001",
   name: "Aarav Student",
   phone: "9876543210",

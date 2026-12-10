@@ -27,6 +27,7 @@ async function runWithRequestSlot<T>(operation: () => Promise<T>): Promise<T> {
 export interface CoordinatedRequestOptions {
   key: string;
   cacheTimeMs?: number;
+  bypassCache?: boolean;
   signal?: AbortSignal;
   readOnly?: boolean;
 }
@@ -36,6 +37,11 @@ export async function coordinatedRequest<T>(
   options: CoordinatedRequestOptions,
 ): Promise<T> {
   const readOnly = options.readOnly ?? true;
+  if (readOnly && options.bypassCache) {
+    // A refresh must not join an older in-flight query or let its response replace fresh data.
+    cache.delete(options.key);
+    cacheGeneration += 1;
+  }
   const generation = cacheGeneration;
   const sessionSignal = sessionController.signal;
   const controller = new AbortController();
@@ -52,7 +58,7 @@ export async function coordinatedRequest<T>(
     cleanup();
     throw new DOMException("Aborted", "AbortError");
   }
-  const cached = readOnly ? cache.get(options.key) : undefined;
+  const cached = readOnly && !options.bypassCache ? cache.get(options.key) : undefined;
   if (cached && cached.expiresAt > Date.now()) {
     // Promote hot entries so the bounded cache evicts least-recently-used data first.
     cache.delete(options.key);
@@ -62,7 +68,8 @@ export async function coordinatedRequest<T>(
   }
   if (cached) cache.delete(options.key);
 
-  const share = readOnly && !options.signal;
+  const trackInFlight = readOnly && !options.signal;
+  const share = trackInFlight && !options.bypassCache;
   const existing = share ? pending.get(options.key) : undefined;
   if (existing) {
     cleanup();
@@ -106,7 +113,7 @@ export async function coordinatedRequest<T>(
     if (pending.get(options.key) === promise) pending.delete(options.key);
   });
 
-  if (share) pending.set(options.key, promise);
+  if (trackInFlight) pending.set(options.key, promise);
   return promise;
 }
 

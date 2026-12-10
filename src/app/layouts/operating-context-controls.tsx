@@ -10,7 +10,11 @@ import {
 } from "../../shared/ui/select";
 import { cn } from "../../shared/ui/utils";
 
-export function OperatingContextControls() {
+type ContextControlProps = {
+  compact?: boolean;
+};
+
+export function OperatingCampusControl({ compact = false }: ContextControlProps) {
   const {
     campuses,
     selectedCampus,
@@ -18,91 +22,106 @@ export function OperatingContextControls() {
     error: campusError,
     selectCampus,
   } = useSelectedCampus();
+  return (
+    <div
+      className={cn(
+        "flex h-10 min-w-0 items-center gap-1.5 rounded-xl border bg-white px-2.5 text-xs shadow-2xs transition-all hover:border-slate-300 sm:gap-2 sm:px-3",
+        compact ? "max-w-[145px] sm:max-w-[300px]" : "max-w-[300px]",
+        campusError ? "border-rose-200 bg-rose-50" : "border-slate-200",
+      )}
+    >
+      <Building2 size={15} className="shrink-0 text-brand-600" />
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <span className="hidden text-[9px] font-extrabold uppercase leading-none tracking-wider text-slate-400 sm:block">
+          Campus
+        </span>
+        <Select
+          disabled={campusesLoading || !campuses.length}
+          value={selectedCampus?.id ?? ""}
+          onValueChange={(val) => selectCampus(val)}
+        >
+          <SelectTrigger
+            aria-label="Operating campus"
+            className={cn(
+              "h-5 min-w-0 max-w-full gap-1 border-0 bg-transparent p-0 text-xs font-bold text-slate-900 shadow-none focus:ring-0 [&>span:first-child]:min-w-0 [&>span:first-child]:truncate",
+              compact ? "w-[108px] sm:w-auto sm:min-w-[130px]" : "min-w-[130px]",
+            )}
+          >
+            <SelectValue placeholder={campusesLoading ? "Loading..." : "Select campus"} />
+          </SelectTrigger>
+          <SelectContent
+            align="start"
+            className="min-w-[180px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+          >
+            {campuses.map((campus) => (
+              <SelectItem
+                key={campus.id}
+                value={campus.id}
+                className="cursor-pointer rounded-lg py-2 pl-3 pr-9 text-xs font-semibold"
+              >
+                {campus.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+}
+
+export function OperatingAcademicYearControl({ compact = false }: ContextControlProps) {
   const {
     academicYears,
     selectedAcademicYear,
     loading: yearsLoading,
     selectAcademicYear,
   } = useSelectedAcademicYear();
-
   return (
-    <div className="flex items-center gap-2.5">
-      {/* Campus Selector Pill */}
-      <div
-        className={cn(
-          "flex h-10 items-center gap-2 rounded-xl border bg-white px-3 py-1 text-xs shadow-2xs transition-all hover:border-slate-300",
-          campusError ? "border-rose-200 bg-rose-50" : "border-slate-200",
-        )}
-      >
-        <Building2 size={15} className="shrink-0 text-brand-600" />
-        <div className="flex flex-col min-w-0 justify-center">
-          <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400 leading-none">
-            Campus
-          </span>
-          <Select
-            disabled={campusesLoading || !campuses.length}
-            value={selectedCampus?.id ?? ""}
-            onValueChange={(val) => selectCampus(val)}
+    <div className="flex h-10 min-w-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs shadow-2xs transition-all hover:border-slate-300 sm:gap-2 sm:px-3">
+      <Calendar size={15} className="shrink-0 text-brand-600" />
+      <div className="flex min-w-0 flex-col justify-center">
+        <span className="hidden text-[9px] font-extrabold uppercase leading-none tracking-wider text-slate-400 sm:block">
+          Academic Year
+        </span>
+        <Select
+          disabled={yearsLoading || !academicYears.length}
+          value={selectedAcademicYear?.id ?? ""}
+          onValueChange={(val) => selectAcademicYear(val)}
+        >
+          <SelectTrigger
+            aria-label="Operating academic year"
+            className={cn(
+              "h-6 min-w-0 gap-1 border-0 bg-transparent p-0 text-xs font-bold text-slate-900 shadow-none focus:ring-0 [&>span:first-child]:min-w-0 [&>span:first-child]:truncate",
+              compact ? "w-[78px] sm:w-auto sm:min-w-[82px]" : "min-w-[82px]",
+            )}
           >
-            <SelectTrigger
-              aria-label="Operating campus"
-              className="h-5 border-0 bg-transparent p-0 text-xs font-bold text-slate-900 shadow-none focus:ring-0 gap-1.5 min-w-[130px]"
-            >
-              <SelectValue placeholder={campusesLoading ? "Loading..." : "Select campus"} />
-            </SelectTrigger>
-            <SelectContent
-              align="start"
-              className="min-w-[180px] bg-white border border-slate-200 shadow-lg rounded-xl p-1"
-            >
-              {campuses.map((campus) => (
-                <SelectItem
-                  key={campus.id}
-                  value={campus.id}
-                  className="text-xs font-semibold py-2 pl-3 pr-9 cursor-pointer rounded-lg"
-                >
-                  {campus.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+            <SelectValue placeholder={yearsLoading ? "Loading..." : "Select year"} />
+          </SelectTrigger>
+          <SelectContent
+            align="start"
+            className="min-w-[130px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
+          >
+            {academicYears.map((year) => (
+              <SelectItem
+                key={year.id}
+                value={year.id}
+                className="cursor-pointer rounded-lg py-2 pl-3 pr-9 text-xs font-semibold"
+              >
+                {year.code}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+    </div>
+  );
+}
 
-      {/* Academic Year Selector Pill */}
-      <div className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs shadow-2xs transition-all hover:border-slate-300">
-        <Calendar size={15} className="shrink-0 text-brand-600" />
-        <div className="flex flex-col min-w-0 justify-center">
-          <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400 leading-none">
-            Academic Year
-          </span>
-          <Select
-            disabled={yearsLoading || !academicYears.length}
-            value={selectedAcademicYear?.id ?? ""}
-            onValueChange={(val) => selectAcademicYear(val)}
-          >
-            <SelectTrigger
-              aria-label="Operating academic year"
-              className="h-6 min-w-[82px] gap-1.5 border-0 bg-transparent p-0 text-xs font-bold text-slate-900 shadow-none focus:ring-0"
-            >
-              <SelectValue placeholder={yearsLoading ? "Loading..." : "Select year"} />
-            </SelectTrigger>
-            <SelectContent
-              align="start"
-              className="min-w-[130px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg"
-            >
-              {academicYears.map((year) => (
-                <SelectItem
-                  key={year.id}
-                  value={year.id}
-                  className="text-xs font-semibold py-2 pl-3 pr-9 cursor-pointer rounded-lg"
-                >
-                  {year.code}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+export function OperatingContextControls() {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <OperatingCampusControl />
+      <OperatingAcademicYearControl />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { env } from "../config/env";
 import { ApiError } from "../api/api-error";
+import { normalizeCognitoUsername } from "./cognito-client";
 
 const endpoint = () => `https://cognito-idp.${env.awsRegion}.amazonaws.com/`;
 
@@ -34,9 +35,19 @@ async function cognitoRequest<T>(target: string, payload: Record<string, unknown
 }
 
 export async function requestPasswordReset(username: string) {
+  const normalizedUsername = normalizeCognitoUsername(username);
+  if (normalizedUsername.endsWith("@login.vebgenix.internal")) {
+    throw new ApiError({
+      code: "PortalPasswordResetUnavailable",
+      message:
+        "Student and parent accounts cannot receive password reset codes. Ask your institution administrator to reset it, then change it from your profile after signing in.",
+      retryable: false,
+      status: 400,
+    });
+  }
   await cognitoRequest("ForgotPassword", {
     ClientId: env.cognitoClientId,
-    Username: username.trim().toLowerCase(),
+    Username: normalizedUsername,
   });
 }
 
@@ -47,7 +58,7 @@ export async function confirmPasswordReset(input: {
 }) {
   await cognitoRequest("ConfirmForgotPassword", {
     ClientId: env.cognitoClientId,
-    Username: input.username.trim().toLowerCase(),
+    Username: normalizeCognitoUsername(input.username),
     ConfirmationCode: input.code.trim(),
     Password: input.password,
   });
