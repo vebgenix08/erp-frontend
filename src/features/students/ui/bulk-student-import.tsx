@@ -90,16 +90,6 @@ export function BulkStudentImport({
   const failedCount = rows.filter((row) => row.state === "FAILED").length;
   const duplicateCount = rows.filter((row) => row.state === "DUPLICATE").length;
 
-  function downloadTemplate() {
-    const anchor = document.createElement("a");
-    anchor.style.display = "none";
-    anchor.href = "/templates/student-import-template.xlsx";
-    anchor.download = `student-import-template-${campus.code.toLowerCase()}.xlsx`;
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-  }
-
   async function readWorkbook(file: File) {
     setBusy(true);
     setMessage("");
@@ -366,11 +356,19 @@ export function BulkStudentImport({
             type="button"
             variant="outline"
             size="sm"
-            onClick={downloadTemplate}
-            disabled={busy}
-            className="shrink-0 bg-white"
+            asChild
+            className={`shrink-0 bg-white ${busy ? "pointer-events-none opacity-50" : ""}`}
           >
-            <Download size={14} /> Download Excel template
+            <a
+              href="/templates/student-import-template.xlsx"
+              download={`student-import-template-${campus.code.toLowerCase()}.xlsx`}
+              aria-disabled={busy}
+              onClick={(event) => {
+                if (busy) event.preventDefault();
+              }}
+            >
+              <Download size={14} /> Download Excel template
+            </a>
           </Button>
         </div>
 
