@@ -863,6 +863,29 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByDisplayValue("null")).not.toBeInTheDocument();
   });
 
+  it("blocks marks submission until every student has valid marks or is absent", async () => {
+    renderPage("/workspace/marks-entry", assignedTeacherWorkspace);
+
+    const submit = await screen.findByRole("button", { name: "Submit for moderation" });
+    expect(submit).toBeDisabled();
+    expect(
+      screen.getByText(/enter valid marks for each student or mark them absent/i),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Aarav Sharma result state" }), {
+      target: { value: "RECORDED" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Aarav Sharma marks" }), {
+      target: { value: "80" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Ananya Verma result state" }), {
+      target: { value: "ABSENT" },
+    });
+
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(screen.queryByText(/enter valid marks for each student/i)).not.toBeInTheDocument();
+  });
+
   it("renders Present and Absent as the only attendance states", async () => {
     renderPage("/workspace/attendance", assignedTeacherWorkspace);
     const presentButtons = await screen.findAllByRole("button", { name: "Present" });

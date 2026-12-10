@@ -138,6 +138,41 @@ export function TeacherMarksPage() {
     () => Object.values(draft).filter((entry) => entry.status !== "NOT_RECORDED").length,
     [draft],
   );
+  const canSubmitMarks = useMemo(() => {
+    const assessment = workspace?.selectedAssessment;
+    const students = workspace?.students ?? [];
+    if (!workspace?.canEdit || !assessment || !students.length) return false;
+
+    return students.every((student) => {
+      const entry = draft[student.studentId] ?? {
+        status: "NOT_RECORDED" as const,
+        marks: "",
+        comment: "",
+        rubricScores: {},
+      };
+      if (entry.status === "ABSENT") return true;
+      if (entry.status !== "RECORDED") return false;
+
+      if (assessment.scoringMode === "RUBRIC") {
+        return assessment.rubricCriteria.every((criterion) => {
+          const rawScore = entry.rubricScores[criterion.id] ?? "";
+          const score = Number(rawScore);
+          return (
+            rawScore.trim() !== "" &&
+            Number.isFinite(score) &&
+            score >= 0 &&
+            score <= criterion.maximumMarks
+          );
+        });
+      }
+
+      const rawMarks = entry.marks.trim();
+      const marks = Number(rawMarks);
+      return (
+        rawMarks !== "" && Number.isFinite(marks) && marks >= 0 && marks <= assessment.maximumMarks
+      );
+    });
+  }, [draft, workspace?.canEdit, workspace?.selectedAssessment, workspace?.students]);
 
   function updateStatus(studentId: string, status: StudentMarkStatus) {
     setDraft((current) => ({
@@ -371,7 +406,7 @@ export function TeacherMarksPage() {
             <WorkspaceButton
               variant="primary"
               icon={Send}
-              disabled={loading || busy || !workspace?.canEdit || !students.length}
+              disabled={loading || busy || !canSubmitMarks}
               onClick={() => void persist(true)}
             >
               {workspace?.selectedAssessment?.moderationRequired
@@ -403,6 +438,12 @@ export function TeacherMarksPage() {
         <WorkspaceAlert tone="info">
           Changes requested by the moderator
           {workspace.sheet.moderationNote ? `: ${workspace.sheet.moderationNote}` : "."}
+        </WorkspaceAlert>
+      ) : null}
+      {workspace?.canEdit && students.length > 0 && !canSubmitMarks ? (
+        <WorkspaceAlert tone="info">
+          Before submitting, enter valid marks for each student or mark them absent. Complete every
+          rubric criterion when rubric grading is used.
         </WorkspaceAlert>
       ) : null}
 
