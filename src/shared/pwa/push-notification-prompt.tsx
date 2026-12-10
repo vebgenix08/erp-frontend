@@ -17,6 +17,24 @@ const BLOCKED_PERMISSION_MESSAGE =
 const UNSUPPORTED_BROWSER_MESSAGE =
   "This browser cannot receive background notifications. Open this app in an installed version of Chrome, Edge, or Brave and try again.";
 
+function notificationErrorMessage(error: unknown, action: "check" | "enable") {
+  const rawMessage = error instanceof Error ? error.message : "";
+  if (/too\s*many\s*requests|rate exceeded|\b429\b|throttl/i.test(rawMessage)) {
+    return "The notification service is busy right now. Wait a minute, then try again.";
+  }
+  if (rawMessage === BLOCKED_PERMISSION_MESSAGE) return BLOCKED_PERMISSION_MESSAGE;
+  if (
+    /push notifications are not supported|notification permission was not granted|notification service did not become ready|browser did not provide valid push encryption keys|browser could not register with its notification service/i.test(
+      rawMessage,
+    )
+  ) {
+    return rawMessage;
+  }
+  return action === "check"
+    ? "Notification availability could not be checked. Please try again shortly."
+    : "Notifications could not be enabled. Check your connection and try again.";
+}
+
 export function PushNotificationPrompt({ suppressed = false }: { suppressed?: boolean }) {
   const { session, status } = useSession();
   const isPlatformAdmin =
@@ -26,6 +44,8 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [working, setWorking] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+  const [statusRetry, setStatusRetry] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
 
   const dismissKey = session?.user.id ? `push-prompt-dismissed:${session.user.id}` : null;
@@ -36,8 +56,10 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
       setVisible(false);
       return;
     }
-    setVisible(false);
-    setMessage(null);
+    if (statusRetry === 0) setVisible(false);
+    setMessage(statusRetry === 0 ? null : "Checking notification availability…");
+    setCheckingStatus(statusRetry > 0);
+    setPublicKey(null);
     const browserSupported = supportsWebPush();
     void Promise.all([
       getPushNotificationStatus(),
@@ -69,24 +91,31 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
           }
           return;
         }
+        setMessage(null);
         const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
         if (Date.now() - dismissedAt > DISMISS_MS) setVisible(true);
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setMessage(
-          error instanceof Error ? error.message : "Notification status could not be checked.",
-        );
+        setPublicKey(null);
+        setMessage(notificationErrorMessage(error, "check"));
         setVisible(true);
+      })
+      .finally(() => {
+        if (active) setCheckingStatus(false);
       });
     return () => {
       active = false;
     };
-  }, [dismissKey, hasSession, isPlatformAdmin, status]);
+  }, [dismissKey, hasSession, isPlatformAdmin, status, statusRetry]);
 
   function dismiss() {
     if (dismissKey) localStorage.setItem(dismissKey, String(Date.now()));
     setVisible(false);
+  }
+
+  function retryStatusCheck() {
+    setStatusRetry((current) => current + 1);
   }
 
   async function enable() {
@@ -104,7 +133,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
       setMessage("Notifications enabled. A test alert was sent to this device.");
       window.setTimeout(() => setVisible(false), 4_000);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Notifications could not be enabled.");
+      setMessage(notificationErrorMessage(error, "enable"));
     } finally {
       setWorking(false);
     }
@@ -135,10 +164,17 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
             </p>
           )}
           <div className="mt-3 flex items-center gap-2">
-            <Button size="sm" disabled={working} onClick={() => void enable()}>
-              {working ? <Loader2 className="animate-spin" /> : <BellRing />}
-              {working ? "Enabling..." : "Enable alerts"}
-            </Button>
+            {publicKey ? (
+              <Button size="sm" disabled={working || checkingStatus} onClick={() => void enable()}>
+                {working ? <Loader2 className="animate-spin" /> : <BellRing />}
+                {working ? "Enabling..." : "Enable alerts"}
+              </Button>
+            ) : (
+              <Button size="sm" disabled={checkingStatus} onClick={retryStatusCheck}>
+                {checkingStatus ? <Loader2 className="animate-spin" /> : null}
+                {checkingStatus ? "Checking..." : "Try again"}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"

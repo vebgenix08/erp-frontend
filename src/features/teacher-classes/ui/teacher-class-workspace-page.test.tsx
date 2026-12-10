@@ -80,6 +80,13 @@ describe("TeacherClassWorkspacePage", () => {
       },
       students: [],
       timetableEntries: [],
+      attendanceSummary: {
+        sessionCount: 1,
+        presentCount: 18,
+        absentCount: 2,
+        recordedCount: 20,
+        attendanceRate: 90,
+      },
     } as never);
     vi.mocked(listTeacherAttendanceHistory).mockResolvedValue({
       ...emptyPage,
@@ -156,6 +163,8 @@ describe("TeacherClassWorkspacePage", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText("Class Workspace")).toBeInTheDocument();
+    expect(screen.getByText("90.0%")).toBeInTheDocument();
+    expect(screen.getByText("1 submitted session · 18/20 present")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Attendance" }));
     expect(await screen.findByText("18")).toBeInTheDocument();

@@ -361,7 +361,7 @@ export function TeacherClassWorkspacePage() {
           </span>
         </div>
 
-        {/* Attendance metrics require persisted attendance aggregates. */}
+        {/* Attendance is summarized on the server across submitted sessions for this subject. */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -371,9 +371,17 @@ export function TeacherClassWorkspacePage() {
               <UserCheck size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">Not available</strong>
+          <strong className="mt-2 block text-2xl font-black text-slate-900">
+            {data?.attendanceSummary.attendanceRate == null
+              ? "Not available"
+              : `${data.attendanceSummary.attendanceRate.toFixed(1)}%`}
+          </strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
-            No attendance summary has been recorded
+            {data?.attendanceSummary.sessionCount
+              ? `${data.attendanceSummary.sessionCount} submitted session${
+                  data.attendanceSummary.sessionCount === 1 ? "" : "s"
+                } · ${data.attendanceSummary.presentCount}/${data.attendanceSummary.recordedCount} present`
+              : "No submitted roll calls for this subject and academic year"}
           </span>
         </div>
 

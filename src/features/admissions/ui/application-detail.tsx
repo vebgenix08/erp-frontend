@@ -278,11 +278,7 @@ export function ApplicationDetail({
       case "DRAFT":
         return <Badge variant="secondary">Draft</Badge>;
       case "SUBMITTED":
-        return (
-          <Badge variant="default" className="bg-blue-600">
-            Submitted
-          </Badge>
-        );
+        return <Badge variant="blue">Submitted</Badge>;
       case "APPROVED":
         return <Badge variant="brand">Approved</Badge>;
       case "CONFIRMED":

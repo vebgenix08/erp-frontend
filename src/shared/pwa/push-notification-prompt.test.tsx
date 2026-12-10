@@ -1,9 +1,11 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PushNotificationPrompt } from "./push-notification-prompt";
 import { getPushNotificationStatus } from "./push-notifications.api";
 import {
   currentPushSubscription,
+  enablePushNotifications,
   reconcilePushSubscription,
   supportsWebPush,
 } from "./push-notifications";
@@ -111,5 +113,60 @@ describe("PushNotificationPrompt", () => {
 
     view.rerender(<PushNotificationPrompt />);
     expect(await screen.findByText("Enable notifications on this device")).toBeTruthy();
+  });
+
+  it("hides raw throttling details and lets the user retry a failed status check", async () => {
+    vi.mocked(getPushNotificationStatus)
+      .mockRejectedValueOnce(
+        new Error(
+          "software.amazon.awssdk.services.lambda.model.TooManyRequestsException: Rate Exceeded (429)",
+        ),
+      )
+      .mockResolvedValue({
+        configured: true,
+        subscribed: false,
+        deviceCount: 0,
+        publicKey: "test-key",
+      });
+    vi.mocked(currentPushSubscription).mockResolvedValue(null);
+
+    const user = userEvent.setup();
+    render(<PushNotificationPrompt />);
+
+    expect(
+      await screen.findByText(
+        "The notification service is busy right now. Wait a minute, then try again.",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(/software\.amazon\.awssdk|TooManyRequestsException|Rate Exceeded/),
+    ).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Enable alerts" })).toBeTruthy();
+  });
+
+  it("shows a friendly message when enabling alerts returns a throttling error", async () => {
+    vi.mocked(getPushNotificationStatus).mockResolvedValue({
+      configured: true,
+      subscribed: false,
+      deviceCount: 0,
+      publicKey: "test-key",
+    });
+    vi.mocked(currentPushSubscription).mockResolvedValue(null);
+    vi.mocked(enablePushNotifications).mockRejectedValue(
+      new Error("software.amazon.awssdk.services.lambda.model.TooManyRequestsException: 429"),
+    );
+
+    const user = userEvent.setup();
+    render(<PushNotificationPrompt />);
+
+    await user.click(await screen.findByRole("button", { name: "Enable alerts" }));
+    expect(
+      await screen.findByText(
+        "The notification service is busy right now. Wait a minute, then try again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/software\.amazon\.awssdk|TooManyRequestsException/)).toBeNull();
   });
 });

@@ -528,6 +528,13 @@ describe("teacher workspace pages", () => {
         },
       ],
       timetableEntries: assignedTeacherWorkspace.timetableEntries,
+      attendanceSummary: {
+        sessionCount: 0,
+        presentCount: 0,
+        absentCount: 0,
+        recordedCount: 0,
+        attendanceRate: null,
+      },
     });
     vi.mocked(getTeacherAttendanceWorkspace).mockResolvedValue({
       date: "2026-08-15",
