@@ -361,7 +361,7 @@ export function EnquiryWorkspace({
         item.dateOfBirth ?? transferredFields.date_of_birth ?? transferredFields.dateOfBirth;
       const genderValue = item.gender ?? transferredFields.gender;
       const emailValue = item.email ?? transferredFields.student_email ?? transferredFields.email;
-      const created = await createApplication({
+      const application = await createApplication({
         enquiryId: item.id,
         campusId: item.campusId ?? selectedCampus.id,
         academicYearId: item.academicYearId ?? selectedAcademicYear.id,
@@ -383,8 +383,14 @@ export function EnquiryWorkspace({
         templateVersion: applicationTemplate.publishedVersion ?? applicationTemplate.version,
         customFields: transferredFields,
       });
-      const submitted = await submitApplication(created.id);
+      const submitted =
+        application.status === "DRAFT" ? await submitApplication(application.id) : application;
       const converted = await updateEnquiry(item.id, { status: "CONVERTED" });
+      if (!converted) {
+        throw new Error(
+          "The application is saved, but the enquiry could not be updated. Convert it again to finish linking the records.",
+        );
+      }
       setItems((current) =>
         current.map((value) => (value.id === converted.id ? converted : value)),
       );
