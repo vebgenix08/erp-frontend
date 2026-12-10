@@ -47,6 +47,7 @@ import {
   summarizeRoleAccess,
   type PermissionLevel,
 } from "../model/permission-editor";
+import { hasConfiguredRoleAccess, isPortalManagedRole } from "../model/role-access-readiness";
 import { cn } from "../../../shared/ui/utils";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -206,12 +207,28 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
   const roleName = (id: string) =>
     roleOptions.find((item) => item.id === id)?.name ?? "Unavailable role";
+  const roleForId = (id: string) => roleOptions.find((item) => item.id === id);
+  const roleAccessIsConfigured = (id: string) => {
+    const role = roleForId(id);
+    return role ? hasConfiguredRoleAccess(role, access) : false;
+  };
   const assignmentsFor = (userId: string) =>
     access?.assignments.filter((item) => item.userId === userId && item.isActive) ?? [];
   const availableRolesFor = (userId: string) => {
     const assignedRoleIds = new Set(assignmentsFor(userId).map((item) => item.roleId));
-    return roleOptions.filter((role) => role.isActive && !assignedRoleIds.has(role.id));
+    return roleOptions.filter(
+      (role) =>
+        role.isActive &&
+        !isPortalManagedRole(role) &&
+        hasConfiguredRoleAccess(role, access) &&
+        !assignedRoleIds.has(role.id),
+    );
   };
+  const hasUnconfiguredActiveRoles = () =>
+    roleOptions.some(
+      (role) =>
+        role.isActive && !isPortalManagedRole(role) && !hasConfiguredRoleAccess(role, access),
+    );
 
   function openAssignmentModal(user: IdentityUser) {
     const availableRoles = availableRolesFor(user.id);
@@ -698,6 +715,11 @@ export function AccessManagement({ view }: { view: AccessView }) {
                           <span className="font-bold text-slate-800 text-[11px]">
                             {roleName(item.roleId)}
                           </span>
+                          {!roleAccessIsConfigured(item.roleId) && (
+                            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                              Access not configured
+                            </span>
+                          )}
                           <span className="text-slate-300">·</span>
                           <span className="text-[10px] text-slate-500 font-semibold">
                             {scopeLabel(item.scope)}
@@ -767,68 +789,86 @@ export function AccessManagement({ view }: { view: AccessView }) {
       {view === "roles" &&
         (roles.length ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {roles.map((role) => (
-              <Card
-                key={role.id}
-                className="flex flex-col justify-between border border-slate-200/90 shadow-2xs bg-white rounded-2xl"
-              >
-                <CardHeader className="p-4 pb-3 border-b border-slate-100">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 shadow-2xs">
-                        <UsersRound size={16} />
-                      </span>
-                      <div className="min-w-0">
-                        <CardTitle className="text-xs font-bold text-slate-900 truncate">
-                          {role.name}
-                        </CardTitle>
-                        <CardDescription className="text-[10px] text-slate-400 font-semibold mt-0.5">
-                          {role.isSystemRole ? "Controlled System Role" : "Tenant-Defined Role"}
-                        </CardDescription>
+            {roles.map((role) => {
+              const accessConfigured = hasConfiguredRoleAccess(role, access);
+              const portalManaged = isPortalManagedRole(role);
+              return (
+                <Card
+                  key={role.id}
+                  className="flex flex-col justify-between border border-slate-200/90 shadow-2xs bg-white rounded-2xl"
+                >
+                  <CardHeader className="p-4 pb-3 border-b border-slate-100">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-600 shadow-2xs">
+                          <UsersRound size={16} />
+                        </span>
+                        <div className="min-w-0">
+                          <CardTitle className="text-xs font-bold text-slate-900 truncate">
+                            {role.name}
+                          </CardTitle>
+                          <CardDescription className="text-[10px] text-slate-400 font-semibold mt-0.5">
+                            {role.isSystemRole ? "Controlled System Role" : "Tenant-Defined Role"}
+                          </CardDescription>
+                        </div>
                       </div>
-                    </div>
-                    <Badge
-                      variant={role.isActive ? "success" : "secondary"}
-                      className="text-[9px] px-1.5 py-0 font-bold shrink-0"
-                    >
-                      {role.isActive ? "ACTIVE" : "INACTIVE"}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="p-4 pt-3 flex-1 flex flex-col justify-between space-y-3">
-                  <p className="text-xs text-slate-500 font-medium">
-                    {role.description || "No description provided for this role definition."}
-                  </p>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="text-[10px] text-slate-400 font-mono font-semibold">
-                      CODE: {role.code}
-                    </span>
-                    {!role.isSystemRole && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void updateIdentityRole(role.id, { isActive: !role.isActive }).then(
-                            (saved) => {
-                              setRoles((current) =>
-                                current.map((item) => (item.id === saved.id ? saved : item)),
-                              );
-                              setRoleOptions((current) =>
-                                current.map((item) => (item.id === saved.id ? saved : item)),
-                              );
-                            },
-                          )
-                        }
-                        className="text-xs font-bold text-slate-600 hover:text-slate-900"
+                      <Badge
+                        variant={role.isActive ? "success" : "secondary"}
+                        className="text-[9px] px-1.5 py-0 font-bold shrink-0"
                       >
-                        {role.isActive ? "Deactivate" : "Activate"}
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+                        {role.isActive ? "ACTIVE" : "INACTIVE"}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4 pt-3 flex-1 flex flex-col justify-between space-y-3">
+                    <p className="text-xs text-slate-500 font-medium">
+                      {role.description || "No description provided for this role definition."}
+                    </p>
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <span className="text-[10px] text-slate-400 font-mono font-semibold">
+                          CODE: {role.code}
+                        </span>
+                        {portalManaged ? (
+                          <span className="text-[10px] font-semibold text-sky-700">
+                            Portal managed
+                          </span>
+                        ) : !accessConfigured ? (
+                          <Link
+                            to="/admin/access/permissions"
+                            className="text-[10px] font-bold text-amber-700 hover:text-amber-900"
+                          >
+                            Access not configured · Set up permissions
+                          </Link>
+                        ) : null}
+                      </div>
+                      {!role.isSystemRole && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void updateIdentityRole(role.id, { isActive: !role.isActive }).then(
+                              (saved) => {
+                                setRoles((current) =>
+                                  current.map((item) => (item.id === saved.id ? saved : item)),
+                                );
+                                setRoleOptions((current) =>
+                                  current.map((item) => (item.id === saved.id ? saved : item)),
+                                );
+                              },
+                            )
+                          }
+                          className="text-xs font-bold text-slate-600 hover:text-slate-900"
+                        >
+                          {role.isActive ? "Deactivate" : "Activate"}
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
             <div className="sm:col-span-2">
               <ServerPagination
                 page={page}
@@ -1556,9 +1596,17 @@ export function AccessManagement({ view }: { view: AccessView }) {
                   </option>
                 ))}
               </select>
+            ) : hasUnconfiguredActiveRoles() ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">
+                No configured roles are available. Set up the required access in the{" "}
+                <Link to="/admin/access/permissions" className="font-bold underline">
+                  Permission Matrix
+                </Link>{" "}
+                before assigning or inviting a user.
+              </p>
             ) : (
               <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
-                All active roles are already assigned to this user.
+                All configured active roles are already assigned to this user.
               </p>
             )}
           </div>

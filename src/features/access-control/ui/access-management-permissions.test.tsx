@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import {
+  listIdentityAssignmentPage,
   getIdentityAccess,
   listIdentityRolePage,
   listIdentityUserPage,
@@ -41,6 +42,15 @@ const tenantAdmin: IdentityRole = {
   id: "role-tenant-admin",
   code: "TENANT_ADMIN",
   name: "Tenant Admin",
+  isSystemRole: true,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+const administrator: IdentityRole = {
+  id: "role-administrator",
+  code: "ADMIN",
+  name: "Administrator",
   isSystemRole: true,
   isActive: true,
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -116,6 +126,13 @@ describe("AccessManagement permission editor", () => {
       items: [],
       page: 1,
       pageSize: 1,
+      total: 0,
+      totalPages: 0,
+    });
+    vi.mocked(listIdentityAssignmentPage).mockResolvedValue({
+      items: [],
+      page: 1,
+      pageSize: 100,
       total: 0,
       totalPages: 0,
     });
@@ -272,5 +289,65 @@ describe("AccessManagement permission editor", () => {
     expect(screen.queryByText(/0\s+areas to manage/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review and save" })).not.toBeInTheDocument();
     expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
+  });
+
+  it("marks unconfigured roles and links admins to the Permission Matrix", async () => {
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [accountant, administrator, tenantAdmin, studentRole, parentRole],
+      page: 1,
+      pageSize: 100,
+      total: 5,
+      totalPages: 1,
+    });
+    render(
+      <MemoryRouter>
+        <AccessManagement view="roles" />
+      </MemoryRouter>,
+    );
+
+    expect(
+      await screen.findByRole("link", { name: /Access not configured · Set up permissions/ }),
+    ).toHaveAttribute("href", "/admin/access/permissions");
+    expect(screen.getAllByText("Portal managed")).toHaveLength(2);
+  });
+
+  it("does not offer unconfigured or portal-managed roles for manual assignment", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [accountant, administrator, tenantAdmin, studentRole, parentRole],
+      page: 1,
+      pageSize: 100,
+      total: 5,
+      totalPages: 1,
+    });
+    vi.mocked(listIdentityUserPage).mockResolvedValue({
+      items: [
+        {
+          id: "staff-user",
+          name: "Ananya Rao",
+          email: "ananya@example.com",
+          status: "ACTIVE",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+      totalPages: 1,
+    });
+    render(
+      <MemoryRouter>
+        <AccessManagement view="users" />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Assign Role" }));
+    const roleSelect = await screen.findByLabelText("Security Role");
+    expect(within(roleSelect).getByRole("option", { name: "Accountant" })).toBeInTheDocument();
+    expect(within(roleSelect).getByRole("option", { name: "Tenant Admin" })).toBeInTheDocument();
+    expect(within(roleSelect).queryByRole("option", { name: "Administrator" })).toBeNull();
+    expect(within(roleSelect).queryByRole("option", { name: "Student" })).toBeNull();
+    expect(within(roleSelect).queryByRole("option", { name: "Parent" })).toBeNull();
   });
 });
