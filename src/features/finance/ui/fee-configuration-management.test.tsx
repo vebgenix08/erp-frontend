@@ -138,7 +138,7 @@ describe("fee structure duplication", () => {
 
     const name = screen.getByLabelText("Structure name");
     const amounts = screen.getAllByPlaceholderText("Amount (₹)");
-    expect(name).toHaveValue("Copy of Previous Year Tuition Plan");
+    expect(name).toHaveValue("Tuition Plan 2026-27");
     expect(amounts[0]).toHaveValue("990.00");
     expect(screen.getByText(/payment history is not copied/i)).toBeInTheDocument();
     expect(screen.getByText(/class mappings are not copied/i)).toBeInTheDocument();
@@ -214,6 +214,7 @@ describe("fee structure duplication", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: "Duplicate Grade 5 Annual Fees" }));
+    expect(screen.getByLabelText("Structure name")).toHaveValue("Grade 5 Annual Fees 2026-27");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(financeApi.createFeeStructure).not.toHaveBeenCalled();

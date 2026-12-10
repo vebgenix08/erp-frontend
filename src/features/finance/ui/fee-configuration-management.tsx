@@ -39,6 +39,7 @@ import type {
   FeeSchedulePattern,
   FeeStructure,
 } from "../model/fee-configuration.types";
+import { suggestFeeStructureCopyName } from "../model/fee-structure-copy-name";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
@@ -295,7 +296,17 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     setDuplicatingStructureName(structure.name);
     setCopyingYearSetup(Boolean(yearSetup));
     setCopySchedules(yearSetup?.schedules ?? []);
-    setName(`Copy of ${structure.name}`);
+    const sourceAcademicYear = academicYears.find(
+      (year) => year.id === structure.academicYearId,
+    )?.name;
+    setName(
+      suggestFeeStructureCopyName(
+        structure.name,
+        sourceAcademicYear,
+        selectedAcademicYear?.name ?? "",
+        data.structures.map((item) => item.name),
+      ),
+    );
     setError(null);
     setComponents(
       structure.components.map((component, index) => ({
