@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -54,7 +54,11 @@ export function CurriculumSubjectManagement() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const loadSequence = useRef(0);
+  const selection = useRef({ unitId: "", curriculumId: "", programId: "", classId: "" });
+  selection.current = { unitId, curriculumId, programId, classId };
 
   const selectedUnit = units.find((item) => item.id === unitId);
   const selectedCurriculum = curricula.find((item) => item.id === curriculumId);
@@ -75,62 +79,83 @@ export function CurriculumSubjectManagement() {
   );
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     if (!campusId) {
       setLoading(false);
       return;
     }
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
-      const [unitRows, curriculumRows, catalogueRows, subjectRows, componentRows, classRowsAll] =
-        await Promise.all([
-          listCampusAcademicUnits(campusId),
-          listCurricula({ status: "ACTIVE" }),
-          listSubjectCatalogue({ status: "ACTIVE" }),
-          listCurriculumSubjects(),
-          listSubjectComponents(),
-          listClasses(campusId),
-        ]);
+      // AppSync throttles bursts from this workspace. Load at most two records at a
+      // time, and keep this callback independent of the selectors it initializes.
+      const [unitRows, curriculumRows] = await Promise.all([
+        listCampusAcademicUnits(campusId),
+        listCurricula({ status: "ACTIVE" }),
+      ]);
       const activeUnits = unitRows.filter((item) => item.status === "ACTIVE");
+      const activeCurricula = curriculumRows.filter((item) => item.status === "ACTIVE");
+      const previous = selection.current;
+      const nextUnitId = activeUnits.some((item) => item.id === previous.unitId)
+        ? previous.unitId
+        : (activeUnits[0]?.id ?? "");
+      const [classRowsAll, programRows] = await Promise.all([
+        listClasses(campusId),
+        nextUnitId ? listPrograms(campusId, nextUnitId) : Promise.resolve([]),
+      ]);
+      const matchingCurriculum = activeUnits.find(
+        (item) => item.id === nextUnitId,
+      )?.curriculumOrAffiliationId;
+      const nextCurriculumId = activeCurricula.some((item) => item.id === previous.curriculumId)
+        ? previous.curriculumId
+        : matchingCurriculum && activeCurricula.some((item) => item.id === matchingCurriculum)
+          ? matchingCurriculum
+          : (activeCurricula[0]?.id ?? "");
+      const nextProgramId = programRows.some((item) => item.id === previous.programId)
+        ? previous.programId
+        : (programRows[0]?.id ?? "");
+      const nextClassId = classRowsAll.some(
+        (item) => item.id === previous.classId && item.programId === nextProgramId,
+      )
+        ? previous.classId
+        : (classRowsAll.find((item) => item.programId === nextProgramId)?.id ?? "");
+      const [catalogueRows, subjectRows] = await Promise.all([
+        listSubjectCatalogue({ status: "ACTIVE" }),
+        nextUnitId && nextClassId
+          ? listCurriculumSubjects({
+              academicUnitId: nextUnitId,
+              academicLevelId: nextClassId,
+              status: "ACTIVE",
+              ...(nextCurriculumId ? { curriculumId: nextCurriculumId } : {}),
+            })
+          : Promise.resolve([]),
+      ]);
+      const componentRows = subjectRows.length ? await listSubjectComponents() : [];
+      if (sequence !== loadSequence.current) return;
       setUnits(activeUnits);
-      setCurricula(curriculumRows.filter((item) => item.status === "ACTIVE"));
+      setCurricula(activeCurricula);
       setCatalogue(catalogueRows);
       setSubjects(subjectRows);
       setComponents(componentRows);
       setClasses(classRowsAll);
-      const nextUnitId = activeUnits.some((item) => item.id === unitId)
-        ? unitId
-        : (activeUnits[0]?.id ?? "");
       setUnitId(nextUnitId);
-      const [programRows] = await Promise.all([listPrograms(campusId, nextUnitId)]);
-      setPrograms(programRows);
-      const matchingCurriculum = activeUnits.find(
-        (item) => item.id === nextUnitId,
-      )?.curriculumOrAffiliationId;
-      const nextCurriculumId = curriculumRows.some((item) => item.id === curriculumId)
-        ? curriculumId
-        : matchingCurriculum && curriculumRows.some((item) => item.id === matchingCurriculum)
-          ? matchingCurriculum
-          : (curriculumRows[0]?.id ?? "");
       setCurriculumId(nextCurriculumId);
-      const nextProgramId = programRows.some((item) => item.id === programId)
-        ? programId
-        : (programRows[0]?.id ?? "");
+      setPrograms(programRows);
       setProgramId(nextProgramId);
-      setClassId((current) =>
-        classRowsAll.some((item) => item.id === current && item.programId === nextProgramId)
-          ? current
-          : (classRowsAll.find((item) => item.programId === nextProgramId)?.id ?? ""),
-      );
+      setClassId(nextClassId);
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to load curriculum subjects");
+      if (sequence === loadSequence.current)
+        setLoadError(value instanceof Error ? value.message : "Unable to load curriculum subjects");
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
-  }, [campusId, curriculumId, programId, unitId]);
+  }, [campusId]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadSequence.current += 1;
+    };
   }, [load]);
 
   async function handleUnitChange(nextId: string) {
@@ -243,6 +268,7 @@ export function CurriculumSubjectManagement() {
         description="Choose a campus to manage its curriculum subjects."
       />
     );
+  if (loadError) return <ErrorState message={loadError} retry={() => void load()} />;
 
   return (
     <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">

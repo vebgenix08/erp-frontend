@@ -98,8 +98,13 @@ export const deactivateSubjectCatalogueItem = (id: string, reason: string) =>
   ).then((r) => r.deactivateSubjectCatalogueItem);
 const curriculumFields =
   "id academicUnitId curriculumId programId academicLevelId subjectCatalogueId subjectCategory credits isMandatory status version";
-export const listCurriculumSubjects = () =>
-  query<CurriculumSubject[]>("curriculumSubjects", curriculumFields);
+export const listCurriculumSubjects = (filter: Record<string, unknown> = {}) =>
+  query<CurriculumSubject[]>(
+    "curriculumSubjects(filter:$filter)",
+    curriculumFields,
+    { filter },
+    "($filter:CurriculumSubjectFilter)",
+  );
 export const createCurriculumSubject = (input: Record<string, unknown>) =>
   graphqlClient<{ createCurriculumSubject: CurriculumSubject }, { input: Record<string, unknown> }>(
     `mutation($input:CreateCurriculumSubjectInput!){createCurriculumSubject(input:$input){${curriculumFields}}}`,
