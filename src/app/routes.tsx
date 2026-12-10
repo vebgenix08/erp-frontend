@@ -9,16 +9,7 @@ const ProtectedRoutes = lazyComponent(
 const AuthLayout = lazyComponent(() => import("./layouts/auth-layout"), "AuthLayout");
 const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), "PlatformLayout");
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
-const RoleProfilePage = lazyComponent(
-  () => import("../pages/role-profile-page"),
-  "RoleProfilePage",
-);
-const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
-const ExaminationWorkspaceLayout = lazyComponent(
-  () => import("./layouts/examination-workspace-layout"),
-  "ExaminationWorkspaceLayout",
-);
 const LoginPage = lazyComponent(() => import("../pages/auth/login-page"), "LoginPage");
 const PrivacyPolicyPage = lazyComponent(
   () => import("../pages/legal/privacy-policy-page"),
@@ -81,6 +72,10 @@ const PlatformEntitlementsPage = lazyComponent(
   () => import("../pages/platform/entitlements-page"),
   "PlatformEntitlementsPage",
 );
+const PlatformIntegrationsPage = lazyComponent(
+  () => import("../pages/platform/integrations-page"),
+  "PlatformIntegrationsPage",
+);
 const PlatformOperationsPage = lazyComponent(
   () => import("../pages/platform/operations-page"),
   "PlatformOperationsPage",
@@ -108,42 +103,6 @@ const AdminClassSetupPage = lazyComponent(
 const AdminAssessmentSetupPage = lazyComponent(
   () => import("../pages/admin/assessment-setup-page"),
   "AdminAssessmentSetupPage",
-);
-const AdminExaminationsPage = lazyComponent(
-  () => import("../pages/admin/examinations-page"),
-  "AdminExaminationsPage",
-);
-const AdminExaminationSchemesPage = lazyComponent(
-  () => import("../pages/admin/examination-schemes-page"),
-  "AdminExaminationSchemesPage",
-);
-const AdminExaminationLogisticsPage = lazyComponent(
-  () => import("../pages/admin/examination-logistics-page"),
-  "AdminExaminationLogisticsPage",
-);
-const ExaminationAttendancePage = lazyComponent(
-  () => import("../features/examinations/ui/examination-attendance-page"),
-  "ExaminationAttendancePage",
-);
-const ExaminationMarksPage = lazyComponent(
-  () => import("../features/examinations/ui/examination-marks-page"),
-  "ExaminationMarksPage",
-);
-const ExaminationResultsPage = lazyComponent(
-  () => import("../features/examinations/ui/examination-results-page"),
-  "ExaminationResultsPage",
-);
-const ExaminationResultsQueuePage = lazyComponent(
-  () => import("../features/examinations/ui/examination-results-queue-page"),
-  "ExaminationResultsQueuePage",
-);
-const ExaminationOperationsReportPage = lazyComponent(
-  () => import("../features/examinations/ui/examination-operations-report-page"),
-  "ExaminationOperationsReportPage",
-);
-const ExaminationReportCenterPage = lazyComponent(
-  () => import("../features/examinations/ui/examination-report-center-page"),
-  "ExaminationReportCenterPage",
 );
 const AdminReportsPage = lazyComponent(
   () => import("../pages/admin/reports-page"),
@@ -313,63 +272,6 @@ const NotFoundPage = lazyComponent(
   "NotFoundPage",
 );
 
-// Student Portal Pages
-const StudentDashboardPage = lazyComponent(
-  () => import("../pages/student/dashboard-page"),
-  "StudentDashboardPage",
-);
-const StudentTimetablePage = lazyComponent(
-  () => import("../pages/student/timetable-page"),
-  "StudentTimetablePage",
-);
-const StudentAttendancePage = lazyComponent(
-  () => import("../pages/student/attendance-page"),
-  "StudentAttendancePage",
-);
-const StudentResultsPage = lazyComponent(
-  () => import("../pages/student/results-page"),
-  "StudentResultsPage",
-);
-const StudentFeesPage = lazyComponent(
-  () => import("../pages/student/fees-page"),
-  "StudentFeesPage",
-);
-const StudentLearningPage = lazyComponent(
-  () => import("../pages/student/learning-page"),
-  "StudentLearningPage",
-);
-const StudentProfilePage = lazyComponent(
-  () => import("../pages/student/profile-page"),
-  "StudentProfilePage",
-);
-
-// Parent Portal Pages
-const ParentDashboardPage = lazyComponent(
-  () => import("../pages/parent/dashboard-page"),
-  "ParentDashboardPage",
-);
-const ParentChildrenPage = lazyComponent(
-  () => import("../pages/parent/children-page"),
-  "ParentChildrenPage",
-);
-const ParentAttendancePage = lazyComponent(
-  () => import("../pages/parent/attendance-page"),
-  "ParentAttendancePage",
-);
-const ParentResultsPage = lazyComponent(
-  () => import("../pages/parent/results-page"),
-  "ParentResultsPage",
-);
-const ParentFeesPage = lazyComponent(() => import("../pages/parent/fees-page"), "ParentFeesPage");
-const ParentNoticesPage = lazyComponent(
-  () => import("../pages/parent/notices-page"),
-  "ParentNoticesPage",
-);
-const ParentProfilePage = lazyComponent(
-  () => import("../pages/parent/profile-page"),
-  "ParentProfilePage",
-);
-
 export function AppRoutes() {
   return (
     <Suspense
@@ -392,25 +294,6 @@ export function AppRoutes() {
         </Route>
         <Route element={<ProtectedRoutes enforceMobileAccess />}>
           <Route path="/workspace-unavailable" element={<WorkspaceUnavailablePage />} />
-          <Route element={<ExaminationWorkspaceLayout />}>
-            <Route
-              path="/examinations/events/:eventId/papers/:paperId/attendance"
-              element={<ExaminationAttendancePage />}
-            />
-            <Route
-              path="/examinations/events/:eventId/papers/:paperId/marks"
-              element={<ExaminationMarksPage />}
-            />
-            <Route
-              path="/examinations/events/:eventId/results"
-              element={<ExaminationResultsPage />}
-            />
-            <Route path="/examinations/results" element={<ExaminationResultsQueuePage />} />
-            <Route
-              path="/examinations/events/:eventId/report"
-              element={<ExaminationOperationsReportPage />}
-            />
-          </Route>
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
               <Route path="/platform/dashboard" element={<PlatformDashboardPage />} />
@@ -424,14 +307,11 @@ export function AppRoutes() {
               <Route path="/platform/audit-logs" element={<PlatformAuditLogsPage />} />
               <Route path="/platform/features" element={<PlatformFeaturesPage />} />
               <Route path="/platform/entitlements" element={<PlatformEntitlementsPage />} />
+              <Route path="/platform/integrations" element={<PlatformIntegrationsPage />} />
               <Route path="/platform/operations" element={<PlatformOperationsPage />} />
             </Route>
           </Route>
-          <Route
-            element={
-              <ProtectedRoutes allowedRoles={["TENANT_ADMIN", "ADMIN", "EXAM_COORDINATOR"]} />
-            }
-          >
+          <Route element={<ProtectedRoutes allowedRoles={["TENANT_ADMIN", "ADMIN"]} />}>
             <Route element={<TenantLayout />}>
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/admin/profile" element={<AdminProfilePage />} />
@@ -445,14 +325,6 @@ export function AppRoutes() {
                 element={<AdminAcademicStructurePage />}
               />
               <Route path="/admin/academics/class-setup" element={<AdminClassSetupPage />} />
-              <Route path="/admin/examinations" element={<AdminExaminationsPage />} />
-              <Route path="/admin/examinations/schemes" element={<AdminExaminationSchemesPage />} />
-              <Route path="/admin/examinations/reports" element={<ExaminationReportCenterPage />} />
-              <Route path="/admin/examinations/:eventId" element={<AdminExaminationsPage />} />
-              <Route
-                path="/admin/examinations/:eventId/papers/:paperId/logistics"
-                element={<AdminExaminationLogisticsPage />}
-              />
               <Route path="/admin/exams/setup" element={<AdminAssessmentSetupPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
               <Route
@@ -526,7 +398,6 @@ export function AppRoutes() {
           </Route>
           <Route element={<RoleLayout />}>
             <Route path="/accountant/dashboard" element={<AccountantDashboardPage />} />
-            <Route path="/accountant/profile" element={<RoleProfilePage />} />
             <Route path="/accountant/collections" element={<AccountantCollectionsPage />} />
             <Route path="/accountant/outstanding" element={<AccountantOutstandingPage />} />
             <Route path="/accountant/receipts" element={<AccountantReceiptsPage />} />
@@ -552,39 +423,12 @@ export function AppRoutes() {
               path="/admissions/dashboard"
               element={<Navigate to="/admissions/enquiries" replace />}
             />
-            <Route path="/admissions/profile" element={<RoleProfilePage />} />
             <Route path="/admissions/enquiries" element={<AdmissionsEnquiriesPage />} />
             <Route path="/admissions/applications" element={<AdmissionsApplicationsPage />} />
             <Route
               path="/admissions/applications/:applicationId"
               element={<AdmissionsApplicationDetailPage />}
             />
-          </Route>
-          {/* Student Portal Routes */}
-          <Route element={<ProtectedRoutes allowedRoles={["STUDENT"]} />}>
-            <Route element={<PortalLayout />}>
-              <Route path="/student/dashboard" element={<StudentDashboardPage />} />
-              <Route path="/student/timetable" element={<StudentTimetablePage />} />
-              <Route path="/student/attendance" element={<StudentAttendancePage />} />
-              <Route path="/student/results" element={<StudentResultsPage />} />
-              <Route path="/student/fees" element={<StudentFeesPage />} />
-              <Route path="/student/learning" element={<StudentLearningPage />} />
-              <Route path="/student/profile" element={<StudentProfilePage />} />
-              <Route path="/student" element={<Navigate to="/student/dashboard" replace />} />
-            </Route>
-          </Route>
-          {/* Parent Portal Routes */}
-          <Route element={<ProtectedRoutes allowedRoles={["PARENT"]} />}>
-            <Route element={<PortalLayout />}>
-              <Route path="/parent/dashboard" element={<ParentDashboardPage />} />
-              <Route path="/parent/children" element={<ParentChildrenPage />} />
-              <Route path="/parent/attendance" element={<ParentAttendancePage />} />
-              <Route path="/parent/results" element={<ParentResultsPage />} />
-              <Route path="/parent/fees" element={<ParentFeesPage />} />
-              <Route path="/parent/notices" element={<ParentNoticesPage />} />
-              <Route path="/parent/profile" element={<ParentProfilePage />} />
-              <Route path="/parent" element={<Navigate to="/parent/dashboard" replace />} />
-            </Route>
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

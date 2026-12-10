@@ -29,51 +29,6 @@ import type {
   TeacherWorkspaceCapabilities,
   TeacherWorkspaceSection,
 } from "./teacher-workspace.types";
-import { areTenantCapabilitiesEnabled } from "../../session/model/tenant-capability";
-import type { TenantCapabilityCode } from "../../session/model/session.types";
-
-const pageTenantCapabilityRequirements: Partial<Record<string, readonly TenantCapabilityCode[]>> = {
-  classes: ["STUDENT_MANAGEMENT"],
-  class_workspace: ["STUDENT_MANAGEMENT"],
-  section_workspace: ["STUDENT_MANAGEMENT"],
-  mentoring: ["STUDENT_MANAGEMENT"],
-  lesson_plans: ["STUDENT_MANAGEMENT"],
-  teaching_diary: ["STUDENT_MANAGEMENT"],
-  teaching_resources: ["STUDENT_MANAGEMENT"],
-  coursework: ["STUDENT_MANAGEMENT"],
-  submission_review: ["STUDENT_MANAGEMENT"],
-  academic_doubts: ["STUDENT_MANAGEMENT"],
-  schedule: ["TIMETABLE"],
-  attendance: ["ATTENDANCE"],
-  attendance_history: ["ATTENDANCE"],
-  attendance_timetable_mon: ["ATTENDANCE", "TIMETABLE"],
-  marks_entry: ["EXAMS_RESULTS"],
-  marks_history: ["EXAMS_RESULTS"],
-  formal_examinations: ["EXAMS_RESULTS"],
-  dept_gradebook: ["EXAMS_RESULTS"],
-  coord_marks: ["EXAMS_RESULTS"],
-  academic_reports: ["REPORTING"],
-  dept_reports: ["REPORTING"],
-  coord_reports: ["REPORTING"],
-  leadership_reports: ["REPORTING"],
-  daily_updates: ["COMMUNICATIONS"],
-  substitutions: ["STAFF_MANAGEMENT", "TIMETABLE"],
-  workload: ["STAFF_MANAGEMENT"],
-  dept_faculty: ["STAFF_MANAGEMENT"],
-  dept_workload: ["STAFF_MANAGEMENT"],
-  coord_allocation: ["STAFF_MANAGEMENT"],
-  leadership_faculty: ["STAFF_MANAGEMENT"],
-  dept_coverage: ["STAFF_MANAGEMENT", "TIMETABLE"],
-  coord_coverage: ["STAFF_MANAGEMENT", "TIMETABLE"],
-  dept_timetable: ["TIMETABLE"],
-  coord_timetable: ["TIMETABLE"],
-  coord_attendance: ["ATTENDANCE"],
-};
-
-function requiredTenantCapabilities(pageId: string): readonly TenantCapabilityCode[] {
-  if (pageId === "profile") return [];
-  return pageTenantCapabilityRequirements[pageId] ?? ["ACADEMICS"];
-}
 
 const page = (
   id: string,
@@ -85,10 +40,7 @@ const page = (
   section: TeacherWorkspaceSection = "teaching",
   access: Pick<
     TeacherPageDefinition,
-    | "requiresTeachingAssignment"
-    | "showWithoutTeachingAssignment"
-    | "requiredResponsibilityTypes"
-    | "requiredRoleCodes"
+    "requiresTeachingAssignment" | "requiredResponsibilityTypes" | "requiredRoleCodes"
   > = {},
 ): TeacherPageDefinition => ({
   id,
@@ -104,7 +56,6 @@ const page = (
 
 const canonicalRouteSlugs: Record<string, string> = {
   marks_entry: "marks-register",
-  formal_examinations: "formal-examinations",
   marks_history: "marks-submission-history",
   dept_overview: "department-overview",
   dept_faculty: "faculty-allocation",
@@ -153,10 +104,6 @@ const teacherRouteAliases: Record<string, string> = {
 };
 
 const teachingAccess = { requiresTeachingAssignment: true } as const;
-const coreTeachingAccess = {
-  requiresTeachingAssignment: true,
-  showWithoutTeachingAssignment: true,
-} as const;
 const responsibilityAccess = (...requiredResponsibilityTypes: string[]) => ({
   requiredResponsibilityTypes,
 });
@@ -189,7 +136,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         CalendarDays,
         "schedule",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
       page(
         "classes",
@@ -199,7 +146,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         School,
         "directory",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
       {
         ...page(
@@ -232,7 +179,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         CalendarCheck,
         "workflow",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
       page(
         "marks_entry",
@@ -242,7 +189,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         ClipboardCheck,
         "marks",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
       page(
         "daily_updates",
@@ -292,7 +239,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         BookOpen,
         "workflow",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
       page(
         "submission_review",
@@ -342,7 +289,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         FileChartColumn,
         "reports",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
       page(
         "workload",
@@ -352,7 +299,7 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         Scale,
         "directory",
         "teaching",
-        coreTeachingAccess,
+        teachingAccess,
       ),
     ],
   },
@@ -379,33 +326,6 @@ const teachingNavigation: TeacherNavigationGroup[] = [
         "workflow",
         "section",
         responsibilityAccess("MENTOR"),
-      ),
-    ],
-  },
-  {
-    id: "formal-exams",
-    label: "Formal Examinations",
-    pages: [
-      page(
-        "formal_examinations",
-        "Exam Work Queue",
-        "Formal Examination Work",
-        "Assigned formal papers and submitted marks sheets awaiting review.",
-        ClipboardCheck,
-        "workflow",
-        "teaching",
-        {
-          ...roleAccess(
-            "TEACHER",
-            "CLASS_TEACHER",
-            "HOD",
-            "ACADEMIC_COORDINATOR",
-            "DEAN",
-            "PRINCIPAL",
-            "VICE_PRINCIPAL",
-            "EXAM_COORDINATOR",
-          ),
-        },
       ),
     ],
   },
@@ -669,20 +589,7 @@ export function canAccessTeacherPage(
   capabilities: TeacherWorkspaceCapabilities,
 ) {
   if (!capabilities.hasEmployee) return false;
-  if (
-    !areTenantCapabilitiesEnabled(
-      capabilities.tenantCapabilities,
-      requiredTenantCapabilities(page.id),
-    )
-  )
-    return false;
-  if (page.id === "formal_examinations" && !capabilities.hasFormalExaminationAccess) return false;
-  if (
-    page.requiresTeachingAssignment &&
-    !capabilities.hasTeachingAssignments &&
-    !page.showWithoutTeachingAssignment
-  )
-    return false;
+  if (page.requiresTeachingAssignment && !capabilities.hasTeachingAssignments) return false;
   if (
     page.requiredResponsibilityTypes?.length &&
     !page.requiredResponsibilityTypes.some((type) => capabilities.responsibilityTypes.has(type))

@@ -24,11 +24,10 @@ describe("file upload integrity", () => {
             JSON.stringify({
               file: { id: "file-1" },
               uploadUrl: "https://storage.test/upload",
-              fields: { key: "tenant/file/photo.png", "Content-Type": "image/png" },
+              headers: { "content-type": "image/png" },
             }),
             { headers: { "content-type": "application/json" } },
           );
-        if (String(url) === "https://storage.test/upload") expect(init?.method).toBe("POST");
         if (String(url) === "https://storage.test/upload")
           return new Response(null, { status: 200 });
         return new Response(JSON.stringify({ id: "file-1", status: "AVAILABLE" }), {
@@ -44,8 +43,7 @@ describe("file upload integrity", () => {
       fileName: "photo.png",
       sizeBytes: 5,
     });
-    expect(calls[1]?.body).toBeInstanceOf(FormData);
-    expect((calls[1]?.body as FormData).get("file")).toBe(file);
+    expect(calls[1]?.body).toBe(file);
     expect(calls[2]?.url).toContain("/files/file-1/complete-upload");
   });
   it("does not confirm an unsuccessful byte upload", async () => {
@@ -53,11 +51,7 @@ describe("file upload integrity", () => {
       .fn()
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({
-            file: { id: "file-1" },
-            uploadUrl: "https://storage.test/upload",
-            fields: {},
-          }),
+          JSON.stringify({ file: { id: "file-1" }, uploadUrl: "https://storage.test/upload" }),
           { headers: { "content-type": "application/json" } },
         ),
       )

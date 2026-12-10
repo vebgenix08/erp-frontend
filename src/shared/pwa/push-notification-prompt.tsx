@@ -17,12 +17,8 @@ const BLOCKED_PERMISSION_MESSAGE =
 const UNSUPPORTED_BROWSER_MESSAGE =
   "This browser cannot receive background notifications. Open this app in an installed version of Chrome, Edge, or Brave and try again.";
 
-export function PushNotificationPrompt({ suppressed = false }: { suppressed?: boolean }) {
+export function PushNotificationPrompt() {
   const { session, status } = useSession();
-  const isPlatformAdmin =
-    session?.user.role?.trim().toUpperCase() === "SUPER_ADMIN" ||
-    session?.user.roles?.some((role) => role.code.trim().toUpperCase() === "SUPER_ADMIN");
-  const hasSession = Boolean(session);
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [working, setWorking] = useState(false);
@@ -32,24 +28,17 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
 
   useEffect(() => {
     let active = true;
-    if (status !== "authenticated" || !hasSession || isPlatformAdmin || !import.meta.env.PROD) {
+    if (status !== "authenticated" || !session || !import.meta.env.PROD) {
       setVisible(false);
       return;
     }
-    setVisible(false);
-    setMessage(null);
     const browserSupported = supportsWebPush();
     void Promise.all([
       getPushNotificationStatus(),
       browserSupported ? currentPushSubscription() : Promise.resolve(null),
     ])
       .then(async ([server, browser]) => {
-        if (!active) return;
-        if (!server.configured || !server.publicKey) {
-          setPublicKey(null);
-          setVisible(false);
-          return;
-        }
+        if (!active || !server.configured || !server.publicKey) return;
         setPublicKey(server.publicKey);
         if (!browserSupported) {
           setMessage(UNSUPPORTED_BROWSER_MESSAGE);
@@ -63,26 +52,16 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
         }
         if (browser && Notification.permission === "granted") {
           if (!server.subscribed) await reconcilePushSubscription();
-          if (active) {
-            setMessage(null);
-            setVisible(false);
-          }
           return;
         }
         const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
         if (Date.now() - dismissedAt > DISMISS_MS) setVisible(true);
       })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setMessage(
-          error instanceof Error ? error.message : "Notification status could not be checked.",
-        );
-        setVisible(true);
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [dismissKey, hasSession, isPlatformAdmin, status]);
+  }, [dismissKey, session, status]);
 
   function dismiss() {
     if (dismissKey) localStorage.setItem(dismissKey, String(Date.now()));
@@ -110,7 +89,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
     }
   }
 
-  if (!visible || suppressed) return null;
+  if (!visible) return null;
 
   return (
     <aside

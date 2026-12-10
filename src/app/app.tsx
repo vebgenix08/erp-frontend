@@ -1,5 +1,5 @@
 import { createBrowserRouter, RouterProvider, useLocation } from "react-router-dom";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AppProviders } from "./providers";
 import { AppRoutes } from "./routes";
 import { AppErrorBoundary } from "../shared/ui/app-error-boundary";
@@ -17,13 +17,11 @@ function RouteErrorBoundary({ children }: { children: ReactNode }) {
 }
 
 export function App() {
-  const [applicationUpdateAvailable, setApplicationUpdateAvailable] = useState(false);
-
   return (
     <AppProviders>
-      <PwaStatus onUpdateAvailabilityChange={setApplicationUpdateAvailable} />
       <RouterProvider router={router} />
-      <PushNotificationPrompt suppressed={applicationUpdateAvailable} />
+      <PwaStatus />
+      <PushNotificationPrompt />
     </AppProviders>
   );
 }

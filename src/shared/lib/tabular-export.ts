@@ -14,8 +14,6 @@ function displayValue(value: string | number | Date) {
   return String(value ?? "");
 }
 
-const csvCell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-
 function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -70,18 +68,6 @@ export async function exportRowsToExcel<Row>(
   );
 }
 
-export function exportRowsToCsv<Row>(fileName: string, columns: ExportColumn<Row>[], rows: Row[]) {
-  if (!rows.length) throw new Error("There are no report rows to export.");
-  if (!columns.length) throw new Error("There are no report columns to export.");
-  const csv = [
-    columns.map((column) => csvCell(column.header)).join(","),
-    ...rows.map((row) =>
-      columns.map((column) => csvCell(displayValue(column.value(row)))).join(","),
-    ),
-  ].join("\r\n");
-  downloadBlob(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }), `${fileName}.csv`);
-}
-
 export async function exportRowsToPdf<Row>(
   fileName: string,
   title: string,
@@ -110,6 +96,5 @@ export async function exportRowsToPdf<Row>(
     headStyles: { fillColor: [23, 107, 85] },
     margin: { left: 30, right: 30 },
   });
-  const buffer = document.output("arraybuffer");
-  downloadBlob(new Blob([buffer], { type: "application/pdf" }), `${fileName}.pdf`);
+  document.save(`${fileName}.pdf`);
 }

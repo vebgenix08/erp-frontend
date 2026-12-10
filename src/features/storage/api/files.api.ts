@@ -22,7 +22,7 @@ export interface StoredFile {
 interface UploadUrlResponse {
   file: StoredFile;
   uploadUrl: string;
-  fields: Record<string, string>;
+  headers?: Record<string, string>;
 }
 
 async function storageRequest<T>(path: string, init?: HttpRequestOptions): Promise<T> {
@@ -69,16 +69,20 @@ export async function uploadFile(input: {
   await coordinatedRequest(
     async (signal) => {
       const deadline = createRequestSignal(120_000, signal);
-      const form = new FormData();
-      for (const [name, value] of Object.entries(upload.fields)) form.append(name, value);
-      form.append("file", input.file);
       try {
         if (input.onProgress) {
-          await uploadTransfer(upload.uploadUrl, form, deadline.signal, input.onProgress);
+          await uploadTransfer(
+            upload.uploadUrl,
+            input.file,
+            upload.headers ?? {},
+            deadline.signal,
+            input.onProgress,
+          );
         } else {
           const put = await fetch(upload.uploadUrl, {
-            method: "POST",
-            body: form,
+            method: "PUT",
+            ...(upload.headers ? { headers: upload.headers } : {}),
+            body: input.file,
             signal: deadline.signal,
           });
           if (!put.ok) throw new Error(`Upload failed with status ${put.status}`);

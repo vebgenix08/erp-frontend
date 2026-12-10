@@ -51,6 +51,5 @@ export interface TenantCreateInput {
 }
 
 export interface TenantUpdateInput extends Partial<TenantCreateInput> {
-  slug?: string;
   status?: TenantStatus;
 }

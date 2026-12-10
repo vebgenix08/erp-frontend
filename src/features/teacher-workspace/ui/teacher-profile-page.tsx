@@ -330,20 +330,8 @@ export function TeacherProfilePage() {
                     .filter(Boolean)
                     .join(" - ") || "Assigned group"}
                 </span>
-                <WorkspaceStatus
-                  tone={
-                    assignment.status === "COMPLETE"
-                      ? "success"
-                      : assignment.status === "UNAVAILABLE"
-                        ? "info"
-                        : "warning"
-                  }
-                >
-                  {assignment.status === "COMPLETE"
-                    ? "Scheduled"
-                    : assignment.status === "UNAVAILABLE"
-                      ? "Timetable unavailable"
-                      : "Incomplete"}
+                <WorkspaceStatus tone={assignment.status === "COMPLETE" ? "success" : "warning"}>
+                  {assignment.status === "COMPLETE" ? "Scheduled" : "Incomplete"}
                 </WorkspaceStatus>
               </div>
             ))}

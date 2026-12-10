@@ -170,19 +170,6 @@ export function TeacherWorkloadPage({
   if (!workspace || !selectedAcademicYear)
     return <ErrorState message="Select an academic year to view teacher workload." />;
 
-  if (workspace.timetableAvailable === false)
-    return (
-      <main className={embedded ? "p-4" : "mx-auto w-full max-w-[1600px] p-4 sm:p-5 lg:p-6"}>
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-          <h1 className="text-base font-bold text-slate-950">Timetable access is not enabled</h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-700">
-            This role can’t view timetable versions, workload limits, availability, or scheduling
-            issues. Ask your institution administrator to enable Timetable access for this account.
-          </p>
-        </section>
-      </main>
-    );
-
   const multipleCampuses = workspace.campusBreakdown.length > 1;
   const editAvailability = (entry?: TeacherWorkloadWorkspace["availabilityExceptions"][number]) => {
     setAvailability(

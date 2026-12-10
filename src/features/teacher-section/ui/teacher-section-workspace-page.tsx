@@ -17,7 +17,6 @@ import {
   WorkspaceSurface,
 } from "../../teacher-workspace/ui/teacher-workspace-primitives";
 import {
-  getTeacherSectionExaminationWorkspace,
   getTeacherSectionWorkspace,
   resolveTeacherSectionFollowUp,
   saveTeacherSectionFollowUp,
@@ -26,11 +25,10 @@ import type {
   SectionFollowUpType,
   SectionFollowUpVisibility,
   SectionStudent,
-  TeacherSectionExaminationWorkspaceResult,
   TeacherSectionWorkspaceResult,
 } from "../model/teacher-section.types";
 
-type Tab = "OVERVIEW" | "STUDENTS" | "EXAMINATIONS" | "TIMETABLE" | "FOLLOW_UPS";
+type Tab = "OVERVIEW" | "STUDENTS" | "TIMETABLE" | "FOLLOW_UPS";
 const today = () => new Date().toISOString().slice(0, 10);
 const dateLabel = (value?: string) =>
   value
@@ -48,13 +46,6 @@ export function TeacherSectionWorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [followUpStudent, setFollowUpStudent] = useState<SectionStudent | null>(null);
-  const [examData, setExamData] = useState<TeacherSectionExaminationWorkspaceResult | null>(null);
-  const [examEventId, setExamEventId] = useState("");
-  const [examSearchInput, setExamSearchInput] = useState("");
-  const [examSearch, setExamSearch] = useState("");
-  const [examPage, setExamPage] = useState(1);
-  const [examLoading, setExamLoading] = useState(false);
-  const [examError, setExamError] = useState<string | null>(null);
   const scopedResponsibilities = useMemo(() => {
     const eligible =
       workspace?.responsibilities.filter(
@@ -92,30 +83,6 @@ export function TeacherSectionWorkspacePage() {
   useEffect(() => {
     void load();
   }, [load]);
-  const loadExaminations = useCallback(async () => {
-    if (!workspace || tab !== "EXAMINATIONS" || !effectiveSectionId) return;
-    setExamLoading(true);
-    setExamError(null);
-    try {
-      const result = await getTeacherSectionExaminationWorkspace({
-        academicYearId: workspace.academicYear.id,
-        sectionId: effectiveSectionId,
-        ...(examEventId ? { eventId: examEventId } : {}),
-        ...(examSearch ? { search: examSearch } : {}),
-        page: examPage,
-        pageSize: 25,
-      });
-      setExamData(result);
-      if (!examEventId && result.eventId) setExamEventId(result.eventId);
-    } catch (value) {
-      setExamError(value instanceof Error ? value.message : "Unable to load examination overview");
-    } finally {
-      setExamLoading(false);
-    }
-  }, [effectiveSectionId, examEventId, examPage, examSearch, tab, workspace]);
-  useEffect(() => {
-    void loadExaminations();
-  }, [loadExaminations]);
   const students = useMemo(
     () =>
       data?.students.filter(
@@ -151,12 +118,7 @@ export function TeacherSectionWorkspacePage() {
             <select
               aria-label="Assigned section"
               value={effectiveSectionId || data?.section.id || ""}
-              onChange={(event) => {
-                setExamEventId("");
-                setExamData(null);
-                setExamPage(1);
-                setSectionId(event.target.value);
-              }}
+              onChange={(event) => setSectionId(event.target.value)}
               className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm font-bold"
             >
               {availableSections.map((item) => (
@@ -211,17 +173,15 @@ export function TeacherSectionWorkspacePage() {
           </div>
           <WorkspaceSurface>
             <div className="flex gap-1 overflow-x-auto border-b border-slate-200 p-2">
-              {(["OVERVIEW", "STUDENTS", "EXAMINATIONS", "TIMETABLE", "FOLLOW_UPS"] as Tab[]).map(
-                (item) => (
-                  <button
-                    key={item}
-                    onClick={() => setTab(item)}
-                    className={`min-h-10 whitespace-nowrap rounded-md px-4 text-xs font-extrabold ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                  >
-                    {item.replace("_", " ")}
-                  </button>
-                ),
-              )}
+              {(["OVERVIEW", "STUDENTS", "TIMETABLE", "FOLLOW_UPS"] as Tab[]).map((item) => (
+                <button
+                  key={item}
+                  onClick={() => setTab(item)}
+                  className={`min-h-10 whitespace-nowrap rounded-md px-4 text-xs font-extrabold ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                >
+                  {item.replace("_", " ")}
+                </button>
+              ))}
             </div>
             {tab === "OVERVIEW" ? (
               <div className="grid gap-5 p-5 xl:grid-cols-2">
@@ -352,189 +312,6 @@ export function TeacherSectionWorkspacePage() {
                   </p>
                 ) : null}
               </div>
-            ) : null}
-            {tab === "EXAMINATIONS" ? (
-              <section className="space-y-4 p-4">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <h2 className="text-sm font-extrabold text-slate-950">
-                      Examination marks overview
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Read-only across this assigned section. Scores stay hidden until a marks sheet
-                      is approved.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <select
-                      aria-label="Examination event"
-                      value={examEventId || examData?.eventId || ""}
-                      onChange={(event) => {
-                        setExamEventId(event.target.value);
-                        setExamPage(1);
-                      }}
-                      className="h-10 min-w-56 rounded-md border border-slate-200 bg-white px-3 text-sm"
-                    >
-                      {!examData?.events.length ? <option value="">No examinations</option> : null}
-                      {examData?.events.map((event) => (
-                        <option key={event.id} value={event.id}>
-                          {event.name} · {event.status.replaceAll("_", " ")}
-                        </option>
-                      ))}
-                    </select>
-                    <form
-                      className="flex gap-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        setExamPage(1);
-                        setExamSearch(examSearchInput.trim());
-                      }}
-                    >
-                      <input
-                        aria-label="Search examination candidates"
-                        value={examSearchInput}
-                        onChange={(event) => setExamSearchInput(event.target.value)}
-                        placeholder="Search student or roll number"
-                        className="h-10 w-56 rounded-md border border-slate-200 px-3 text-sm"
-                      />
-                      <button className="h-10 rounded-md bg-slate-900 px-3 text-xs font-bold text-white">
-                        Search
-                      </button>
-                    </form>
-                  </div>
-                </div>
-                {examError ? (
-                  <div
-                    role="alert"
-                    className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700"
-                  >
-                    {examError}
-                  </div>
-                ) : null}
-                {examLoading ? (
-                  <p className="py-8 text-center text-sm font-semibold text-slate-500">
-                    Loading examination data…
-                  </p>
-                ) : null}
-                {!examLoading && examData && !examData.events.length ? (
-                  <p className="rounded-md border border-dashed border-slate-300 p-10 text-center text-sm font-semibold text-slate-500">
-                    No examination events are configured for this section and academic year.
-                  </p>
-                ) : null}
-                {!examLoading && examData?.events.length ? (
-                  <>
-                    <div className="overflow-x-auto rounded-md border border-slate-200">
-                      <table className="w-full min-w-max text-left text-xs">
-                        <thead className="bg-slate-50 text-[11px] uppercase text-slate-500">
-                          <tr>
-                            <th className="sticky left-0 z-10 bg-slate-50 p-3">Student</th>
-                            <th className="p-3">Roll</th>
-                            {examData.papers.map((paper) => (
-                              <th key={paper.id} className="min-w-36 p-3">
-                                <span className="block text-slate-800">{paper.subjectName}</span>
-                                <span className="mt-1 block font-medium normal-case text-slate-500">
-                                  {dateLabel(paper.examDate)} · Max {paper.maximumMarks}
-                                </span>
-                                <span className="mt-1 block font-medium normal-case text-slate-400">
-                                  {paper.sheetStatus.replaceAll("_", " ")}
-                                </span>
-                              </th>
-                            ))}
-                            <th className="p-3">Published result</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {examData.candidates.items.map((candidate) => (
-                            <tr key={candidate.candidateId}>
-                              <td className="sticky left-0 bg-white p-3">
-                                <strong className="block text-slate-900">
-                                  {candidate.studentName}
-                                </strong>
-                              </td>
-                              <td className="p-3">{candidate.rollNumber ?? "—"}</td>
-                              {examData.papers.map((paper) => {
-                                const cell = candidate.papers.find(
-                                  (item) => item.paperId === paper.id,
-                                );
-                                const scoreReady = cell?.score !== undefined;
-                                const tone =
-                                  scoreReady || cell?.evaluationStatus === "APPROVED"
-                                    ? "success"
-                                    : ["ABSENT", "WITHHELD", "MALPRACTICE"].includes(
-                                          cell?.evaluationStatus ?? "",
-                                        )
-                                      ? "danger"
-                                      : ["SUBMITTED", "RETURNED"].includes(
-                                            cell?.evaluationStatus ?? "",
-                                          )
-                                        ? "warning"
-                                        : "neutral";
-                                return (
-                                  <td key={paper.id} className="p-3">
-                                    <WorkspaceStatus tone={tone}>
-                                      {scoreReady && cell
-                                        ? `${cell.score} / ${cell.maximumMarks}`
-                                        : (cell?.evaluationStatus ?? "NOT RECORDED").replaceAll(
-                                            "_",
-                                            " ",
-                                          )}
-                                    </WorkspaceStatus>
-                                    {cell?.attendanceStatus ? (
-                                      <span className="mt-1 block text-[10px] text-slate-500">
-                                        Attendance: {cell.attendanceStatus.replaceAll("_", " ")}
-                                      </span>
-                                    ) : null}
-                                  </td>
-                                );
-                              })}
-                              <td className="p-3">
-                                {candidate.publishedResult ? (
-                                  <span className="font-bold text-slate-800">
-                                    {candidate.publishedResult.percentage !== undefined
-                                      ? `${candidate.publishedResult.percentage}% · `
-                                      : ""}
-                                    {candidate.publishedResult.grade ??
-                                      candidate.publishedResult.status}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400">Not published</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {!examData.candidates.items.length ? (
-                        <p className="p-8 text-center text-sm font-semibold text-slate-500">
-                          No examination candidates match this section or search.
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-slate-500">
-                      <span>
-                        {examData.candidates.total} candidates · Page {examData.candidates.page} of{" "}
-                        {examData.candidates.totalPages}
-                      </span>
-                      <div className="flex gap-2">
-                        <button
-                          disabled={examPage <= 1}
-                          onClick={() => setExamPage((value) => value - 1)}
-                          className="h-9 rounded border border-slate-200 px-3 disabled:opacity-40"
-                        >
-                          Previous
-                        </button>
-                        <button
-                          disabled={examPage >= examData.candidates.totalPages}
-                          onClick={() => setExamPage((value) => value + 1)}
-                          className="h-9 rounded border border-slate-200 px-3 disabled:opacity-40"
-                        >
-                          Next
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                ) : null}
-              </section>
             ) : null}
             {tab === "FOLLOW_UPS" ? (
               <div className="divide-y divide-slate-100">

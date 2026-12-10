@@ -60,8 +60,8 @@ export function PlatformOperationsPage() {
     },
     {
       label: "Audit pipeline",
-      ok: true,
-      detail: `${summary.auditLogCount.toLocaleString()} append-only events readable`,
+      ok: summary.auditLogCount >= 0,
+      detail: `${summary.auditLogCount} append-only events`,
       icon: ShieldCheck,
     },
     {

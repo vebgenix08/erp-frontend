@@ -72,23 +72,12 @@ export async function enablePushNotifications(publicKey: string) {
     );
   }
   const registration = await readyServiceWorker();
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription) {
-    try {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (/push service error|registration failed/i.test(message)) {
-        throw new Error(
-          "This browser could not register with its notification service. Check your connection and site notification permission, then retry in the full browser rather than a private tab or embedded preview.",
-        );
-      }
-      throw error;
-    }
-  }
+  const subscription =
+    (await registration.pushManager.getSubscription()) ??
+    (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    }));
   await registerPushSubscription(subscriptionPayload(subscription));
   return subscription;
 }
@@ -103,8 +92,9 @@ export async function testPushNotifications(subscription: PushSubscription) {
   return sendTestPushNotification(subscription.endpoint);
 }
 
-export async function detachCurrentPushSubscription() {
+export async function unregisterCurrentPushSubscription() {
   const subscription = await currentPushSubscription();
   if (!subscription) return;
   await removePushSubscription(subscription.endpoint);
+  await subscription.unsubscribe();
 }

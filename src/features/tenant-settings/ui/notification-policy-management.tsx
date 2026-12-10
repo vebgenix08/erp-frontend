@@ -20,7 +20,6 @@ import {
   currentPushSubscription,
   testPushNotifications,
 } from "../../../shared/pwa/push-notifications";
-import { TwilioMessagingSettings } from "./twilio-messaging-settings";
 
 const audienceLabel: Record<string, string> = {
   TENANT_ADMINS: "Tenant administrators",
@@ -36,7 +35,7 @@ export function NotificationPolicyManagement() {
   const [pushStatus, setPushStatus] = useState<PushNotificationStatus | null>(null);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const [testingPush, setTestingPush] = useState(false);
-  const [activeTab, setActiveTab] = useState<"POLICY" | "STAFF_INVITE" | "TWILIO">("POLICY");
+  const [activeTab, setActiveTab] = useState<"POLICY" | "STAFF_INVITE">("POLICY");
 
   const load = () => {
     setError(null);
@@ -95,32 +94,23 @@ export function NotificationPolicyManagement() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">
-            {activeTab === "TWILIO"
-              ? "Tenant messaging setup"
-              : activeTab === "STAFF_INVITE"
-                ? "Staff invitation email"
-                : "Notification Policy & Email Templates"}
+            Notification Policy & Email Templates
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {activeTab === "TWILIO"
-              ? "Set up this tenant’s SMS and WhatsApp provider and verify the connection."
-              : activeTab === "STAFF_INVITE"
-                ? "Review the email sent when institution staff receive an invitation."
-                : "Choose which business events create email notifications and preview automated email templates."}
+            Choose which business events create email notifications and preview automated email
+            templates.
           </p>
         </div>
-        {activeTab === "POLICY" && (
-          <div className="flex items-center gap-2">
-            <Button disabled={saving} onClick={() => void save()} size="sm">
-              <Save size={15} />
-              {saving ? "Saving..." : "Save policy"}
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <Button disabled={saving} onClick={() => void save()} size="sm">
+            <Save size={15} />
+            {saving ? "Saving..." : "Save policy"}
+          </Button>
+        </div>
       </header>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-slate-200 text-xs font-bold text-slate-500">
+      <div className="flex items-center gap-6 border-b border-slate-200 text-xs font-bold text-slate-500">
         <button
           type="button"
           onClick={() => setActiveTab("POLICY")}
@@ -145,18 +135,6 @@ export function NotificationPolicyManagement() {
         >
           <Mail size={15} /> Staff Email Invitation Template
         </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("TWILIO")}
-          className={cn(
-            "pb-2.5 transition-all border-b-2 cursor-pointer flex items-center gap-2",
-            activeTab === "TWILIO"
-              ? "border-brand-600 text-brand-700 font-extrabold"
-              : "border-transparent hover:text-slate-800",
-          )}
-        >
-          <MessageSquare size={15} /> Twilio messaging
-        </button>
       </div>
 
       {activeTab === "STAFF_INVITE" ? (
@@ -174,8 +152,6 @@ export function NotificationPolicyManagement() {
             <StaffEmailInviteTemplate />
           </CardContent>
         </Card>
-      ) : activeTab === "TWILIO" ? (
-        <TwilioMessagingSettings />
       ) : (
         <>
           {error && (
@@ -256,7 +232,7 @@ export function NotificationPolicyManagement() {
             </Card>
 
             {/* SMS Delivery Card */}
-            <Card className="bg-slate-50/50">
+            <Card className="opacity-75 bg-slate-50/50">
               <CardHeader className="flex-row items-start justify-between pb-3 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
@@ -264,20 +240,16 @@ export function NotificationPolicyManagement() {
                   </span>
                   <div>
                     <CardTitle className="text-sm font-bold text-slate-500">SMS delivery</CardTitle>
-                    <p className="text-[10px] text-slate-400 mt-0.5">
-                      Configure a tenant-owned Twilio account
-                    </p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Provider not configured</p>
                   </div>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setActiveTab("TWILIO")}>
-                  Configure
-                </Button>
+                <Badge variant="secondary">UNAVAILABLE</Badge>
               </CardHeader>
               <Separator />
               <CardContent className="pt-4">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Configure and test a tenant messaging account in the Twilio tab. Automatic event
-                  messages remain unavailable until event templates and delivery rules are enabled.
+                  SMS can be enabled after a provider, sender identity, delivery webhook and secret
+                  are configured in the communication service settings.
                 </p>
               </CardContent>
             </Card>
@@ -342,8 +314,8 @@ export function NotificationPolicyManagement() {
                   <CardTitle className="text-sm font-bold text-slate-800">
                     Business events
                   </CardTitle>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
-                    Email and push are evaluated independently for each event
+                  <p className="text-[10px] text-slate-405 mt-0.5">
+                    Email and SMS are evaluated independently for each event
                   </p>
                 </div>
               </div>
@@ -386,7 +358,7 @@ export function NotificationPolicyManagement() {
                       </label>
                       <label
                         className="flex items-center gap-2 cursor-not-allowed opacity-50"
-                        title="Automatic SMS delivery is not configured for events yet"
+                        title="SMS provider is not configured"
                       >
                         <input
                           type="checkbox"

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -37,7 +37,6 @@ import { SectionOwnershipPanel } from "../components/section-ownership-panel";
 import { SubjectTeacherMatrix } from "../components/subject-teacher-matrix";
 import { TimingConfiguration } from "../components/timing-configuration";
 import { useClassSetup } from "../hooks/use-class-setup";
-import { buildClassOptionLabels } from "../model/class-option-labels";
 import { comparePeriodSlots } from "../../academic-planning/model/timetable-view";
 import { formatClockTime } from "../../../shared/lib/time-format";
 
@@ -88,10 +87,6 @@ const getSubjectStyle = () => "bg-blue-50 text-slate-900 border-l-4 border-l-blu
 export function ClassSetupPage() {
   const setup = useClassSetup();
   const [searchParams] = useSearchParams();
-  const classOptionLabels = useMemo(
-    () => buildClassOptionLabels(setup.classes, setup.programs, setup.units),
-    [setup.classes, setup.programs, setup.units],
-  );
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = searchParams.get("tab");
     if (requestedTab === "students") return "Students";
@@ -525,7 +520,7 @@ export function ClassSetupPage() {
             >
               {setup.classes.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {classOptionLabels.get(c.id) ?? c.name}
+                  {c.name}
                 </option>
               ))}
             </select>
@@ -1093,7 +1088,6 @@ export function ClassSetupPage() {
             busy={setup.busy}
             needsQualification={setup.teacherNeedsQualification}
             onAssign={setup.assignSectionSubjectTeacher}
-            onPrepareMissingSubjects={setup.prepareMissingSectionSubjects}
             onUpdateSubject={setup.updateClassSubject}
             onRemoveSubject={setup.removeClassSubject}
           />

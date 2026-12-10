@@ -2,7 +2,7 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type { Student } from "../model/student.types";
 
 const fields =
-  "id admissionApplicationId registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt }";
+  "id admissionApplicationId admissionNumber registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt }";
 export async function listStudents(filter: {
   campusId?: string;
   academicYearId?: string;
@@ -32,7 +32,7 @@ export interface StudentPage {
   pageSize: number;
   total: number;
   totalPages: number;
-  sortBy: "name" | "registrationNumber" | "createdAt";
+  sortBy: "name" | "admissionNumber" | "registrationNumber" | "createdAt";
   sortDirection: "ASC" | "DESC";
 }
 export interface StudentPageFilter {
@@ -62,53 +62,6 @@ export async function getStudent(id: string) {
       { id },
     )
   ).student;
-}
-
-export interface StudentAcademicProgress {
-  studentId: string;
-  academicYearId: string;
-  attendance: {
-    held: number;
-    attended: number;
-    absent: number;
-    percentage: number | null;
-    bySubject: Array<{ subjectName: string; held: number; attended: number; percentage: number }>;
-    sessions: Array<{
-      date: string;
-      subjectName: string;
-      className?: string;
-      sectionName?: string;
-      status: "PRESENT" | "ABSENT";
-      submittedAt?: string;
-    }>;
-  };
-  grades: Array<{
-    marksSheetId: string;
-    assessmentId: string;
-    assessmentName: string;
-    assessmentDate: string;
-    subjectName: string;
-    maximumMarks: number;
-    status: "NOT_RECORDED" | "RECORDED" | "ABSENT";
-    marks?: number;
-    percentage?: number;
-    gradeCode?: string;
-    gradeLabel?: string;
-    gradePoint?: number;
-    comment?: string;
-    sheetStatus: "DRAFT" | "SUBMITTED" | "CHANGES_REQUESTED" | "APPROVED" | "LOCKED";
-  }>;
-}
-
-export async function getStudentAcademicProgress(studentId: string, academicYearId?: string) {
-  const result = await graphqlClient<
-    { studentAcademicProgress: StudentAcademicProgress },
-    { input: { studentId: string; academicYearId?: string } }
-  >(
-    `query StudentAcademicProgress($input:StudentAcademicProgressInput!){studentAcademicProgress(input:$input){studentId academicYearId attendance{held attended absent percentage bySubject{subjectName held attended percentage} sessions{date subjectName className sectionName status submittedAt}} grades{marksSheetId assessmentId assessmentName assessmentDate subjectName maximumMarks status marks percentage gradeCode gradeLabel gradePoint comment sheetStatus}}}`,
-    { input: { studentId, ...(academicYearId ? { academicYearId } : {}) } },
-  );
-  return result.studentAcademicProgress;
 }
 export interface PortalAccount {
   id: string;
@@ -214,8 +167,6 @@ export async function getStudentByAdmissionApplicationId(id: string) {
     await graphqlClient<{ studentByAdmissionApplicationId: Student }, { id: string }>(
       `query StudentByAdmissionApplicationId($id: ID!) { studentByAdmissionApplicationId(id:$id) { ${fields} } }`,
       { id },
-      undefined,
-      { cacheTimeMs: 0 },
     )
   ).studentByAdmissionApplicationId;
 }

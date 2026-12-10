@@ -29,7 +29,6 @@ const MONTHS = [
 
 export function TenantForm({ initialValue, submitLabel, onSubmit }: TenantFormProps) {
   const [name, setName] = useState(initialValue?.name ?? "");
-  const [slug, setSlug] = useState(initialValue?.slug ?? "");
   const [contactEmail, setContactEmail] = useState(initialValue?.contactEmail ?? "");
   const [contactPhone, setContactPhone] = useState(initialValue?.contactPhone ?? "");
   const [address, setAddress] = useState(initialValue?.address ?? "");
@@ -44,7 +43,7 @@ export function TenantForm({ initialValue, submitLabel, onSubmit }: TenantFormPr
     setError(null);
     setSaving(true);
     try {
-      const payload: TenantUpdateInput = { name: name.trim(), slug: slug.trim() };
+      const payload: TenantUpdateInput = { name: name.trim() };
       const nextEmail = contactEmail.trim();
       if (nextEmail) payload.contactEmail = nextEmail;
       const nextPhone = contactPhone.trim();
@@ -66,18 +65,6 @@ export function TenantForm({ initialValue, submitLabel, onSubmit }: TenantFormPr
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="tenant-name">Name</Label>
           <Input id="tenant-name" required value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="tenant-slug">Workspace name</Label>
-          <Input
-            id="tenant-slug"
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            aria-describedby="tenant-slug-help"
-          />
-          <p id="tenant-slug-help" className="text-xs text-slate-500">
-            Use a short lowercase name for this institution’s workspace.
-          </p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="tenant-email">Contact email</Label>

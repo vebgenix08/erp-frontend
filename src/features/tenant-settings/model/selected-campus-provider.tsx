@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { useSession } from "../../session/model/session-provider";
-import { campusesVisibleToUser } from "./campus-access-scope";
 import { listCampuses } from "../api/settings.api";
 import type { Campus } from "./settings.types";
 
@@ -26,7 +25,6 @@ const SelectedCampusContext = createContext<SelectedCampusContextValue | null>(n
 export function SelectedCampusProvider({ children }: { children: ReactNode }) {
   const { session } = useSession();
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId ?? "unknown";
-  const userId = session?.user.id ?? "anonymous";
   const storageKey = `erp:selected-campus:${tenantId}`;
   const [campuses, setCampuses] = useState<Campus[]>([]);
   const [selectedCampusId, setSelectedCampusId] = useState("");
@@ -37,10 +35,7 @@ export function SelectedCampusProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const activeCampuses = campusesVisibleToUser(
-        (await listCampuses()).filter((campus) => campus.status === "ACTIVE"),
-        session?.user ?? null,
-      );
+      const activeCampuses = (await listCampuses()).filter((campus) => campus.status === "ACTIVE");
       const storedCampusId = window.localStorage.getItem(storageKey);
       const nextCampusId = activeCampuses.some((campus) => campus.id === storedCampusId)
         ? (storedCampusId ?? "")
@@ -58,11 +53,11 @@ export function SelectedCampusProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [session?.user, storageKey]);
+  }, [storageKey]);
 
   useEffect(() => {
     void refreshCampuses();
-  }, [refreshCampuses, tenantId, userId]);
+  }, [refreshCampuses, tenantId]);
 
   const selectCampus = useCallback(
     (campusId: string) => {

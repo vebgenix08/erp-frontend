@@ -357,153 +357,6 @@ type StudentPortalAccess {
   studentAccount: PortalAccount
   parentAccount: PortalAccount
 }
-type PortalSubjectAttendance {
-  subjectName: String!
-  held: Int!
-  attended: Int!
-  percentage: Float!
-}
-type PortalAttendanceDay {
-  date: AWSDate!
-  subjectName: String!
-  status: String!
-}
-type PortalAttendanceSummary {
-  held: Int!
-  attended: Int!
-  absent: Int!
-  percentage: Float
-  bySubject: [PortalSubjectAttendance!]!
-  recentSessions: [PortalAttendanceDay!]!
-}
-type PortalTimetableEntry {
-  dayOfWeek: String!
-  startTime: String!
-  endTime: String!
-  subjectName: String!
-  roomName: String
-}
-type PortalExamPaper {
-  subjectName: String!
-  date: AWSDate!
-  startTime: String!
-  durationMinutes: Int!
-  maximumMarks: Float!
-}
-type PortalExamination {
-  name: String!
-  mode: String!
-  status: String!
-  startDate: AWSDate!
-  endDate: AWSDate!
-  papers: [PortalExamPaper!]!
-}
-type PortalResultComponent {
-  name: String!
-  score: Float
-  maximumMarks: Float!
-  status: String!
-}
-type PortalSubjectResult {
-  subjectName: String!
-  percentage: Float
-  grade: String
-  status: String!
-  components: [PortalResultComponent!]!
-}
-type PortalPublishedResult {
-  examinationName: String!
-  publishedAt: AWSDateTime!
-  percentage: Float
-  grade: String
-  status: String!
-  subjects: [PortalSubjectResult!]!
-}
-type PortalLearningResource {
-  title: String!
-  description: String
-  subjectName: String!
-  resourceType: String!
-  fileId: ID
-  fileName: String
-  externalUrl: AWSURL
-  updatedAt: AWSDateTime!
-}
-type PortalNotice {
-  date: AWSDate!
-  title: String!
-  message: String!
-  subjectName: String!
-}
-type PortalStudentContext {
-  studentId: ID!
-  registrationNumber: String!
-  fullName: String!
-  dateOfBirth: AWSDate
-  gender: String
-  phone: String
-  email: AWSEmail
-  address: String
-  guardianName: String
-  guardianPhone: String
-  guardianRelation: String
-  className: String
-  sectionName: String
-  programName: String
-  academicUnitType: String
-  academicUnitName: String
-  rollNumber: String
-  campusName: String
-  academicYear: String
-  attendance: PortalAttendanceSummary!
-  timetable: [PortalTimetableEntry!]!
-  examinations: [PortalExamination!]!
-  results: [PortalPublishedResult!]!
-  learningResources: [PortalLearningResource!]!
-  notices: [PortalNotice!]!
-}
-type MyPortalContext {
-  accountType: PortalAccountType!
-  displayName: String!
-  loginId: String!
-  email: AWSEmail
-  students: [PortalStudentContext!]!
-}
-type PortalFeeOrder {
-  feeOrderId: ID!
-  orderNumber: String!
-  title: String!
-  academicYear: String!
-  totalAmount: Float!
-  paidAmount: Float!
-  balance: Float!
-  status: String!
-}
-type PortalFeePayment {
-  paymentId: ID!
-  receiptNumber: String!
-  amount: Float!
-  method: String!
-  status: String!
-  paidAt: AWSDateTime!
-  reference: String
-}
-type PortalFeeLedger {
-  studentName: String!
-  totalAmount: Float!
-  paidAmount: Float!
-  balance: Float!
-  orders: [PortalFeeOrder!]!
-  payments: [PortalFeePayment!]!
-}
-type PortalPaymentAvailability {
-  enabled: Boolean!
-}
-type PortalReceiptFile {
-  fileName: String!
-  contentType: String!
-  base64: String!
-}
 input ConfigureInstitutionAccessInput {
   institutionCode: String!
 }
@@ -545,7 +398,7 @@ type Enquiry {
   studentName: String!
   dateOfBirth: AWSDateTime
   gender: EnquiryGender
-  parentName: String
+  parentName: String!
   phone: String!
   email: AWSEmail
   interestedClass: String
@@ -585,7 +438,7 @@ input CreateEnquiryInput {
   studentName: String!
   dateOfBirth: AWSDateTime
   gender: EnquiryGender
-  parentName: String
+  parentName: String!
   phone: String!
   email: AWSEmail
   interestedClass: String
@@ -711,7 +564,7 @@ input CreateApplicationInput {
   phone: String!
   email: AWSEmail
   address: String
-  parentName: String
+  parentName: String!
   parentPhone: String
   parentRelation: String
   templateId: ID!
@@ -764,7 +617,6 @@ type ApplicationDuplicateCheck {
 }
 input AdmissionConfirmationInput {
   duplicateReviewAcknowledged: Boolean!
-  retryStudentCreation: Boolean
 }
 
 
@@ -1145,65 +997,6 @@ type NotificationPolicy {
   events: [NotificationEventPolicy!]!
   createdAt: AWSDateTime!
   updatedAt: AWSDateTime!
-}
-enum TwilioMessagingChannel {
-  SMS
-  WHATSAPP
-}
-type TwilioMessagingChannelSettings {
-  enabled: Boolean!
-  messagingServiceSid: String
-  from: String
-  contentTemplateSid: String
-}
-type TwilioMessagingIntegration {
-  configured: Boolean!
-  environment: String!
-  accountSid: String
-  hasCredentials: Boolean!
-  sms: TwilioMessagingChannelSettings!
-  whatsapp: TwilioMessagingChannelSettings!
-  updatedAt: AWSDateTime
-  lastVerifiedAt: AWSDateTime
-  lastVerifiedChannel: TwilioMessagingChannel
-  lastVerificationMessage: String
-  lastTestAt: AWSDateTime
-  lastTestChannel: TwilioMessagingChannel
-  lastTestMessageSid: String
-  lastTestStatus: String
-  lastTestRecipientMasked: String
-}
-input TwilioMessagingChannelSettingsInput {
-  enabled: Boolean!
-  messagingServiceSid: String
-  from: String
-  contentTemplateSid: String
-}
-input SaveTwilioMessagingIntegrationInput {
-  accountSid: String!
-  apiKeySid: String
-  apiKeySecret: String
-  sms: TwilioMessagingChannelSettingsInput!
-  whatsapp: TwilioMessagingChannelSettingsInput!
-}
-type TwilioConnectionTestResult {
-  channel: TwilioMessagingChannel!
-  connected: Boolean!
-  message: String!
-  checkedAt: AWSDateTime!
-}
-input SendTwilioIntegrationTestMessageInput {
-  channel: TwilioMessagingChannel!
-  to: String!
-  body: String!
-  contentSid: String
-  contentVariables: String
-}
-type TwilioTestMessageResult {
-  channel: TwilioMessagingChannel!
-  messageSid: String!
-  status: String!
-  recipientMasked: String!
 }
 input NotificationEventPolicyInput {
   event: NotificationEvent!
@@ -2126,7 +1919,6 @@ input FacultyPlanningFilter {
   academicLevelId: ID
   sectionId: ID
   subjectOfferingId: ID
-  subjectOfferingIds: [ID!]
   responsibilityType: AcademicResponsibilityType
   status: String
 }
@@ -2318,7 +2110,6 @@ type TeacherWorkloadWorkspace {
   academicYear: TeacherWorkloadAcademicYear!
   viewMode: TeacherWorkloadViewMode!
   weekStartDate: AWSDateTime!
-  timetableAvailable: Boolean!
   selectedVersions: [TeacherWorkloadSelectedVersion!]!
   policy: TeacherWorkloadEffectivePolicy!
   summary: TeacherWorkloadSummary!
@@ -2534,14 +2325,6 @@ input TeacherSectionWorkspaceInput {
   sectionId: ID
   date: AWSDate
 }
-input TeacherSectionExaminationWorkspaceInput {
-  academicYearId: ID!
-  sectionId: ID!
-  eventId: ID
-  search: String
-  page: Int = 1
-  pageSize: Int = 25
-}
 input SaveSectionFollowUpInput {
   id: ID
   expectedVersion: Int
@@ -2627,58 +2410,6 @@ type TeacherSectionWorkspace {
   students: [TeacherSectionStudent!]!
   timetable: [TeacherSectionTimetableEntry!]!
   followUps: [SectionStudentFollowUp!]!
-}
-type TeacherSectionExaminationPaper {
-  id: ID!
-  subjectName: String!
-  examDate: AWSDate!
-  maximumMarks: Float!
-  sheetStatus: String!
-}
-type TeacherSectionExaminationEvent {
-  id: ID!
-  name: String!
-  status: String!
-  startDate: AWSDate!
-  endDate: AWSDate!
-  paperCount: Int!
-}
-type TeacherSectionExaminationCell {
-  paperId: ID!
-  attendanceStatus: String
-  evaluationStatus: String!
-  score: Float
-  maximumMarks: Float!
-}
-type TeacherSectionPublishedResult {
-  percentage: Float
-  grade: String
-  gradePointAverage: Float
-  status: String!
-}
-type TeacherSectionExaminationCandidate {
-  candidateId: ID!
-  studentId: ID!
-  studentName: String!
-  admissionNumber: String!
-  registrationNumber: String!
-  rollNumber: String
-  papers: [TeacherSectionExaminationCell!]!
-  publishedResult: TeacherSectionPublishedResult
-}
-type TeacherSectionExaminationCandidatePage {
-  items: [TeacherSectionExaminationCandidate!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type TeacherSectionExaminationWorkspace {
-  section: TeacherSectionIdentity!
-  events: [TeacherSectionExaminationEvent!]!
-  eventId: ID
-  papers: [TeacherSectionExaminationPaper!]!
-  candidates: TeacherSectionExaminationCandidatePage!
 }
 
 input TeacherDepartmentWorkspaceInput {
@@ -2872,11 +2603,6 @@ enum AttendanceSessionStatus {
   DRAFT
   SUBMITTED
 }
-enum TeacherAttendanceSessionState {
-  PERMANENT
-  SUBSTITUTION
-  EXTRA
-}
 input TeacherAttendanceWorkspaceInput {
   date: AWSDate!
   academicYearId: ID
@@ -2895,15 +2621,6 @@ input SaveTeacherAttendanceInput {
   expectedVersion: Int
   submit: Boolean!
   students: [TeacherAttendanceStudentInput!]!
-}
-input CreateTeacherAttendanceSessionInput {
-  date: AWSDate!
-  academicYearId: ID!
-  campusId: ID!
-  subjectOfferingId: ID!
-  startTime: String!
-  endTime: String!
-  reason: String!
 }
 type TeacherAttendanceStudent {
   studentId: ID!
@@ -2928,8 +2645,7 @@ type TeacherAttendanceSession {
   sectionName: String
   startTime: String!
   endTime: String!
-  state: TeacherAttendanceSessionState!
-  extraClassReason: String
+  state: TeacherWorkloadLessonState!
 }
 type AttendanceSession {
   id: ID!
@@ -2970,54 +2686,6 @@ type TeacherAttendanceWorkspace {
   students: [TeacherAttendanceStudent!]!
   canEdit: Boolean!
 }
-input StudentAcademicProgressInput {
-  studentId: ID!
-  academicYearId: ID
-}
-type StudentAttendanceSubjectSummary {
-  subjectName: String!
-  held: Int!
-  attended: Int!
-  percentage: Float!
-}
-type StudentAttendanceSession {
-  date: AWSDate!
-  subjectName: String!
-  className: String
-  sectionName: String
-  status: StudentAttendanceValue!
-  submittedAt: AWSDateTime
-}
-type StudentAttendanceSummary {
-  held: Int!
-  attended: Int!
-  absent: Int!
-  percentage: Float
-  bySubject: [StudentAttendanceSubjectSummary!]!
-  sessions: [StudentAttendanceSession!]!
-}
-type StudentGradeRecord {
-  marksSheetId: ID!
-  assessmentId: ID!
-  assessmentName: String!
-  assessmentDate: AWSDate!
-  subjectName: String!
-  maximumMarks: Float!
-  status: StudentMarkStatus!
-  marks: Float
-  percentage: Float
-  gradeCode: String
-  gradeLabel: String
-  gradePoint: Float
-  comment: String
-  sheetStatus: MarksSheetStatus!
-}
-type StudentAcademicProgress {
-  studentId: ID!
-  academicYearId: ID!
-  attendance: StudentAttendanceSummary!
-  grades: [StudentGradeRecord!]!
-}
 
 enum AssessmentDefinitionStatus {
   DRAFT
@@ -3035,15 +2703,6 @@ enum AssessmentScoringMode {
   MARKS
   RUBRIC
 }
-enum AssessmentDeliveryMode {
-  ONLINE
-  OFFLINE
-  EXTERNAL
-}
-enum AssessmentKind {
-  EXAMINATION
-  INSTITUTION_TEST
-}
 enum MarksModerationAction {
   APPROVE
   RETURN
@@ -3054,147 +2713,10 @@ enum StudentMarkStatus {
   RECORDED
   ABSENT
 }
-enum ExaminationEventType {
-  INSTITUTION
-  BOARD
-  UNIVERSITY
-  OTHER
-}
-enum ExaminationMode {
-  ON_CAMPUS
-  ONLINE
-  EXTERNAL
-}
-enum ExaminationEventStatus {
-  DRAFT
-  PLANNED
-  VALIDATED
-  PUBLISHED
-  IN_PROGRESS
-  EVALUATION_PENDING
-  RESULTS_APPROVED
-  RESULTS_PUBLISHED
-  CLOSED
-  ARCHIVED
-  CANCELLED
-}
-enum ExaminationEventAction {
-  PLAN
-  VALIDATE
-  PUBLISH
-  START
-  COMPLETE_CONDUCT
-  CANCEL
-}
-enum ExaminationScoringModel {
-  MARKS
-  CREDITS
-  PASS_FAIL
-}
-enum ExaminationResultAggregation {
-  EQUAL_SUBJECT
-  TOTAL_MARKS
-  CREDIT_WEIGHTED
-}
-enum ExaminationAbsentTreatment {
-  ZERO
-  WITHHOLD
-}
-enum ExaminationExemptTreatment {
-  EXCLUDE
-  ZERO
-  WITHHOLD
-}
-enum ExaminationResultStatus {
-  PASS
-  FAIL
-  WITHHELD
-}
-enum ExaminationResultRunStatus {
-  CALCULATING
-  APPROVAL_PENDING
-  RETURNED
-  APPROVED
-  PUBLISHED
-  SUPERSEDED
-  FAILED
-}
-enum ExaminationApprovalDecision {
-  APPROVE
-  RETURN
-}
-enum ExaminationCorrectionDecision {
-  APPROVE
-  REJECT
-}
-enum ExaminationCorrectionStatus {
-  REQUESTED
-  APPROVED
-  APPLYING
-  REJECTED
-  APPLIED
-}
-enum ExaminationPassRule {
-  OVERALL
-  EACH_COMPONENT
-}
-enum ExaminationRoundingMode {
-  HALF_UP
-  HALF_EVEN
-  DOWN
-  UP
-}
-enum ExaminationSchemeStatus {
-  DRAFT
-  ACTIVE
-  INACTIVE
-}
-enum ExaminationSchemeAction {
-  ACTIVATE
-  DEACTIVATE
-}
-enum ExaminationCandidateStatus {
-  ACTIVE
-  WITHDRAWN
-}
-enum ExaminationCandidateStatusFilter {
-  ACTIVE
-  WITHDRAWN
-  ALL
-}
-enum ExaminationRosterStatus {
-  FROZEN
-  AMENDED
-}
-enum ExaminationRosterAmendmentAction {
-  ADD
-  WITHDRAW
-}
-enum ExaminationApprovalRole {
-  PRINCIPAL
-  VICE_PRINCIPAL
-  DEAN
-  HOD
-  ACADEMIC_COORDINATOR
-  TENANT_ADMIN
-}
 input AssessmentDefinitionFilterInput {
   academicYearId: ID!
   campusId: ID
   classId: ID
-}
-input AssessmentDefinitionPageInput {
-  academicYearId: ID!
-  campusId: ID
-  classId: ID
-  status: AssessmentDefinitionStatus
-  assessmentKind: AssessmentKind
-  deliveryMode: AssessmentDeliveryMode
-  dateFrom: AWSDate
-  dateTo: AWSDate
-  search: String
-  page: Int = 1
-  pageSize: Int = 25
 }
 input SaveAssessmentDefinitionInput {
   id: ID
@@ -3202,7 +2724,6 @@ input SaveAssessmentDefinitionInput {
   academicYearId: ID!
   classId: ID
   name: String!
-  assessmentKind: AssessmentKind
   assessmentDate: AWSDate!
   attendanceWindowStart: AWSDate!
   attendanceWindowEnd: AWSDate!
@@ -3210,7 +2731,6 @@ input SaveAssessmentDefinitionInput {
   passMarks: Float
   weightage: Float
   decimalPlaces: Int
-  deliveryMode: AssessmentDeliveryMode
   scoringMode: AssessmentScoringMode
   commentsEnabled: Boolean
   moderationRequired: Boolean
@@ -3237,16 +2757,11 @@ input SetAssessmentDefinitionStatusInput {
   status: AssessmentDefinitionStatus!
   expectedVersion: Int!
 }
-input DeleteAssessmentDefinitionInput {
-  id: ID!
-  expectedVersion: Int!
-}
 input TeacherMarksWorkspaceInput {
   academicYearId: ID
   campusId: ID
   subjectOfferingId: ID
   assessmentId: ID
-  metadataOnly: Boolean = false
 }
 input TeacherMarkStudentInput {
   studentId: ID!
@@ -3284,7 +2799,6 @@ type AssessmentDefinition {
   academicYearId: ID!
   classId: ID
   name: String!
-  assessmentKind: AssessmentKind!
   assessmentDate: AWSDate!
   attendanceWindowStart: AWSDate!
   attendanceWindowEnd: AWSDate!
@@ -3292,7 +2806,6 @@ type AssessmentDefinition {
   passMarks: Float!
   weightage: Float!
   decimalPlaces: Int!
-  deliveryMode: AssessmentDeliveryMode!
   scoringMode: AssessmentScoringMode!
   commentsEnabled: Boolean!
   moderationRequired: Boolean!
@@ -3305,1006 +2818,6 @@ type AssessmentDefinition {
   createdAt: AWSDateTime!
   updatedBy: ID!
   updatedAt: AWSDateTime!
-}
-type AssessmentDefinitionPage {
-  items: [AssessmentDefinition!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-input ExaminationPaperInput {
-  id: ID
-  subjectOfferingId: ID!
-  schemeComponentId: ID
-  examinationSchemeId: ID
-  examDate: AWSDate!
-  startTime: String!
-  durationMinutes: Int!
-  maximumMarks: Float!
-  passingMarks: Float!
-}
-input SaveExaminationEventInput {
-  id: ID
-  campusId: ID!
-  academicYearId: ID!
-  examinationSchemeId: ID
-  programIds: [ID!]!
-  classIds: [ID!]!
-  name: String!
-  eventType: ExaminationEventType!
-  mode: ExaminationMode!
-  startDate: AWSDate!
-  endDate: AWSDate!
-  papers: [ExaminationPaperInput!]!
-  expectedVersion: Int
-}
-input ExaminationEventPageInput {
-  campusId: ID
-  academicYearId: ID
-  status: ExaminationEventStatus
-  eventType: ExaminationEventType
-  mode: ExaminationMode
-  classId: ID
-  sectionId: ID
-  dateFrom: AWSDate
-  dateTo: AWSDate
-  search: String
-  page: Int = 1
-  pageSize: Int = 25
-}
-input ExaminationEventActionInput {
-  id: ID!
-  action: ExaminationEventAction!
-  reason: String
-  expectedVersion: Int!
-}
-input DeleteExaminationEventInput {
-  id: ID!
-  expectedVersion: Int!
-}
-type ExaminationPaper {
-  id: ID!
-  subjectOfferingId: ID!
-  classId: ID
-  sectionId: ID
-  schemeComponentId: ID
-  subjectName: String
-  className: String
-  sectionName: String
-  examinationSchemeId: ID
-  examDate: AWSDate!
-  startTime: String!
-  durationMinutes: Int!
-  maximumMarks: Float!
-  passingMarks: Float!
-}
-type ExaminationEventHistoryEntry {
-  version: Int!
-  action: String!
-  fromStatus: ExaminationEventStatus
-  toStatus: ExaminationEventStatus
-  reason: String
-  actorId: ID!
-  occurredAt: AWSDateTime!
-}
-type ExaminationEvent {
-  id: ID!
-  campusId: ID!
-  academicYearId: ID!
-  programIds: [ID!]!
-  classIds: [ID!]!
-  name: String!
-  eventType: ExaminationEventType!
-  mode: ExaminationMode!
-  examinationSchemeId: ID
-  startDate: AWSDate!
-  endDate: AWSDate!
-  papers: [ExaminationPaper!]!
-  paperCount: Int!
-  status: ExaminationEventStatus!
-  version: Int!
-  history: [ExaminationEventHistoryEntry!]!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationEventPage {
-  items: [ExaminationEventSummary!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationEventSummary {
-  id: ID!
-  campusId: ID!
-  academicYearId: ID!
-  programIds: [ID!]!
-  classIds: [ID!]!
-  name: String!
-  eventType: ExaminationEventType!
-  mode: ExaminationMode!
-  examinationSchemeId: ID
-  startDate: AWSDate!
-  endDate: AWSDate!
-  paperCount: Int!
-  status: ExaminationEventStatus!
-  version: Int!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationEventValidationIssue {
-  code: String!
-  message: String!
-  paperId: ID
-}
-type ExaminationEventWorkspace {
-  event: ExaminationEvent!
-  issues: [ExaminationEventValidationIssue!]!
-  canManage: Boolean!
-}
-type ExaminationReportStatusCount {
-  status: String!
-  count: Int!
-}
-type ExaminationOperationsReportSummary {
-  paperCount: Int!
-  attendanceExpected: Int!
-  attendanceRecorded: Int!
-  attendanceMissing: Int!
-  marksExpected: Int!
-  marksRecorded: Int!
-  marksMissing: Int!
-  currentSeatingPlans: Int!
-  seatingPlansRequired: Int!
-  pendingApprovals: Int!
-  resultVersion: Int!
-  resultStatus: String!
-  corrections: [ExaminationReportStatusCount!]!
-}
-type ExaminationOperationsReportRoster {
-  status: String!
-  version: Int!
-  candidateCount: Int!
-}
-type ExaminationOperationsReportEvent {
-  id: ID!
-  campusId: ID!
-  academicYearId: ID!
-  name: String!
-  eventType: ExaminationEventType!
-  mode: ExaminationMode!
-  status: ExaminationEventStatus!
-  startDate: AWSDate!
-  endDate: AWSDate!
-}
-type ExaminationOperationsReportPaper {
-  paperId: ID!
-  subjectName: String!
-  examDate: AWSDate!
-  startTime: String!
-  candidateCount: Int!
-  attendanceRecorded: Int!
-  attendanceMissing: Int!
-  attendanceCounts: [ExaminationReportStatusCount!]!
-  marksRecorded: Int!
-  marksMissing: Int!
-  markCounts: [ExaminationReportStatusCount!]!
-  markSheetStatus: String!
-  assignedRooms: Int!
-  roomCapacity: Int!
-  seatingAssigned: Int!
-  seatingCurrent: Boolean!
-  invigilators: Int!
-  evaluators: Int!
-}
-type ExaminationOperationsReport {
-  generatedAt: AWSDateTime!
-  event: ExaminationOperationsReportEvent!
-  roster: ExaminationOperationsReportRoster!
-  summary: ExaminationOperationsReportSummary!
-  papers: [ExaminationOperationsReportPaper!]!
-}
-input ExaminationSchemeComponentInput {
-  id: ID
-  code: String!
-  name: String!
-  maximumMarks: Float!
-  passingMarks: Float!
-  weightagePercentage: Float!
-  mandatory: Boolean = true
-}
-input ExaminationSchemeGradeBandInput {
-  id: ID
-  code: String!
-  label: String!
-  minimumPercentage: Float!
-  maximumPercentage: Float!
-  gradePoint: Float
-}
-input SaveExaminationSchemeInput {
-  id: ID
-  campusId: ID!
-  academicYearId: ID!
-  academicUnitId: ID
-  programId: ID
-  name: String!
-  scoringModel: ExaminationScoringModel!
-  resultAggregation: ExaminationResultAggregation
-  passRule: ExaminationPassRule!
-  overallPassPercentage: Float = 0
-  decimalPlaces: Int = 0
-  roundingMode: ExaminationRoundingMode = HALF_UP
-  components: [ExaminationSchemeComponentInput!]!
-  gradeBands: [ExaminationSchemeGradeBandInput!]
-  approvalRoles: [ExaminationApprovalRole!]!
-  moderationRequired: Boolean = true
-  absentTreatment: ExaminationAbsentTreatment = WITHHOLD
-  exemptTreatment: ExaminationExemptTreatment = WITHHOLD
-  expectedVersion: Int
-}
-input ExaminationSchemePageInput {
-  campusId: ID
-  academicYearId: ID
-  programId: ID
-  search: String
-  status: ExaminationSchemeStatus
-  page: Int = 1
-  pageSize: Int = 25
-}
-input ExaminationSchemeActionInput {
-  id: ID!
-  action: ExaminationSchemeAction!
-  expectedVersion: Int!
-  reason: String
-}
-input ExaminationRosterWorkspaceInput {
-  eventId: ID!
-  classId: ID
-  search: String
-  status: ExaminationCandidateStatusFilter = ACTIVE
-  page: Int = 1
-  pageSize: Int = 25
-}
-input FreezeExaminationRosterInput {
-  eventId: ID!
-  expectedEventVersion: Int!
-}
-input AmendExaminationRosterInput {
-  eventId: ID!
-  action: ExaminationRosterAmendmentAction!
-  candidateId: ID
-  studentId: ID
-  expectedVersion: Int!
-  reason: String!
-}
-input ExaminationLogisticsWorkspaceInput {
-  eventId: ID!
-  paperId: ID!
-  search: String
-  page: Int = 1
-  pageSize: Int = 50
-  includeStaff: Boolean = false
-  staffSearch: String
-  staffPage: Int = 1
-  staffPageSize: Int = 50
-  evaluatorPage: Int = 1
-  evaluatorPageSize: Int = 50
-}
-input SaveExaminationLogisticsInput {
-  eventId: ID!
-  paperId: ID!
-  roomIds: [ID!]!
-  invigilatorEmployeeIds: [ID!]
-  evaluatorEmployeeIds: [ID!]
-  expectedVersion: Int
-}
-input GenerateExaminationSeatingInput {
-  eventId: ID!
-  paperId: ID!
-  expectedVersion: Int!
-}
-enum ExaminationAttendanceStatus {
-  PRESENT
-  ABSENT
-  LATE
-  EXEMPT
-  MALPRACTICE
-  INTERRUPTED
-}
-input ExaminationAttendanceWorkspaceInput {
-  eventId: ID!
-  paperId: ID!
-  classId: ID
-  search: String
-  page: Int = 1
-  pageSize: Int = 50
-}
-input ExaminationAttendanceEntryInput {
-  candidateId: ID!
-  status: ExaminationAttendanceStatus!
-  lateMinutes: Int
-  note: String
-  correctionReason: String
-  expectedVersion: Int!
-}
-input SaveExaminationAttendanceInput {
-  eventId: ID!
-  paperId: ID!
-  entries: [ExaminationAttendanceEntryInput!]!
-}
-type ExaminationSchemeComponent {
-  id: ID!
-  code: String!
-  name: String!
-  maximumMarks: Float!
-  passingMarks: Float!
-  weightagePercentage: Float!
-  mandatory: Boolean!
-}
-type ExaminationSchemeGradeBand {
-  id: ID!
-  code: String!
-  label: String!
-  minimumPercentage: Float!
-  maximumPercentage: Float!
-  gradePoint: Float
-}
-type ExaminationSchemeHistoryEntry {
-  version: Int!
-  action: String!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-}
-type ExaminationScheme {
-  id: ID!
-  campusId: ID!
-  academicYearId: ID!
-  academicUnitId: ID
-  programId: ID
-  name: String!
-  scoringModel: ExaminationScoringModel!
-  resultAggregation: ExaminationResultAggregation!
-  passRule: ExaminationPassRule!
-  overallPassPercentage: Float!
-  decimalPlaces: Int!
-  roundingMode: ExaminationRoundingMode!
-  components: [ExaminationSchemeComponent!]!
-  gradeBands: [ExaminationSchemeGradeBand!]!
-  approvalRoles: [ExaminationApprovalRole!]!
-  moderationRequired: Boolean!
-  absentTreatment: ExaminationAbsentTreatment!
-  exemptTreatment: ExaminationExemptTreatment!
-  status: ExaminationSchemeStatus!
-  version: Int!
-  history: [ExaminationSchemeHistoryEntry!]!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationSchemePage {
-  items: [ExaminationScheme!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationCandidateHistoryEntry {
-  version: Int!
-  action: String!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-}
-type ExaminationCandidate {
-  id: ID!
-  eventId: ID!
-  enrollmentId: ID!
-  studentId: ID!
-  campusId: ID!
-  academicYearId: ID!
-  programId: ID!
-  classId: ID!
-  sectionId: ID
-  studentName: String!
-  admissionNumber: String!
-  registrationNumber: String!
-  rollNumber: String
-  status: ExaminationCandidateStatus!
-  version: Int!
-  history: [ExaminationCandidateHistoryEntry!]!
-  createdAt: AWSDateTime!
-  updatedAt: AWSDateTime!
-}
-type ExaminationCandidatePage {
-  items: [ExaminationCandidate!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationRosterHistoryEntry {
-  version: Int!
-  action: String!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-}
-type ExaminationRoster {
-  id: ID!
-  eventId: ID!
-  campusId: ID!
-  academicYearId: ID!
-  status: ExaminationRosterStatus!
-  version: Int!
-  candidateCount: Int!
-  frozenBy: ID!
-  frozenAt: AWSDateTime!
-  history: [ExaminationRosterHistoryEntry!]!
-  updatedAt: AWSDateTime!
-}
-type ExaminationRosterWorkspace {
-  eventId: ID!
-  roster: ExaminationRoster
-  candidates: ExaminationCandidatePage!
-}
-type ExaminationLogisticsHistoryEntry {
-  version: Int!
-  action: String!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-}
-type ExaminationLogistics {
-  id: ID!
-  eventId: ID!
-  paperId: ID!
-  campusId: ID!
-  roomIds: [ID!]!
-  invigilatorEmployeeIds: [ID!]!
-  evaluatorEmployeeIds: [ID!]!
-  version: Int!
-  candidateCount: Int!
-  rosterVersion: Int
-  seatingGeneration: String
-  seatingRoomIds: [ID!]
-  seatingGeneratedBy: ID
-  seatingGeneratedAt: AWSDateTime
-  history: [ExaminationLogisticsHistoryEntry!]!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationLogisticsRoom {
-  id: ID!
-  code: String!
-  name: String!
-  capacity: Int!
-  roomType: String!
-}
-type ExaminationStaffOption {
-  id: ID!
-  fullName: String!
-  employeeCode: String!
-  staffCategory: String!
-  staffType: String!
-}
-type ExaminationStaffPage {
-  items: [ExaminationStaffOption!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationSeat {
-  id: ID!
-  eventId: ID!
-  paperId: ID!
-  candidateId: ID!
-  studentId: ID!
-  studentName: String!
-  admissionNumber: String!
-  registrationNumber: String!
-  classId: ID!
-  sectionId: ID
-  rollNumber: String
-  roomId: ID!
-  roomCode: String!
-  roomName: String!
-  seatLabel: String!
-  createdAt: AWSDateTime!
-}
-type ExaminationSeatPage {
-  items: [ExaminationSeat!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationLogisticsWorkspace {
-  eventId: ID!
-  paperId: ID!
-  plan: ExaminationLogistics
-  rooms: [ExaminationLogisticsRoom!]!
-  availableStaff: ExaminationStaffPage!
-  availableEvaluators: ExaminationStaffPage!
-  activeCandidateCount: Int!
-  seatingCurrent: Boolean!
-  seats: ExaminationSeatPage!
-}
-type ExaminationAttendanceHistoryEntry {
-  version: Int!
-  action: String!
-  previousStatus: ExaminationAttendanceStatus
-  status: ExaminationAttendanceStatus!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-}
-type ExaminationAttendance {
-  id: ID!
-  eventId: ID!
-  paperId: ID!
-  candidateId: ID!
-  studentId: ID!
-  status: ExaminationAttendanceStatus!
-  lateMinutes: Int
-  note: String
-  version: Int!
-  history: [ExaminationAttendanceHistoryEntry!]!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationAttendanceCandidate {
-  id: ID!
-  studentId: ID!
-  studentName: String!
-  admissionNumber: String!
-  registrationNumber: String!
-  classId: ID!
-  sectionId: ID
-  rollNumber: String
-  roomCode: String
-  seatLabel: String
-  attendance: ExaminationAttendance
-}
-type ExaminationAttendanceCandidatePage {
-  items: [ExaminationAttendanceCandidate!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationAttendanceStatusCount {
-  status: ExaminationAttendanceStatus!
-  count: Int!
-}
-type ExaminationAttendanceSummary {
-  candidateCount: Int!
-  recordedCount: Int!
-  pendingCount: Int!
-  counts: [ExaminationAttendanceStatusCount!]!
-}
-type ExaminationAttendanceWorkspace {
-  eventId: ID!
-  paperId: ID!
-  eventStatus: ExaminationEventStatus!
-  canMark: Boolean!
-  candidates: ExaminationAttendanceCandidatePage!
-  summary: ExaminationAttendanceSummary!
-}
-type ExaminationAttendanceSaveOutcome {
-  candidateId: ID!
-  saved: Boolean!
-  attendance: ExaminationAttendance
-  message: String
-}
-type ExaminationAttendanceBatchResult {
-  savedCount: Int!
-  rejectedCount: Int!
-  results: [ExaminationAttendanceSaveOutcome!]!
-}
-enum ExaminationMarkStatus {
-  RECORDED
-  ABSENT
-  EXEMPT
-  WITHHELD
-}
-enum ExaminationMarkSheetStatus {
-  DRAFT
-  SUBMITTED
-  RETURNED
-  APPROVED
-}
-enum ExaminationMarkSource {
-  MANUAL
-  XLSX
-}
-enum ExaminationMarkReviewAction {
-  APPROVE
-  RETURN
-}
-input ExaminationMarksWorkspaceInput {
-  eventId: ID!
-  paperId: ID!
-  search: String
-  page: Int = 1
-  pageSize: Int = 50
-}
-input ExaminationMarkEntryInput {
-  candidateId: ID!
-  status: ExaminationMarkStatus!
-  score: Float
-  note: String
-  correctionReason: String
-  expectedVersion: Int!
-}
-input SaveExaminationMarksInput {
-  eventId: ID!
-  paperId: ID!
-  source: ExaminationMarkSource = MANUAL
-  entries: [ExaminationMarkEntryInput!]!
-}
-input SubmitExaminationMarkSheetInput {
-  eventId: ID!
-  paperId: ID!
-  expectedVersion: Int!
-}
-input ReviewExaminationMarkSheetInput {
-  eventId: ID!
-  paperId: ID!
-  action: ExaminationMarkReviewAction!
-  reason: String
-  expectedVersion: Int!
-}
-type ExaminationMarkHistoryEntry {
-  version: Int!
-  action: String!
-  previousStatus: ExaminationMarkStatus
-  previousScore: Float
-  status: ExaminationMarkStatus!
-  score: Float
-  source: ExaminationMarkSource!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-  correctionCaseId: ID
-}
-type ExaminationMark {
-  id: ID!
-  tenantId: ID!
-  eventId: ID!
-  paperId: ID!
-  candidateId: ID!
-  studentId: ID!
-  evaluatorEmployeeId: ID!
-  schemeComponentId: ID!
-  status: ExaminationMarkStatus!
-  score: Float
-  note: String
-  version: Int!
-  history: [ExaminationMarkHistoryEntry!]!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationMarkSheetHistoryEntry {
-  version: Int!
-  action: String!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-  correctionCaseId: ID
-}
-type ExaminationMarkSheet {
-  id: ID!
-  campusId: ID!
-  eventId: ID!
-  paperId: ID!
-  evaluatorEmployeeIds: [ID!]!
-  status: ExaminationMarkSheetStatus!
-  version: Int!
-  candidateCount: Int!
-  recordedCount: Int!
-  submittedBy: ID
-  submittedAt: AWSDateTime
-  reviewedBy: ID
-  reviewedAt: AWSDateTime
-  reviewReason: String
-  history: [ExaminationMarkSheetHistoryEntry!]!
-  createdBy: ID!
-  createdAt: AWSDateTime!
-  updatedBy: ID!
-  updatedAt: AWSDateTime!
-}
-type ExaminationMarksCandidate {
-  id: ID!
-  studentId: ID!
-  studentName: String!
-  admissionNumber: String!
-  registrationNumber: String!
-  rollNumber: String
-  attendanceStatus: String!
-  mark: ExaminationMark
-}
-type ExaminationMarksCandidatePage {
-  items: [ExaminationMarksCandidate!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationMarkStatusCount {
-  status: ExaminationMarkStatus!
-  count: Int!
-}
-type ExaminationMarksSummary {
-  candidateCount: Int!
-  enteredCount: Int!
-  missingCount: Int!
-  counts: [ExaminationMarkStatusCount!]!
-}
-type ExaminationMarksWorkspace {
-  eventId: ID!
-  paperId: ID!
-  eventStatus: ExaminationEventStatus!
-  paperMaximumMarks: Float!
-  passingMarks: Float!
-  decimalPlaces: Int!
-  schemeComponentId: ID!
-  canEdit: Boolean!
-  canSubmit: Boolean!
-  canReview: Boolean!
-  candidates: ExaminationMarksCandidatePage!
-  summary: ExaminationMarksSummary!
-  sheet: ExaminationMarkSheet
-}
-type ExaminationMarksSaveOutcome {
-  candidateId: ID!
-  saved: Boolean!
-  message: String
-  mark: ExaminationMark
-}
-type ExaminationMarksBatchResult {
-  savedCount: Int!
-  rejectedCount: Int!
-  results: [ExaminationMarksSaveOutcome!]!
-  sheet: ExaminationMarkSheet
-}
-input ExaminationMarkQueuePageInput {
-  page: Int = 1
-  pageSize: Int = 25
-}
-type ExaminationMarkQueueItem {
-  eventId: ID!
-  paperId: ID!
-  eventName: String!
-  eventStatus: ExaminationEventStatus!
-  subjectName: String!
-  className: String
-  sectionName: String
-  examDate: AWSDate!
-  startTime: AWSTime!
-  paperMaximumMarks: Float!
-  candidateCount: Int!
-  enteredCount: Int!
-  missingCount: Int!
-  sheetStatus: String!
-  sheetVersion: Int!
-}
-type ExaminationMarkQueuePage {
-  items: [ExaminationMarkQueueItem!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-input ExaminationResultsWorkspaceInput {
-  eventId: ID!
-  search: String
-  status: ExaminationResultStatus
-  page: Int = 1
-  pageSize: Int = 50
-}
-input ExaminationResultsActionInput {
-  eventId: ID!
-  resultVersion: Int!
-  expectedVersion: Int!
-}
-input CalculateExaminationResultsInput {
-  eventId: ID!
-  correctionCaseId: ID
-}
-input ApproveExaminationResultsInput {
-  eventId: ID!
-  resultVersion: Int!
-  expectedVersion: Int!
-  decision: ExaminationApprovalDecision!
-  reason: String
-}
-input OpenExaminationCorrectionInput {
-  eventId: ID!
-  candidateId: ID!
-  paperId: ID!
-  reason: String!
-}
-input DecideExaminationCorrectionInput {
-  caseId: ID!
-  expectedVersion: Int!
-  decision: ExaminationCorrectionDecision!
-  reason: String
-}
-input ApplyExaminationCorrectionInput {
-  caseId: ID!
-  expectedVersion: Int!
-  markVersion: Int!
-  status: ExaminationMarkStatus!
-  score: Float
-  reason: String!
-}
-type ExaminationResultComponent {
-  componentId: ID!
-  componentCode: String!
-  componentName: String!
-  status: String!
-  score: Float
-  maximumMarks: Float!
-  percentage: Float
-  passed: Boolean
-}
-type ExaminationSubjectResult {
-  subjectOfferingId: ID!
-  subjectName: String!
-  credits: Float
-  components: [ExaminationResultComponent!]!
-  percentage: Float
-  grade: String
-  gradePoint: Float
-  status: ExaminationResultStatus!
-}
-type ExaminationResultRunSourceVersion {
-  paperId: ID!
-  sheetVersion: Int!
-  markCount: Int!
-}
-type ExaminationResultRun {
-  id: ID!
-  eventId: ID!
-  campusId: ID!
-  academicYearId: ID!
-  resultVersion: Int!
-  schemeId: ID!
-  schemeVersion: Int!
-  status: ExaminationResultRunStatus!
-  candidateCount: Int!
-  passedCount: Int!
-  failedCount: Int!
-  withheldCount: Int!
-  resultHash: String!
-  sourceMarkVersions: [ExaminationResultRunSourceVersion!]!
-  approvalRoles: [ExaminationApprovalRole!]!
-  calculatedBy: ID!
-  calculatedAt: AWSDateTime!
-  approvedAt: AWSDateTime
-  publishedBy: ID
-  publishedAt: AWSDateTime
-  correctionCaseId: ID
-  reason: String
-  version: Int!
-  createdAt: AWSDateTime!
-  updatedAt: AWSDateTime!
-}
-input ExaminationResultRunHistoryInput {
-  eventId: ID!
-  page: Int = 1
-  pageSize: Int = 50
-}
-type ExaminationResultRunHistoryPage {
-  items: [ExaminationResultRun!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationResult {
-  id: ID!
-  eventId: ID!
-  runId: ID!
-  resultVersion: Int!
-  candidateId: ID!
-  studentId: ID!
-  studentName: String!
-  admissionNumber: String!
-  registrationNumber: String!
-  rollNumber: String
-  subjects: [ExaminationSubjectResult!]!
-  percentage: Float
-  grade: String
-  gradePointAverage: Float
-  status: ExaminationResultStatus!
-  calculatedAt: AWSDateTime!
-}
-type ExaminationApproval {
-  id: ID!
-  eventId: ID!
-  runId: ID!
-  resultVersion: Int!
-  sequence: Int!
-  role: ExaminationApprovalRole!
-  status: String!
-  actorId: ID
-  actedAt: AWSDateTime
-  reason: String
-  version: Int!
-  createdAt: AWSDateTime!
-  updatedAt: AWSDateTime!
-}
-type ExaminationCorrectionHistoryEntry {
-  action: String!
-  actorId: ID!
-  occurredAt: AWSDateTime!
-  reason: String
-}
-type ExaminationCorrectionCase {
-  id: ID!
-  eventId: ID!
-  campusId: ID!
-  candidateId: ID!
-  studentId: ID!
-  studentName: String!
-  admissionNumber: String!
-  paperId: ID!
-  markId: ID!
-  markSheetId: ID!
-  requestedBy: ID!
-  requestedAt: AWSDateTime!
-  reason: String!
-  status: ExaminationCorrectionStatus!
-  appliedMarkStatus: ExaminationMarkStatus
-  appliedScore: Float
-  applicationReason: String
-  decidedBy: ID
-  decidedAt: AWSDateTime
-  decisionReason: String
-  appliedBy: ID
-  appliedAt: AWSDateTime
-  markVersionBefore: Int
-  markVersionAfter: Int
-  markSheetVersionBefore: Int!
-  markSheetVersionAfter: Int
-  history: [ExaminationCorrectionHistoryEntry!]!
-  version: Int!
-  createdAt: AWSDateTime!
-  updatedAt: AWSDateTime!
-}
-type ExaminationResultPage {
-  items: [ExaminationResult!]!
-  page: Int!
-  pageSize: Int!
-  total: Int!
-  totalPages: Int!
-}
-type ExaminationResultsWorkspace {
-  eventId: ID!
-  eventStatus: ExaminationEventStatus!
-  run: ExaminationResultRun
-  approvals: [ExaminationApproval!]!
-  results: ExaminationResultPage!
-  corrections: [ExaminationCorrectionCase!]!
-  canCalculate: Boolean!
-  canApprove: Boolean!
-  canPublish: Boolean!
-  canRequestCorrection: Boolean!
 }
 type AssessmentGradeBand {
   code: String!
@@ -6136,8 +4649,6 @@ type FinancePayment {
   allocations: [PaymentAllocation!]!
   paidAt: AWSDateTime!
   createdAt: AWSDateTime!
-  classSection: String
-  collectedByName: String
 }
 type FinancePaymentPage {
   items: [FinancePayment!]!
@@ -6167,7 +4678,6 @@ type FinanceReceipt {
   collectedBy: ID!
   fileName: String!
   documentHtml: String!
-  templateData: AWSJSON!
   pdfBase64: String!
   contentType: String!
   paperSize: ReceiptPaperSize!
@@ -6219,8 +4729,6 @@ input PaymentFilter {
   paidFrom: AWSDate
   paidTo: AWSDate
   search: String
-  hasReference: Boolean
-  includeReportDetails: Boolean
   limit: Int
   offset: Int
 }
@@ -6252,7 +4760,6 @@ type RazorpayGatewayConfig {
   mode: RazorpayMode!
   keyIdLast4: String
   credentialsConfigured: Boolean!
-  connectionVerified: Boolean!
   webhookPath: String!
   updatedBy: ID
   updatedAt: AWSDateTime
@@ -6603,6 +5110,32 @@ input SetTenantEntitlementInput {
   status: TenantEntitlementStatus!
   limits: AWSJSON
 }
+enum PlatformIntegrationCode {
+  EMAIL
+  SMS
+  PAYMENTS
+  STORAGE
+}
+enum PlatformIntegrationStatus {
+  CONFIGURED
+  DISABLED
+  DEGRADED
+}
+type PlatformIntegration {
+  id: ID!
+  code: PlatformIntegrationCode!
+  status: PlatformIntegrationStatus!
+  secretReference: String
+  settings: AWSJSON!
+  createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+input SetPlatformIntegrationInput {
+  code: PlatformIntegrationCode!
+  status: PlatformIntegrationStatus!
+  secretReference: String
+  settings: AWSJSON
+}
 enum EmailDeliveryEventType {
   SEND
   DELIVERY
@@ -6647,6 +5180,7 @@ type Query {
   firstAdminBootstrap(tenantId: ID!): FirstAdminBootstrap
   tenantCapabilityCatalog: [TenantCapability!]!
   tenantEntitlements(tenantId: ID): [TenantEntitlement!]!
+  platformIntegrations: [PlatformIntegration!]!
   inviteDeliveryEvents(email: AWSEmail!): [EmailDeliveryEvent!]!
   pushNotificationStatus: PushNotificationStatus!
   institutionBranding: InstitutionBranding
@@ -6662,7 +5196,6 @@ type Query {
   ): [TenantTemplate!]!
   numberingPolicies: [NumberingPolicy!]!
   notificationPolicy: NotificationPolicy!
-  twilioMessagingIntegration: TwilioMessagingIntegration!
   curricula(filter: CurriculumFilter): [Curriculum!]!
   academicOfferings(filter: AcademicOfferingFilter): [AcademicOffering!]!
   academicPrograms(filter: AcademicProgramFilter): [AcademicProgram!]!
@@ -6697,36 +5230,11 @@ type Query {
   teacherMentees(input: TeacherMentoringPageInput!): TeacherMentoringPage!
   teacherMenteeWorkspace(input: TeacherMenteeWorkspaceInput!): TeacherMenteeWorkspace!
   teacherSectionWorkspace(input: TeacherSectionWorkspaceInput!): TeacherSectionWorkspace!
-  teacherSectionExaminationWorkspace(
-    input: TeacherSectionExaminationWorkspaceInput!
-  ): TeacherSectionExaminationWorkspace!
   teacherDepartmentWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
   teacherCoordinationWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
   teacherLeadershipWorkspace(input: TeacherDepartmentWorkspaceInput!): TeacherDepartmentWorkspace!
   teacherAttendanceWorkspace(input: TeacherAttendanceWorkspaceInput!): TeacherAttendanceWorkspace!
-  studentAcademicProgress(input: StudentAcademicProgressInput!): StudentAcademicProgress!
   assessmentDefinitions(input: AssessmentDefinitionFilterInput!): [AssessmentDefinition!]!
-  assessmentDefinitionPage(input: AssessmentDefinitionPageInput!): AssessmentDefinitionPage!
-  examinationEventPage(input: ExaminationEventPageInput!): ExaminationEventPage!
-  examinationEventWorkspace(id: ID!): ExaminationEventWorkspace!
-  generateExaminationOperationsReport(eventId: ID!): ExaminationOperationsReport!
-  examinationSchemePage(input: ExaminationSchemePageInput!): ExaminationSchemePage!
-  examinationRosterWorkspace(input: ExaminationRosterWorkspaceInput!): ExaminationRosterWorkspace!
-  examinationLogisticsWorkspace(
-    input: ExaminationLogisticsWorkspaceInput!
-  ): ExaminationLogisticsWorkspace!
-  examinationAttendanceWorkspace(
-    input: ExaminationAttendanceWorkspaceInput!
-  ): ExaminationAttendanceWorkspace!
-  examinationMarksWorkspace(input: ExaminationMarksWorkspaceInput!): ExaminationMarksWorkspace!
-  examinationEvaluatorQueue(input: ExaminationMarkQueuePageInput!): ExaminationMarkQueuePage!
-  examinationMarkReviewQueue(input: ExaminationMarkQueuePageInput!): ExaminationMarkQueuePage!
-  examinationResultsWorkspace(
-    input: ExaminationResultsWorkspaceInput!
-  ): ExaminationResultsWorkspace!
-  examinationResultRunHistory(
-    input: ExaminationResultRunHistoryInput!
-  ): ExaminationResultRunHistoryPage!
   teacherMarksWorkspace(input: TeacherMarksWorkspaceInput!): TeacherMarksWorkspace!
   marksModerationQueue(input: MarksModerationQueueInput!): MarksModerationQueue!
   teacherDailyStudentUpdates(input: DailyStudentUpdatePageInput!): DailyStudentUpdatePage!
@@ -6772,10 +5280,6 @@ type Query {
   employeeInviteDeliveryEvents(id: ID!): [EmailDeliveryEvent!]!
   institutionAccessSettings: InstitutionAccessSettings
   studentPortalAccess(id: ID!): StudentPortalAccess!
-  myPortalContext: MyPortalContext!
-  myPortalFeeLedger(studentId: ID!): PortalFeeLedger!
-  myPortalPaymentAvailability: PortalPaymentAvailability!
-  myPortalReceiptPdf(paymentId: ID!): PortalReceiptFile!
   enquiries(filter: EnquiryFilter): [Enquiry!]!
   enquiryPage(filter: EnquiryFilter): EnquiryPage!
   enquiry(id: ID!): Enquiry!
@@ -6814,6 +5318,7 @@ type Mutation {
   resendFirstAdminBootstrapInvite(tenantId: ID!): FirstAdminBootstrap!
   completeFirstAdminBootstrap(tenantId: ID!, inviteId: ID): FirstAdminBootstrap!
   setTenantEntitlement(input: SetTenantEntitlementInput!): TenantEntitlement!
+  setPlatformIntegration(input: SetPlatformIntegrationInput!): PlatformIntegration!
   registerPushSubscription(input: RegisterPushSubscriptionInput!): PushNotificationStatus!
   removePushSubscription(endpoint: String!): PushNotificationStatus!
   sendTestPushNotification(endpoint: String!): PushNotificationDeliveryResult!
@@ -6839,13 +5344,6 @@ type Mutation {
   archiveTenantTemplate(id: ID!): Boolean!
   saveNumberingPolicy(input: SaveNumberingPolicyInput!): NumberingPolicy!
   updateNotificationPolicy(input: UpdateNotificationPolicyInput!): NotificationPolicy!
-  saveTwilioMessagingIntegration(
-    input: SaveTwilioMessagingIntegrationInput!
-  ): TwilioMessagingIntegration!
-  testTwilioMessagingConnection(channel: TwilioMessagingChannel!): TwilioConnectionTestResult!
-  sendTwilioIntegrationTestMessage(
-    input: SendTwilioIntegrationTestMessageInput!
-  ): TwilioTestMessageResult!
   createCurriculum(input: CreateCurriculumInput!): Curriculum!
   updateCurriculum(id: ID!, input: UpdateCurriculumInput!): Curriculum!
   deactivateCurriculum(id: ID!): Curriculum!
@@ -6895,32 +5393,7 @@ type Mutation {
   setTeacherAvailability(input: SetTeacherAvailabilityInput!): TeacherAvailability!
   saveTeacherWorkloadPolicy(input: SaveTeacherWorkloadPolicyInput!): TeacherWorkloadPolicy!
   saveTeacherAttendance(input: SaveTeacherAttendanceInput!): AttendanceSession!
-  createTeacherAttendanceSession(
-    input: CreateTeacherAttendanceSessionInput!
-  ): TeacherAttendanceSession!
   saveAssessmentDefinition(input: SaveAssessmentDefinitionInput!): AssessmentDefinition!
-  saveExaminationEvent(input: SaveExaminationEventInput!): ExaminationEvent!
-  deleteExaminationEvent(input: DeleteExaminationEventInput!): Boolean!
-  transitionExaminationEvent(input: ExaminationEventActionInput!): ExaminationEvent!
-  saveExaminationScheme(input: SaveExaminationSchemeInput!): ExaminationScheme!
-  transitionExaminationScheme(input: ExaminationSchemeActionInput!): ExaminationScheme!
-  freezeExaminationRoster(input: FreezeExaminationRosterInput!): ExaminationRoster!
-  amendExaminationRoster(input: AmendExaminationRosterInput!): ExaminationRoster!
-  saveExaminationLogistics(input: SaveExaminationLogisticsInput!): ExaminationLogistics!
-  generateExaminationSeating(input: GenerateExaminationSeatingInput!): ExaminationLogistics!
-  saveExaminationAttendance(
-    input: SaveExaminationAttendanceInput!
-  ): ExaminationAttendanceBatchResult!
-  saveExaminationMarks(input: SaveExaminationMarksInput!): ExaminationMarksBatchResult!
-  submitExaminationMarkSheet(input: SubmitExaminationMarkSheetInput!): ExaminationMarkSheet!
-  reviewExaminationMarkSheet(input: ReviewExaminationMarkSheetInput!): ExaminationMarkSheet!
-  calculateExaminationResults(input: CalculateExaminationResultsInput!): ExaminationResultRun!
-  approveExaminationResults(input: ApproveExaminationResultsInput!): ExaminationResultRun!
-  publishExaminationResults(input: ExaminationResultsActionInput!): ExaminationResultRun!
-  openExaminationCorrection(input: OpenExaminationCorrectionInput!): ExaminationCorrectionCase!
-  decideExaminationCorrection(input: DecideExaminationCorrectionInput!): ExaminationCorrectionCase!
-  applyExaminationCorrection(input: ApplyExaminationCorrectionInput!): ExaminationCorrectionCase!
-  deleteAssessmentDefinition(input: DeleteAssessmentDefinitionInput!): Boolean!
   setAssessmentDefinitionStatus(input: SetAssessmentDefinitionStatusInput!): AssessmentDefinition!
   saveTeacherMarks(input: SaveTeacherMarksInput!): MarksSheet!
   moderateMarksSheet(input: ModerateMarksSheetInput!): MarksSheet!
@@ -6994,11 +5467,6 @@ type Mutation {
   configureInstitutionAccess(input: ConfigureInstitutionAccessInput!): InstitutionAccessSettings!
   provisionPortalAccount(input: ProvisionPortalAccountInput!): ProvisionPortalAccountPayload!
   resetPortalPassword(id: ID!): ResetPortalPasswordPayload!
-  createMyPortalRazorpayOrder(input: CreateRazorpayOrderInput!): RazorpayCheckoutOrder!
-  verifyMyPortalRazorpayPayment(input: VerifyRazorpayPaymentInput!): FinancePayment!
-  recordMyPortalRazorpayCheckoutOutcome(
-    input: RecordRazorpayCheckoutOutcomeInput!
-  ): RazorpayPaymentAttempt!
   createEnquiry(input: CreateEnquiryInput!): Enquiry!
   updateEnquiry(id: ID!, input: UpdateEnquiryInput!): Enquiry!
   closeEnquiry(id: ID!): Enquiry!

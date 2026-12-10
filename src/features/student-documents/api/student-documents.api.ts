@@ -3,7 +3,7 @@ import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
 import { env } from "../../../shared/config/env";
 import type { StudentDocument, StudentDocumentType } from "../model/student-document.types";
 const fields =
-  "id documentNumber documentType studentId studentName registrationNumber campusId academicYearId classId sectionId purpose validUntil status issuedBy issuedAt updatedAt revokedAt revokeReason";
+  "id documentNumber documentType studentId studentName admissionNumber registrationNumber campusId academicYearId classId sectionId purpose validUntil status issuedBy issuedAt updatedAt revokedAt revokeReason";
 export async function listStudentDocuments(filter: {
   campusId?: string;
   academicYearId?: string;

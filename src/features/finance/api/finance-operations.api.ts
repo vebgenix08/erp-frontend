@@ -129,14 +129,13 @@ export async function collectFinancePayment(input: {
 export async function getRazorpayGatewayConfig() {
   return (
     await graphqlClient<{ razorpayGatewayConfig: RazorpayGatewayConfig }>(
-      `query RazorpayGatewayConfig { razorpayGatewayConfig { enabled mode minimumAnnualInstallmentMinor keyIdLast4 credentialsConfigured connectionVerified webhookPath updatedBy updatedAt } }`,
+      `query RazorpayGatewayConfig { razorpayGatewayConfig { enabled mode keyIdLast4 credentialsConfigured webhookPath updatedBy updatedAt } }`,
     )
   ).razorpayGatewayConfig;
 }
 export async function saveRazorpayGatewayConfig(input: {
   enabled: boolean;
   mode: RazorpayGatewayConfig["mode"];
-  minimumAnnualInstallmentMinor: number;
   keyId?: string;
   keySecret?: string;
   webhookSecret?: string;
@@ -146,7 +145,7 @@ export async function saveRazorpayGatewayConfig(input: {
       { saveRazorpayGatewayConfig: RazorpayGatewayConfig },
       { input: typeof input }
     >(
-      `mutation SaveRazorpayGatewayConfig($input: SaveRazorpayGatewayConfigInput!) { saveRazorpayGatewayConfig(input:$input) { enabled mode minimumAnnualInstallmentMinor keyIdLast4 credentialsConfigured connectionVerified webhookPath updatedBy updatedAt } }`,
+      `mutation SaveRazorpayGatewayConfig($input: SaveRazorpayGatewayConfigInput!) { saveRazorpayGatewayConfig(input:$input) { enabled mode keyIdLast4 credentialsConfigured webhookPath updatedBy updatedAt } }`,
       { input },
     )
   ).saveRazorpayGatewayConfig;

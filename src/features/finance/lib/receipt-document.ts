@@ -2,17 +2,9 @@ import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
 import { env } from "../../../shared/config/env";
 import type { FinanceReceipt } from "../model/finance-operations.types";
 
-export type ReceiptCopyMode = "student" | "both" | "student-full-page";
+export type ReceiptCopyMode = "student" | "both";
 export type ReceiptDownloadStage = "generating" | "downloading";
 type ReceiptFile = Pick<FinanceReceipt, "paymentId" | "fileName">;
-
-function receiptUrl(paymentId: string, copies: ReceiptCopyMode) {
-  const params = new URLSearchParams({
-    copies: copies === "both" ? "both" : "student",
-    ...(copies === "student-full-page" ? { layout: "full-page" } : {}),
-  });
-  return `${env.apiBaseUrl.replace(/\/$/, "")}/v1/payments/${encodeURIComponent(paymentId)}/receipt.pdf?${params}`;
-}
 
 async function receiptBlob(
   paymentId: string,
@@ -23,9 +15,10 @@ async function receiptBlob(
   const token = await getCognitoIdToken();
   if (!token) throw new Error("Your session has expired. Sign in again.");
 
-  const response = await fetch(receiptUrl(paymentId, copies), {
-    headers: { authorization: `Bearer ${token}` },
-  });
+  const response = await fetch(
+    `${env.apiBaseUrl.replace(/\/$/, "")}/v1/payments/${encodeURIComponent(paymentId)}/receipt.pdf?copies=${copies}`,
+    { headers: { authorization: `Bearer ${token}` } },
+  );
   if (!response.ok) {
     const error = (await response.json().catch(() => null)) as {
       message?: string;
@@ -57,26 +50,10 @@ export async function downloadReceiptPdf(
   const paymentId = typeof receipt === "string" ? receipt : receipt.paymentId;
   const fallbackName = typeof receipt === "string" ? `${paymentId}.pdf` : receipt.fileName;
   const { blob, fileName } = await receiptBlob(paymentId, copies, onStage);
-  downloadBlob(blob, fileName || fallbackName);
-}
-
-export async function getReceiptPdfFile(
-  paymentId: string,
-  copies: ReceiptCopyMode = "student",
-  onStage?: (stage: ReceiptDownloadStage) => void,
-) {
-  return receiptBlob(paymentId, copies, onStage);
-}
-
-export function saveReceiptPdf(blob: Blob, fileName: string) {
-  downloadBlob(blob, fileName);
-}
-
-function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = fileName;
+  anchor.download = fileName || fallbackName;
   anchor.hidden = true;
   document.body.append(anchor);
   anchor.click();

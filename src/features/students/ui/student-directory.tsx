@@ -8,7 +8,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Upload,
   UserCheck,
   UserMinus,
   Users,
@@ -49,7 +48,6 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import { cn } from "../../../shared/ui/utils";
-import { BulkStudentImport } from "./bulk-student-import";
 
 const pageSizes = new Set([10, 20, 25, 50, 100]);
 const positiveInteger = (value: string | null, fallback: number) => {
@@ -59,9 +57,9 @@ const positiveInteger = (value: string | null, fallback: number) => {
 
 type StudentColumnId =
   | "student"
+  | "admissionNumber"
   | "rollNumber"
-  | "class"
-  | "section"
+  | "classSection"
   | "dateOfBirth"
   | "gender"
   | "phone"
@@ -79,18 +77,18 @@ interface StudentColumn {
 
 const defaultStudentColumns: StudentColumnId[] = [
   "student",
+  "admissionNumber",
   "rollNumber",
-  "class",
-  "section",
+  "classSection",
   "dateOfBirth",
   "gender",
   "status",
 ];
 const allStudentColumns: StudentColumnId[] = [
   "student",
+  "admissionNumber",
   "rollNumber",
-  "class",
-  "section",
+  "classSection",
   "dateOfBirth",
   "gender",
   "phone",
@@ -98,45 +96,7 @@ const allStudentColumns: StudentColumnId[] = [
   "status",
   "updatedAt",
 ];
-const studentColumnPreferenceKey = "vebgenix.student-directory.columns.v3";
-const legacyStudentColumnPreferenceKey = "vebgenix.student-directory.columns.v2";
-
-function loadStudentColumnPreference(): StudentColumnId[] {
-  if (typeof window === "undefined") return [...defaultStudentColumns];
-
-  try {
-    const current = window.localStorage.getItem(studentColumnPreferenceKey);
-    if (current) {
-      return loadColumnPreference(
-        studentColumnPreferenceKey,
-        defaultStudentColumns,
-        allStudentColumns,
-        ["student"],
-      );
-    }
-
-    const legacy = window.localStorage.getItem(legacyStudentColumnPreferenceKey);
-    if (!legacy) return [...defaultStudentColumns];
-
-    const parsed: unknown = JSON.parse(legacy);
-    if (!Array.isArray(parsed)) return [...defaultStudentColumns];
-
-    const validColumns = new Set<string>(allStudentColumns);
-    const migrated = parsed
-      .flatMap((column) => (column === "classSection" ? ["class", "section"] : [column]))
-      .filter(
-        (column): column is StudentColumnId =>
-          typeof column === "string" && validColumns.has(column),
-      );
-    if (!migrated.includes("student")) migrated.unshift("student");
-
-    window.localStorage.setItem(studentColumnPreferenceKey, JSON.stringify(migrated));
-    window.localStorage.removeItem(legacyStudentColumnPreferenceKey);
-    return migrated;
-  } catch {
-    return [...defaultStudentColumns];
-  }
-}
+const studentColumnPreferenceKey = "vebgenix.student-directory.columns.v2";
 
 const formatDate = (value?: string) =>
   value
@@ -171,13 +131,15 @@ export function StudentDirectory() {
   const [exporting, setExporting] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [selectedColumnIds, setSelectedColumnIds] = useState<StudentColumnId[]>(() =>
-    loadStudentColumnPreference(),
+    loadColumnPreference(studentColumnPreferenceKey, defaultStudentColumns, allStudentColumns, [
+      "student",
+      "classSection",
+    ]),
   );
   const [total, setTotal] = useState(0);
   const [overall, setOverall] = useState({ total: 0, active: 0, inactive: 0, missingSection: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [bulkImportOpen, setBulkImportOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!selectedCampus || !selectedAcademicYear) {
@@ -264,23 +226,29 @@ export function StudentDirectory() {
     () => [
       { id: "student", label: "Student", width: 24, sortField: "name", value: (item) => item.name },
       {
+        id: "admissionNumber",
+        label: "Admission No.",
+        width: 18,
+        sortField: "admissionNumber",
+        value: (item) => item.admissionNumber || "-",
+      },
+      {
         id: "rollNumber",
         label: "Roll No.",
         width: 12,
         value: (item) => item.enrollment.rollNumber || "-",
       },
       {
-        id: "class",
-        label: "Class",
-        width: 16,
-        value: (item) => classNameById.get(item.enrollment.classId) ?? "-",
-      },
-      {
-        id: "section",
-        label: "Section",
-        width: 14,
-        value: (item) =>
-          item.enrollment.sectionId ? (sectionNameById.get(item.enrollment.sectionId) ?? "-") : "-",
+        id: "classSection",
+        label: "Class - Section",
+        width: 20,
+        value: (item) => {
+          const className = classNameById.get(item.enrollment.classId) ?? "-";
+          const sectionName = item.enrollment.sectionId
+            ? sectionNameById.get(item.enrollment.sectionId)
+            : undefined;
+          return sectionName ? `${className} - ${sectionName}` : className;
+        },
       },
       {
         id: "dateOfBirth",
@@ -452,64 +420,12 @@ export function StudentDirectory() {
       <span
         className={cn(
           "font-medium text-slate-700",
-          column.id === "rollNumber" && "font-mono font-semibold",
+          (column.id === "admissionNumber" || column.id === "rollNumber") &&
+            "font-mono font-semibold",
         )}
       >
         {column.value(student)}
       </span>
-    );
-  }
-
-  function renderStudentRow(student: Student) {
-    return (
-      <TableRow
-        key={student.id}
-        role="link"
-        tabIndex={0}
-        onClick={() =>
-          navigate(studentDetailPath(location.pathname, student.id), {
-            state: { from: `${location.pathname}${location.search}` },
-          })
-        }
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            navigate(studentDetailPath(location.pathname, student.id), {
-              state: { from: `${location.pathname}${location.search}` },
-            });
-          }
-        }}
-        className="cursor-pointer transition-colors hover:bg-slate-50/70"
-      >
-        <TableCell onClick={(event) => event.stopPropagation()}>
-          <input
-            type="checkbox"
-            aria-label={`Select ${student.name}`}
-            checked={selected.has(student.id)}
-            onChange={() => toggleStudent(student)}
-            className="h-4 w-4 cursor-pointer rounded border-slate-300 text-brand-600 focus:ring-brand-600"
-          />
-        </TableCell>
-        {visibleColumns.map((column) => (
-          <TableCell key={column.id} className="whitespace-nowrap">
-            {renderStudentCell(student, column)}
-          </TableCell>
-        ))}
-        <TableCell onClick={(event) => event.stopPropagation()} className="text-right">
-          <Button
-            size="sm"
-            variant="outline"
-            title="View student profile"
-            onClick={() =>
-              navigate(studentDetailPath(location.pathname, student.id), {
-                state: { from: `${location.pathname}${location.search}` },
-              })
-            }
-            className="h-7 text-xs font-semibold text-brand-700"
-          >
-            <Eye size={14} /> View
-          </Button>
-        </TableCell>
-      </TableRow>
     );
   }
 
@@ -532,14 +448,6 @@ export function StudentDirectory() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setBulkImportOpen(true)}
-            className="h-8 text-xs font-bold"
-          >
-            <Upload size={14} /> Bulk import
-          </Button>
           <Button
             variant="brand"
             size="sm"
@@ -639,7 +547,7 @@ export function StudentDirectory() {
               aria-label="Search students"
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
-              placeholder="Search name, PEN, or mobile..."
+              placeholder="Search name, admission no., PEN, mobile..."
               className="pl-8.5 h-9 text-xs font-semibold rounded-xl bg-slate-50/50 border-slate-200"
             />
           </form>
@@ -852,7 +760,56 @@ export function StudentDirectory() {
               </TableHeader>
 
               <TableBody className="divide-y divide-slate-100 text-xs">
-                {students.map(renderStudentRow)}
+                {students.map((student) => (
+                  <TableRow
+                    key={student.id}
+                    role="link"
+                    tabIndex={0}
+                    onClick={() =>
+                      navigate(studentDetailPath(location.pathname, student.id), {
+                        state: { from: `${location.pathname}${location.search}` },
+                      })
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        navigate(studentDetailPath(location.pathname, student.id), {
+                          state: { from: `${location.pathname}${location.search}` },
+                        });
+                      }
+                    }}
+                    className="hover:bg-slate-50/70 transition-colors cursor-pointer"
+                  >
+                    <TableCell onClick={(event) => event.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${student.name}`}
+                        checked={selected.has(student.id)}
+                        onChange={() => toggleStudent(student)}
+                        className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-600 cursor-pointer"
+                      />
+                    </TableCell>
+                    {visibleColumns.map((column) => (
+                      <TableCell key={column.id} className="whitespace-nowrap">
+                        {renderStudentCell(student, column)}
+                      </TableCell>
+                    ))}
+                    <TableCell onClick={(event) => event.stopPropagation()} className="text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        title="View student profile"
+                        onClick={() =>
+                          navigate(studentDetailPath(location.pathname, student.id), {
+                            state: { from: `${location.pathname}${location.search}` },
+                          })
+                        }
+                        className="h-7 text-xs font-semibold text-brand-700"
+                      >
+                        <Eye size={14} /> View
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           </div>
@@ -946,17 +903,6 @@ export function StudentDirectory() {
           }
         />
       )}
-      {selectedCampus && selectedAcademicYear ? (
-        <BulkStudentImport
-          open={bulkImportOpen}
-          campus={selectedCampus}
-          academicYearId={selectedAcademicYear.id}
-          classes={classes}
-          sections={sections}
-          onClose={() => setBulkImportOpen(false)}
-          onComplete={() => void load()}
-        />
-      ) : null}
     </section>
   );
 }

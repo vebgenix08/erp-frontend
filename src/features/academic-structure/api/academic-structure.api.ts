@@ -2,13 +2,10 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type {
   AcademicClass,
   ClassInput,
-  ClassUpdateInput,
   Program,
   ProgramInput,
-  ProgramUpdateInput,
   Section,
   SectionInput,
-  SectionUpdateInput,
   Subject,
   SubjectInput,
 } from "../model/academic-structure.types";
@@ -60,17 +57,6 @@ export async function createProgram(input: ProgramInput) {
     )
   ).createAcademicProgram;
 }
-export async function updateProgram(id: string, input: ProgramUpdateInput) {
-  return (
-    await graphqlClient<
-      { updateAcademicProgram: Program },
-      { id: string; input: ProgramUpdateInput }
-    >(
-      `mutation UpdateAcademicProgram($id: ID!, $input: UpdateAcademicProgramInput!) { updateAcademicProgram(id: $id, input: $input) { ${programFields} } }`,
-      { id, input },
-    )
-  ).updateAcademicProgram;
-}
 export async function createClass(input: ClassInput) {
   return (
     await graphqlClient<{ createAcademicClass: AcademicClass }, { input: ClassInput }>(
@@ -79,17 +65,6 @@ export async function createClass(input: ClassInput) {
     )
   ).createAcademicClass;
 }
-export async function updateClass(id: string, input: ClassUpdateInput) {
-  return (
-    await graphqlClient<
-      { updateAcademicClass: AcademicClass },
-      { id: string; input: ClassUpdateInput }
-    >(
-      `mutation UpdateAcademicClass($id: ID!, $input: UpdateAcademicClassInput!) { updateAcademicClass(id: $id, input: $input) { ${classFields} } }`,
-      { id, input },
-    )
-  ).updateAcademicClass;
-}
 export async function createSection(input: SectionInput) {
   return (
     await graphqlClient<{ createAcademicSection: Section }, { input: SectionInput }>(
@@ -97,17 +72,6 @@ export async function createSection(input: SectionInput) {
       { input },
     )
   ).createAcademicSection;
-}
-export async function updateSection(id: string, input: SectionUpdateInput) {
-  return (
-    await graphqlClient<
-      { updateAcademicSection: Section },
-      { id: string; input: SectionUpdateInput }
-    >(
-      `mutation UpdateAcademicSection($id: ID!, $input: UpdateAcademicSectionInput!) { updateAcademicSection(id: $id, input: $input) { ${sectionFields} } }`,
-      { id, input },
-    )
-  ).updateAcademicSection;
 }
 export async function createSubject(input: SubjectInput) {
   return (

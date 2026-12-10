@@ -13,6 +13,7 @@ export interface StudentEnrollment {
 export interface Student {
   id: string;
   admissionApplicationId: string;
+  admissionNumber: string;
   registrationNumber: string;
   name: string;
   dateOfBirth?: string;
