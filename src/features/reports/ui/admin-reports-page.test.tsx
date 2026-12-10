@@ -22,7 +22,7 @@ import {
 } from "../../academic-planning/api/academic-planning.api";
 import { listEmployeePage } from "../../staff/api/staff.api";
 import { listStudentPage } from "../../students/api/students.api";
-import { listCampuses } from "../../tenant-settings/api/settings.api";
+import { listCampuses, listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import { listStudentDocumentPage } from "../../student-documents/api/student-documents.api";
 import {
   getIdentityAccess,
@@ -68,6 +68,7 @@ vi.mock("../../access-control/api/access.api", () => ({
 }));
 vi.mock("../../tenant-settings/api/settings.api", () => ({
   getNotificationPolicy: vi.fn(),
+  listCampusAcademicUnits: vi.fn(),
   listCampuses: vi.fn(),
 }));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
@@ -229,6 +230,54 @@ describe("AdminReportsPage", () => {
     await user.click(screen.getByRole("button", { name: "Class Test & Assessment Schedule" }));
     expect(screen.getByRole("button", { name: "Generate report" })).toBeEnabled();
     expect(listAssessmentDefinitionPage).not.toHaveBeenCalled();
+  });
+
+  it("generates an academic unit report from the selected campus without fetching unrelated setup data", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listCampusAcademicUnits).mockResolvedValue([
+      {
+        id: "unit-1",
+        tenantId: "tenant-1",
+        campusId: "campus-1",
+        code: "WISDOM-ERA",
+        name: "Wisdom Era School",
+        type: "SCHOOL",
+        curriculumOrAffiliationId: "STATE_BOARD",
+        status: "ACTIVE",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "unit-2",
+        tenantId: "tenant-1",
+        campusId: "campus-1",
+        code: "WISDOM-DEGREE",
+        name: "Wisdom Degree College",
+        type: "DEGREE",
+        curriculumOrAffiliationId: "BENGALURU_UNIVERSITY",
+        status: "INACTIVE",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+    renderPage();
+
+    await user.selectOptions(screen.getByLabelText("Report category"), "Academic Setup");
+    expect(screen.getByRole("button", { name: "Academic Unit Report" })).toBeInTheDocument();
+    expect(listCampusAcademicUnits).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Academic Unit Report" }));
+    await user.click(screen.getByRole("button", { name: "Generate report" }));
+
+    expect(await screen.findByRole("cell", { name: "Wisdom Era School" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "State Board" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Wisdom Degree College" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Bengaluru University" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Inactive" })).toBeInTheDocument();
+    expect(listCampusAcademicUnits).toHaveBeenCalledWith("campus-1");
+    expect(listPrograms).not.toHaveBeenCalled();
+    expect(listClasses).not.toHaveBeenCalled();
+    expect(listSections).not.toHaveBeenCalled();
   });
 
   it("only shows reports when every required read permission is present", async () => {

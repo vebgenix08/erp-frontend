@@ -25,6 +25,8 @@ const reportDescriptions: Record<string, string> = {
     "Compare application volume, submissions, confirmed admissions, and conversion across campuses for the selected academic year.",
   "Campus-wise Staff Report":
     "Compare active teaching and non-teaching staff, total active staff, and all staff records by campus.",
+  "Academic Unit Report":
+    "View each campus school, PU, degree, diploma or other academic unit, its affiliation, and current status.",
   "Published Class Timetable":
     "View each published class or section timetable by day, period, subject, assigned teachers, and room.",
   "Teacher Timetable":
@@ -165,7 +167,7 @@ const reportCatalog: AdminReportDefinition[] = [
   ...definitions("Academic Setup", "ACADEMIC_STRUCTURE", "academics.structure.read", [
     "Campus Structure Report",
     "Academic-Year Report",
-    ["Academic Unit Report", "Academic unit reporting is not available yet."],
+    "Academic Unit Report",
     ["Curriculum / Board Report", "Curriculum and board reporting is not available yet."],
     "Program / Class Report",
     "Section / Batch Report",

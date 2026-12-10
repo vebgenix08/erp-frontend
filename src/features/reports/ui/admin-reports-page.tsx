@@ -29,7 +29,11 @@ import {
   listTimetableEntries,
   listTimetableVersions,
 } from "../../academic-planning/api/academic-planning.api";
-import { getNotificationPolicy, listCampuses } from "../../tenant-settings/api/settings.api";
+import {
+  getNotificationPolicy,
+  listCampusAcademicUnits,
+  listCampuses,
+} from "../../tenant-settings/api/settings.api";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { hasSessionPermission } from "../../session/api/session.api";
@@ -68,6 +72,31 @@ const date = (value: unknown) => {
   if (!value) return "Not available";
   return formatAppDate(String(value));
 };
+const academicUnitTypeLabel: Record<string, string> = {
+  SCHOOL: "School",
+  PU: "PU college",
+  DEGREE: "Degree college",
+  DIPLOMA: "Diploma college",
+  OTHER: "Other academic unit",
+};
+const academicAffiliationLabel: Record<string, string> = {
+  CBSE: "CBSE",
+  STATE_BOARD: "State Board",
+  ICSE: "ICSE",
+  KARNATAKA_PUE: "Karnataka Pre-University Education",
+  BENGALURU_UNIVERSITY: "Bengaluru University",
+  STATE_TECHNICAL_BOARD: "State Technical Board",
+  AUTONOMOUS: "Autonomous",
+  INDEPENDENT: "Independent",
+  UNSPECIFIED: "Unspecified",
+  OTHER: "Other affiliation",
+};
+const formatAcademicAffiliation = (value: string) =>
+  academicAffiliationLabel[value] ??
+  value
+    .replaceAll(/[_-]+/g, " ")
+    .toLocaleLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toLocaleUpperCase());
 
 const reportFilterKeys = new Set([
   "status",
@@ -769,11 +798,22 @@ export function AdminReportsPage() {
           }));
         }
       } else if (selected.source === "ACADEMIC_STRUCTURE") {
-        const [programs, classes, sections, subjects] = await Promise.all([
-          listPrograms(selectedCampus.id),
-          listClasses(selectedCampus.id),
-          listSections(selectedCampus.id),
-          listSubjects(selectedCampus.id),
+        const isCampusStructureReport = selected.label === "Campus Structure Report";
+        const isAcademicUnitReport = selected.label === "Academic Unit Report";
+        const isAcademicYearReport = selected.label === "Academic-Year Report";
+        const isProgramClassReport = selected.label === "Program / Class Report";
+        const isSectionReport = selected.label === "Section / Batch Report";
+        const isSubjectReport = selected.label === "Subject Report";
+        const needsPrograms = isCampusStructureReport || isProgramClassReport || isSubjectReport;
+        const needsClasses = isCampusStructureReport || isProgramClassReport || isSubjectReport;
+        const needsSections = isCampusStructureReport || isSectionReport;
+        const needsSubjects = isCampusStructureReport || isSubjectReport;
+        const [academicUnits, programs, classes, sections, subjects] = await Promise.all([
+          isAcademicUnitReport ? listCampusAcademicUnits(selectedCampus.id) : Promise.resolve([]),
+          needsPrograms ? listPrograms(selectedCampus.id) : Promise.resolve([]),
+          needsClasses ? listClasses(selectedCampus.id) : Promise.resolve([]),
+          needsSections ? listSections(selectedCampus.id) : Promise.resolve([]),
+          needsSubjects ? listSubjects(selectedCampus.id) : Promise.resolve([]),
         ]);
         columns = [
           { key: "type", label: "Record type" },
@@ -816,7 +856,24 @@ export function AdminReportsPage() {
             status: item.status,
           })),
         ];
-        if (selected.label === "Campus Structure Report") {
+        if (isAcademicUnitReport) {
+          columns = [
+            { key: "campus", label: "Campus" },
+            { key: "code", label: "Unit code" },
+            { key: "name", label: "Academic unit" },
+            { key: "level", label: "Education level" },
+            { key: "affiliation", label: "Board / affiliation" },
+            { key: "status", label: "Status" },
+          ];
+          rows = academicUnits.map((unit) => ({
+            campus: selectedCampus.name,
+            code: unit.code,
+            name: unit.name,
+            level: academicUnitTypeLabel[unit.type] ?? "Other academic unit",
+            affiliation: formatAcademicAffiliation(unit.curriculumOrAffiliationId),
+            status: unit.status === "ACTIVE" ? "Active" : "Inactive",
+          }));
+        } else if (isCampusStructureReport) {
           columns = [
             { key: "campus", label: "Campus" },
             { key: "programs", label: "Programs" },
@@ -833,7 +890,7 @@ export function AdminReportsPage() {
               subjects: subjects.length,
             },
           ];
-        } else if (selected.label === "Academic-Year Report") {
+        } else if (isAcademicYearReport) {
           columns = [
             { key: "academicYear", label: "Academic year" },
             { key: "start", label: "Starts" },
@@ -848,11 +905,11 @@ export function AdminReportsPage() {
               status: selectedAcademicYear.status,
             },
           ];
-        } else if (selected.label === "Program / Class Report") {
+        } else if (isProgramClassReport) {
           rows = rows.filter((row) => row.type === "Program" || row.type === "Class");
-        } else if (selected.label === "Section / Batch Report") {
+        } else if (isSectionReport) {
           rows = rows.filter((row) => row.type === "Section");
-        } else if (selected.label === "Subject Report") {
+        } else if (isSubjectReport) {
           rows = rows.filter((row) => row.type === "Subject");
         }
       } else if (selected.source === "EXAMINATION") {
