@@ -74,6 +74,15 @@ const parentRole: IdentityRole = {
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
+const librarian: IdentityRole = {
+  id: "role-librarian",
+  code: "LIBRARIAN",
+  name: "Librarian",
+  isSystemRole: true,
+  isActive: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
 
 const accessSnapshot: IdentityAccessSnapshot = {
   permissions: [
@@ -108,6 +117,14 @@ function renderPermissionEditor() {
   return render(
     <MemoryRouter>
       <AccessManagement view="permissions" />
+    </MemoryRouter>,
+  );
+}
+
+function renderRoleList() {
+  return render(
+    <MemoryRouter>
+      <AccessManagement view="roles" />
     </MemoryRouter>,
   );
 }
@@ -349,5 +366,24 @@ describe("AccessManagement permission editor", () => {
     expect(within(roleSelect).queryByRole("option", { name: "Administrator" })).toBeNull();
     expect(within(roleSelect).queryByRole("option", { name: "Student" })).toBeNull();
     expect(within(roleSelect).queryByRole("option", { name: "Parent" })).toBeNull();
+  });
+
+  it("warns when a permission-configured role still has no usable workspace", async () => {
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [librarian],
+      page: 1,
+      pageSize: 100,
+      total: 1,
+      totalPages: 1,
+    });
+    vi.mocked(getIdentityAccess).mockResolvedValue({
+      ...accessSnapshot,
+      rolePermissions: [
+        { id: "binding-librarian", roleId: librarian.id, permission: "settings.dashboard.read" },
+      ],
+    });
+    renderRoleList();
+
+    expect(await screen.findByText("Workspace not available · cannot assign")).toBeVisible();
   });
 });

@@ -47,7 +47,11 @@ import {
   summarizeRoleAccess,
   type PermissionLevel,
 } from "../model/permission-editor";
-import { hasConfiguredRoleAccess, isPortalManagedRole } from "../model/role-access-readiness";
+import {
+  hasConfiguredRoleAccess,
+  hasWorkspaceRoute,
+  isPortalManagedRole,
+} from "../model/role-access-readiness";
 import { cn } from "../../../shared/ui/utils";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -212,6 +216,10 @@ export function AccessManagement({ view }: { view: AccessView }) {
     const role = roleForId(id);
     return role ? hasConfiguredRoleAccess(role, access) : false;
   };
+  const roleWorkspaceIsUnavailable = (id: string) => {
+    const role = roleForId(id);
+    return role ? !hasWorkspaceRoute(role) : false;
+  };
   const assignmentsFor = (userId: string) =>
     access?.assignments.filter((item) => item.userId === userId && item.isActive) ?? [];
   const availableRolesFor = (userId: string) => {
@@ -220,6 +228,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
       (role) =>
         role.isActive &&
         !isPortalManagedRole(role) &&
+        hasWorkspaceRoute(role) &&
         hasConfiguredRoleAccess(role, access) &&
         !assignedRoleIds.has(role.id),
     );
@@ -227,8 +236,15 @@ export function AccessManagement({ view }: { view: AccessView }) {
   const hasUnconfiguredActiveRoles = () =>
     roleOptions.some(
       (role) =>
-        role.isActive && !isPortalManagedRole(role) && !hasConfiguredRoleAccess(role, access),
+        role.isActive &&
+        !isPortalManagedRole(role) &&
+        hasWorkspaceRoute(role) &&
+        !hasConfiguredRoleAccess(role, access),
     );
+  const unsupportedActiveRoleNames = () =>
+    roleOptions
+      .filter((role) => role.isActive && !isPortalManagedRole(role) && !hasWorkspaceRoute(role))
+      .map((role) => role.name);
 
   function openAssignmentModal(user: IdentityUser) {
     const availableRoles = availableRolesFor(user.id);
@@ -720,6 +736,11 @@ export function AccessManagement({ view }: { view: AccessView }) {
                               Access not configured
                             </span>
                           )}
+                          {roleWorkspaceIsUnavailable(item.roleId) && (
+                            <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800">
+                              Workspace unavailable
+                            </span>
+                          )}
                           <span className="text-slate-300">·</span>
                           <span className="text-[10px] text-slate-500 font-semibold">
                             {scopeLabel(item.scope)}
@@ -792,6 +813,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
             {roles.map((role) => {
               const accessConfigured = hasConfiguredRoleAccess(role, access);
               const portalManaged = isPortalManagedRole(role);
+              const workspaceAvailable = hasWorkspaceRoute(role);
               return (
                 <Card
                   key={role.id}
@@ -832,6 +854,10 @@ export function AccessManagement({ view }: { view: AccessView }) {
                         {portalManaged ? (
                           <span className="text-[10px] font-semibold text-sky-700">
                             Portal managed
+                          </span>
+                        ) : !workspaceAvailable ? (
+                          <span className="text-[10px] font-semibold text-rose-700">
+                            Workspace not available · cannot assign
                           </span>
                         ) : !accessConfigured ? (
                           <Link
@@ -1603,6 +1629,11 @@ export function AccessManagement({ view }: { view: AccessView }) {
                   Permission Matrix
                 </Link>{" "}
                 before assigning or inviting a user.
+              </p>
+            ) : unsupportedActiveRoleNames().length ? (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs leading-5 text-rose-900">
+                No supported role is available for assignment. Workspace setup is still pending for:{" "}
+                {unsupportedActiveRoleNames().join(", ")}.
               </p>
             ) : (
               <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-500">
