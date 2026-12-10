@@ -952,37 +952,41 @@ export function AdminReportsPage() {
             const current = assignmentsByOffering.get(assignment.subjectOfferingId) ?? [];
             assignmentsByOffering.set(assignment.subjectOfferingId, [...current, assignment]);
           }
-          const sectionLabel = (sectionId: string) => {
-            const section = sectionById.get(sectionId);
-            if (!section) return "Section unavailable";
-            const className = classById.get(section.classId)?.name;
-            return [className, section.name].filter(Boolean).join(" · ") || "Section unavailable";
+          const sectionScope = (sectionId?: string, groupName?: string) => {
+            const section = sectionId ? sectionById.get(sectionId) : undefined;
+            const className = section ? classById.get(section.classId)?.name : undefined;
+            const sectionName = section?.name;
+            return {
+              className: className ?? (sectionId ? "Class unavailable" : "Not class-based"),
+              sectionName:
+                [groupName, sectionName].filter(Boolean).join(" · ") ||
+                (sectionId ? "Section unavailable" : "No class or group assigned"),
+            };
           };
-          const scopeLabel = (offering: (typeof offerings)[number]) => {
-            if (offering.sectionId) return sectionLabel(offering.sectionId);
+          const scopeRows = (offering: (typeof offerings)[number]) => {
+            if (offering.sectionId) return [sectionScope(offering.sectionId)];
             if (offering.subjectBatchId) {
               const batch = batchById.get(offering.subjectBatchId);
-              if (!batch) return "Subject batch unavailable";
-              const sourceSections = (batch.sourceSectionIds ?? []).map(sectionLabel);
-              return [batch.name, sourceSections.length ? sourceSections.join(", ") : undefined]
-                .filter(Boolean)
-                .join(" · ");
+              if (!batch) return [sectionScope(undefined, "Subject batch unavailable")];
+              const sourceSections = batch.sourceSectionIds ?? [];
+              return sourceSections.length
+                ? sourceSections.map((sectionId) => sectionScope(sectionId, batch.name))
+                : [sectionScope(undefined, batch.name)];
             }
             if (offering.teachingGroupId) {
               const group = groupById.get(offering.teachingGroupId);
-              if (!group) return "Teaching group unavailable";
-              return [
-                group.name,
-                group.homeSectionId ? sectionLabel(group.homeSectionId) : undefined,
-              ]
-                .filter(Boolean)
-                .join(" · ");
+              if (!group) return [sectionScope(undefined, "Teaching group unavailable")];
+              const sourceSections = group.sourceSectionIds ?? [];
+              if (sourceSections.length)
+                return sourceSections.map((sectionId) => sectionScope(sectionId, group.name));
+              return [sectionScope(group.homeSectionId, group.name)];
             }
-            return "No class or group assigned";
+            return [sectionScope()];
           };
           columns = [
             { key: "subject", label: "Subject" },
-            { key: "classOrGroup", label: "Class, section or group" },
+            { key: "className", label: "Class" },
+            { key: "sectionName", label: "Section or group" },
             { key: "teacher", label: "Teacher" },
             { key: "role", label: "Assignment role" },
             { key: "workloadShare", label: "Workload share" },
@@ -993,40 +997,42 @@ export function AdminReportsPage() {
           ];
           rows = offerings.flatMap((offering) => {
             const assigned = assignmentsByOffering.get(offering.id) ?? [];
+            const scopes = scopeRows(offering);
             const base = {
               subject: offering.subjectName,
-              classOrGroup: scopeLabel(offering),
               readiness: labelize(offering.readinessStatus),
               periods: offering.requiredPeriodsPerWeek,
             };
             if (!assigned.length) {
-              return [
-                {
-                  ...base,
-                  teacher: "Unassigned",
-                  role: "—",
-                  workloadShare: "—",
-                  eligibility: "—",
-                  assignmentStatus: "No teacher assigned",
-                },
-              ];
+              return scopes.map((scope) => ({
+                ...base,
+                ...scope,
+                teacher: "Unassigned",
+                role: "—",
+                workloadShare: "—",
+                eligibility: "—",
+                assignmentStatus: "No teacher assigned",
+              }));
             }
-            return assigned.map((assignment) => ({
-              ...base,
-              teacher:
-                employeeById.get(assignment.employeeId)?.fullName ?? "Staff record unavailable",
-              role: labelize(assignment.assignmentRole),
-              workloadShare:
-                assignment.workloadSharePercentage === undefined
-                  ? "Not set"
-                  : `${assignment.workloadSharePercentage}%`,
-              eligibility: labelize(assignment.eligibilityStatus),
-              assignmentStatus: labelize(assignment.status),
-            }));
+            return assigned.flatMap((assignment) =>
+              scopes.map((scope) => ({
+                ...base,
+                ...scope,
+                teacher:
+                  employeeById.get(assignment.employeeId)?.fullName ?? "Staff record unavailable",
+                role: labelize(assignment.assignmentRole),
+                workloadShare:
+                  assignment.workloadSharePercentage === undefined
+                    ? "Not set"
+                    : `${assignment.workloadSharePercentage}%`,
+                eligibility: labelize(assignment.eligibilityStatus),
+                assignmentStatus: labelize(assignment.status),
+              })),
+            );
           });
           rows.sort((left, right) =>
-            `${left.classOrGroup} · ${left.subject} · ${left.teacher}`.localeCompare(
-              `${right.classOrGroup} · ${right.subject} · ${right.teacher}`,
+            `${left.className} · ${left.sectionName} · ${left.subject} · ${left.teacher}`.localeCompare(
+              `${right.className} · ${right.sectionName} · ${right.subject} · ${right.teacher}`,
             ),
           );
         }

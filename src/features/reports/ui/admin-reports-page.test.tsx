@@ -514,12 +514,13 @@ describe("AdminReportsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Generate report" }));
     expect(await screen.findByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Class 1 · Section A" })).toBeInTheDocument();
+    expect(screen.getAllByRole("cell", { name: "Class 1" })).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "Section A" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Primary" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "100%" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Unassigned" })).toBeInTheDocument();
     expect(
-      screen.getByRole("cell", { name: "Science Practical Group · Class 1 · Section A" }),
+      screen.getByRole("cell", { name: "Science Practical Group · Section A" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "No teacher assigned" })).toBeInTheDocument();
     expect(listSubjectOfferings).toHaveBeenCalledWith({
@@ -532,6 +533,14 @@ describe("AdminReportsPage", () => {
     expect(listEmployeePage).toHaveBeenCalledWith(
       expect.objectContaining({ campusId: "campus-1", page: 1, pageSize: 100 }),
     );
+
+    await user.selectOptions(screen.getByLabelText("Filter report class"), "Class 1");
+    await user.selectOptions(screen.getByLabelText("Filter report section"), "Section A");
+    expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("cell", { name: "Science Practical Group · Section A" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("row")).toHaveLength(2);
   });
 
   it("gives tenant administrators the institution reports used by academic leadership", async () => {
