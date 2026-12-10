@@ -35,6 +35,8 @@ const reportDescriptions: Record<string, string> = {
     "View published room bookings by day and period, including the class, subject, and assigned teachers.",
   "Department Timetable":
     "View published teaching periods grouped by the assigned teachers’ department.",
+  "Teaching Assignment Report":
+    "Review subject assignments by class or learning group, including teacher, role, workload share, and readiness.",
 };
 
 const reportPermissionsByLabel: Record<string, string[]> = {
@@ -89,6 +91,14 @@ const reportPermissionsByLabel: Record<string, string[]> = {
     "academics.faculty-planning.read",
     "academics.structure.read",
     "identity.employee.read",
+  ],
+  "Teaching Assignment Report": [
+    "academics.subject-offering.read",
+    "academics.faculty-planning.read",
+    "academics.structure.read",
+    "identity.employee.read",
+    "academics.teaching-group.read",
+    "academics.subject-batch.read",
   ],
   "Timetable Conflict Report": ["academics.timetable.read"],
   "Room Utilization Report": ["academics.timetable.read"],
@@ -161,7 +171,6 @@ const reportCatalog: AdminReportDefinition[] = [
       "Campus Access Assignment Report",
       "Campus access reporting requires the scoped access reporting view.",
     ],
-    ["Teacher Assignment Report", "This report requires the academic assignment reporting view."],
     ["Employee Qualification Report", "Structured employee qualifications are not available yet."],
   ]),
   ...definitions("Academic Setup", "ACADEMIC_STRUCTURE", "academics.structure.read", [
@@ -173,7 +182,7 @@ const reportCatalog: AdminReportDefinition[] = [
     "Section / Batch Report",
     "Subject Report",
     ["Subject Offering Report", "This report requires the academic offering reporting view."],
-    ["Teaching Assignment Report", "This report requires the academic assignment reporting view."],
+    "Teaching Assignment Report",
   ]),
   ...definitions("Academic Reports", "ACADEMIC_MONITORING", "academics.faculty-planning.read", [
     "Institution Academic Summary",

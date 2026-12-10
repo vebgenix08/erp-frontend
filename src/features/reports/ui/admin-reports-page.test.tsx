@@ -14,6 +14,7 @@ import {
   listAcademicRooms,
   listOfferingAssignments,
   listPeriodSlots,
+  listSubjectBatches,
   listSubjectOfferings,
   listTeachingGroups,
   listTimetableConflicts,
@@ -92,6 +93,7 @@ vi.mock("../../academic-planning/api/academic-planning.api", () => ({
   listAcademicRooms: vi.fn(),
   listOfferingAssignments: vi.fn(),
   listPeriodSlots: vi.fn(),
+  listSubjectBatches: vi.fn(),
   listSubjectOfferings: vi.fn(),
   listTeachingGroups: vi.fn(),
   listTimetableConflicts: vi.fn(),
@@ -128,6 +130,7 @@ describe("AdminReportsPage", () => {
         status: "ACTIVE",
       },
     ]);
+    vi.mocked(listSubjectBatches).mockResolvedValue([]);
     vi.mocked(listStudentPage).mockResolvedValue({
       items: [
         {
@@ -401,6 +404,134 @@ describe("AdminReportsPage", () => {
     expect(screen.queryByRole("button", { name: "Teacher Timetable" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Department Timetable" })).not.toBeInTheDocument();
     expect(listEmployeePage).not.toHaveBeenCalled();
+  });
+
+  it("generates teacher assignments by class and section and reports unassigned offerings", async () => {
+    const user = userEvent.setup();
+    mockSession.permissions = [
+      "academics.subject-offering.read",
+      "academics.faculty-planning.read",
+      "academics.structure.read",
+      "identity.employee.read",
+      "academics.teaching-group.read",
+      "academics.subject-batch.read",
+    ];
+    vi.mocked(listSubjectOfferings).mockResolvedValue([
+      {
+        id: "offering-math",
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        subjectPlanId: "plan-math",
+        curriculumSubjectId: "subject-math",
+        subjectComponentId: "component-math",
+        subjectName: "Mathematics",
+        targetType: "SECTION",
+        sectionId: "section-1",
+        requiredPeriodsPerWeek: 5,
+        preferredSessionLength: 1,
+        readinessStatus: "READY",
+        status: "ACTIVE",
+      },
+      {
+        id: "offering-science",
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        subjectPlanId: "plan-science",
+        curriculumSubjectId: "subject-science",
+        subjectComponentId: "component-science",
+        subjectName: "Science",
+        targetType: "SUBJECT_BATCH",
+        subjectBatchId: "batch-1",
+        requiredPeriodsPerWeek: 4,
+        preferredSessionLength: 1,
+        readinessStatus: "INCOMPLETE",
+        status: "ACTIVE",
+      },
+    ]);
+    vi.mocked(listSubjectBatches).mockResolvedValue([
+      {
+        id: "batch-1",
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        academicUnitId: "unit-1",
+        curriculumId: "curriculum-1",
+        programId: "program-1",
+        academicLevelId: "level-1",
+        curriculumSubjectId: "subject-science",
+        name: "Science Practical Group",
+        code: "SCI-P1",
+        batchType: "PRACTICAL",
+        sourceSectionIds: ["section-1"],
+        effectiveFrom: "2026-06-01",
+        status: "ACTIVE",
+      },
+    ]);
+    vi.mocked(listTeachingGroups).mockResolvedValue([]);
+    vi.mocked(listOfferingAssignments).mockResolvedValue([
+      {
+        id: "assignment-math",
+        subjectOfferingId: "offering-math",
+        employeeId: "teacher-1",
+        assignmentRole: "PRIMARY",
+        workloadSharePercentage: 100,
+        eligibilityStatus: "VERIFIED",
+        status: "ACTIVE",
+      },
+    ]);
+    vi.mocked(listEmployeePage).mockResolvedValue({
+      items: [
+        {
+          id: "teacher-1",
+          employeeCode: "T001",
+          fullName: "Ananya Rao",
+          staffCategory: "TEACHING",
+          staffType: "TEACHER",
+          employmentType: "FULL_TIME",
+          department: "Mathematics",
+          primaryCampusId: "campus-1",
+          campusIds: ["campus-1"],
+          joiningDate: "2025-06-01",
+          status: "ACTIVE",
+          loginStatus: "ACTIVE",
+          inviteAttempts: 0,
+          createdAt: "2025-06-01",
+          updatedAt: "2025-06-01",
+        },
+      ],
+      page: 1,
+      pageSize: 100,
+      total: 1,
+      totalPages: 1,
+      sortBy: "fullName",
+      sortDirection: "ASC",
+      summary: { total: 1, active: 1, teaching: 1, nonTeaching: 0, loginReady: 1, inviteIssues: 0 },
+    });
+
+    renderPage();
+    await user.selectOptions(screen.getByLabelText("Report category"), "Academic Setup");
+    await user.click(screen.getByRole("button", { name: "Teaching Assignment Report" }));
+    expect(listSubjectOfferings).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Generate report" }));
+    expect(await screen.findByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Class 1 · Section A" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Primary" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "100%" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Unassigned" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("cell", { name: "Science Practical Group · Class 1 · Section A" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "No teacher assigned" })).toBeInTheDocument();
+    expect(listSubjectOfferings).toHaveBeenCalledWith({
+      campusId: "campus-1",
+      academicYearId: "year-1",
+    });
+    expect(listOfferingAssignments).toHaveBeenCalledWith({
+      subjectOfferingIds: ["offering-math", "offering-science"],
+    });
+    expect(listEmployeePage).toHaveBeenCalledWith(
+      expect.objectContaining({ campusId: "campus-1", page: 1, pageSize: 100 }),
+    );
   });
 
   it("gives tenant administrators the institution reports used by academic leadership", async () => {

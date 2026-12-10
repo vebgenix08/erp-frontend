@@ -23,6 +23,7 @@ import {
   listAcademicRooms,
   listPeriodSlots,
   listOfferingAssignments,
+  listSubjectBatches,
   listSubjectOfferings,
   listTeachingGroups,
   listTimetableConflicts,
@@ -93,6 +94,11 @@ const academicAffiliationLabel: Record<string, string> = {
 };
 const formatAcademicAffiliation = (value: string) =>
   academicAffiliationLabel[value] ??
+  value
+    .replaceAll(/[_-]+/g, " ")
+    .toLocaleLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toLocaleUpperCase());
+const labelize = (value: string) =>
   value
     .replaceAll(/[_-]+/g, " ")
     .toLocaleLowerCase()
@@ -804,9 +810,15 @@ export function AdminReportsPage() {
         const isProgramClassReport = selected.label === "Program / Class Report";
         const isSectionReport = selected.label === "Section / Batch Report";
         const isSubjectReport = selected.label === "Subject Report";
+        const isTeacherAssignmentReport = selected.label === "Teaching Assignment Report";
         const needsPrograms = isCampusStructureReport || isProgramClassReport || isSubjectReport;
-        const needsClasses = isCampusStructureReport || isProgramClassReport || isSubjectReport;
-        const needsSections = isCampusStructureReport || isSectionReport;
+        const needsClasses =
+          isCampusStructureReport ||
+          isProgramClassReport ||
+          isSubjectReport ||
+          isTeacherAssignmentReport;
+        const needsSections =
+          isCampusStructureReport || isSectionReport || isTeacherAssignmentReport;
         const needsSubjects = isCampusStructureReport || isSubjectReport;
         const [academicUnits, programs, classes, sections, subjects] = await Promise.all([
           isAcademicUnitReport ? listCampusAcademicUnits(selectedCampus.id) : Promise.resolve([]),
@@ -911,6 +923,112 @@ export function AdminReportsPage() {
           rows = rows.filter((row) => row.type === "Section");
         } else if (isSubjectReport) {
           rows = rows.filter((row) => row.type === "Subject");
+        } else if (isTeacherAssignmentReport) {
+          const filter = { campusId: selectedCampus.id, academicYearId: selectedAcademicYear.id };
+          const offerings = await listSubjectOfferings(filter);
+          const [assignments, batches, groups, employees] = await Promise.all([
+            offerings.length
+              ? listOfferingAssignments({ subjectOfferingIds: offerings.map((item) => item.id) })
+              : Promise.resolve([]),
+            listSubjectBatches(filter),
+            listTeachingGroups(filter),
+            allPages((page) =>
+              listEmployeePage({
+                campusId: selectedCampus.id,
+                page,
+                pageSize: 100,
+                sortBy: "fullName",
+                sortDirection: "ASC",
+              }),
+            ),
+          ]);
+          const sectionById = new Map(sections.map((item) => [item.id, item]));
+          const classById = new Map(classes.map((item) => [item.id, item]));
+          const employeeById = new Map(employees.map((item) => [item.id, item]));
+          const batchById = new Map(batches.map((item) => [item.id, item]));
+          const groupById = new Map(groups.map((item) => [item.id, item]));
+          const assignmentsByOffering = new Map<string, typeof assignments>();
+          for (const assignment of assignments) {
+            const current = assignmentsByOffering.get(assignment.subjectOfferingId) ?? [];
+            assignmentsByOffering.set(assignment.subjectOfferingId, [...current, assignment]);
+          }
+          const sectionLabel = (sectionId: string) => {
+            const section = sectionById.get(sectionId);
+            if (!section) return "Section unavailable";
+            const className = classById.get(section.classId)?.name;
+            return [className, section.name].filter(Boolean).join(" · ") || "Section unavailable";
+          };
+          const scopeLabel = (offering: (typeof offerings)[number]) => {
+            if (offering.sectionId) return sectionLabel(offering.sectionId);
+            if (offering.subjectBatchId) {
+              const batch = batchById.get(offering.subjectBatchId);
+              if (!batch) return "Subject batch unavailable";
+              const sourceSections = (batch.sourceSectionIds ?? []).map(sectionLabel);
+              return [batch.name, sourceSections.length ? sourceSections.join(", ") : undefined]
+                .filter(Boolean)
+                .join(" · ");
+            }
+            if (offering.teachingGroupId) {
+              const group = groupById.get(offering.teachingGroupId);
+              if (!group) return "Teaching group unavailable";
+              return [
+                group.name,
+                group.homeSectionId ? sectionLabel(group.homeSectionId) : undefined,
+              ]
+                .filter(Boolean)
+                .join(" · ");
+            }
+            return "No class or group assigned";
+          };
+          columns = [
+            { key: "subject", label: "Subject" },
+            { key: "classOrGroup", label: "Class, section or group" },
+            { key: "teacher", label: "Teacher" },
+            { key: "role", label: "Assignment role" },
+            { key: "workloadShare", label: "Workload share" },
+            { key: "eligibility", label: "Eligibility" },
+            { key: "assignmentStatus", label: "Assignment status" },
+            { key: "readiness", label: "Offering readiness" },
+            { key: "periods", label: "Periods per week" },
+          ];
+          rows = offerings.flatMap((offering) => {
+            const assigned = assignmentsByOffering.get(offering.id) ?? [];
+            const base = {
+              subject: offering.subjectName,
+              classOrGroup: scopeLabel(offering),
+              readiness: labelize(offering.readinessStatus),
+              periods: offering.requiredPeriodsPerWeek,
+            };
+            if (!assigned.length) {
+              return [
+                {
+                  ...base,
+                  teacher: "Unassigned",
+                  role: "—",
+                  workloadShare: "—",
+                  eligibility: "—",
+                  assignmentStatus: "No teacher assigned",
+                },
+              ];
+            }
+            return assigned.map((assignment) => ({
+              ...base,
+              teacher:
+                employeeById.get(assignment.employeeId)?.fullName ?? "Staff record unavailable",
+              role: labelize(assignment.assignmentRole),
+              workloadShare:
+                assignment.workloadSharePercentage === undefined
+                  ? "Not set"
+                  : `${assignment.workloadSharePercentage}%`,
+              eligibility: labelize(assignment.eligibilityStatus),
+              assignmentStatus: labelize(assignment.status),
+            }));
+          });
+          rows.sort((left, right) =>
+            `${left.classOrGroup} · ${left.subject} · ${left.teacher}`.localeCompare(
+              `${right.classOrGroup} · ${right.subject} · ${right.teacher}`,
+            ),
+          );
         }
       } else if (selected.source === "EXAMINATION") {
         const [records, classes] = await Promise.all([
