@@ -60,6 +60,11 @@ import {
   type UpdateStudentInput,
 } from "../api/students.api";
 import type { Student } from "../model/student.types";
+import {
+  admissionPhotoFileId,
+  hasOpaqueAdmissionFileField,
+  legacyAdmissionPhotoFileId,
+} from "../lib/admission-photo";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import {
   deleteFile,
@@ -105,7 +110,7 @@ import {
   listStudentDocuments,
 } from "../../student-documents/api/student-documents.api";
 import type { StudentDocument } from "../../student-documents/model/student-document.types";
-import { listCampuses } from "../../tenant-settings/api/settings.api";
+import { listCampuses, listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
@@ -288,17 +293,21 @@ export function StudentProfile() {
             `${file.metadata?.documentType ?? ""} ${file.metadata?.documentLabel ?? ""}`,
           ) && file.contentType.startsWith("image/"),
       );
-      const admissionPhoto = application?.documents.find((item) =>
-        /photo|photograph|image|portrait/i.test(`${item.documentType} ${item.fileName}`),
-      );
-      const customPhoto = Object.entries(application?.customFields ?? {}).find(
-        ([key, value]) =>
-          /photo|photograph|image|portrait/i.test(key) &&
-          value &&
-          typeof value === "object" &&
-          "fileId" in value,
-      )?.[1] as { fileId?: string } | undefined;
-      const photoFileId = studentPhoto?.id ?? admissionPhoto?.fileId ?? customPhoto?.fileId;
+      let photoFileId =
+        studentPhoto?.id ?? admissionPhotoFileId(application?.documents, application?.customFields);
+      if (
+        !photoFileId &&
+        application?.templateId &&
+        hasOpaqueAdmissionFileField(application.documents, application.customFields)
+      ) {
+        const templates = await listTenantTemplates().catch(() => []);
+        const templateFields = templates.find((item) => item.id === application.templateId)?.fields;
+        photoFileId = legacyAdmissionPhotoFileId(
+          application.documents,
+          application.customFields,
+          templateFields,
+        );
+      }
       if (photoFileId) {
         try {
           setProfilePhotoUrl(await getFileDownloadUrl(photoFileId));

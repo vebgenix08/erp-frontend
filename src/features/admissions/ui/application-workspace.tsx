@@ -60,6 +60,7 @@ import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 import { getStudentByAdmissionApplicationId } from "../../students/api/students.api";
 import { deleteFile, uploadFile } from "../../storage/api/files.api";
+import { studentDocumentUploadName } from "../../students/lib/student-document-name";
 import { readApplicationTemplateValue } from "../lib/application-template-values";
 
 const statuses: ApplicationStatus[] = [
@@ -465,14 +466,33 @@ export function ApplicationWorkspace({
       const preparedCustomFields = { ...customFields };
       for (const [key, value] of Object.entries(customFields)) {
         if (!(value instanceof File)) continue;
+        const fieldLabel = templateFields.find((field) => field.key === key)?.label?.trim() || key;
+        const displayFileName = studentDocumentUploadName(
+          form.studentName,
+          fieldLabel,
+          new Date(),
+          value.name,
+        );
+        const namedFile = new File([value], displayFileName, {
+          type: value.type,
+          lastModified: value.lastModified,
+        });
         const stored = await uploadFile({
-          file: value,
+          file: namedFile,
           scopeType: "CAMPUS",
           scopeId: selectedCampus.id,
-          metadata: { category: "admission_application", fieldKey: key },
+          metadata: {
+            category: "admission_application",
+            fieldKey: key,
+            documentLabel: fieldLabel,
+          },
         });
         uploadedFileIds.push(stored.id);
-        documents.push({ fileId: stored.id, documentType: key, fileName: stored.fileName });
+        documents.push({
+          fileId: stored.id,
+          documentType: fieldLabel,
+          fileName: stored.fileName,
+        });
         preparedCustomFields[key] = { fileId: stored.id, fileName: stored.fileName };
       }
       const savedDraft = await createApplication({
