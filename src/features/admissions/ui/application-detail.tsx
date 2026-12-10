@@ -14,12 +14,17 @@ import {
 } from "lucide-react";
 import {
   approveApplication,
+  checkApplicationDuplicates,
   confirmApplication,
   getApplication,
   rejectApplication,
   updateApplication,
 } from "../api/applications.api";
-import type { AdmissionApplication, ApplicationStatus } from "../model/application.types";
+import type {
+  AdmissionApplication,
+  ApplicationDuplicateCheck,
+  ApplicationStatus,
+} from "../model/application.types";
 import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import type {
   AcademicClass,
@@ -32,6 +37,8 @@ import { readApplicationTemplateValue } from "../lib/application-template-values
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { Modal } from "../../../shared/ui/modal";
+import { ApplicationDuplicateReview } from "./application-duplicate-review";
 
 const displayDate = (value?: string) =>
   value
@@ -79,6 +86,8 @@ export function ApplicationDetail({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openingStudent, setOpeningStudent] = useState(false);
+  const [duplicateCheck, setDuplicateCheck] = useState<ApplicationDuplicateCheck | null>(null);
+  const [duplicateReviewAcknowledged, setDuplicateReviewAcknowledged] = useState(false);
 
   const load = useCallback(async () => {
     if (!applicationId) return;
@@ -133,8 +142,25 @@ export function ApplicationDetail({
   const handleConfirm = async () => {
     if (!record) return;
     setBusy(true);
+    setError(null);
     try {
-      await confirmApplication(record.id, true);
+      setDuplicateCheck(await checkApplicationDuplicates(record.id));
+      setDuplicateReviewAcknowledged(false);
+    } catch (val) {
+      setError(val instanceof Error ? val.message : "Unable to check for possible duplicates");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmAfterDuplicateReview = async () => {
+    if (!record || !duplicateCheck) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await confirmApplication(record.id, duplicateReviewAcknowledged);
+      setDuplicateCheck(null);
+      setDuplicateReviewAcknowledged(false);
       await load();
     } catch (val) {
       setError(val instanceof Error ? val.message : "Failed to confirm admission");
@@ -626,6 +652,46 @@ export function ApplicationDetail({
           </div>
         </div>
       </div>
+      {duplicateCheck && (
+        <Modal
+          open
+          title="Review Possible Duplicate Records"
+          description={`Applicant: ${record.studentName} · ${record.applicationNumber ?? "Application number unavailable"}`}
+          onClose={() => {
+            setDuplicateCheck(null);
+            setDuplicateReviewAcknowledged(false);
+          }}
+        >
+          <div className="space-y-4">
+            <ApplicationDuplicateReview
+              check={duplicateCheck}
+              acknowledged={duplicateReviewAcknowledged}
+              onAcknowledgedChange={setDuplicateReviewAcknowledged}
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setDuplicateCheck(null);
+                  setDuplicateReviewAcknowledged(false);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                disabled={
+                  busy || (duplicateCheck.hasPotentialDuplicates && !duplicateReviewAcknowledged)
+                }
+                onClick={() => void confirmAfterDuplicateReview()}
+                className="bg-emerald-600 text-white hover:bg-emerald-700"
+              >
+                Confirm Admission
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

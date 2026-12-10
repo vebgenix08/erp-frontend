@@ -1,7 +1,5 @@
 import {
-  AlertTriangle,
   Check,
-  CheckCircle2,
   FileCheck2,
   FileText,
   Plus,
@@ -62,6 +60,7 @@ import { getStudentByAdmissionApplicationId } from "../../students/api/students.
 import { deleteFile, uploadFile } from "../../storage/api/files.api";
 import { studentDocumentUploadName } from "../../students/lib/student-document-name";
 import { readApplicationTemplateValue } from "../lib/application-template-values";
+import { ApplicationDuplicateReview } from "./application-duplicate-review";
 
 const statuses: ApplicationStatus[] = [
   "DRAFT",
@@ -174,6 +173,7 @@ export function ApplicationWorkspace({
   const [total, setTotal] = useState(0);
   const [confirmation, setConfirmation] = useState<AdmissionApplication | null>(null);
   const [duplicateCheck, setDuplicateCheck] = useState<ApplicationDuplicateCheck | null>(null);
+  const [duplicateReviewAcknowledged, setDuplicateReviewAcknowledged] = useState(false);
   const [resolvingStudentId, setResolvingStudentId] = useState("");
 
   const updateTemplateValue = (key: string, value: unknown) => {
@@ -598,6 +598,7 @@ export function ApplicationWorkspace({
     setError(null);
     try {
       setDuplicateCheck(await checkApplicationDuplicates(item.id));
+      setDuplicateReviewAcknowledged(false);
       setConfirmation(item);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to complete duplicate review");
@@ -611,9 +612,10 @@ export function ApplicationWorkspace({
     setBusy(true);
     setError(null);
     try {
-      replace(await confirmApplication(confirmation.id, duplicateCheck.hasPotentialDuplicates));
+      replace(await confirmApplication(confirmation.id, duplicateReviewAcknowledged));
       setConfirmation(null);
       setDuplicateCheck(null);
+      setDuplicateReviewAcknowledged(false);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Admission confirmation failed");
     } finally {
@@ -1177,38 +1179,29 @@ export function ApplicationWorkspace({
           open={!!confirmation}
           title="Confirm Admission"
           description={`Applicant: ${confirmation.studentName} • ${confirmation.applicationNumber}`}
-          onClose={() => setConfirmation(null)}
+          onClose={() => {
+            setConfirmation(null);
+            setDuplicateCheck(null);
+            setDuplicateReviewAcknowledged(false);
+          }}
         >
           <div className="space-y-4 text-xs font-sans">
-            {duplicateCheck.hasPotentialDuplicates ? (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-amber-800">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                <div>
-                  <p className="font-bold">Potential Duplicate Records Detected</p>
-                  <p className="mt-0.5 text-[11px]">
-                    Matching student records found in the database. Please review before proceeding.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 flex items-start gap-2.5 text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
-                <div>
-                  <p className="font-bold">No Duplicates Found</p>
-                  <p className="mt-0.5 text-[11px]">
-                    Ready to confirm admission and generate an active student record in Student
-                    Directory.
-                  </p>
-                </div>
-              </div>
-            )}
+            <ApplicationDuplicateReview
+              check={duplicateCheck}
+              acknowledged={duplicateReviewAcknowledged}
+              onAcknowledgedChange={setDuplicateReviewAcknowledged}
+            />
 
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setConfirmation(null)}
+                onClick={() => {
+                  setConfirmation(null);
+                  setDuplicateCheck(null);
+                  setDuplicateReviewAcknowledged(false);
+                }}
                 className="h-9 text-xs font-semibold"
               >
                 Cancel
@@ -1216,7 +1209,11 @@ export function ApplicationWorkspace({
               <Button
                 type="button"
                 size="sm"
-                disabled={busy || !confirmation.academicTargetId?.trim()}
+                disabled={
+                  busy ||
+                  !confirmation.academicTargetId?.trim() ||
+                  (duplicateCheck.hasPotentialDuplicates && !duplicateReviewAcknowledged)
+                }
                 onClick={() => void confirm()}
                 className="h-9 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
               >

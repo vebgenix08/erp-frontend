@@ -1,10 +1,12 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApplicationDetail } from "./application-detail";
 
 const api = vi.hoisted(() => ({
   approveApplication: vi.fn(),
+  checkApplicationDuplicates: vi.fn(),
   confirmApplication: vi.fn(),
   getApplication: vi.fn(),
   rejectApplication: vi.fn(),
@@ -17,6 +19,7 @@ const api = vi.hoisted(() => ({
 
 vi.mock("../api/applications.api", () => ({
   approveApplication: api.approveApplication,
+  checkApplicationDuplicates: api.checkApplicationDuplicates,
   confirmApplication: api.confirmApplication,
   getApplication: api.getApplication,
   rejectApplication: api.rejectApplication,
@@ -61,6 +64,12 @@ describe("ApplicationDetail status", () => {
     api.listClasses.mockResolvedValue([]);
     api.listSections.mockResolvedValue([]);
     api.listTenantTemplates.mockResolvedValue([]);
+    api.checkApplicationDuplicates.mockResolvedValue({
+      applicationId: "application-1",
+      hasPotentialDuplicates: false,
+      matches: [],
+      checkedAt: "2026-12-10T08:00:00.000Z",
+    });
   });
 
   it("uses the light status badge style for submitted applications", async () => {
@@ -78,5 +87,110 @@ describe("ApplicationDetail status", () => {
     const submitted = await screen.findByText("Submitted");
     expect(submitted).toHaveClass("bg-blue-50", "text-blue-700", "border-blue-200");
     expect(submitted).not.toHaveClass("bg-blue-600");
+  });
+
+  it("requires explicit review before confirming when possible duplicate records exist", async () => {
+    const user = userEvent.setup();
+    api.getApplication.mockResolvedValue({
+      id: "application-1",
+      applicationNumber: "APP/2026-27/000001",
+      campusId: "campus-1",
+      academicYearId: "year-1",
+      academicTargetId: "class-1",
+      status: "APPROVED",
+      studentName: "Maya Rao",
+      phone: "9000000000",
+      parentName: "Kiran Rao",
+      templateId: "template-1",
+      templateVersion: 1,
+      documents: [],
+      reviews: [],
+      stageHistory: [],
+      createdAt: "2026-12-10T08:00:00.000Z",
+      updatedAt: "2026-12-10T08:00:00.000Z",
+    });
+    api.checkApplicationDuplicates.mockResolvedValue({
+      applicationId: "application-1",
+      hasPotentialDuplicates: true,
+      matches: [
+        {
+          applicationId: "application-2",
+          applicationNumber: "APP/2026-27/000002",
+          studentName: "Maya Rao",
+          status: "SUBMITTED",
+          reasons: ["PHONE"],
+        },
+      ],
+      checkedAt: "2026-12-10T08:00:00.000Z",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/admissions/applications/application-1"]}>
+        <Routes>
+          <Route
+            path="/admin/admissions/applications/:applicationId"
+            element={<ApplicationDetail />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Confirm Admission" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Maya Rao")).toBeInTheDocument();
+    expect(within(dialog).getByText("Same phone number")).toBeInTheDocument();
+    const confirmButton = within(dialog).getByRole("button", { name: "Confirm Admission" });
+    expect(confirmButton).toBeDisabled();
+    await user.click(confirmButton);
+    expect(api.confirmApplication).not.toHaveBeenCalled();
+
+    await user.click(
+      within(dialog).getByRole("checkbox", { name: "Acknowledge duplicate review" }),
+    );
+    await user.click(confirmButton);
+
+    await waitFor(() => expect(api.confirmApplication).toHaveBeenCalledWith("application-1", true));
+  });
+
+  it("confirms with an explicit false acknowledgment when no possible matches exist", async () => {
+    const user = userEvent.setup();
+    api.getApplication.mockResolvedValue({
+      id: "application-1",
+      applicationNumber: "APP/2026-27/000001",
+      campusId: "campus-1",
+      academicYearId: "year-1",
+      academicTargetId: "class-1",
+      status: "APPROVED",
+      studentName: "Maya Rao",
+      phone: "9000000000",
+      parentName: "Kiran Rao",
+      templateId: "template-1",
+      templateVersion: 1,
+      documents: [],
+      reviews: [],
+      stageHistory: [],
+      createdAt: "2026-12-10T08:00:00.000Z",
+      updatedAt: "2026-12-10T08:00:00.000Z",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/admissions/applications/application-1"]}>
+        <Routes>
+          <Route
+            path="/admin/admissions/applications/:applicationId"
+            element={<ApplicationDetail />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Confirm Admission" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("No Potential Matches Found")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Confirm Admission" }));
+
+    await waitFor(() =>
+      expect(api.confirmApplication).toHaveBeenCalledWith("application-1", false),
+    );
   });
 });
