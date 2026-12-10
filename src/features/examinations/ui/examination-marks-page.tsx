@@ -469,17 +469,37 @@ export function ExaminationMarksPage() {
       setNotice("There are no changed marks on this page to save.");
       return;
     }
-    const correctionErrors = Object.fromEntries(
-      changedRows
-        .filter((candidate) => candidate.mark && !drafts[candidate.id]?.reason.trim())
-        .map((candidate) => [
-          candidate.id,
-          "Add a correction reason before changing a saved mark.",
-        ]),
+    const validationErrors = Object.fromEntries(
+      changedRows.flatMap((candidate) => {
+        const draft = drafts[candidate.id] ?? rowDraft(candidate);
+        const messages: string[] = [];
+        if (draft.status && !attendanceCompatible(candidate.attendanceStatus, draft.status))
+          messages.push(
+            `Mark status must match examination attendance (${readableStatus(candidate.attendanceStatus)}).`,
+          );
+        if (draft.status === "RECORDED") {
+          const score = Number(draft.score);
+          if (draft.score.trim() === "" || !Number.isFinite(score))
+            messages.push("Enter a numeric mark; enter 0 when zero is intended.");
+          else if (score < 0 || score > workspace.paperMaximumMarks)
+            messages.push(`Marks must be from 0 to ${workspace.paperMaximumMarks}.`);
+          else if (Number(score.toFixed(workspace.decimalPlaces)) !== score)
+            messages.push(`Marks allow at most ${workspace.decimalPlaces} decimal places.`);
+        }
+        if (["EXEMPT", "WITHHELD"].includes(draft.status) && !draft.note.trim())
+          messages.push("Add a note for exempt or withheld marks.");
+        const changed =
+          draft.status !== (candidate.mark?.status ?? "") ||
+          draft.score !== (candidate.mark?.score == null ? "" : String(candidate.mark.score)) ||
+          draft.note !== (candidate.mark?.note ?? "");
+        if (candidate.mark && changed && !draft.reason.trim())
+          messages.push("Add a correction reason before changing saved marks.");
+        return messages.length ? [[candidate.id, messages.join(" ")]] : [];
+      }),
     );
-    if (Object.keys(correctionErrors).length) {
-      setRowErrors(correctionErrors);
-      setError("Saved marks need a correction reason before they can be changed.");
+    if (Object.keys(validationErrors).length) {
+      setRowErrors(validationErrors);
+      setError("Correct the highlighted mark entries before saving.");
       return;
     }
     setBusy(true);
@@ -515,7 +535,11 @@ export function ExaminationMarksPage() {
       setAllCandidates(null);
       setRevision((current) => current + 1);
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Could not save marks.");
+      setError(
+        value instanceof Error
+          ? value.message
+          : "Could not save marks. Review the highlighted rows and try again.",
+      );
     } finally {
       setBusy(false);
     }

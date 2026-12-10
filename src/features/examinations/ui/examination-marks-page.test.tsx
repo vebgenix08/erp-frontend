@@ -190,6 +190,48 @@ describe("ExaminationMarksPage", () => {
     );
   });
 
+  it("explains a missing exemption note before sending marks to the server", async () => {
+    vi.mocked(getExaminationMarks).mockResolvedValue({
+      ...workspace,
+      candidates: {
+        ...workspace.candidates,
+        items: [{ ...candidate, attendanceStatus: "EXEMPT" }],
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    const row = await screen.findByRole("row", { name: /Aarav Bhat/ });
+    await user.click(within(row).getByRole("combobox", { name: "Marks status for Aarav Bhat" }));
+    await user.click(await screen.findByRole("option", { name: "Exempt" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save marks" }));
+
+    expect(
+      await screen.findByText("Correct the highlighted mark entries before saving."),
+    ).toBeTruthy();
+    expect(within(row).getByText("Add a note for exempt or withheld marks.")).toBeTruthy();
+    expect(saveExaminationMarks).not.toHaveBeenCalled();
+
+    await user.type(
+      within(row).getByRole("textbox", { name: "Marks note for Aarav Bhat" }),
+      "Exempted for development QA.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save marks" }));
+    await waitFor(() =>
+      expect(saveExaminationMarks).toHaveBeenCalledWith({
+        eventId: "event-1",
+        paperId: "paper-1",
+        entries: [
+          {
+            candidateId: "candidate-1",
+            status: "EXEMPT",
+            note: "Exempted for development QA.",
+            expectedVersion: 0,
+          },
+        ],
+      }),
+    );
+  });
+
   it("requires correction reason for an existing mark change", async () => {
     vi.mocked(getExaminationMarks).mockResolvedValue({
       ...workspace,
@@ -218,7 +260,9 @@ describe("ExaminationMarksPage", () => {
       target: { value: "50" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save marks" }));
-    expect(await screen.findByText(/Saved marks need a correction reason/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Add a correction reason before changing saved marks/),
+    ).toBeTruthy();
     expect(saveExaminationMarks).not.toHaveBeenCalled();
     fireEvent.change(
       within(row).getByRole("textbox", { name: "Correction reason for Aarav Bhat" }),
