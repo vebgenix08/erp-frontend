@@ -42,7 +42,14 @@ describe("PwaStatus", () => {
 
     expect(screen.getByText("Application update available")).toBeTruthy();
     const banner = screen.getByText("Application update available").closest("aside");
-    expect(banner).toHaveClass("fixed", "md:right-4");
+    expect(banner).toHaveClass(
+      "fixed",
+      "md:right-4",
+      "bg-white",
+      "text-slate-900",
+      "border-slate-200",
+    );
+    expect(banner).not.toHaveClass("bg-slate-950", "text-white");
     expect(banner?.className).toContain("bottom-[max(0.75rem,env(safe-area-inset-bottom))]");
     expect(banner).not.toHaveClass("top-3");
     expect(banner).not.toHaveClass("md:hidden");
