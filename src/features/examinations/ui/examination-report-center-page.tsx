@@ -543,6 +543,11 @@ export function ExaminationReportCenterPage() {
       "ends",
       "requestedAt",
       "calculatedAt",
+      "returnedAt",
+      "approvedAt",
+      "publishedAt",
+      "actedAt",
+      "occurredAt",
     ];
     const rowDate = (row: ReportRow) => {
       for (const key of dateKeys) {

@@ -208,6 +208,50 @@ describe("ExaminationReportCenterPage", () => {
     expect(generateExaminationOperationsReport).not.toHaveBeenCalled();
   });
 
+  it("applies date filters to audit timestamps", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getExaminationEvent).mockResolvedValueOnce({
+      event: {
+        ...eventPage.items[0]!,
+        papers: [],
+        history: [
+          {
+            version: 2,
+            action: "PUBLISHED",
+            fromStatus: "VALIDATED",
+            toStatus: "PUBLISHED",
+            actorId: "user-1",
+            occurredAt: "2026-12-02T12:30:00.000Z",
+          },
+        ],
+      },
+      issues: [],
+      canManage: true,
+    });
+
+    render(
+      <MemoryRouter>
+        <ExaminationReportCenterPage />
+      </MemoryRouter>,
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Search reports" }),
+      "Examination Audit History",
+    );
+    await user.click(await screen.findByRole("button", { name: "Generate" }));
+    expect(await screen.findByText("Showing 1 of 1 records")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Report date from"), {
+      target: { value: "2026-12-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Report date to"), {
+      target: { value: "2026-12-03" },
+    });
+
+    expect(screen.getByText("Showing 1 of 1 records")).toBeTruthy();
+    expect(screen.getAllByText("Published").length).toBeGreaterThan(0);
+  });
+
   it("keeps class-wide examination schedule rows visible through the separate section filter", async () => {
     const user = userEvent.setup();
     render(
