@@ -114,21 +114,16 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
 
   const updateBannerClass =
     "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
+  const statusBannerClass =
+    "sticky top-0 z-[100] border-b border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-md sm:px-5";
 
   return (
-    <aside
-      aria-live="polite"
-      className={
-        needsRefresh
-          ? updateBannerClass
-          : "sticky top-0 z-[100] border-b border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white shadow-md sm:px-5"
-      }
-    >
+    <aside aria-live="polite" className={needsRefresh ? updateBannerClass : statusBannerClass}>
       <div
         className={`mx-auto flex w-full gap-3 ${needsRefresh ? "items-center md:mx-0 md:items-start" : "max-w-screen-2xl items-center"}`}
       >
         <div
-          className={`shrink-0 rounded-lg p-2 ${needsRefresh ? "bg-blue-50 text-blue-700" : "bg-blue-500/15 text-blue-300"} ${
+          className={`shrink-0 rounded-lg bg-blue-50 p-2 text-blue-700 ${
             needsRefresh ? "hidden md:mt-0.5 md:block" : "hidden sm:block"
           }`}
         >
@@ -153,7 +148,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
                 : "Application ready for offline launch"}
           </strong>
           <p
-            className={`mt-0.5 text-xs leading-5 ${needsRefresh ? "text-slate-600" : "text-slate-300"} ${isUpdating ? "block" : "hidden sm:block"}`}
+            className={`mt-0.5 text-xs leading-5 text-slate-600 ${isUpdating ? "block" : "hidden sm:block"}`}
           >
             {!online
               ? "Saved screens can open, but live ERP data and changes require an internet connection."
@@ -182,7 +177,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           <button
             type="button"
             aria-label="Dismiss application status"
-            className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${needsRefresh ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800" : "text-slate-400 hover:bg-white/10 hover:text-white"}`}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
             onClick={dismiss}
           >
             <X aria-hidden="true" size={16} />
