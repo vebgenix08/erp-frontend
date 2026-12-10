@@ -14,11 +14,4 @@ export interface TeacherClassWorkspace {
   assignment: TeacherWorkloadWorkspace["assignments"][number];
   students: TeacherClassStudent[];
   timetableEntries: TeacherWorkloadWorkspace["timetableEntries"];
-  attendanceSummary: {
-    sessionCount: number;
-    presentCount: number;
-    absentCount: number;
-    recordedCount: number;
-    attendanceRate: number | null;
-  };
 }

@@ -8,7 +8,7 @@ import type {
 
 const workspaceFields = `
   teacher{id employeeCode fullName email phone department designation staffType employmentType joiningDate status profilePhotoFileId primaryCampusId campusIds}
-  academicYear{id name startDate endDate} viewMode weekStartDate timetableAvailable
+  academicYear{id name startDate endDate} viewMode weekStartDate
   selectedVersions{id name status campusId}
   policy{id scopeType inheritedFrom isOverride maximumWeeklyPeriods maximumDailyPeriods maximumConsecutivePeriods effectiveFrom effectiveUntil reason}
   summary{requiredPeriods scheduledPeriods unscheduledPeriods permanentPeriods actualWeeklyPeriods teachingSessions substitutionPeriods cancelledPeriods maximumWeeklyPeriods remainingCapacity overloadPeriods maximumConsecutivePeriods weightedUnits}
@@ -22,15 +22,12 @@ const workspaceFields = `
   issues{code severity campusId dayOfWeek startTime endTime classSection subjectName conflictingAssignment reason recommendedAction actionPath}
 `;
 
-export async function getTeacherWorkloadWorkspace(
-  input: {
-    teacherId?: string;
-    academicYearId?: string;
-    viewMode: WorkloadViewMode;
-    weekStartDate: string;
-  },
-  options: { refresh?: boolean } = {},
-) {
+export async function getTeacherWorkloadWorkspace(input: {
+  teacherId?: string;
+  academicYearId?: string;
+  viewMode: WorkloadViewMode;
+  weekStartDate: string;
+}) {
   const result = await graphqlClient<
     { teacherWorkloadWorkspace: TeacherWorkloadWorkspace },
     { input: typeof input }
@@ -41,7 +38,6 @@ export async function getTeacherWorkloadWorkspace(
     {
       cacheKey: `teacher-workload:${JSON.stringify(input)}`,
       cacheTimeMs: 60_000,
-      ...(options.refresh ? { bypassCache: true } : {}),
       timeoutMs: 35_000,
     },
   );

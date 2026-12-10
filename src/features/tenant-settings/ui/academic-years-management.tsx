@@ -25,7 +25,6 @@ import {
 } from "../../../shared/ui/table";
 import { Separator } from "../../../shared/ui/separator";
 import { Spinner } from "../../../shared/ui/spinner";
-import { formatAppDate } from "../../../shared/lib/date-format";
 
 type LifecycleAction = { type: "close" | "reopen"; year: AcademicYear } | null;
 
@@ -169,7 +168,8 @@ export function AcademicYearsManagement() {
                     </div>
                   </TableCell>
                   <TableCell className="text-slate-600">
-                    {formatAppDate(item.startDate)} – {formatAppDate(item.endDate)}
+                    {new Date(item.startDate).toLocaleDateString()} –{" "}
+                    {new Date(item.endDate).toLocaleDateString()}
                   </TableCell>
                   <TableCell>
                     <Badge

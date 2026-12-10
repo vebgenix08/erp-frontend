@@ -4,8 +4,9 @@ import {
   BookOpen,
   Building2,
   CalendarRange,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
-  ClipboardList,
   ChartNoAxesCombined,
   FileSearch,
   FileText,
@@ -42,20 +43,13 @@ import { SelectedAcademicYearProvider } from "../../features/tenant-settings/mod
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
-import {
-  getDisabledTenantCapabilityForPath,
-  isExamCoordinatorPathAllowed,
-  isTenantPathEnabled,
-  isTenantSidebarLinkActive,
-} from "./tenant-navigation";
-import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
+import { OperatingContextControls } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
-import { SidebarSection } from "../../shared/ui/sidebar-section";
 
 import { NetworkStatusProvider } from "../../shared/ui/offline-screen";
 
@@ -83,7 +77,6 @@ function TenantWorkspace() {
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
   const financeEnabled = isTenantCapabilityEnabled(session, "FINANCE");
   const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
-  const isExamCoordinator = session?.user.role?.trim().toUpperCase() === "EXAM_COORDINATOR";
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -102,47 +95,22 @@ function TenantWorkspace() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  if (isExamCoordinator && !isExamCoordinatorPathAllowed(location.pathname)) {
-    return <Navigate to="/admin/examinations" replace />;
+  if (!financeEnabled && location.pathname.startsWith("/admin/finance")) {
+    return <Navigate to="/admin/dashboard" replace />;
   }
-  const disabledRouteCapability = getDisabledTenantCapabilityForPath(
-    location.pathname,
-    session?.capabilities,
-  );
-  if (disabledRouteCapability) {
-    return (
-      <Navigate
-        to="/workspace-unavailable"
-        replace
-        state={{ reason: "TENANT_CAPABILITY_DISABLED", capability: disabledRouteCapability }}
-      />
-    );
+  if (!admissionsEnabled && location.pathname.startsWith("/admin/admissions")) {
+    return <Navigate to="/admin/dashboard" replace />;
   }
 
   const dashboardLink = ["/admin/dashboard", "Institution Health", LayoutDashboard] as const;
 
   const setupLinks = [
     ["/admin/setup/campuses", "Campuses", Building2],
+    ["/admin/setup/academic-structure", "Academic Setup", BookOpen],
     ["/admin/academics/class-setup", "Class Setup", CalendarRange],
   ] as const;
 
-  const academicSetupLink = [
-    ["/admin/setup/academic-structure", "Academic Setup", BookOpen],
-  ] as const;
-
-  const examLinks = [
-    ["/admin/examinations", "Examination Management", ClipboardCheck],
-    ["/admin/examinations/schemes", "Examination Schemes", ShieldCheck],
-    ["/admin/examinations/reports", "Examination Reports", ClipboardList],
-    ["/admin/exams/setup", "Class Tests & Assessments", BookOpen],
-  ] as const;
-
-  const examCoordinatorLinks = [
-    ["/admin/examinations", "Examination Management", ClipboardCheck],
-    ["/admin/examinations/schemes", "Examination Schemes", ShieldCheck],
-    ["/admin/examinations/reports", "Examination Reports", ClipboardList],
-    ["/examinations/results", "Results & approvals", FileSearch],
-  ] as const;
+  const examLinks = [["/admin/exams/setup", "Examinations & Tests", ClipboardCheck]] as const;
 
   const administrationLinks = [
     ["/admin/setup/numbering", "Numbering", Hash],
@@ -186,62 +154,25 @@ function TenantWorkspace() {
     ["/admin/access/permissions", "Permissions Matrix", KeyRound],
   ] as const;
 
-  const visibleSetupLinks = setupLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleAcademicSetupLinks = academicSetupLink.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleExamLinks = examLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleExamCoordinatorLinks = examCoordinatorLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleAdministrationLinks = administrationLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleReportLinks = reportLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleFinanceLinks = financeLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visiblePeopleLinks = peopleLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleAcademicOperationsLinks = academicOperationsLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleAdmissionsLinks = admissionsLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-  const visibleAccessLinks = accessLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
-  );
-
-  const allSearchItems = isExamCoordinator
-    ? visibleExamCoordinatorLinks.map(([to, label]) => ({ category: "Examinations", label, to }))
-    : [
-        ...visibleSetupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...visibleAcademicSetupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...visibleExamLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
-        ...(financeEnabled
-          ? visibleFinanceLinks.map(([to, label]) => ({ category: "Finance", label, to }))
-          : []),
-        ...visiblePeopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
-        ...visibleAcademicOperationsLinks.map(([to, label]) => ({
-          category: "Academic Operations",
-          label,
-          to,
-        })),
-        ...(admissionsEnabled
-          ? visibleAdmissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
-          : []),
-        ...visibleAccessLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...visibleAdministrationLinks.map(([to, label]) => ({ category: "Settings", label, to })),
-        ...visibleReportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
-      ];
+  const allSearchItems = [
+    ...setupLinks.map(([to, label]) => ({ category: "Academic Setup", label, to })),
+    ...examLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
+    ...(financeEnabled
+      ? financeLinks.map(([to, label]) => ({ category: "Finance", label, to }))
+      : []),
+    ...peopleLinks.map(([to, label]) => ({ category: "Students & Staff", label, to })),
+    ...academicOperationsLinks.map(([to, label]) => ({
+      category: "Academic Operations",
+      label,
+      to,
+    })),
+    ...(admissionsEnabled
+      ? admissionsLinks.map(([to, label]) => ({ category: "Admissions", label, to }))
+      : []),
+    ...accessLinks.map(([to, label]) => ({ category: "Access & Security", label, to })),
+    ...administrationLinks.map(([to, label]) => ({ category: "Administration", label, to })),
+    ...reportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
+  ];
 
   const filteredSearch = cmdSearch.trim()
     ? allSearchItems.filter((item) =>
@@ -253,13 +184,7 @@ function TenantWorkspace() {
     institutionName ?? getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
 
   const userEmail = session?.user.email ?? "Admin";
-  const userName = session?.user.fullName?.trim() || userEmail.split("@")[0] || "Tenant Admin";
-  const userInitial = userName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const userInitial = userEmail.slice(0, 1).toUpperCase();
 
   return (
     <TooltipProvider>
@@ -324,17 +249,17 @@ function TenantWorkspace() {
           </div>
         )}
 
-        {/* Shared dark navy sidebar */}
+        {/* Clean Slate 900 Dark Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
+            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#0f172a] text-slate-300 shadow-xl transition-transform duration-200 border-r border-slate-800",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand header */}
-          <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-800/80 bg-slate-950/40 px-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-700 bg-slate-800 p-0.5 text-brand-400 shadow-xs">
+          <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-slate-800/80 bg-[#0b1329]/50">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-brand-400 shadow-xs border border-slate-700 p-0.5">
               {institutionLogo ? (
                 <img
                   src={institutionLogo}
@@ -350,7 +275,7 @@ function TenantWorkspace() {
               <p className="truncate text-xs font-medium text-slate-400">Enterprise ERP</p>
             </div>
             <button
-              className="rounded p-1 text-slate-200 hover:bg-slate-800 hover:text-white md:hidden"
+              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
             >
@@ -359,118 +284,100 @@ function TenantWorkspace() {
           </div>
 
           {/* Navigation Items */}
-          <nav className="sidebar-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-3 space-y-3">
+          <nav className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-3 space-y-3">
             {/* Dashboard Link */}
-            {!isExamCoordinator ? (
-              <div>
-                <NavLink
-                  to={dashboardLink[0]}
-                  className={({ isActive }: NavLinkRenderProps) =>
-                    cn(
-                      "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                      isActive
-                        ? "bg-brand-600 text-white font-semibold shadow-xs"
-                        : "text-slate-100 hover:bg-slate-800 hover:text-white",
-                    )
-                  }
-                >
-                  <LayoutDashboard size={16} className="shrink-0" />
-                  <span>Institution Health</span>
-                </NavLink>
-              </div>
-            ) : null}
+            <div>
+              <NavLink
+                to={dashboardLink[0]}
+                className={({ isActive }: NavLinkRenderProps) =>
+                  cn(
+                    "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                    isActive
+                      ? "bg-brand-600 text-white font-semibold shadow-xs"
+                      : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                  )
+                }
+              >
+                <LayoutDashboard size={16} className="shrink-0" />
+                <span>Institution Health</span>
+              </NavLink>
+            </div>
 
             {/* Categorized ERP Nav Groups */}
-            {isExamCoordinator ? (
-              <div className="space-y-3.5">
-                {visibleExamCoordinatorLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Examinations"
-                    links={visibleExamCoordinatorLinks}
-                    defaultOpen
-                  />
-                ) : null}
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                {admissionsEnabled && visibleAdmissionsLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Admissions"
-                    links={visibleAdmissionsLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/admissions")}
-                  />
-                ) : null}
-
-                {visiblePeopleLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Students & staff"
-                    links={visiblePeopleLinks}
-                    defaultOpen={
-                      location.pathname.startsWith("/admin/staff") ||
-                      location.pathname.startsWith("/admin/students")
-                    }
-                  />
-                ) : null}
-
-                {visibleAcademicOperationsLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Academic operations"
-                    links={visibleAcademicOperationsLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/student-documents")}
-                  />
-                ) : null}
-
-                {visibleExamLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Examinations & assessments"
-                    links={visibleExamLinks}
-                    defaultOpen={
-                      location.pathname.startsWith("/admin/exams") ||
-                      location.pathname.startsWith("/admin/examinations")
-                    }
-                  />
-                ) : null}
-
-                {financeEnabled && visibleFinanceLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Finance"
-                    links={visibleFinanceLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/finance")}
-                  />
-                ) : null}
-
+            <div className="space-y-3.5">
+              {admissionsEnabled ? (
                 <SidebarGroup
-                  categoryLabel="Settings"
-                  links={[
-                    ...visibleSetupLinks,
-                    ...visibleAcademicSetupLinks,
-                    ...visibleAdministrationLinks,
-                    ...visibleAccessLinks,
-                  ]}
-                  defaultOpen={
-                    location.pathname.startsWith("/admin/setup/campuses") ||
-                    location.pathname.startsWith("/admin/setup/academic") ||
-                    location.pathname.startsWith("/admin/academics") ||
-                    location.pathname.startsWith("/admin/setup/numbering") ||
-                    location.pathname.startsWith("/admin/setup/templates") ||
-                    location.pathname.startsWith("/admin/setup/notifications") ||
-                    location.pathname.startsWith("/admin/access")
-                  }
+                  categoryLabel="Admissions"
+                  links={admissionsLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/admissions")}
                 />
-                {visibleReportLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Reports"
-                    links={visibleReportLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/reports")}
-                  />
-                ) : null}
-              </div>
-            )}
+              ) : null}
+
+              <SidebarGroup
+                categoryLabel="Students & staff"
+                links={peopleLinks}
+                defaultOpen={
+                  location.pathname.startsWith("/admin/staff") ||
+                  location.pathname.startsWith("/admin/students")
+                }
+              />
+
+              <SidebarGroup
+                categoryLabel="Academic operations"
+                links={academicOperationsLinks}
+                defaultOpen={location.pathname.startsWith("/admin/student-documents")}
+              />
+
+              <SidebarGroup
+                categoryLabel="Academic setup"
+                links={setupLinks}
+                defaultOpen={
+                  location.pathname.startsWith("/admin/setup/campuses") ||
+                  location.pathname.startsWith("/admin/setup/academic") ||
+                  location.pathname.startsWith("/admin/academics")
+                }
+              />
+
+              <SidebarGroup
+                categoryLabel="Tests & exams"
+                links={examLinks}
+                defaultOpen={location.pathname.startsWith("/admin/exams")}
+              />
+
+              {financeEnabled ? (
+                <SidebarGroup
+                  categoryLabel="Finance"
+                  links={financeLinks}
+                  defaultOpen={location.pathname.startsWith("/admin/finance")}
+                />
+              ) : null}
+
+              <SidebarGroup
+                categoryLabel="Administration"
+                links={administrationLinks}
+                defaultOpen={
+                  location.pathname.startsWith("/admin/setup/numbering") ||
+                  location.pathname.startsWith("/admin/setup/templates") ||
+                  location.pathname.startsWith("/admin/setup/notifications")
+                }
+              />
+              <SidebarGroup
+                categoryLabel="Reports"
+                links={reportLinks}
+                defaultOpen={location.pathname.startsWith("/admin/reports")}
+              />
+
+              <SidebarGroup
+                categoryLabel="Users & access"
+                links={accessLinks}
+                defaultOpen={location.pathname.startsWith("/admin/access")}
+              />
+            </div>
           </nav>
 
           {/* User Account Info Footer */}
-          <div className="border-t border-slate-800 bg-slate-950/60 p-3">
-            <div className="flex items-center gap-2.5 rounded-lg border border-slate-700 bg-slate-800/60 p-2">
+          <div className="border-t border-slate-800 bg-[#0b1329]/40 p-3">
+            <div className="flex items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-900/90 p-2">
               <Avatar className="h-7 w-7 shrink-0 rounded-md">
                 {memberPhoto ? (
                   <AvatarImage src={memberPhoto} alt={`${userEmail} profile`} />
@@ -480,7 +387,7 @@ function TenantWorkspace() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-white leading-none">{userName}</p>
+                <p className="truncate text-sm font-bold text-white leading-none">Tenant Admin</p>
                 <p className="truncate text-xs text-slate-400 font-mono mt-0.5">{userEmail}</p>
               </div>
               <Tooltip>
@@ -489,7 +396,7 @@ function TenantWorkspace() {
                     asChild
                     variant="ghost"
                     size="icon-sm"
-                    className="h-6 w-6 text-slate-200 hover:bg-slate-500 hover:text-white"
+                    className="h-6 w-6 text-slate-400 hover:bg-slate-800 hover:text-white"
                   >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={14} />
@@ -505,8 +412,8 @@ function TenantWorkspace() {
         {/* Main Content Workspace */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar Header with Backdrop Blur */}
-          <header className="z-20 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-md sm:px-4 lg:h-16 lg:flex-nowrap lg:py-0">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 z-20 gap-4">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <button
                 className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
                 aria-label="Open navigation"
@@ -514,25 +421,30 @@ function TenantWorkspace() {
               >
                 <Menu size={19} />
               </button>
-              <OperatingCampusControl compact />
+
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-500 truncate">{tenantLabel}</p>
+                <p className="text-base font-bold text-slate-900 truncate">
+                  Enterprise Administration
+                </p>
+              </div>
             </div>
 
-            {/* Search, year, and profile stay grouped on the right. */}
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {/* Right Side Tools: Campus & Academic Year Controls + Ctrl+K Search */}
+            <div className="flex shrink-0 items-center gap-3">
               {/* Command Palette Quick Button */}
               <button
                 onClick={() => setCmdOpen(true)}
-                aria-label="Quick Search"
-                className="hidden h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50/80 lg:flex"
+                className="hidden sm:flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs hover:bg-slate-50/80 hover:border-slate-300 transition-all"
               >
                 <Search className="h-4 w-4 text-slate-400" />
-                <span className="hidden xl:inline">Quick Search...</span>
-                <kbd className="hidden rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 xl:inline">
+                <span>Quick Search...</span>
+                <kbd className="rounded-md bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
                   Ctrl K
                 </kbd>
               </button>
 
-              <OperatingAcademicYearControl compact />
+              <OperatingContextControls />
 
               {/* User Profile Pill in Top Right */}
               <NavLink
@@ -552,7 +464,10 @@ function TenantWorkspace() {
                 </span>
                 <div className="hidden md:flex flex-col text-left min-w-0">
                   <span className="text-[11px] font-bold text-slate-800 leading-none truncate max-w-[130px]">
-                    {userName}
+                    {userEmail.split("@")[0]}
+                  </span>
+                  <span className="text-[9px] font-semibold text-slate-400 leading-tight mt-0.5">
+                    Tenant Admin
                   </span>
                 </div>
               </NavLink>
@@ -586,28 +501,44 @@ function SidebarGroup({
   defaultOpen: boolean;
   links: readonly NavTuple[];
 }) {
-  const location = useLocation();
-  const active = links.some(([to]) => location.pathname.startsWith(to));
+  const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <SidebarSection label={categoryLabel} active={active} defaultOpen={defaultOpen}>
-      {links.map(([to, text, Icon]) => (
-        <NavLink
-          key={to}
-          to={to}
-          className={({ isActive }: NavLinkRenderProps) =>
-            cn(
-              "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-              isTenantSidebarLinkActive(to, location.pathname, isActive)
-                ? "bg-brand-600 text-white font-semibold shadow-xs"
-                : "text-slate-100 hover:bg-slate-800 hover:text-white",
-            )
-          }
-        >
-          <Icon size={14} className="shrink-0" />
-          <span className="truncate">{text}</span>
-        </NavLink>
-      ))}
-    </SidebarSection>
+    <div className="space-y-0.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-[14px] font-medium leading-5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+      >
+        <span>{categoryLabel}</span>
+        {open ? (
+          <ChevronDown size={12} className="text-slate-400" />
+        ) : (
+          <ChevronRight size={12} className="text-slate-400" />
+        )}
+      </button>
+
+      {open && (
+        <div className="space-y-0.5 pl-1">
+          {links.map(([to, text, Icon]) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }: NavLinkRenderProps) =>
+                cn(
+                  "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                  isActive
+                    ? "bg-brand-600 text-white font-semibold shadow-xs"
+                    : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                )
+              }
+            >
+              <Icon size={14} className="shrink-0" />
+              <span className="truncate">{text}</span>
+            </NavLink>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

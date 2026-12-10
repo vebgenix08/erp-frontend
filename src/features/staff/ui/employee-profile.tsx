@@ -52,7 +52,6 @@ import { cn } from "../../../shared/ui/utils";
 import { EditEmployeeDialog } from "./edit-employee-dialog";
 import { TeacherWorkloadPage } from "../../teacher-workload/ui/teacher-workload-page";
 import { isTeachingProfileTab, profileTabsFor, type ProfileTab } from "../model/staff-profile-tabs";
-import { AcademicResponsibilityAssignment } from "./academic-responsibility-assignment";
 
 const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "SUMMARY", label: "Summary", icon: UserRound },
@@ -147,11 +146,7 @@ export function EmployeeProfile() {
         id: item.id,
         title: item.responsibilityType.replaceAll("_", " "),
         detail:
-          [
-            recordLabels[item.programId ?? ""],
-            recordLabels[item.academicLevelId ?? ""],
-            recordLabels[item.sectionId ?? ""],
-          ]
+          [recordLabels[item.academicLevelId ?? ""], recordLabels[item.sectionId ?? ""]]
             .filter(Boolean)
             .join(" · ") || "Academic responsibility",
         campusId: item.campusId,
@@ -607,12 +602,6 @@ export function EmployeeProfile() {
                     No teaching or subject assignment has been recorded.
                   </p>
                 )}
-                <AcademicResponsibilityAssignment
-                  employeeId={employee.id}
-                  employeeCampusIds={employee.campusIds}
-                  campuses={campuses}
-                  onSaved={() => loadAcademicDetails(employee)}
-                />
               </div>
             )}
 

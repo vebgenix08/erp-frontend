@@ -13,7 +13,6 @@ import {
 } from "../../../shared/ui/dialog";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
-import { DateInput } from "../../../shared/ui/date-input";
 import { updateEmployee } from "../api/staff.api";
 import type {
   Employee,
@@ -333,10 +332,11 @@ export function EditEmployeeDialog({ employee, campuses, disabled, onUpdated }: 
               </div>
               <div>
                 <Label htmlFor="edit-joining-date">Joining date</Label>
-                <DateInput
+                <Input
                   id="edit-joining-date"
+                  type="date"
                   value={form.joiningDate}
-                  onChange={(value) => setForm({ ...form, joiningDate: value })}
+                  onChange={(event) => setForm({ ...form, joiningDate: event.target.value })}
                 />
               </div>
               <div>

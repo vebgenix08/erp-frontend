@@ -1,8 +1,7 @@
-import { CheckCircle2, Clock3, Plus, Save, Send, UserCheck, UserX, Users } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { CheckCircle2, Clock3, Save, Send, UserCheck, UserX, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  createTeacherAttendanceSession,
   getTeacherAttendanceWorkspace,
   saveTeacherAttendance,
 } from "../../teacher-attendance/api/teacher-attendance.api";
@@ -14,9 +13,6 @@ import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-st
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
 import { ModernSelect } from "../../../shared/ui/select";
 import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
-import { Label } from "../../../shared/ui/label";
-import { Modal } from "../../../shared/ui/modal";
 import {
   WorkspaceAlert,
   WorkspaceButton,
@@ -53,10 +49,6 @@ export function TeacherAttendancePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [extraSessionOpen, setExtraSessionOpen] = useState(false);
-  const [extraStartTime, setExtraStartTime] = useState("");
-  const [extraEndTime, setExtraEndTime] = useState("");
-  const [extraReason, setExtraReason] = useState("");
 
   const assignments = useMemo(
     () =>
@@ -171,39 +163,6 @@ export function TeacherAttendancePage() {
     }
   }
 
-  async function createExtraSession(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const offeringId = selectedClassOfferingId || classOptions[0]?.value;
-    const assignment = assignments.find(
-      (item) => (item.subjectOfferingId || item.id) === offeringId,
-    );
-    if (!offeringId || !assignment || !operatingContext.academicYearId) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const created = await createTeacherAttendanceSession({
-        date,
-        academicYearId: operatingContext.academicYearId,
-        campusId: assignment.campusId,
-        subjectOfferingId: offeringId,
-        startTime: extraStartTime,
-        endTime: extraEndTime,
-        reason: extraReason.trim(),
-      });
-      setExtraSessionOpen(false);
-      setExtraStartTime("");
-      setExtraEndTime("");
-      setExtraReason("");
-      setNotice("Extra class added. Mark and submit its attendance when ready.");
-      await load({ lessonId: created.id, offeringId });
-    } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to add the extra class");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const markAll = (status: StudentAttendanceValue) => {
     if (!workspace?.students.length) return;
     const next: Record<string, StudentAttendanceValue> = {};
@@ -238,7 +197,7 @@ export function TeacherAttendancePage() {
   const locked = workspace?.attendance?.status === "SUBMITTED";
 
   const sessionOptions = (workspace?.sessions ?? []).map((session) => ({
-    label: `${session.state === "EXTRA" ? "Extra class · " : ""}${session.startTime} - ${session.endTime} · ${session.subjectName} (${groupLabel(session)})`,
+    label: `${session.startTime} - ${session.endTime} · ${session.subjectName} (${groupLabel(session)})`,
     value: session.id,
   }));
 
@@ -301,17 +260,12 @@ export function TeacherAttendancePage() {
       <WorkspaceAlert>
         Submitted attendance is immutable. A later change must use the audited correction workflow.
       </WorkspaceAlert>
-      {selected?.state === "EXTRA" ? (
-        <WorkspaceAlert tone="info">
-          Extra class · {selected.extraClassReason ?? "Added by the teacher"}
-        </WorkspaceAlert>
-      ) : null}
       {notice ? <WorkspaceAlert tone="success">{notice}</WorkspaceAlert> : null}
       {error ? <WorkspaceAlert tone="danger">{error}</WorkspaceAlert> : null}
 
       <WorkspaceSurface>
         {/* Class and Session Selection Controls */}
-        <div className="grid gap-3.5 border-b border-slate-100 p-4 sm:grid-cols-2 xl:grid-cols-5 items-center">
+        <div className="grid gap-3.5 border-b border-slate-100 p-4 sm:grid-cols-2 xl:grid-cols-4 items-center">
           {/* Class Selector */}
           <div>
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
@@ -345,7 +299,7 @@ export function TeacherAttendancePage() {
           {/* Session / Period Selector */}
           <div>
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Class session
+              Timetable Period Session
             </span>
             <ModernSelect
               value={lessonId}
@@ -355,23 +309,10 @@ export function TeacherAttendancePage() {
                 void load({ lessonId: val, offeringId: selectedClassOfferingId });
               }}
               placeholder={
-                sessionOptions.length ? "Select a class session" : "No session scheduled"
+                sessionOptions.length ? "Select a teaching session" : "No sessions on this date"
               }
               options={sessionOptions}
             />
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!classOptions.length || busy}
-              onClick={() => {
-                if (!selectedClassOfferingId && classOptions[0])
-                  setSelectedClassOfferingId(classOptions[0].value);
-                setExtraSessionOpen(true);
-              }}
-              className="h-10 rounded-xl text-xs font-bold"
-            >
-              <Plus className="mr-1.5 h-4 w-4" /> Add extra class
-            </Button>
           </div>
 
           {/* Record State */}
@@ -391,8 +332,8 @@ export function TeacherAttendancePage() {
 
         {!selected ? (
           <EmptyState
-            title="No class session for this date"
-            description="Choose a date with a timetable class or add an extra class for one of your assigned subjects."
+            title="No session scheduled for selected date"
+            description="Please choose an assigned class or change the attendance date to mark roll call."
           />
         ) : !students.length ? (
           <EmptyState
@@ -511,79 +452,6 @@ export function TeacherAttendancePage() {
           </div>
         )}
       </WorkspaceSurface>
-      <Modal
-        open={extraSessionOpen}
-        title="Add an extra class"
-        description="Add a one-time session for an assigned class when it is not on the timetable. Overlapping sessions are blocked."
-        onClose={() => {
-          if (!busy) setExtraSessionOpen(false);
-        }}
-      >
-        <form onSubmit={(event) => void createExtraSession(event)} className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
-            {classOptions.find((option) => option.value === selectedClassOfferingId)?.label ??
-              classOptions[0]?.label ??
-              "No assigned class selected"}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="extra-class-date">Class date</Label>
-              <Input
-                id="extra-class-date"
-                type="date"
-                required
-                value={date}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="extra-class-start">Starts at</Label>
-              <Input
-                id="extra-class-start"
-                type="time"
-                required
-                value={extraStartTime}
-                onChange={(event) => setExtraStartTime(event.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="extra-class-end">Ends at</Label>
-              <Input
-                id="extra-class-end"
-                type="time"
-                required
-                value={extraEndTime}
-                onChange={(event) => setExtraEndTime(event.target.value)}
-              />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="extra-class-reason">Reason for extra class</Label>
-            <Input
-              id="extra-class-reason"
-              required
-              minLength={3}
-              maxLength={240}
-              placeholder="For example: syllabus completion or revision session"
-              value={extraReason}
-              onChange={(event) => setExtraReason(event.target.value)}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setExtraSessionOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy || !selectedClassOfferingId}>
-              {busy ? "Adding…" : "Add class session"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

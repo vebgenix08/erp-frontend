@@ -40,7 +40,6 @@ interface Props {
     employeeId: string,
     qualificationReference?: string,
   ) => Promise<void>;
-  onPrepareMissingSubjects: (sectionId: string) => Promise<void>;
   onUpdateSubject: (
     subjectPlanId: string,
     periodsByComponent: Record<string, number>,
@@ -58,7 +57,6 @@ export function SubjectTeacherMatrix({
   busy,
   needsQualification,
   onAssign,
-  onPrepareMissingSubjects,
   onUpdateSubject,
   onRemoveSubject,
 }: Props) {
@@ -93,9 +91,6 @@ export function SubjectTeacherMatrix({
   const visibleSections = sectionId
     ? workspace.sections.filter((item) => item.id === sectionId)
     : workspace.sections;
-  const missingSubjectsInSelectedSection = sectionId
-    ? workspace.subjects.filter((subject) => !offeringFor(subject.subjectPlanId, sectionId)).length
-    : 0;
   const editingPlan = plans.find((item) => item.id === editingPlanId);
   const editingComponents =
     editingPlan?.componentPlans.map((planComponent) => ({
@@ -198,29 +193,10 @@ export function SubjectTeacherMatrix({
             Weekly requirements are class-level. Every section has its own explicit primary teacher.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {missingSubjectsInSelectedSection > 0 && sectionId && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void onPrepareMissingSubjects(sectionId)}
-            >
-              Set up missing subjects ({missingSubjectsInSelectedSection})
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => setBulkOpen((value) => !value)}>
-            <CheckSquare className="h-4 w-4" /> Bulk assign selected sections
-          </Button>
-        </div>
+        <Button type="button" variant="outline" onClick={() => setBulkOpen((value) => !value)}>
+          <CheckSquare className="h-4 w-4" /> Bulk assign selected sections
+        </Button>
       </div>
-      {missingSubjectsInSelectedSection > 0 && (
-        <p className="mb-3 text-sm text-amber-800" role="status">
-          {missingSubjectsInSelectedSection} class subject
-          {missingSubjectsInSelectedSection === 1 ? " is" : "s are"} not set up for this section.
-          Set them up to enable teacher assignment.
-        </p>
-      )}
 
       {bulkOpen && (
         <div className="mb-4 border border-blue-200 bg-blue-50/50 p-4">
@@ -325,11 +301,7 @@ export function SubjectTeacherMatrix({
                   <p
                     className={`mt-1 text-xs font-medium ${subject.status === "READY" ? "text-emerald-700" : "text-amber-700"}`}
                   >
-                    {subject.status === "READY"
-                      ? "Ready"
-                      : subject.offeringCount < subject.sectionCount
-                        ? "Section subject setup required"
-                        : "Teacher assignment required"}
+                    {subject.status === "READY" ? "Ready" : "Teacher assignment required"}
                   </p>
                 </td>
                 <td className="p-3 text-center font-semibold text-slate-700">
@@ -366,7 +338,7 @@ export function SubjectTeacherMatrix({
                         </select>
                       ) : (
                         <span className="text-xs font-medium text-amber-700">
-                          Subject not set up
+                          Prepare subject offering
                         </span>
                       )}
                       {assignment && (

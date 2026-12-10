@@ -382,7 +382,7 @@ export function StaffEmailInviteTemplate({
                 <div className="grid grid-cols-[130px_1fr]">
                   <span className="text-slate-500 font-bold">Temporary Password</span>
                   <span className="font-black text-brand-700 tracking-wider">
-                    : {formData.temporaryPassword || "Generated securely when the invite is sent"}
+                    : {formData.temporaryPassword || "WEP$2026@Priya"}
                   </span>
                 </div>
               </div>

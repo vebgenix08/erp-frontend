@@ -1,7 +1,8 @@
 /** XHR exposes actual transfer progress, which fetch does not provide. */
 export function uploadTransfer(
   url: string,
-  form: FormData,
+  file: File,
+  headers: Record<string, string>,
   signal: AbortSignal,
   onProgress: (percent: number) => void,
 ): Promise<void> {
@@ -17,7 +18,8 @@ export function uploadTransfer(
       cleanup();
       reject(signal.reason);
     };
-    xhr.open("POST", url);
+    xhr.open("PUT", url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable)
         onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
@@ -33,7 +35,7 @@ export function uploadTransfer(
     };
     signal.addEventListener("abort", abort, { once: true });
     try {
-      xhr.send(form);
+      xhr.send(file);
     } catch (error) {
       cleanup();
       reject(error);

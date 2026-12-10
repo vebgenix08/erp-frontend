@@ -30,7 +30,6 @@ export function OnlinePaymentSettings() {
   const [config, setConfig] = useState<RazorpayGatewayConfig | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [mode, setMode] = useState<RazorpayGatewayConfig["mode"]>("TEST");
-  const [minimumAnnualInstallment, setMinimumAnnualInstallment] = useState("");
   const [keyId, setKeyId] = useState("");
   const [keySecret, setKeySecret] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
@@ -67,11 +66,6 @@ export function OnlinePaymentSettings() {
         setConfig(value);
         setEnabled(value.enabled);
         setMode(value.mode);
-        setMinimumAnnualInstallment(
-          value.minimumAnnualInstallmentMinor > 0
-            ? (value.minimumAnnualInstallmentMinor / 100).toFixed(2)
-            : "",
-        );
       })
       .catch((value) =>
         setError(value instanceof Error ? value.message : "Unable to load online payment settings"),
@@ -93,18 +87,6 @@ export function OnlinePaymentSettings() {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const minimumValue = minimumAnnualInstallment.trim();
-    const parsedMinimum = minimumValue ? Number(minimumValue) : 0;
-    const minimumMinor = Math.round(parsedMinimum * 100);
-    if (
-      !Number.isFinite(parsedMinimum) ||
-      parsedMinimum < 0 ||
-      Math.abs(parsedMinimum * 100 - minimumMinor) > 0.000001 ||
-      minimumMinor > 2_147_483_647
-    ) {
-      setError("Enter a valid minimum annual-fee installment with up to two decimal places");
-      return;
-    }
     const hasAnyCredential = Boolean(keyId || keySecret || webhookSecret);
     if (hasAnyCredential && !(keyId && keySecret && webhookSecret)) {
       setError("Enter the key ID, key secret and webhook secret together");
@@ -117,7 +99,6 @@ export function OnlinePaymentSettings() {
       const value = await saveRazorpayGatewayConfig({
         enabled,
         mode,
-        minimumAnnualInstallmentMinor: minimumMinor,
         ...(hasAnyCredential ? { keyId, keySecret, webhookSecret } : {}),
       });
       setConfig(value);
@@ -126,17 +107,6 @@ export function OnlinePaymentSettings() {
       setWebhookSecret("");
       setNotice("Online payment settings saved");
     } catch (value) {
-      const refreshed = await getRazorpayGatewayConfig().catch(() => null);
-      if (refreshed) {
-        setConfig(refreshed);
-        setEnabled(refreshed.enabled);
-        setMode(refreshed.mode);
-        setMinimumAnnualInstallment(
-          refreshed.minimumAnnualInstallmentMinor > 0
-            ? (refreshed.minimumAnnualInstallmentMinor / 100).toFixed(2)
-            : "",
-        );
-      }
       setError(value instanceof Error ? value.message : "Unable to save online payment settings");
     } finally {
       setSaving(false);
@@ -149,13 +119,6 @@ export function OnlinePaymentSettings() {
     setNotice(null);
     try {
       const result = await testRazorpayGatewayConnection();
-      void getRazorpayGatewayConfig()
-        .then((value) => {
-          setConfig(value);
-          setEnabled(value.enabled);
-          setMode(value.mode);
-        })
-        .catch(() => undefined);
       setNotice(
         result.ok
           ? `Connection verified at ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(result.checkedAt))}`
@@ -215,12 +178,6 @@ export function OnlinePaymentSettings() {
               <p className="mt-1 text-xs text-slate-500">
                 Secrets are stored on the server. Saved values are never returned to this page.
               </p>
-              {config?.credentialsConfigured && !config.connectionVerified ? (
-                <p role="status" className="mt-2 text-xs font-medium text-amber-700">
-                  Test the saved connection before enabling online checkout for students and
-                  parents.
-                </p>
-              ) : null}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -286,30 +243,6 @@ export function OnlinePaymentSettings() {
                   }
                 />
               </div>
-            </div>
-          </section>
-
-          <section className="space-y-4 border-t border-slate-200 pt-6">
-            <div>
-              <h2 className="text-base font-extrabold text-slate-900">Annual fee installments</h2>
-              <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
-                Set the minimum amount a parent or student may pay toward an annual fee order whose
-                fee schedule allows installments. Leave this blank to require the full balance. Exam
-                fees and other charges always require full payment online.
-              </p>
-            </div>
-            <div className="max-w-sm space-y-1.5">
-              <Label htmlFor="minimum-annual-installment">Minimum annual-fee payment (₹)</Label>
-              <Input
-                id="minimum-annual-installment"
-                type="number"
-                min="0"
-                step="0.01"
-                inputMode="decimal"
-                value={minimumAnnualInstallment}
-                onChange={(event) => setMinimumAnnualInstallment(event.target.value)}
-                placeholder="Leave blank to require full payment"
-              />
             </div>
           </section>
 

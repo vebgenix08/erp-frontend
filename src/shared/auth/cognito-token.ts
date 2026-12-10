@@ -4,7 +4,6 @@ import { refreshCognitoSession } from "./cognito-client";
 type TokenProvider = () => string | null | Promise<string | null>;
 
 export const COGNITO_ID_TOKEN_STORAGE_KEY = "erp.cognito.idToken";
-const ACCESS_TOKEN_STORAGE_KEY = "erp.cognito.accessToken";
 const REFRESH_TOKEN_STORAGE_KEY = "erp.cognito.refreshToken";
 const REFRESH_BEFORE_EXPIRY_MS = 2 * 60 * 1000;
 
@@ -82,7 +81,7 @@ function readStoredToken(): string | null {
 }
 
 let provider: TokenProvider = readStoredToken;
-let refreshInFlight: Promise<import("./cognito-client").CognitoSessionTokens | null> | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
 
 function tokenExpiresAt(token: string): number | null {
   try {
@@ -96,43 +95,24 @@ function tokenExpiresAt(token: string): number | null {
   }
 }
 
-async function refreshStoredSession(
-  currentToken: string,
-  force = false,
-): Promise<import("./cognito-client").CognitoSessionTokens | null> {
+async function refreshStoredToken(currentToken: string): Promise<string | null> {
   const refreshToken = readStoredValue(REFRESH_TOKEN_STORAGE_KEY);
-  if (!refreshToken) {
-    const accessToken = readStoredValue(ACCESS_TOKEN_STORAGE_KEY);
-    const accessExpiry = accessToken ? tokenExpiresAt(accessToken) : null;
-    return {
-      idToken: currentToken,
-      accessToken:
-        force && accessExpiry !== null && accessExpiry <= Date.now() ? "" : (accessToken ?? ""),
-    };
-  }
+  if (!refreshToken) return currentToken;
 
   const expiresAt = tokenExpiresAt(currentToken);
-  if (!force && expiresAt !== null && expiresAt - Date.now() > REFRESH_BEFORE_EXPIRY_MS) {
-    return {
-      idToken: currentToken,
-      accessToken: readStoredValue(ACCESS_TOKEN_STORAGE_KEY) ?? "",
-    };
+  if (expiresAt !== null && expiresAt - Date.now() > REFRESH_BEFORE_EXPIRY_MS) {
+    return currentToken;
   }
 
   if (!refreshInFlight) {
     refreshInFlight = refreshCognitoSession(refreshToken)
-      .then((tokens) => {
-        storeCognitoSessionTokens({ ...tokens, refreshToken: tokens.refreshToken ?? refreshToken });
-        return tokens;
+      .then(({ idToken, refreshToken: nextRefreshToken }) => {
+        storeCognitoSessionTokens({ idToken, refreshToken: nextRefreshToken ?? refreshToken });
+        return idToken;
       })
       .catch(() => {
         const currentExpiry = tokenExpiresAt(currentToken);
-        if (currentExpiry !== null && currentExpiry > Date.now()) {
-          return {
-            idToken: currentToken,
-            accessToken: readStoredValue(ACCESS_TOKEN_STORAGE_KEY) ?? "",
-          };
-        }
+        if (currentExpiry !== null && currentExpiry > Date.now()) return currentToken;
         clearCognitoIdToken();
         return null;
       })
@@ -153,32 +133,15 @@ export async function getCognitoIdToken(): Promise<string | null> {
   const currentToken = token?.trim();
   if (!currentToken) return null;
   if (provider !== readStoredToken) return currentToken;
-  return (await refreshStoredSession(currentToken))?.idToken ?? null;
-}
-
-export async function getCognitoAccessToken(): Promise<string | null> {
-  const idToken = await getCognitoIdToken();
-  if (!idToken || provider !== readStoredToken) return null;
-  const accessToken = readStoredValue(ACCESS_TOKEN_STORAGE_KEY);
-  const expiresAt = accessToken ? tokenExpiresAt(accessToken) : null;
-  if (accessToken && (expiresAt === null || expiresAt - Date.now() > REFRESH_BEFORE_EXPIRY_MS)) {
-    return accessToken;
-  }
-  return (await refreshStoredSession(idToken, true))?.accessToken || null;
+  return refreshStoredToken(currentToken);
 }
 
 export function storeCognitoIdToken(token: string): void {
   storeCognitoSessionTokens({ idToken: token });
 }
 
-export function storeCognitoSessionTokens(input: {
-  idToken: string;
-  accessToken?: string;
-  refreshToken?: string;
-}): void {
+export function storeCognitoSessionTokens(input: { idToken: string; refreshToken?: string }): void {
   resetRequestSession();
-  if (input.accessToken) writeStoredValue(ACCESS_TOKEN_STORAGE_KEY, input.accessToken);
-  else removeStoredValue(ACCESS_TOKEN_STORAGE_KEY);
   if (input.refreshToken) {
     writeStoredValue(REFRESH_TOKEN_STORAGE_KEY, input.refreshToken);
   } else {
@@ -191,7 +154,6 @@ export function storeCognitoSessionTokens(input: {
 export function clearCognitoIdToken(): void {
   resetRequestSession();
   removeStoredValue(COGNITO_ID_TOKEN_STORAGE_KEY);
-  removeStoredValue(ACCESS_TOKEN_STORAGE_KEY);
   removeStoredValue(REFRESH_TOKEN_STORAGE_KEY);
 }
 

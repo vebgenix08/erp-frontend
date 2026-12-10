@@ -23,14 +23,9 @@ describe("Cognito token persistence", () => {
   });
 
   it("persists the login token pair in storage shared by tabs", () => {
-    storeCognitoSessionTokens({
-      idToken: "id-token",
-      accessToken: "access-token",
-      refreshToken: "refresh-token",
-    });
+    storeCognitoSessionTokens({ idToken: "id-token", refreshToken: "refresh-token" });
 
     expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBe("id-token");
-    expect(localStorage.getItem("erp.cognito.accessToken")).toBe("access-token");
     expect(localStorage.getItem("erp.cognito.refreshToken")).toBe("refresh-token");
   });
 
@@ -51,41 +46,19 @@ describe("Cognito token persistence", () => {
       idToken: tokenExpiresAt(Math.floor((Date.now() + 30_000) / 1000)),
       refreshToken: "refresh-token",
     });
-    refreshCognitoSession.mockResolvedValue({ idToken: freshToken, accessToken: "fresh-access" });
+    refreshCognitoSession.mockResolvedValue({ idToken: freshToken });
 
     await expect(getCognitoIdToken()).resolves.toBe(freshToken);
     expect(refreshCognitoSession).toHaveBeenCalledWith("refresh-token");
     expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBe(freshToken);
-    expect(localStorage.getItem("erp.cognito.accessToken")).toBe("fresh-access");
     expect(localStorage.getItem("erp.cognito.refreshToken")).toBe("refresh-token");
   });
 
   it("clears both shared tokens on logout", () => {
-    storeCognitoSessionTokens({
-      idToken: "id-token",
-      accessToken: "access-token",
-      refreshToken: "refresh-token",
-    });
+    storeCognitoSessionTokens({ idToken: "id-token", refreshToken: "refresh-token" });
     clearCognitoIdToken();
 
     expect(localStorage.getItem(COGNITO_ID_TOKEN_STORAGE_KEY)).toBeNull();
-    expect(localStorage.getItem("erp.cognito.accessToken")).toBeNull();
     expect(localStorage.getItem("erp.cognito.refreshToken")).toBeNull();
-  });
-
-  it("refreshes an old session before returning an access token", async () => {
-    storeCognitoSessionTokens({
-      idToken: tokenExpiresAt(Math.floor((Date.now() + 30_000) / 1000)),
-      accessToken: tokenExpiresAt(Math.floor((Date.now() + 30_000) / 1000)),
-      refreshToken: "refresh-token",
-    });
-    refreshCognitoSession.mockResolvedValue({
-      idToken: "fresh-id",
-      accessToken: "fresh-access",
-    });
-
-    const { getCognitoAccessToken } = await import("./cognito-token");
-    await expect(getCognitoAccessToken()).resolves.toBe("fresh-access");
-    expect(refreshCognitoSession).toHaveBeenCalledWith("refresh-token");
   });
 });

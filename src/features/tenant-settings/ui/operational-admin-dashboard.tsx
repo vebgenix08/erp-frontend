@@ -28,7 +28,6 @@ import type { TenantAdminDashboard } from "../model/settings.types";
 import { useSelectedAcademicYear } from "../model/selected-academic-year-provider";
 import { useSelectedCampus } from "../model/selected-campus-provider";
 import { PaymentMethodsBreakdown, SvgBarChart, SvgLineChart } from "./dashboard-charts";
-import { paymentMethodColor } from "./dashboard-chart-utils";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
@@ -235,7 +234,7 @@ export function OperationalAdminDashboard() {
     .map((item) => ({
       label: item.method.replaceAll("_", " "),
       value: item.amountMinor / 100,
-      color: paymentMethodColor(item.method),
+      color: "#1d4ed8",
     }));
 
   return (
@@ -990,8 +989,6 @@ export function OperationalAdminDashboard() {
                           month: "short",
                           hour: "2-digit",
                           minute: "2-digit",
-                          hour12: true,
-                          timeZone: "Asia/Kolkata",
                         })}
                       </p>
                     </div>
@@ -1105,8 +1102,6 @@ export function OperationalAdminDashboard() {
                             month: "short",
                             hour: "2-digit",
                             minute: "2-digit",
-                            hour12: true,
-                            timeZone: "Asia/Kolkata",
                           })}
                         </TableCell>
                         <TableCell className="py-2.5 font-bold text-slate-900">
@@ -1188,8 +1183,6 @@ export function OperationalAdminDashboard() {
                             {new Date(act.occurredAt).toLocaleTimeString([], {
                               hour: "2-digit",
                               minute: "2-digit",
-                              hour12: true,
-                              timeZone: "Asia/Kolkata",
                             })}
                           </span>
                         </TableCell>

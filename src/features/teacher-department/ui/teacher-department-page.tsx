@@ -197,9 +197,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
           ? leadership
             ? { campusId: responsibilityId.replace(/^leadership:/, "") }
             : { responsibilityId }
-          : operatingContext.campusId
-            ? { campusId: operatingContext.campusId }
-            : {}),
+          : {}),
         date: reportDate,
         ...(isOverviewPage ? { dateFrom: daysBefore(reportDate, 6), dateTo: reportDate } : {}),
         ...(isReportPage && dateFrom ? { dateFrom } : {}),
@@ -225,7 +223,6 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
     page.id,
     reportDate,
     responsibilityId,
-    operatingContext.campusId,
   ]);
 
   useEffect(() => {

@@ -98,10 +98,6 @@ const GradebookModerationPage = lazyComponent(
   () => import("../../teacher-marks/ui/gradebook-moderation-page"),
   "GradebookModerationPage",
 );
-const ExaminationWorkQueuePage = lazyComponent(
-  () => import("../../examinations/ui/examination-work-queue-page"),
-  "ExaminationWorkQueuePage",
-);
 
 function TeacherPageBoundary({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingState label="Loading page" />}>{children}</Suspense>;
@@ -191,7 +187,6 @@ export function TeacherWorkspacePage() {
   else if (page.id === "workload") content = <TeacherSelfWorkloadPage />;
   else if (page.id === "attendance_history") content = <TeacherHistoryPage mode="ATTENDANCE" />;
   else if (page.id === "marks_history") content = <TeacherHistoryPage mode="MARKS" />;
-  else if (page.id === "formal_examinations") content = <ExaminationWorkQueuePage />;
   else if (page.id === "mentoring") content = <TeacherMentoringPage />;
   else if (page.id === "section_workspace") content = <TeacherSectionWorkspacePage />;
   else content = <TeacherOperationalPage page={page} />;

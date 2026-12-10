@@ -6,7 +6,6 @@ import type {
 } from "../model/session.types";
 import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
 import { graphqlClient } from "../../../shared/api/graphql-client";
-import { areTenantCapabilitiesEnabled } from "../model/tenant-capability";
 
 function decodeClaims(token: string): Record<string, unknown> {
   const payload = token.split(".")[1];
@@ -21,46 +20,13 @@ function decodeClaims(token: string): Record<string, unknown> {
   return claims;
 }
 
-function trustedCognitoGroups(value: unknown): string[] {
-  if (Array.isArray(value))
-    return value.filter((group): group is string => typeof group === "string");
-  if (typeof value !== "string") return [];
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed))
-      return parsed.filter((group): group is string => typeof group === "string");
-  } catch {
-    // API Gateway and Cognito can serialize the same group claim differently.
-  }
-  return value
-    .split(",")
-    .map((group) => group.trim())
-    .filter(Boolean);
-}
-
-function applyTrustedPlatformRole(
-  session: SessionPayload,
-  claims: Record<string, unknown>,
-): SessionPayload {
-  if (!trustedCognitoGroups(claims["cognito:groups"]).includes("SUPER_ADMIN")) return session;
-  return {
-    ...session,
-    user: {
-      ...session.user,
-      role: "SUPER_ADMIN",
-      roles: [{ code: "SUPER_ADMIN", name: "Super Admin" }],
-    },
-  };
-}
-
 export async function fetchSession(): Promise<SessionPayload> {
   const token = await getCognitoIdToken();
   if (!token) throw new Error("No active Cognito session");
-  const claims = decodeClaims(token);
-  const session = await httpClient<SessionPayload>("/session/me", {
+  decodeClaims(token);
+  return httpClient<SessionPayload>("/session/me", {
     headers: { Authorization: `Bearer ${token}` },
   });
-  return applyTrustedPlatformRole(session, claims);
 }
 
 export interface CurrentTenantSummary {
@@ -98,8 +64,8 @@ export async function logoutSession(): Promise<{ success: boolean }> {
 }
 
 export function getSessionDashboardPath(session: SessionPayload | null): string {
-  const primaryRole = session?.user.role?.trim().toLowerCase();
-  if (!primaryRole) return "/login";
+  const role = session?.user.role?.toLowerCase();
+  if (!role) return "/login";
 
   const map: Record<string, string> = {
     super_admin: "/platform/dashboard",
@@ -119,54 +85,26 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     librarian: "/workspace-unavailable",
     transport_manager: "/workspace-unavailable",
     hostel_warden: "/workspace-unavailable",
-    exam_coordinator: "/admin/examinations",
+    exam_coordinator: "/workspace-unavailable",
     hr_manager: "/workspace-unavailable",
   };
 
-  const requiredCapabilities: Partial<Record<string, readonly TenantCapabilityCode[]>> = {
-    accountant: ["FINANCE"],
-    admission_officer: ["ADMISSIONS"],
-    parent: ["PARENT_STUDENT_PORTAL", "STUDENT_MANAGEMENT"],
-    student: ["PARENT_STUDENT_PORTAL", "STUDENT_MANAGEMENT"],
+  const requiredCapability: Partial<Record<string, TenantCapabilityCode>> = {
+    accountant: "FINANCE",
+    admission_officer: "ADMISSIONS",
   };
-
-  // A user can hold multiple tenant roles. The API's `role` is the first
-  // assignment, which may have no usable workspace while another assigned
-  // role does. Try the primary role first, then the remaining assignments.
-  const assignedRoles = (session?.user.roles ?? []).map((role) => role.code.trim().toLowerCase());
-  const roleCandidates = [
-    ...(assignedRoles.includes("accountant") ? ["accountant"] : []),
-    primaryRole,
-    ...assignedRoles,
-  ].filter((role, index, all) => role && all.indexOf(role) === index);
-  for (const role of roleCandidates) {
-    const path = map[role];
-    if (!path || path === "/workspace-unavailable") continue;
-    const capabilities = requiredCapabilities[role];
-    if (capabilities?.some((capability) => !isTenantCapabilityEnabled(session, capability)))
-      continue;
-    if (
-      role === "admission_officer" &&
-      !hasSessionPermission(session, "admissions.enquiry.read") &&
-      !hasSessionPermission(session, "admissions.application.read")
-    )
-      continue;
-    if (
-      role === "accountant" &&
-      !hasSessionPermission(session, "finance.dashboard.read") &&
-      !hasSessionPermission(session, "finance.fee-order.read")
-    )
-      continue;
-    return path;
+  const capability = requiredCapability[role];
+  if (capability && !isTenantCapabilityEnabled(session, capability)) {
+    return "/workspace-unavailable";
   }
-  return "/workspace-unavailable";
+  return map[role] ?? "/workspace-unavailable";
 }
 
 export function isTenantCapabilityEnabled(
   session: SessionPayload | null,
   capability: TenantCapabilityCode,
 ) {
-  return areTenantCapabilitiesEnabled(session?.capabilities, [capability]);
+  return session?.capabilities?.[capability] !== false;
 }
 
 export function hasSessionPermission(session: SessionPayload | null, permission: string) {

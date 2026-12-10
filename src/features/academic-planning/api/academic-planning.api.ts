@@ -49,26 +49,6 @@ export const listSubjectCatalogue = (filter: Record<string, unknown> = {}) =>
     { filter },
     "($filter:SubjectCatalogueFilter)",
   );
-const curriculumEntityFields = "id code name type authorityName status";
-export const listCurricula = (filter: Record<string, unknown> = {}) =>
-  query<
-    Array<{
-      id: string;
-      code: string;
-      name: string;
-      type: string;
-      authorityName?: string;
-      status: string;
-    }>
-  >("curricula(filter:$filter)", curriculumEntityFields, { filter }, "($filter:CurriculumFilter)");
-export const createCurriculum = (input: { name: string; type: string; authorityName?: string }) =>
-  graphqlClient<
-    { createCurriculum: Awaited<ReturnType<typeof listCurricula>>[number] },
-    { input: typeof input }
-  >(
-    `mutation($input:CreateCurriculumInput!){createCurriculum(input:$input){${curriculumEntityFields}}}`,
-    { input },
-  ).then((r) => r.createCurriculum);
 export const createSubjectCatalogueItem = (input: {
   name: string;
   shortName?: string;
@@ -98,23 +78,13 @@ export const deactivateSubjectCatalogueItem = (id: string, reason: string) =>
   ).then((r) => r.deactivateSubjectCatalogueItem);
 const curriculumFields =
   "id academicUnitId curriculumId programId academicLevelId subjectCatalogueId subjectCategory credits isMandatory status version";
-export const listCurriculumSubjects = (filter: Record<string, unknown> = {}) =>
-  query<CurriculumSubject[]>(
-    "curriculumSubjects(filter:$filter)",
-    curriculumFields,
-    { filter },
-    "($filter:CurriculumSubjectFilter)",
-  );
+export const listCurriculumSubjects = () =>
+  query<CurriculumSubject[]>("curriculumSubjects", curriculumFields);
 export const createCurriculumSubject = (input: Record<string, unknown>) =>
   graphqlClient<{ createCurriculumSubject: CurriculumSubject }, { input: Record<string, unknown> }>(
     `mutation($input:CreateCurriculumSubjectInput!){createCurriculumSubject(input:$input){${curriculumFields}}}`,
     { input },
   ).then((r) => r.createCurriculumSubject);
-export const deactivateCurriculumSubject = (id: string, reason: string) =>
-  graphqlClient<{ deactivateCurriculumSubject: CurriculumSubject }, { id: string; reason: string }>(
-    `mutation($id:ID!,$reason:String!){deactivateCurriculumSubject(id:$id,reason:$reason){${curriculumFields}}}`,
-    { id, reason },
-  ).then((r) => r.deactivateCurriculumSubject);
 const componentFields =
   "id curriculumSubjectId componentType baselinePeriodsPerWeek workloadMultiplier preferredSessionLength requiresConsecutivePeriods status";
 export const listSubjectComponents = (curriculumSubjectId?: string) =>
@@ -129,11 +99,6 @@ export const createSubjectComponent = (input: Record<string, unknown>) =>
     `mutation($input:CreateSubjectComponentInput!){createSubjectComponent(input:$input){${componentFields}}}`,
     { input },
   ).then((r) => r.createSubjectComponent);
-export const deactivateSubjectComponent = (id: string, reason: string) =>
-  graphqlClient<{ deactivateSubjectComponent: SubjectComponent }, { id: string; reason: string }>(
-    `mutation($id:ID!,$reason:String!){deactivateSubjectComponent(id:$id,reason:$reason){${componentFields}}}`,
-    { id, reason },
-  ).then((r) => r.deactivateSubjectComponent);
 const planFields =
   "id campusId academicYearId academicUnitId curriculumId programId academicLevelId curriculumSubjectId appliesToAllSections componentPlans{subjectComponentId plannedPeriodsPerWeek preferredSessionLength isOverride overrideReason} status";
 export const listSubjectPlans = (filter: Record<string, unknown>) =>
@@ -304,7 +269,7 @@ export const listTeacherEligibility = (filter: Record<string, unknown>) =>
 export const listAcademicResponsibilities = (filter: Record<string, unknown>) =>
   query<AcademicResponsibility[]>(
     "academicResponsibilities(filter:$filter)",
-    "id employeeId campusId academicYearId responsibilityType academicUnitId programId academicLevelId sectionId effectiveFrom effectiveUntil status",
+    "id employeeId campusId academicYearId responsibilityType academicLevelId sectionId status",
     { filter },
     "($filter:FacultyPlanningFilter)",
   );
@@ -313,7 +278,7 @@ export const addAcademicResponsibility = (input: Record<string, unknown>) =>
     { addAcademicResponsibility: AcademicResponsibility },
     { input: Record<string, unknown> }
   >(
-    `mutation($input:AddAcademicResponsibilityInput!){addAcademicResponsibility(input:$input){id employeeId campusId academicYearId responsibilityType academicUnitId programId academicLevelId sectionId effectiveFrom effectiveUntil status}}`,
+    `mutation($input:AddAcademicResponsibilityInput!){addAcademicResponsibility(input:$input){id employeeId campusId academicYearId responsibilityType academicLevelId sectionId status}}`,
     { input },
   ).then((r) => r.addAcademicResponsibility);
 export const getFacultyWorkload = (employeeId: string) =>

@@ -200,9 +200,9 @@ const INITIAL_ENQUIRY_SECTIONS: FormSectionItem[] = [
     fields: [
       {
         id: "f9",
-        label: "Parent / Guardian Name",
+        label: "Father / Guardian Name",
         type: "Text",
-        required: false,
+        required: true,
         visible: true,
         order: 1,
       },
@@ -375,14 +375,7 @@ const INITIAL_APPLICATION_SECTIONS: FormSectionItem[] = [
     title: "Parent / Guardian Section",
     open: false,
     fields: [
-      {
-        id: "af9",
-        label: "Parent / Guardian Name",
-        type: "Text",
-        required: false,
-        visible: true,
-        order: 1,
-      },
+      { id: "af9", label: "Father Name", type: "Text", required: true, visible: true, order: 1 },
       {
         id: "af10",
         label: "Father Occupation",
@@ -809,21 +802,15 @@ export function TemplatesManagement() {
       textarea: "Textarea",
       number: "Number",
       email: "Email",
-      phone: "Phone",
+      phone: "Text",
       date: "Date",
       select: "Dropdown",
       checkbox: "Checkbox",
-      radio: "Radio",
+      radio: "Dropdown",
       document: "File Upload",
     };
     const fieldsBySection = new Map<string, FormFieldItem[]>();
     const normalizedFields = current.fields.map((field) => {
-      if (
-        field.key === "parentName" &&
-        /^father(?:\s*\/\s*guardian)?\s+name$/i.test(field.label.trim())
-      ) {
-        return { ...field, label: "Parent / Guardian Name", required: false };
-      }
       if (layout !== "STAFF_ONBOARDING") return field;
       if (field.key === "employmentType") {
         return { ...field, label: "Employment Type", options: EMPLOYMENT_TYPE_OPTIONS };
@@ -865,11 +852,10 @@ export function TemplatesManagement() {
         visible: field.visible,
         order: field.order,
         system:
-          field.key !== "parentName" &&
-          (current.requiredSystemKeys.includes(field.key) ||
-            !["enquiry.", "application.", "staff_onboarding."].some((prefix) =>
-              field.key.startsWith(prefix),
-            )),
+          current.requiredSystemKeys.includes(field.key) ||
+          !["enquiry.", "application.", "staff_onboarding."].some((prefix) =>
+            field.key.startsWith(prefix),
+          ),
         ...(field.options?.length ? { options: field.options } : {}),
       });
       fieldsBySection.set(sectionKey, fields);
@@ -1033,23 +1019,16 @@ export function TemplatesManagement() {
           Textarea: "textarea",
           Number: "number",
           Email: "email",
-          Phone: "phone",
           Date: "date",
           Dropdown: "select",
-          Radio: "radio",
           Checkbox: "checkbox",
           "File Upload": "document",
         })[value] ?? "text") as TenantTemplateFieldType;
       const systemKey = (field: FormFieldItem) => {
-        const normalized = field.label
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, " ")
-          .trim();
+        const normalized = field.label.toLowerCase();
         const mappings: Record<TemplateType, Array<[string, string]>> = {
           ENQUIRY: [
             ["full name", "studentName"],
-            ["parent guardian name", "parentName"],
-            ["parent name", "parentName"],
             ["guardian name", "parentName"],
             ["primary phone", "phone"],
             ["email", "email"],
@@ -1058,9 +1037,6 @@ export function TemplatesManagement() {
           APPLICATION: [
             ["full name", "studentName"],
             ["primary contact", "phone"],
-            ["parent guardian name", "parentName"],
-            ["parent name", "parentName"],
-            ["guardian name", "parentName"],
             ["father name", "parentName"],
             ["applying for class", "academicTargetId"],
             ["academic year", "academicYearId"],
@@ -1329,7 +1305,7 @@ export function TemplatesManagement() {
 
                               {/* Options Summary or Editor */}
                               <td className="py-2.5 px-4 max-w-[220px]">
-                                {field.type === "Dropdown" || field.type === "Radio" ? (
+                                {field.type === "Dropdown" ? (
                                   <div className="space-y-1">
                                     <span className="text-[10px] text-slate-500 font-bold block">
                                       {(field.options ?? []).length} values:{" "}
@@ -1576,13 +1552,13 @@ export function TemplatesManagement() {
             {/* Clickable 5-Step Progress Tracker Bar */}
             <div className="bg-slate-50 px-6 py-4 border-b border-slate-200">
               <div className="flex items-center justify-between text-xs">
-                {sections.map((section, i) => {
+                {config.steps.map((stepName, i) => {
                   const isActive = i === previewStep;
                   const isCompleted = i < previewStep;
 
                   return (
                     <div
-                      key={section.id}
+                      key={stepName}
                       onClick={() => setPreviewStep(i)}
                       className="flex flex-col items-center gap-1 flex-1 text-center cursor-pointer group"
                     >
@@ -1608,7 +1584,7 @@ export function TemplatesManagement() {
                               : "text-slate-500",
                         )}
                       >
-                        {section.title}
+                        {stepName}
                       </span>
                     </div>
                   );
@@ -1627,7 +1603,10 @@ export function TemplatesManagement() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {(sections[previewStep]?.fields ?? []).map((f) => {
-                  const optionsList = f.options ?? [];
+                  const optionsList =
+                    f.options && f.options.length
+                      ? f.options
+                      : ["Option 1", "Option 2", "Option 3"];
                   const isNationality = f.label.toLowerCase().includes("nationality");
                   const defaultVal = f.defaultValue ?? (isNationality ? "Indian" : "");
 
@@ -1645,20 +1624,6 @@ export function TemplatesManagement() {
 
                       {f.type === "Text" && (
                         <Input
-                          placeholder={`Enter ${f.label.toLowerCase()}`}
-                          className="h-8.5 text-xs font-medium"
-                        />
-                      )}
-                      {f.type === "Phone" && (
-                        <Input
-                          type="tel"
-                          placeholder={`Enter ${f.label.toLowerCase()}`}
-                          className="h-8.5 text-xs font-medium"
-                        />
-                      )}
-                      {f.type === "Number" && (
-                        <Input
-                          type="number"
                           placeholder={`Enter ${f.label.toLowerCase()}`}
                           className="h-8.5 text-xs font-medium"
                         />
@@ -1689,8 +1654,6 @@ export function TemplatesManagement() {
                       {f.type === "File Upload" && (
                         <Input
                           type="file"
-                          accept={/photo|picture|image/i.test(f.label) ? "image/*" : undefined}
-                          capture={/photo|picture|image/i.test(f.label) ? "user" : undefined}
                           className="h-8.5 text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700"
                         />
                       )}
@@ -1698,21 +1661,13 @@ export function TemplatesManagement() {
                         <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-slate-200 bg-slate-50/50">
                           <input
                             type="checkbox"
-                            required={f.required}
+                            defaultChecked={f.required}
                             className="h-4 w-4 rounded border-slate-300 text-brand-600"
                           />
-                          <span className="font-semibold text-slate-800">{f.label}</span>
+                          <span className="font-semibold text-slate-800">
+                            I accept all details provided above are true and accurate.
+                          </span>
                         </label>
-                      )}
-                      {f.type === "Radio" && (
-                        <div className="flex flex-wrap gap-3 rounded-lg border border-slate-200 p-2">
-                          {optionsList.map((option) => (
-                            <label key={option} className="flex items-center gap-1.5">
-                              <input type="radio" name={`preview-${f.id}`} required={f.required} />
-                              {option}
-                            </label>
-                          ))}
-                        </div>
                       )}
                       {f.type === "Textarea" && (
                         <textarea
@@ -1721,21 +1676,6 @@ export function TemplatesManagement() {
                           className="flex w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600 resize-none font-sans"
                         />
                       )}
-                      {f.type !== "Text" &&
-                        f.type !== "Phone" &&
-                        f.type !== "Number" &&
-                        f.type !== "Date" &&
-                        f.type !== "Email" &&
-                        f.type !== "Dropdown" &&
-                        f.type !== "File Upload" &&
-                        f.type !== "Checkbox" &&
-                        f.type !== "Radio" &&
-                        f.type !== "Textarea" && (
-                          <Input
-                            placeholder={`Enter ${f.label.toLowerCase()}`}
-                            className="h-8.5 text-xs font-medium"
-                          />
-                        )}
                     </div>
                   );
                 })}

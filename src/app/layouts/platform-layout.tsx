@@ -2,6 +2,7 @@ import {
   Activity,
   Building2,
   ChevronRight,
+  Cloud,
   Flag,
   Home,
   LayoutDashboard,
@@ -20,7 +21,6 @@ import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { env } from "../../shared/config/env";
-import { SidebarSection } from "../../shared/ui/sidebar-section";
 
 export function PlatformLayout() {
   const { session } = useSession();
@@ -34,26 +34,11 @@ export function PlatformLayout() {
     ["/platform/audit-logs", "Audit logs", ScrollText],
     ["/platform/features", "Features", Flag],
     ["/platform/entitlements", "Entitlements", PackageCheck],
+    ["/platform/integrations", "Integrations", Cloud],
     ["/platform/operations", "Operations", Activity],
   ] as const;
 
-  const navigationGroups = [
-    { label: "Overview", links: links.slice(0, 1) },
-    { label: "Institutions", links: links.slice(1, 2) },
-    { label: "Product access", links: links.slice(3, 5) },
-    { label: "Operations", links: links.slice(5, 6) },
-    { label: "Audit", links: links.slice(2, 3) },
-  ];
-
   const activeLabel = links.find(([to]) => location.pathname.startsWith(to))?.[1] ?? "Console";
-  const userName =
-    session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || "Super Admin";
-  const userInitial = userName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
   return (
     <TooltipProvider>
@@ -70,13 +55,13 @@ export function PlatformLayout() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 transition-transform duration-200",
+            "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-300 bg-slate-900 text-slate-100 transition-transform duration-200",
             "md:relative md:translate-x-0",
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-5 py-4">
+          <div className="flex items-center gap-3 border-b border-slate-800 bg-slate-950 px-5 py-4">
             <img
               src="/brand/vebgenix-logo.svg"
               alt="Vebgenix logo"
@@ -89,7 +74,7 @@ export function PlatformLayout() {
               </p>
             </div>
             <button
-              className="rounded p-1 text-slate-200 hover:bg-slate-800 hover:text-white md:hidden"
+              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
               aria-label="Close navigation"
               onClick={() => setMobileOpen(false)}
             >
@@ -98,46 +83,41 @@ export function PlatformLayout() {
           </div>
 
           {/* Navigation */}
-          <nav
-            aria-label="Platform navigation"
-            className="sidebar-scroll-region min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-y-contain p-3"
-          >
-            {navigationGroups.map((group) => {
-              const activeGroup = group.links.some(([to]) => location.pathname.startsWith(to));
-              return (
-                <SidebarSection key={group.label} label={group.label} active={activeGroup}>
-                  {group.links.map(([to, label, Icon]) => (
-                    <NavLink
-                      key={to}
-                      to={to}
-                      className={({ isActive }: NavLinkRenderProps) =>
-                        cn(
-                          "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
-                          isActive
-                            ? "bg-accent-600 text-white font-semibold"
-                            : "text-slate-100 hover:bg-slate-800 hover:text-white",
-                        )
-                      }
-                    >
-                      <Icon size={19} className="shrink-0" />
-                      <span>{label}</span>
-                    </NavLink>
-                  ))}
-                </SidebarSection>
-              );
-            })}
+          <nav className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-y-contain p-3">
+            <p className="mb-2 px-3 pt-2 text-[14px] font-semibold text-slate-300">
+              Platform Controls
+            </p>
+            <div className="space-y-0.5">
+              {links.map(([to, label, Icon]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }: NavLinkRenderProps) =>
+                    cn(
+                      "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",
+                      isActive
+                        ? "bg-accent-600 text-white font-semibold"
+                        : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                    )
+                  }
+                >
+                  <Icon size={19} className="shrink-0" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
           </nav>
 
           {/* User section */}
-          <div className="border-t border-slate-800 bg-slate-950/60 p-2.5">
-            <div className="flex items-center gap-2 rounded border border-slate-700 bg-slate-800/60 px-2 py-1.5">
+          <div className="border-t border-slate-800 bg-slate-950 p-2.5">
+            <div className="flex items-center gap-2 rounded px-2 py-1.5 border border-slate-800 bg-slate-900/60">
               <Avatar className="h-7 w-7 shrink-0">
                 <AvatarFallback className="bg-slate-800 text-white text-xs font-bold">
-                  {userInitial || "A"}
+                  {session?.user.email?.slice(0, 1).toUpperCase() ?? "A"}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">{userName}</p>
+                <p className="truncate text-xs font-semibold text-white">Super Admin</p>
                 <p className="truncate text-[10px] text-slate-400 font-mono">
                   {session?.user.email ?? "Platform administrator"}
                 </p>
@@ -148,7 +128,7 @@ export function PlatformLayout() {
                     asChild
                     variant="ghost"
                     size="icon-sm"
-                    className="h-6 w-6 text-slate-200 hover:bg-slate-500 hover:text-white"
+                    className="h-6 w-6 text-slate-400 hover:bg-slate-800 hover:text-white"
                   >
                     <a href="/logout" aria-label="Sign out">
                       <LogOut size={14} />

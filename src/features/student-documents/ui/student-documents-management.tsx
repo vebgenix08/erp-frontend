@@ -394,6 +394,9 @@ export function StudentDocumentsManagement() {
                         </div>
                         <div>
                           <p className="font-bold text-slate-900 text-xs">{row.studentName}</p>
+                          <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                            Adm: {row.admissionNumber}
+                          </p>
                         </div>
                       </div>
                     </TableCell>
@@ -488,7 +491,7 @@ export function StudentDocumentsManagement() {
               aria-label="Search active students"
               value={studentSearch}
               onChange={(event) => setStudentSearch(event.target.value)}
-              placeholder="Search by student name"
+              placeholder="Search by student name or admission number"
               className="mb-2 h-9 text-xs"
             />
             <select
@@ -501,7 +504,7 @@ export function StudentDocumentsManagement() {
               </option>
               {students.map((student) => (
                 <option key={student.id} value={student.id}>
-                  {student.name} •{" "}
+                  {student.name} • Adm: {student.admissionNumber} •{" "}
                   {classes.find((item) => item.id === student.enrollment?.classId)?.name ??
                     "Class not assigned"}
                   {student.enrollment?.sectionId
@@ -565,7 +568,8 @@ export function StudentDocumentsManagement() {
 
               <div className="text-[11px] space-y-1 text-slate-700">
                 <p>
-                  <strong>Student:</strong> {selectedStudentObj.name}
+                  <strong>Student:</strong> {selectedStudentObj.name} (Adm:{" "}
+                  {selectedStudentObj.admissionNumber})
                 </p>
                 <p>
                   <strong>Campus:</strong> {selectedCampus?.name ?? "—"}

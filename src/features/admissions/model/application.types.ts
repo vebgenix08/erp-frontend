@@ -84,7 +84,7 @@ export interface CreateApplicationInput {
   phone: string;
   email?: string;
   address?: string;
-  parentName?: string;
+  parentName: string;
   parentPhone?: string;
   parentRelation?: string;
   templateId: string;

@@ -7,7 +7,7 @@ import type {
 
 const studentFields = "studentId enrollmentId studentName rollNumber status";
 const sessionFields =
-  "id timetableEntryId timetableVersionId campusId campusName academicYearId subjectOfferingId sectionId subjectBatchId teachingGroupId subjectName className sectionName startTime endTime state extraClassReason";
+  "id timetableEntryId timetableVersionId campusId campusName academicYearId subjectOfferingId sectionId subjectBatchId teachingGroupId subjectName className sectionName startTime endTime state";
 const attendanceFields = `id status version updatedAt submittedAt students{${studentFields}}`;
 
 export async function getTeacherAttendanceWorkspace(input: {
@@ -43,23 +43,4 @@ export async function saveTeacherAttendance(input: {
     { input },
   );
   return result.saveTeacherAttendance;
-}
-
-export async function createTeacherAttendanceSession(input: {
-  date: string;
-  academicYearId: string;
-  campusId: string;
-  subjectOfferingId: string;
-  startTime: string;
-  endTime: string;
-  reason: string;
-}) {
-  const result = await graphqlClient<
-    { createTeacherAttendanceSession: TeacherAttendanceWorkspace["sessions"][number] },
-    { input: typeof input }
-  >(
-    `mutation CreateTeacherAttendanceSession($input:CreateTeacherAttendanceSessionInput!){createTeacherAttendanceSession(input:$input){${sessionFields}}}`,
-    { input },
-  );
-  return result.createTeacherAttendanceSession;
 }

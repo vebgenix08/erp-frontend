@@ -1,7 +1,6 @@
 import {
   Award,
   BarChart3,
-  BookOpen,
   CalendarCheck,
   CalendarDays,
   Clock,
@@ -29,24 +28,6 @@ import {
 } from "../../teacher-workspace/ui/teacher-workspace-primitives";
 import { getTeacherClassWorkspace } from "../api/teacher-classes.api";
 import type { TeacherClassWorkspace } from "../model/teacher-classes.types";
-import {
-  listTeacherAttendanceHistory,
-  listTeacherMarksHistory,
-} from "../../teacher-history/api/teacher-history.api";
-import type {
-  TeacherAttendanceHistoryItem,
-  TeacherMarksHistoryItem,
-} from "../../teacher-history/model/teacher-history.types";
-import {
-  listTeacherLessonPlans,
-  listTeacherResources,
-} from "../../teacher-content/api/teacher-content.api";
-import type {
-  LessonPlan,
-  TeachingResource,
-} from "../../teacher-content/model/teacher-content.types";
-import { formatClockTime } from "../../../shared/lib/time-format";
-import { formatAppDate } from "../../../shared/lib/date-format";
 
 const days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
 
@@ -56,14 +37,7 @@ const readable = (value?: string) =>
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-type WorkspaceTab =
-  | "OVERVIEW"
-  | "STUDENTS"
-  | "ATTENDANCE"
-  | "GRADING"
-  | "COURSE_PLAN"
-  | "RESOURCES"
-  | "TIMETABLE";
+type WorkspaceTab = "OVERVIEW" | "STUDENTS" | "ATTENDANCE" | "GRADING" | "RESOURCES" | "TIMETABLE";
 
 export function TeacherClassWorkspacePage() {
   const { workspace, workspaceLoading, workspaceError } = useTeacherWorkspace();
@@ -85,12 +59,6 @@ export function TeacherClassWorkspacePage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useState<WorkspaceTab>("OVERVIEW");
   const [search, setSearch] = useState("");
-  const [tabLoading, setTabLoading] = useState(false);
-  const [tabError, setTabError] = useState<string | null>(null);
-  const [attendanceRows, setAttendanceRows] = useState<TeacherAttendanceHistoryItem[]>([]);
-  const [marksRows, setMarksRows] = useState<TeacherMarksHistoryItem[]>([]);
-  const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([]);
-  const [resourceRows, setResourceRows] = useState<TeachingResource[]>([]);
 
   useEffect(() => {
     if (!legacyOfferingId) return;
@@ -137,57 +105,6 @@ export function TeacherClassWorkspacePage() {
       active = false;
     };
   }, [currentAssignment, reloadKey, workspace]);
-
-  useEffect(() => {
-    if (!workspace || !currentAssignment) return;
-    const offeringId = currentAssignment.subjectOfferingId || currentAssignment.id;
-    const input = {
-      academicYearId: workspace.academicYear.id,
-      subjectOfferingId: offeringId,
-      page: 1,
-      pageSize: 100,
-    };
-    let active = true;
-    let request: Promise<void> | undefined;
-    setTabError(null);
-    if (tab === "ATTENDANCE") {
-      setAttendanceRows([]);
-      request = listTeacherAttendanceHistory(input).then((page) => {
-        if (active) setAttendanceRows(page.items);
-      });
-    } else if (tab === "GRADING") {
-      setMarksRows([]);
-      request = listTeacherMarksHistory(input).then((page) => {
-        if (active) setMarksRows(page.items);
-      });
-    } else if (tab === "COURSE_PLAN") {
-      setLessonPlans([]);
-      request = listTeacherLessonPlans(input).then((page) => {
-        if (active) setLessonPlans(page.items);
-      });
-    } else if (tab === "RESOURCES") {
-      setResourceRows([]);
-      request = listTeacherResources(input).then((page) => {
-        if (active) setResourceRows(page.items);
-      });
-    }
-    if (!request) {
-      setTabLoading(false);
-      return;
-    }
-    setTabLoading(true);
-    request
-      .catch((value: unknown) => {
-        if (active)
-          setTabError(value instanceof Error ? value.message : "Unable to load class records");
-      })
-      .finally(() => {
-        if (active) setTabLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [currentAssignment, reloadKey, tab, workspace]);
 
   // Timetable entries for this class
   const classTimetableEntries = useMemo(() => {
@@ -361,7 +278,7 @@ export function TeacherClassWorkspacePage() {
           </span>
         </div>
 
-        {/* Attendance is summarized on the server across submitted sessions for this subject. */}
+        {/* Attendance metrics require persisted attendance aggregates. */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -371,17 +288,9 @@ export function TeacherClassWorkspacePage() {
               <UserCheck size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">
-            {data?.attendanceSummary.attendanceRate == null
-              ? "Not available"
-              : `${data.attendanceSummary.attendanceRate.toFixed(1)}%`}
-          </strong>
+          <strong className="mt-2 block text-2xl font-black text-slate-900">Not available</strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
-            {data?.attendanceSummary.sessionCount
-              ? `${data.attendanceSummary.sessionCount} submitted session${
-                  data.attendanceSummary.sessionCount === 1 ? "" : "s"
-                } · ${data.attendanceSummary.presentCount}/${data.attendanceSummary.recordedCount} present`
-              : "No submitted roll calls for this subject and academic year"}
+            No attendance summary has been recorded
           </span>
         </div>
 
@@ -436,7 +345,6 @@ export function TeacherClassWorkspacePage() {
               },
               { key: "ATTENDANCE", label: "Attendance", icon: CalendarCheck },
               { key: "GRADING", label: "Grading & Results", icon: Award },
-              { key: "COURSE_PLAN", label: "Course Plan", icon: BookOpen },
               { key: "RESOURCES", label: "Study Resources", icon: FolderOpen },
               { key: "TIMETABLE", label: "Weekly Schedule", icon: CalendarDays },
             ] as const
@@ -648,51 +556,10 @@ export function TeacherClassWorkspacePage() {
               </Button>
             </div>
 
-            {tabLoading ? (
-              <LoadingState label="Loading attendance history" />
-            ) : tabError ? (
-              <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
-            ) : attendanceRows.length ? (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-[720px] w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3">Time</th>
-                      <th className="px-4 py-3">Present</th>
-                      <th className="px-4 py-3">Absent</th>
-                      <th className="px-4 py-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {attendanceRows.map((row) => (
-                      <tr key={row.id}>
-                        <td className="px-4 py-3 font-semibold text-slate-800">
-                          {formatAppDate(row.date)}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {formatClockTime(row.startTime)} – {formatClockTime(row.endTime)}
-                        </td>
-                        <td className="px-4 py-3 text-emerald-700">{row.presentCount}</td>
-                        <td className="px-4 py-3 text-rose-700">{row.absentCount}</td>
-                        <td className="px-4 py-3">
-                          <WorkspaceStatus
-                            tone={row.status === "SUBMITTED" ? "success" : "warning"}
-                          >
-                            {readable(row.status)}
-                          </WorkspaceStatus>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <EmptyState
-                title="No attendance recorded for this class"
-                description="Timetable and extra-class attendance sessions for this subject will appear here after a draft is saved."
-              />
-            )}
+            <EmptyState
+              title="No attendance summary available"
+              description="Use the roll-call register to record attendance. Persisted class summaries will appear here when available."
+            />
           </div>
         )}
 
@@ -714,117 +581,10 @@ export function TeacherClassWorkspacePage() {
               </Button>
             </div>
 
-            {tabLoading ? (
-              <LoadingState label="Loading assessment registers" />
-            ) : tabError ? (
-              <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
-            ) : marksRows.length ? (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-[850px] w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
-                    <tr>
-                      <th className="px-4 py-3">Assessment</th>
-                      <th className="px-4 py-3">Maximum</th>
-                      <th className="px-4 py-3">Students</th>
-                      <th className="px-4 py-3">Recorded</th>
-                      <th className="px-4 py-3">Pending</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {marksRows.map((row) => (
-                      <tr key={row.id}>
-                        <td className="px-4 py-3 font-semibold text-slate-800">
-                          {row.assessmentName}
-                        </td>
-                        <td className="px-4 py-3">{row.maximumMarks}</td>
-                        <td className="px-4 py-3">{row.studentCount}</td>
-                        <td className="px-4 py-3">{row.recordedCount}</td>
-                        <td className="px-4 py-3">{row.pendingCount}</td>
-                        <td className="px-4 py-3">
-                          <WorkspaceStatus
-                            tone={row.status === "SUBMITTED" ? "success" : "warning"}
-                          >
-                            {readable(row.status)}
-                          </WorkspaceStatus>
-                        </td>
-                        <td className="px-4 py-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              navigate("/workspace/marks-register", {
-                                state: { offeringId, assessmentId: row.assessmentId },
-                              })
-                            }
-                          >
-                            Open marks
-                          </Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <EmptyState
-                title="No assessment register started"
-                description="Marks entry is available for assessments configured for this class. Open the marks register to choose an assessment."
-              />
-            )}
-          </div>
-        )}
-
-        {tab === "COURSE_PLAN" && (
-          <div className="p-5 space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Course plan</h3>
-                <p className="text-xs text-slate-500">
-                  Planned topics and teaching progress for {group}.
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => openContextualPage("/workspace/lesson-plans")}
-              >
-                Open course plans
-              </Button>
-            </div>
-            {tabLoading ? (
-              <LoadingState label="Loading course plan" />
-            ) : tabError ? (
-              <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
-            ) : lessonPlans.length ? (
-              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                {lessonPlans.map((plan) => (
-                  <article
-                    key={plan.id}
-                    className="flex flex-wrap items-start justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0">
-                      <h4 className="text-sm font-bold text-slate-900">{plan.title}</h4>
-                      <p className="mt-1 text-xs text-slate-600">{plan.topics}</p>
-                      {plan.learningObjectives ? (
-                        <p className="mt-1 text-xs text-slate-500">{plan.learningObjectives}</p>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs text-slate-500">{formatAppDate(plan.planDate)}</span>
-                      <WorkspaceStatus tone={plan.status === "COMPLETED" ? "success" : "neutral"}>
-                        {readable(plan.status)}
-                      </WorkspaceStatus>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No course plan created for this subject"
-                description="Create lesson plans from Course Plans. They will be listed here for this assigned subject."
-              />
-            )}
+            <EmptyState
+              title="No published marks summary available"
+              description="Use Marks Register to enter assessment marks. Reviewed and published summaries will appear here."
+            />
           </div>
         )}
 
@@ -846,42 +606,10 @@ export function TeacherClassWorkspacePage() {
               </Button>
             </div>
 
-            {tabLoading ? (
-              <LoadingState label="Loading class resources" />
-            ) : tabError ? (
-              <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
-            ) : resourceRows.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {resourceRows.map((resource) => (
-                  <article key={resource.id} className="rounded-xl border border-slate-200 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h4 className="truncate text-sm font-bold text-slate-900">
-                          {resource.title}
-                        </h4>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {resource.fileName ??
-                            (resource.resourceType === "LINK" ? "Web link" : "Uploaded file")}
-                        </p>
-                      </div>
-                      <WorkspaceStatus tone={resource.status === "ACTIVE" ? "success" : "neutral"}>
-                        {readable(resource.status)}
-                      </WorkspaceStatus>
-                    </div>
-                    {resource.description ? (
-                      <p className="mt-3 line-clamp-3 text-xs text-slate-600">
-                        {resource.description}
-                      </p>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No teaching resources linked"
-                description="Upload and assign resources from Teaching Resources. Linked files for this class will appear here."
-              />
-            )}
+            <EmptyState
+              title="No teaching resources linked"
+              description="Upload and assign resources from Teaching Resources. Linked files for this class will appear here."
+            />
           </div>
         )}
 

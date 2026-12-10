@@ -12,7 +12,6 @@ import {
   FileText,
   GraduationCap,
   KeyRound,
-  LoaderCircle,
   MoreHorizontal,
   NotebookPen,
   Pencil,
@@ -31,6 +30,7 @@ import {
   listSections,
 } from "../../academic-structure/api/academic-structure.api";
 import {
+  collectFinancePayment,
   getFinanceReceipt,
   listFeeOrders,
   listFinancePayments,
@@ -39,12 +39,12 @@ import type {
   FeeOrder,
   FinancePayment,
   FinanceReceipt,
+  PaymentMethod,
 } from "../../finance/model/finance-operations.types";
 import {
   changeStudentEnrollment,
   createCampusTransfer,
   createStudentNote,
-  getStudentAcademicProgress,
   getStudent,
   getStudentPortalAccess,
   listCampusTransfers,
@@ -54,17 +54,11 @@ import {
   updateStudent,
   updateStudentNote,
   type CampusTransfer,
-  type StudentAcademicProgress,
   type StudentNote,
   type StudentPortalAccess,
   type UpdateStudentInput,
 } from "../api/students.api";
 import type { Student } from "../model/student.types";
-import {
-  admissionPhotoFileId,
-  hasOpaqueAdmissionFileField,
-  legacyAdmissionPhotoFileId,
-} from "../lib/admission-photo";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import {
   deleteFile,
@@ -82,7 +76,6 @@ import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
-import { DateInput } from "../../../shared/ui/date-input";
 import { Badge } from "../../../shared/ui/badge";
 import {
   Table,
@@ -94,42 +87,25 @@ import {
 } from "../../../shared/ui/table";
 import { Separator } from "../../../shared/ui/separator";
 import { cn } from "../../../shared/ui/utils";
-import {
-  downloadReceiptPdf,
-  printReceiptPdf,
-  type ReceiptDownloadStage,
-} from "../../finance/lib/receipt-document";
+import { downloadReceiptPdf, printReceiptPdf } from "../../finance/lib/receipt-document";
 import { studentDirectoryPath } from "../model/student-routes";
-import { getApplication } from "../../admissions/api/applications.api";
 import {
-  studentDocumentDisplayName,
-  studentDocumentUploadName,
-} from "../lib/student-document-name";
+  constrainPaymentAmountInput,
+  isPaymentAmountAllowed,
+} from "../../finance/lib/payment-amount";
 import {
   downloadStudentDocument,
   listStudentDocuments,
 } from "../../student-documents/api/student-documents.api";
 import type { StudentDocument } from "../../student-documents/model/student-document.types";
-import { listCampuses, listTenantTemplates } from "../../tenant-settings/api/settings.api";
+import { listCampuses } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
-import { hasSessionPermission } from "../../session/api/session.api";
-import { useSession } from "../../session/model/session-provider";
 
-type Tab =
-  | "summary"
-  | "academic"
-  | "grading"
-  | "attendance"
-  | "finance"
-  | "documents"
-  | "timeline"
-  | "notes";
+type Tab = "summary" | "academic" | "finance" | "documents" | "timeline" | "notes";
 
 const tabLabels: Record<Tab, { label: string; icon: LucideIcon }> = {
   summary: { label: "Summary", icon: UserRound },
   academic: { label: "Academic", icon: GraduationCap },
-  grading: { label: "Grading", icon: BookOpen },
-  attendance: { label: "Attendance", icon: Calendar },
   finance: { label: "Fee Payments", icon: CreditCard },
   documents: { label: "Documents", icon: FileText },
   timeline: { label: "Timeline", icon: Clock },
@@ -162,30 +138,17 @@ function openPrintableReceipt(receipt: FinanceReceipt) {
   printReceiptPdf(receipt);
 }
 
+function downloadReceipt(receipt: FinanceReceipt) {
+  return downloadReceiptPdf(receipt);
+}
+
 export function StudentProfile() {
   const { studentId = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { session } = useSession();
-  const canUpdateStudent = hasSessionPermission(session, "academics.student.update");
-  const canChangeEnrollment = hasSessionPermission(session, "academics.enrollment.create");
-  const canReadStudentAccess = hasSessionPermission(session, "identity.student-access.read");
-  const canReadStudentFiles = hasSessionPermission(session, "storage.files.read");
-  const canReadAcademicProgress =
-    hasSessionPermission(session, "academics.student.read") &&
-    hasSessionPermission(session, "academics.attendance.read") &&
-    hasSessionPermission(session, "academics.assessment.read");
-  const canCreateStudentFiles = hasSessionPermission(session, "storage.files.create");
-  const canDeleteStudentFiles = hasSessionPermission(session, "storage.files.delete");
-  const canManageStudentAccess = hasSessionPermission(session, "identity.student-access.manage");
-  const canResetStudentAccess = hasSessionPermission(
-    session,
-    "identity.student-access.reset-password",
-  );
   const [tab, setTab] = useState<Tab>("summary");
   const [academicSubTab, setAcademicSubTab] = useState<"SUBJECTS" | "HISTORY" | "DOCS">("SUBJECTS");
   const [student, setStudent] = useState<Student | null>(null);
-  const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
   const [portalAccess, setPortalAccess] = useState<StudentPortalAccess | null>(null);
   const [portalAction, setPortalAction] = useState<"STUDENT" | "PARENT" | null>(null);
   const [portalEmail, setPortalEmail] = useState("");
@@ -197,8 +160,6 @@ export function StudentProfile() {
   } | null>(null);
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
-  const [academicProgress, setAcademicProgress] = useState<StudentAcademicProgress | null>(null);
-  const [academicProgressLoading, setAcademicProgressLoading] = useState(false);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [labels, setLabels] = useState({
     program: "—",
@@ -207,10 +168,6 @@ export function StudentProfile() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [downloadingReceiptId, setDownloadingReceiptId] = useState<string | null>(null);
-  const [receiptDownloadStage, setReceiptDownloadStage] = useState<ReceiptDownloadStage | null>(
-    null,
-  );
   const [documents, setDocuments] = useState<StoredFile[]>([]);
   const [issuedDocuments, setIssuedDocuments] = useState<StudentDocument[]>([]);
   const [notes, setNotes] = useState<StudentNote[]>([]);
@@ -235,6 +192,13 @@ export function StudentProfile() {
   const [sectionId, setSectionId] = useState("");
   const [changeReason, setChangeReason] = useState("");
   const [savingEnrollment, setSavingEnrollment] = useState(false);
+  const [collectingOrder, setCollectingOrder] = useState<FeeOrder | null>(null);
+  const [collectionAmount, setCollectionAmount] = useState("");
+  const [collectionAmountNotice, setCollectionAmountNotice] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("UPI");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [collectionRequestId, setCollectionRequestId] = useState("");
+  const [collecting, setCollecting] = useState(false);
   const [editingStudent, setEditingStudent] = useState(false);
   const [savingStudent, setSavingStudent] = useState(false);
   const [studentDraft, setStudentDraft] = useState<UpdateStudentInput>({
@@ -254,70 +218,24 @@ export function StudentProfile() {
       setLoading(true);
       setError(null);
       const record = await getStudent(studentId);
-      const [
-        programsData,
-        classesData,
-        sectionsData,
-        feeOrders,
-        campusRows,
-        access,
-        application,
-        studentFiles,
-      ] = await Promise.all([
-        listPrograms(record.enrollment.campusId),
-        listClasses(record.enrollment.campusId),
-        listSections(record.enrollment.campusId),
-        listFeeOrders({
-          studentId: record.id,
-          campusId: record.enrollment.campusId,
-          academicYearId: record.enrollment.academicYearId,
-        }),
-        listCampuses(),
-        getStudentPortalAccess(record.id),
-        getApplication(record.admissionApplicationId).catch(() => null),
-        canReadStudentFiles
-          ? listFiles({ scopeType: "STUDENT", scopeId: record.id, status: "AVAILABLE" }).catch(
-              () => [],
-            )
-          : Promise.resolve([] as StoredFile[]),
-      ]);
+      const [programsData, classesData, sectionsData, feeOrders, campusRows, access] =
+        await Promise.all([
+          listPrograms(record.enrollment.campusId),
+          listClasses(record.enrollment.campusId),
+          listSections(record.enrollment.campusId),
+          listFeeOrders({
+            studentId: record.id,
+            campusId: record.enrollment.campusId,
+            academicYearId: record.enrollment.academicYearId,
+          }),
+          listCampuses(),
+          getStudentPortalAccess(record.id),
+        ]);
       loadedResources.current.clear();
-      setAcademicProgress(null);
-      setAcademicProgressLoading(false);
-      if (canReadStudentFiles) loadedResources.current.add("files");
       setStudent(record);
-      setProfilePhotoUrl("");
-      const studentPhoto = studentFiles.find(
-        (file) =>
-          /photo|photograph|portrait/i.test(
-            `${file.metadata?.documentType ?? ""} ${file.metadata?.documentLabel ?? ""}`,
-          ) && file.contentType.startsWith("image/"),
-      );
-      let photoFileId =
-        studentPhoto?.id ?? admissionPhotoFileId(application?.documents, application?.customFields);
-      if (
-        !photoFileId &&
-        application?.templateId &&
-        hasOpaqueAdmissionFileField(application.documents, application.customFields)
-      ) {
-        const templates = await listTenantTemplates().catch(() => []);
-        const templateFields = templates.find((item) => item.id === application.templateId)?.fields;
-        photoFileId = legacyAdmissionPhotoFileId(
-          application.documents,
-          application.customFields,
-          templateFields,
-        );
-      }
-      if (photoFileId) {
-        try {
-          setProfilePhotoUrl(await getFileDownloadUrl(photoFileId));
-        } catch {
-          setProfilePhotoUrl("");
-        }
-      }
       setOrders(feeOrders);
       setPayments([]);
-      setDocuments(studentFiles);
+      setDocuments([]);
       setIssuedDocuments([]);
       setClasses(classesData);
       setSections(sectionsData);
@@ -339,7 +257,7 @@ export function StudentProfile() {
     } finally {
       setLoading(false);
     }
-  }, [canReadStudentFiles, studentId]);
+  }, [studentId]);
 
   async function saveNote() {
     if (!noteBody.trim()) return;
@@ -371,11 +289,7 @@ export function StudentProfile() {
     let active = true;
     const required = new Set<string>();
     if (tab === "finance" || tab === "timeline") required.add("payments");
-    if (canReadAcademicProgress && (tab === "grading" || tab === "attendance"))
-      required.add("academicProgress");
-    if (canReadStudentFiles && (tab === "documents" || tab === "timeline")) {
-      required.add("files");
-    }
+    if (tab === "documents" || tab === "timeline") required.add("files");
     if (
       tab === "documents" ||
       tab === "timeline" ||
@@ -387,7 +301,6 @@ export function StudentProfile() {
     if (tab === "academic" || tab === "timeline") required.add("transfers");
     const missing = [...required].filter((key) => !loadedResources.current.has(key));
     if (!missing.length) return;
-    if (missing.includes("academicProgress")) setAcademicProgressLoading(true);
 
     const requests = missing.map(async (key) => {
       if (key === "payments") {
@@ -397,12 +310,6 @@ export function StudentProfile() {
           academicYearId: student.enrollment.academicYearId,
         });
         if (active) setPayments(rows);
-      } else if (key === "academicProgress") {
-        const progress = await getStudentAcademicProgress(
-          student.id,
-          student.enrollment.academicYearId,
-        );
-        if (active) setAcademicProgress(progress);
       } else if (key === "files") {
         const rows = await listFiles({
           scopeType: "STUDENT",
@@ -423,18 +330,14 @@ export function StudentProfile() {
       if (active) loadedResources.current.add(key);
     });
 
-    void Promise.all(requests)
-      .catch((value) => {
-        if (active)
-          setError(value instanceof Error ? value.message : "Unable to load student tab details");
-      })
-      .finally(() => {
-        if (active) setAcademicProgressLoading(false);
-      });
+    void Promise.all(requests).catch((value) => {
+      if (active)
+        setError(value instanceof Error ? value.message : "Unable to load student tab details");
+    });
     return () => {
       active = false;
     };
-  }, [academicSubTab, canReadAcademicProgress, canReadStudentFiles, student, tab]);
+  }, [academicSubTab, student, tab]);
 
   const totals = useMemo(
     () =>
@@ -450,35 +353,77 @@ export function StudentProfile() {
   );
 
   async function receiptAction(paymentId: string, action: "print" | "download") {
-    if (action === "download") {
-      setError(null);
-      setDownloadingReceiptId(paymentId);
-      try {
-        await downloadReceiptPdf(paymentId, "student", setReceiptDownloadStage);
-      } catch (value) {
-        setError(value instanceof Error ? value.message : "Unable to download receipt");
-      } finally {
-        setDownloadingReceiptId(null);
-        setReceiptDownloadStage(null);
-      }
-      return;
-    }
-
     try {
       const receipt = await getFinanceReceipt(paymentId);
-      openPrintableReceipt(receipt);
+      if (action === "print") openPrintableReceipt(receipt);
+      else await downloadReceipt(receipt);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to create receipt");
     }
   }
 
   function beginCollection(order: FeeOrder) {
-    const collectionPath = location.pathname.startsWith("/accountant/")
-      ? "/accountant/collections"
-      : "/admin/finance/collections";
-    navigate(
-      `${collectionPath}?studentId=${encodeURIComponent(order.studentId)}&campusId=${encodeURIComponent(order.campusId)}&academicYearId=${encodeURIComponent(order.academicYearId)}&orderId=${encodeURIComponent(order.id)}`,
-    );
+    setCollectingOrder(order);
+    setCollectionAmount((order.balanceMinor / 100).toFixed(2));
+    setPaymentMethod("UPI");
+    setPaymentReference("");
+    setCollectionRequestId(crypto.randomUUID());
+    setError(null);
+    setCollectionAmountNotice(null);
+  }
+
+  async function collectStudentFee() {
+    if (!student || !collectingOrder) return;
+    const amountMinor = Math.round(Number(collectionAmount) * 100);
+    if (
+      !isPaymentAmountAllowed(
+        collectionAmount,
+        collectingOrder.balanceMinor,
+        collectingOrder.collectionPolicy === "FULL_ONLY",
+      )
+    ) {
+      setCollectionAmountNotice(
+        collectingOrder.collectionPolicy === "FULL_ONLY"
+          ? `This fee order requires the full outstanding balance of ${money(collectingOrder.balanceMinor)}.`
+          : `Enter an amount up to ${money(collectingOrder.balanceMinor)}.`,
+      );
+      return;
+    }
+    try {
+      setCollecting(true);
+      setError(null);
+      const payment = await collectFinancePayment({
+        studentId: student.id,
+        method: paymentMethod,
+        reference: paymentReference.trim(),
+        allocations: [{ feeOrderId: collectingOrder.id, amountMinor }],
+        idempotencyKey: collectionRequestId,
+      });
+      setCollectingOrder(null);
+      setCollectionRequestId("");
+      const [feeOrders, financePayments] = await Promise.all([
+        listFeeOrders({
+          studentId: student.id,
+          campusId: student.enrollment.campusId,
+          academicYearId: student.enrollment.academicYearId,
+        }),
+        listFinancePayments({
+          studentId: student.id,
+          campusId: student.enrollment.campusId,
+          academicYearId: student.enrollment.academicYearId,
+        }),
+      ]);
+      setOrders(feeOrders);
+      setPayments(financePayments);
+      const receipt = await getFinanceReceipt(payment.id);
+      openPrintableReceipt(receipt);
+    } catch (value) {
+      setError(
+        value instanceof Error ? value.message : "Payment collection could not be completed",
+      );
+    } finally {
+      setCollecting(false);
+    }
   }
 
   function beginEnrollmentChange() {
@@ -661,25 +606,17 @@ export function StudentProfile() {
     try {
       setUploading(true);
       setError(null);
-      const displayLabel =
-        studentDocumentTypes.find(([value]) => value === documentType)?.[1] ?? "Student document";
-      const uploadName = studentDocumentUploadName(
-        student.name,
-        displayLabel,
-        new Date(),
-        pendingDocument.name,
-      );
-      const stored = await uploadFile({
-        file: new File([pendingDocument], uploadName, { type: pendingDocument.type }),
+      await uploadFile({
+        file: pendingDocument,
         scopeType: "STUDENT",
         scopeId: student.id,
         metadata: {
           documentType,
-          documentLabel: displayLabel,
+          documentLabel:
+            studentDocumentTypes.find(([value]) => value === documentType)?.[1] ??
+            "Student document",
         },
       });
-      if (documentType === "PHOTOGRAPH" && stored.contentType.startsWith("image/"))
-        setProfilePhotoUrl(await getFileDownloadUrl(stored.id));
       setDocuments(
         await listFiles({
           scopeType: "STUDENT",
@@ -702,7 +639,6 @@ export function StudentProfile() {
       setError(null);
       await deleteFile(file.id);
       setDocuments((current) => current.filter((item) => item.id !== file.id));
-      if (file.metadata?.documentType === "PHOTOGRAPH") setProfilePhotoUrl("");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to delete document");
     } finally {
@@ -732,9 +668,7 @@ export function StudentProfile() {
     icon: LucideIcon;
     action: () => void;
   }> = [
-    ...(canChangeEnrollment
-      ? [{ label: "Change class or campus", icon: GraduationCap, action: beginEnrollmentChange }]
-      : []),
+    { label: "Change class or campus", icon: GraduationCap, action: beginEnrollmentChange },
     { label: "Open fee payments", icon: CreditCard, action: () => setTab("finance") },
     { label: "Open documents", icon: FileText, action: () => setTab("documents") },
     { label: "Open internal notes", icon: NotebookPen, action: () => setTab("notes") },
@@ -769,15 +703,7 @@ export function StudentProfile() {
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
             <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-900 text-lg font-extrabold text-white">
-              {profilePhotoUrl ? (
-                <img
-                  src={profilePhotoUrl}
-                  alt={`${student.name} profile`}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                student.name.substring(0, 2).toUpperCase()
-              )}
+              {student.name.substring(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -788,6 +714,10 @@ export function StudentProfile() {
               </div>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
                 <span>
+                  Admission No.{" "}
+                  <strong className="text-slate-900">{student.admissionNumber}</strong>
+                </span>
+                <span>
                   Roll No.{" "}
                   <strong className="text-slate-900">
                     {student.enrollment.rollNumber || "Not assigned"}
@@ -797,26 +727,23 @@ export function StudentProfile() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-            {canUpdateStudent ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={beginStudentEdit}
-                className="h-9 text-xs font-bold border-slate-300"
-              >
-                <Pencil size={13} /> Edit Student
-              </Button>
-            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={beginStudentEdit}
+              className="h-9 text-xs font-bold border-slate-300"
+            >
+              <Pencil size={13} /> Edit Student
+            </Button>
             <details className="relative">
               <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
                 <MoreHorizontal size={15} /> More Actions
               </summary>
-              <div className="absolute left-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-xl lg:left-auto lg:right-0">
+              <div className="absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-md border border-slate-200 bg-white py-1 shadow-xl">
                 {profileActions.map(({ label, icon: Icon, action }) => (
                   <button
                     key={label}
                     type="button"
-                    aria-label={label}
                     onClick={(event) => {
                       action();
                       event.currentTarget.closest("details")?.removeAttribute("open");
@@ -850,32 +777,26 @@ export function StudentProfile() {
 
       {/* 8 Tab Navigation Bar */}
       <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-2 rounded-xl border overflow-x-auto shadow-2xs">
-        {(Object.keys(tabLabels) as Tab[])
-          .filter(
-            (tabKey) =>
-              (tabKey !== "documents" || canReadStudentFiles) &&
-              ((tabKey !== "grading" && tabKey !== "attendance") || canReadAcademicProgress),
-          )
-          .map((tabKey) => {
-            const isActive = tab === tabKey;
-            const Icon = tabLabels[tabKey].icon;
-            return (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => setTab(tabKey)}
-                className={cn(
-                  "flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap",
-                  isActive
-                    ? "border-brand-600 text-brand-700 font-extrabold bg-brand-50/40 rounded-t-lg"
-                    : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50",
-                )}
-              >
-                <Icon size={15} />
-                <span>{tabLabels[tabKey].label}</span>
-              </button>
-            );
-          })}
+        {(Object.keys(tabLabels) as Tab[]).map((tabKey) => {
+          const isActive = tab === tabKey;
+          const Icon = tabLabels[tabKey].icon;
+          return (
+            <button
+              key={tabKey}
+              type="button"
+              onClick={() => setTab(tabKey)}
+              className={cn(
+                "flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap",
+                isActive
+                  ? "border-brand-600 text-brand-700 font-extrabold bg-brand-50/40 rounded-t-lg"
+                  : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50",
+              )}
+            >
+              <Icon size={15} />
+              <span>{tabLabels[tabKey].label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* TAB 1: SUMMARY VIEW */}
@@ -1070,24 +991,20 @@ export function StudentProfile() {
                 Quick Actions
               </h3>
               <div className="space-y-1.5 text-xs font-bold">
-                {canUpdateStudent ? (
-                  <button
-                    type="button"
-                    onClick={beginStudentEdit}
-                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-                  >
-                    <Pencil size={14} className="text-brand-600" /> Edit Student
-                  </button>
-                ) : null}
-                {canChangeEnrollment ? (
-                  <button
-                    type="button"
-                    onClick={beginEnrollmentChange}
-                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-                  >
-                    <GraduationCap size={14} className="text-brand-600" /> Change Class or Campus
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={beginStudentEdit}
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
+                >
+                  <Pencil size={14} className="text-brand-600" /> Edit Student
+                </button>
+                <button
+                  type="button"
+                  onClick={beginEnrollmentChange}
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
+                >
+                  <GraduationCap size={14} className="text-brand-600" /> Change Class or Campus
+                </button>
                 <button
                   type="button"
                   onClick={() => setTab("finance")}
@@ -1095,94 +1012,80 @@ export function StudentProfile() {
                 >
                   <CreditCard size={14} className="text-brand-600" /> Open Fee Payments
                 </button>
-                {canReadStudentFiles ? (
-                  <button
-                    type="button"
-                    onClick={() => setTab("documents")}
-                    className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
-                  >
-                    <FileText size={14} className="text-brand-600" /> Open Documents
-                  </button>
-                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setTab("documents")}
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2"
+                >
+                  <FileText size={14} className="text-brand-600" /> Open Documents
+                </button>
               </div>
             </div>
 
-            {canReadStudentAccess ? (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-                <div>
-                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
-                    Portal access
-                  </h3>
-                  <p className="mt-1 text-[11px] leading-4 text-slate-500">
-                    Login creation is available only after class and section are confirmed.
-                  </p>
-                </div>
-                {(["STUDENT", "PARENT"] as const).map((accountType) => {
-                  const account =
-                    accountType === "STUDENT"
-                      ? portalAccess?.studentAccount
-                      : portalAccess?.parentAccount;
-                  return (
-                    <div
-                      key={accountType}
-                      className="rounded-lg border border-slate-200 p-3 text-xs"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <span className="block text-[10px] font-extrabold uppercase text-slate-400">
-                            {accountType === "STUDENT" ? "Student login" : "Parent login"}
-                          </span>
-                          <strong className="mt-1 block truncate font-mono text-slate-900">
-                            {account?.loginId ?? "Not created"}
-                          </strong>
-                          {account?.email && (
-                            <span className="mt-0.5 block truncate text-[11px] text-slate-500">
-                              {account.email}
-                            </span>
-                          )}
-                        </div>
-                        {account && <Badge variant="secondary">{account.status}</Badge>}
-                      </div>
-                      {(account && canResetStudentAccess) ||
-                      (!account && canManageStudentAccess) ? (
-                        <div className="mt-3 flex gap-2">
-                          {account ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={provisioningPortal}
-                              onClick={() => void resetLoginPassword(account.id)}
-                              className="h-8 w-full text-[11px] font-bold"
-                            >
-                              <KeyRound size={13} /> Reset password
-                            </Button>
-                          ) : (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={
-                                !student.enrollment.classId || !student.enrollment.sectionId
-                              }
-                              onClick={() => {
-                                setPortalEmail(
-                                  accountType === "STUDENT" ? (student.email ?? "") : "",
-                                );
-                                setPortalAction(accountType);
-                              }}
-                              className="h-8 w-full text-[11px] font-bold"
-                            >
-                              <UserPlus size={13} /> Create login
-                            </Button>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <div>
+                <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                  Portal access
+                </h3>
+                <p className="mt-1 text-[11px] leading-4 text-slate-500">
+                  Login creation is available only after class and section are confirmed.
+                </p>
               </div>
-            ) : null}
+              {(["STUDENT", "PARENT"] as const).map((accountType) => {
+                const account =
+                  accountType === "STUDENT"
+                    ? portalAccess?.studentAccount
+                    : portalAccess?.parentAccount;
+                return (
+                  <div key={accountType} className="rounded-lg border border-slate-200 p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-extrabold uppercase text-slate-400">
+                          {accountType === "STUDENT" ? "Student login" : "Parent login"}
+                        </span>
+                        <strong className="mt-1 block truncate font-mono text-slate-900">
+                          {account?.loginId ?? "Not created"}
+                        </strong>
+                        {account?.email && (
+                          <span className="mt-0.5 block truncate text-[11px] text-slate-500">
+                            {account.email}
+                          </span>
+                        )}
+                      </div>
+                      {account && <Badge variant="secondary">{account.status}</Badge>}
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      {account ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={provisioningPortal}
+                          onClick={() => void resetLoginPassword(account.id)}
+                          className="h-8 w-full text-[11px] font-bold"
+                        >
+                          <KeyRound size={13} /> Reset password
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!student.enrollment.classId || !student.enrollment.sectionId}
+                          onClick={() => {
+                            setPortalEmail(accountType === "STUDENT" ? (student.email ?? "") : "");
+                            setPortalAction(accountType);
+                          }}
+                          className="h-8 w-full text-[11px] font-bold"
+                        >
+                          <UserPlus size={13} /> Create login
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
             {/* Important Dates Box */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs text-xs">
@@ -1317,16 +1220,14 @@ export function StudentProfile() {
                 </button>
               ))}
             </div>
-            {canChangeEnrollment ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={beginEnrollmentChange}
-                className="h-7 text-xs font-bold"
-              >
-                Change Assignment
-              </Button>
-            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={beginEnrollmentChange}
+              className="h-7 text-xs font-bold"
+            >
+              Change Assignment
+            </Button>
           </div>
 
           {/* Sub-Tab 1: Subjects */}
@@ -1428,206 +1329,6 @@ export function StudentProfile() {
               )}
             </div>
           )}
-        </div>
-      )}
-
-      {tab === "grading" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Assessment records", String(academicProgress?.grades.length ?? 0)],
-              [
-                "Recorded",
-                String(
-                  academicProgress?.grades.filter((item) => item.status === "RECORDED").length ?? 0,
-                ),
-              ],
-              [
-                "Result state",
-                academicProgress?.grades.some((item) => item.sheetStatus === "LOCKED")
-                  ? "Locked"
-                  : academicProgress?.grades.some((item) => item.sheetStatus === "APPROVED")
-                    ? "Reviewed"
-                    : academicProgress?.grades.length
-                      ? "Submitted"
-                      : "No results",
-              ],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
-                <div className="mt-1 truncate text-sm font-extrabold text-slate-900">{value}</div>
-              </div>
-            ))}
-          </div>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-4 py-3">
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Grading and assessment record
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                Submitted and reviewed marks for this student. Draft marks are not shown.
-              </p>
-            </div>
-            {academicProgressLoading ? (
-              <div className="p-10 text-center text-sm text-slate-500">
-                Loading grading records…
-              </div>
-            ) : academicProgress?.grades.length ? (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Assessment</TableHead>
-                      <TableHead>Subject</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Marks</TableHead>
-                      <TableHead>Grade</TableHead>
-                      <TableHead>State</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {academicProgress.grades.map((item) => (
-                      <TableRow key={item.marksSheetId}>
-                        <TableCell className="font-semibold">{item.assessmentName}</TableCell>
-                        <TableCell>{item.subjectName}</TableCell>
-                        <TableCell>{dateStr(item.assessmentDate)}</TableCell>
-                        <TableCell>
-                          {item.status === "ABSENT"
-                            ? "Absent"
-                            : item.marks == null
-                              ? "Not recorded"
-                              : `${item.marks} / ${item.maximumMarks}`}
-                        </TableCell>
-                        <TableCell>
-                          {item.gradeLabel ??
-                            item.gradeCode ??
-                            (item.percentage == null ? "—" : `${item.percentage}%`)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              item.sheetStatus === "LOCKED"
-                                ? "success"
-                                : item.sheetStatus === "APPROVED"
-                                  ? "success"
-                                  : "warning"
-                            }
-                          >
-                            {item.sheetStatus.replaceAll("_", " ")}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <div className="p-10 text-center text-sm text-slate-500">
-                No submitted assessment marks are available for this academic year.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {tab === "attendance" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              [
-                "Attendance",
-                academicProgress?.attendance.percentage == null
-                  ? "—"
-                  : `${academicProgress.attendance.percentage}%`,
-              ],
-              ["Classes held", String(academicProgress?.attendance.held ?? 0)],
-              ["Attended", String(academicProgress?.attendance.attended ?? 0)],
-              ["Absent", String(academicProgress?.attendance.absent ?? 0)],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="text-[10px] font-bold uppercase text-slate-400">{label}</div>
-                <div className="mt-1 text-sm font-extrabold text-slate-900">{value}</div>
-              </div>
-            ))}
-          </div>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-4 py-3">
-              <h2 className="text-sm font-extrabold text-slate-900">Attendance by subject</h2>
-            </div>
-            {academicProgressLoading ? (
-              <div className="p-8 text-center text-sm text-slate-500">Loading attendance…</div>
-            ) : academicProgress?.attendance.bySubject.length ? (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Subject</TableHead>
-                      <TableHead>Classes held</TableHead>
-                      <TableHead>Attended</TableHead>
-                      <TableHead>Attendance</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {academicProgress.attendance.bySubject.map((row) => (
-                      <TableRow key={row.subjectName}>
-                        <TableCell className="font-semibold">{row.subjectName}</TableCell>
-                        <TableCell>{row.held}</TableCell>
-                        <TableCell>{row.attended}</TableCell>
-                        <TableCell>{row.percentage}%</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <div className="p-8 text-center text-sm text-slate-500">
-                No submitted attendance has been recorded for this academic year.
-              </div>
-            )}
-          </div>
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="border-b border-slate-200 px-4 py-3">
-              <h2 className="text-sm font-extrabold text-slate-900">Attendance history</h2>
-            </div>
-            {academicProgressLoading ? (
-              <div className="p-8 text-center text-sm text-slate-500">
-                Loading attendance history…
-              </div>
-            ) : academicProgress?.attendance.sessions.length ? (
-              <div className="max-h-[32rem] overflow-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Subject</TableHead>
-                      <TableHead>Class / section</TableHead>
-                      <TableHead>Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {academicProgress.attendance.sessions.map((row, index) => (
-                      <TableRow key={`${row.date}:${row.subjectName}:${index}`}>
-                        <TableCell>{dateStr(row.date)}</TableCell>
-                        <TableCell>{row.subjectName}</TableCell>
-                        <TableCell>
-                          {[row.className, row.sectionName].filter(Boolean).join(" · ") || "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={row.status === "PRESENT" ? "success" : "destructive"}>
-                            {row.status}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <div className="p-8 text-center text-sm text-slate-500">
-                No attendance history is available.
-              </div>
-            )}
-          </div>
         </div>
       )}
 
@@ -1751,18 +1452,6 @@ export function StudentProfile() {
                 <h3 className="text-xs font-extrabold text-slate-900">
                   Payment History & Receipts ({payments.length})
                 </h3>
-                {downloadingReceiptId && (
-                  <p
-                    className="inline-flex items-center gap-1.5 text-xs text-slate-500"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
-                    {receiptDownloadStage === "downloading"
-                      ? "Starting receipt download…"
-                      : "Generating receipt PDF…"}
-                  </p>
-                )}
               </div>
               {payments.length === 0 ? (
                 <div className="p-8 text-center space-y-1">
@@ -1826,29 +1515,11 @@ export function StudentProfile() {
                             <Button
                               size="icon-sm"
                               variant="ghost"
-                              title={
-                                downloadingReceiptId === payment.id
-                                  ? receiptDownloadStage === "downloading"
-                                    ? "Starting receipt download"
-                                    : "Generating receipt PDF"
-                                  : "Download Receipt PDF"
-                              }
-                              aria-label={
-                                downloadingReceiptId === payment.id
-                                  ? receiptDownloadStage === "downloading"
-                                    ? "Starting receipt download"
-                                    : "Generating receipt PDF"
-                                  : "Download Receipt PDF"
-                              }
-                              disabled={Boolean(downloadingReceiptId)}
+                              title="Download Receipt PDF"
                               onClick={() => void receiptAction(payment.id, "download")}
                               className="h-7 w-7 text-slate-600 hover:text-brand-600"
                             >
-                              {downloadingReceiptId === payment.id ? (
-                                <LoaderCircle size={14} className="animate-spin" />
-                              ) : (
-                                <Download size={14} />
-                              )}
+                              <Download size={14} />
                             </Button>
                           </div>
                         </TableCell>
@@ -1879,20 +1550,10 @@ export function StudentProfile() {
                 </button>
                 <button
                   type="button"
-                  disabled={Boolean(downloadingReceiptId)}
                   onClick={() => payments[0] && void receiptAction(payments[0].id, "download")}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer"
                 >
-                  {downloadingReceiptId === payments[0]?.id ? (
-                    <LoaderCircle size={14} className="animate-spin text-brand-600" />
-                  ) : (
-                    <FileText size={14} className="text-brand-600" />
-                  )}
-                  {downloadingReceiptId === payments[0]?.id
-                    ? receiptDownloadStage === "downloading"
-                      ? "Starting download…"
-                      : "Generating PDF…"
-                    : "Download Last Receipt"}
+                  <FileText size={14} className="text-brand-600" /> Download Last Receipt
                 </button>
               </div>
             </div>
@@ -1978,9 +1639,7 @@ export function StudentProfile() {
                   <strong className="text-slate-900 font-bold block mt-0.5">
                     Student File Added
                   </strong>
-                  <p className="text-slate-600 text-[11.5px] mt-0.5">
-                    {studentDocumentDisplayName(document, student.name)}
-                  </p>
+                  <p className="text-slate-600 text-[11.5px] mt-0.5">{document.fileName}</p>
                 </div>
               ))}
 
@@ -2053,49 +1712,47 @@ export function StudentProfile() {
               <Badge variant="secondary">{documents.length} uploaded</Badge>
             </div>
 
-            {canCreateStudentFiles ? (
-              <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 md:grid-cols-[220px_1fr_auto] md:items-end">
-                <div className="space-y-1.5">
-                  <Label htmlFor="student-document-type" className="text-xs font-bold">
-                    Document type
-                  </Label>
-                  <select
-                    id="student-document-type"
-                    value={documentType}
-                    onChange={(event) => setDocumentType(event.target.value)}
-                    className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600"
-                  >
-                    {studentDocumentTypes.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="student-document-file" className="text-xs font-bold">
-                    File
-                  </Label>
-                  <Input
-                    id="student-document-file"
-                    type="file"
-                    onChange={(event) => setPendingDocument(event.target.files?.[0] ?? null)}
-                    className="h-9 bg-white text-xs"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="brand"
-                  disabled={!pendingDocument || uploading}
-                  onClick={() => void addDocument()}
-                  className="h-9"
+            <div className="mt-4 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 md:grid-cols-[220px_1fr_auto] md:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="student-document-type" className="text-xs font-bold">
+                  Document type
+                </Label>
+                <select
+                  id="student-document-type"
+                  value={documentType}
+                  onChange={(event) => setDocumentType(event.target.value)}
+                  className="flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600"
                 >
-                  <Upload size={14} />
-                  {uploading ? "Uploading..." : "Upload"}
-                </Button>
+                  {studentDocumentTypes.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : null}
+              <div className="space-y-1.5">
+                <Label htmlFor="student-document-file" className="text-xs font-bold">
+                  File
+                </Label>
+                <Input
+                  id="student-document-file"
+                  type="file"
+                  onChange={(event) => setPendingDocument(event.target.files?.[0] ?? null)}
+                  className="h-9 bg-white text-xs"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="brand"
+                disabled={!pendingDocument || uploading}
+                onClick={() => void addDocument()}
+                className="h-9"
+              >
+                <Upload size={14} />
+                {uploading ? "Uploading..." : "Upload"}
+              </Button>
+            </div>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
@@ -2119,7 +1776,7 @@ export function StudentProfile() {
                   documents.map((file) => (
                     <TableRow key={file.id}>
                       <TableCell className="font-semibold text-slate-900">
-                        {studentDocumentDisplayName(file, student.name)}
+                        {file.fileName}
                       </TableCell>
                       <TableCell className="text-slate-600">
                         {file.metadata?.documentLabel ??
@@ -2138,18 +1795,16 @@ export function StudentProfile() {
                           >
                             <Eye size={15} />
                           </Button>
-                          {canDeleteStudentFiles ? (
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              title="Delete document"
-                              disabled={deletingDocumentId === file.id}
-                              onClick={() => void removeDocument(file)}
-                            >
-                              <Trash2 size={15} />
-                            </Button>
-                          ) : null}
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            title="Delete document"
+                            disabled={deletingDocumentId === file.id}
+                            onClick={() => void removeDocument(file)}
+                          >
+                            <Trash2 size={15} />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -2306,13 +1961,14 @@ export function StudentProfile() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="student-edit-dob">Date of birth</Label>
-              <DateInput
+              <Input
                 id="student-edit-dob"
+                type="date"
                 value={studentDraft.dateOfBirth ?? ""}
-                onChange={(value) =>
+                onChange={(event) =>
                   setStudentDraft((current) => ({
                     ...current,
-                    dateOfBirth: value || null,
+                    dateOfBirth: event.target.value || null,
                   }))
                 }
               />
@@ -2438,6 +2094,152 @@ export function StudentProfile() {
             </Button>
             <Button type="submit" variant="brand" disabled={savingStudent}>
               {savingStudent ? "Saving..." : "Save changes"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Collect Fee Modal */}
+      <Modal
+        open={Boolean(collectingOrder)}
+        title="Collect Student Fee"
+        description={`${student.name} · ${student.admissionNumber}`}
+        onClose={() => {
+          if (!collecting) {
+            setCollectingOrder(null);
+            setCollectionRequestId("");
+            setCollectionAmountNotice(null);
+          }
+        }}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void collectStudentFee();
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs space-y-1">
+            <span className="block text-slate-500 font-bold">Outstanding Balance</span>
+            <strong className="block text-xl text-slate-900 font-black">
+              {money(collectingOrder?.balanceMinor ?? 0)}
+            </strong>
+            <span className="block text-[11px] text-slate-500 font-semibold">
+              {collectingOrder?.orderNumber} · {collectingOrder?.structureName}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="col-amount" className="font-bold text-slate-800">
+                Amount (INR)
+              </Label>
+              <Input
+                id="col-amount"
+                required
+                type="text"
+                inputMode="decimal"
+                value={collectionAmount}
+                aria-invalid={
+                  !isPaymentAmountAllowed(
+                    collectionAmount,
+                    collectingOrder?.balanceMinor ?? 0,
+                    collectingOrder?.collectionPolicy === "FULL_ONLY",
+                  )
+                }
+                aria-describedby="student-collection-amount-help"
+                onChange={(e) => {
+                  if (!collectingOrder) return;
+                  const constrained = constrainPaymentAmountInput(
+                    e.target.value,
+                    collectingOrder.balanceMinor,
+                  );
+                  if (!constrained) return;
+                  setCollectionAmount(constrained.value);
+                  setCollectionAmountNotice(
+                    constrained.capped
+                      ? `Amount capped at the outstanding balance of ${money(collectingOrder.balanceMinor)}.`
+                      : null,
+                  );
+                }}
+                placeholder="0.00"
+                className="h-8.5 text-xs font-bold"
+              />
+              <p
+                id="student-collection-amount-help"
+                className={`text-[11px] ${collectionAmountNotice ? "text-red-700" : "text-slate-500"}`}
+              >
+                {collectionAmountNotice ??
+                  (collectingOrder?.collectionPolicy === "FULL_ONLY"
+                    ? `Full payment required: ${money(collectingOrder.balanceMinor)}`
+                    : `Maximum: ${money(collectingOrder?.balanceMinor ?? 0)}`)}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="col-method" className="font-bold text-slate-800">
+                Payment Method
+              </Label>
+              <select
+                id="col-method"
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                className="flex h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-600"
+              >
+                <option value="UPI">UPI</option>
+                <option value="CASH">Cash</option>
+                <option value="CARD">Card</option>
+                <option value="BANK_TRANSFER">Bank Transfer</option>
+                <option value="CHEQUE">Cheque</option>
+                <option value="ONLINE">Online</option>
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="col-ref" className="font-bold text-slate-800">
+                {paymentMethod === "CASH"
+                  ? "Reference (Optional)"
+                  : "Transaction Reference (Optional)"}
+              </Label>
+              <Input
+                id="col-ref"
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+                placeholder="Transaction or cheque reference"
+                className="h-8.5 text-xs font-medium"
+              />
+              <p className="text-[11px] text-slate-500">Add a reference when one is available.</p>
+            </div>
+          </div>
+
+          <Separator />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCollectingOrder(null);
+                setCollectionRequestId("");
+                setCollectionAmountNotice(null);
+              }}
+              disabled={collecting}
+              className="h-8 text-xs font-bold"
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={
+                collecting ||
+                !isPaymentAmountAllowed(
+                  collectionAmount,
+                  collectingOrder?.balanceMinor ?? 0,
+                  collectingOrder?.collectionPolicy === "FULL_ONLY",
+                )
+              }
+              size="sm"
+              variant="brand"
+              className="h-8 text-xs font-bold"
+            >
+              {collecting ? "Collecting..." : "Collect & Print Receipt"}
             </Button>
           </div>
         </form>
