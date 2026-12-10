@@ -30,11 +30,7 @@ import {
   listPrograms,
   listSections,
 } from "../../academic-structure/api/academic-structure.api";
-import {
-  getFinanceReceipt,
-  listFeeOrders,
-  listFinancePayments,
-} from "../../finance/api/finance-operations.api";
+import { getFinanceReceipt, listFinancePayments } from "../../finance/api/finance-operations.api";
 import type {
   FeeOrder,
   FinancePayment,
@@ -46,7 +42,6 @@ import {
   createStudentNote,
   getStudentAcademicProgress,
   getStudent,
-  getStudentPortalAccess,
   listCampusTransfers,
   listStudentNotes,
   provisionPortalAccount,
@@ -100,7 +95,6 @@ import {
   type ReceiptDownloadStage,
 } from "../../finance/lib/receipt-document";
 import { studentDirectoryPath } from "../model/student-routes";
-import { getApplication } from "../../admissions/api/applications.api";
 import {
   studentDocumentDisplayName,
   studentDocumentUploadName,
@@ -110,10 +104,11 @@ import {
   listStudentDocuments,
 } from "../../student-documents/api/student-documents.api";
 import type { StudentDocument } from "../../student-documents/model/student-document.types";
-import { listCampuses, listTenantTemplates } from "../../tenant-settings/api/settings.api";
+import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
+import { loadStudentProfileData } from "../lib/student-profile-data";
 
 type Tab =
   | "summary"
@@ -237,6 +232,8 @@ export function StudentProfile() {
   const [savingEnrollment, setSavingEnrollment] = useState(false);
   const [editingStudent, setEditingStudent] = useState(false);
   const [savingStudent, setSavingStudent] = useState(false);
+  const [profileDetailsLoading, setProfileDetailsLoading] = useState(true);
+  const [profileDetailIssues, setProfileDetailIssues] = useState<string[]>([]);
   const [studentDraft, setStudentDraft] = useState<UpdateStudentInput>({
     name: "",
     dateOfBirth: null,
@@ -253,58 +250,51 @@ export function StudentProfile() {
     try {
       setLoading(true);
       setError(null);
+      setProfileDetailsLoading(true);
+      setProfileDetailIssues([]);
       const record = await getStudent(studentId);
-      const [
-        programsData,
-        classesData,
-        sectionsData,
-        feeOrders,
-        campusRows,
-        access,
-        application,
-        studentFiles,
-      ] = await Promise.all([
-        listPrograms(record.enrollment.campusId),
-        listClasses(record.enrollment.campusId),
-        listSections(record.enrollment.campusId),
-        listFeeOrders({
-          studentId: record.id,
-          campusId: record.enrollment.campusId,
-          academicYearId: record.enrollment.academicYearId,
-        }),
-        listCampuses(),
-        getStudentPortalAccess(record.id),
-        getApplication(record.admissionApplicationId).catch(() => null),
-        canReadStudentFiles
-          ? listFiles({ scopeType: "STUDENT", scopeId: record.id, status: "AVAILABLE" }).catch(
-              () => [],
-            )
-          : Promise.resolve([] as StoredFile[]),
-      ]);
       loadedResources.current.clear();
       setAcademicProgress(null);
       setAcademicProgressLoading(false);
-      if (canReadStudentFiles) loadedResources.current.add("files");
       setStudent(record);
+      setLoading(false);
+      setLabels({ program: "Loading…", academicClass: "Loading…", section: "Loading…" });
+      setOrders([]);
+      setPayments([]);
+      setDocuments([]);
+      setIssuedDocuments([]);
+      setPortalAccess(null);
+      const profileData = await loadStudentProfileData(record, canReadStudentFiles);
+      if (canReadStudentFiles && !profileData.issues.includes("student documents"))
+        loadedResources.current.add("files");
       setProfilePhotoUrl("");
-      const studentPhoto = studentFiles.find(
+      const studentPhoto = profileData.files.find(
         (file) =>
           /photo|photograph|portrait/i.test(
             `${file.metadata?.documentType ?? ""} ${file.metadata?.documentLabel ?? ""}`,
           ) && file.contentType.startsWith("image/"),
       );
       let photoFileId =
-        studentPhoto?.id ?? admissionPhotoFileId(application?.documents, application?.customFields);
+        studentPhoto?.id ??
+        admissionPhotoFileId(
+          profileData.application?.documents,
+          profileData.application?.customFields,
+        );
       if (
         !photoFileId &&
-        application?.templateId &&
-        hasOpaqueAdmissionFileField(application.documents, application.customFields)
+        profileData.application?.templateId &&
+        hasOpaqueAdmissionFileField(
+          profileData.application.documents,
+          profileData.application.customFields,
+        )
       ) {
         const templates = await listTenantTemplates().catch(() => []);
-        const templateFields = templates.find((item) => item.id === application.templateId)?.fields;
+        const templateFields = templates.find(
+          (item) => item.id === profileData.application?.templateId,
+        )?.fields;
         photoFileId = legacyAdmissionPhotoFileId(
-          application.documents,
-          application.customFields,
+          profileData.application.documents,
+          profileData.application.customFields,
           templateFields,
         );
       }
@@ -315,29 +305,37 @@ export function StudentProfile() {
           setProfilePhotoUrl("");
         }
       }
-      setOrders(feeOrders);
+      setOrders(profileData.feeOrders);
       setPayments([]);
-      setDocuments(studentFiles);
+      setDocuments(profileData.files);
       setIssuedDocuments([]);
-      setClasses(classesData);
-      setSections(sectionsData);
-      setPrograms(programsData);
-      setCampuses(campusRows);
+      setClasses(profileData.classes);
+      setSections(profileData.sections);
+      setPrograms(profileData.programs);
+      setCampuses(profileData.campuses);
       setNotes([]);
       setCampusTransfers([]);
-      setPortalAccess(access);
+      setPortalAccess(profileData.portalAccess);
+      setProfileDetailIssues(profileData.issues);
       setLabels({
-        program: programsData.find((item) => item.id === record.enrollment.programId)?.name ?? "—",
-        academicClass:
-          classesData.find((item) => item.id === record.enrollment.classId)?.name ?? "—",
-        section:
-          sectionsData.find((item) => item.id === record.enrollment.sectionId)?.name ??
-          "Not assigned",
+        program: profileData.issues.includes("academic programs")
+          ? "Unavailable"
+          : (profileData.programs.find((item) => item.id === record.enrollment.programId)?.name ??
+            "—"),
+        academicClass: profileData.issues.includes("classes")
+          ? "Unavailable"
+          : (profileData.classes.find((item) => item.id === record.enrollment.classId)?.name ??
+            "—"),
+        section: profileData.issues.includes("sections")
+          ? "Unavailable"
+          : (profileData.sections.find((item) => item.id === record.enrollment.sectionId)?.name ??
+            "Not assigned"),
       });
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load student profile");
     } finally {
       setLoading(false);
+      setProfileDetailsLoading(false);
     }
   }, [canReadStudentFiles, studentId]);
 
@@ -723,7 +721,14 @@ export function StudentProfile() {
   if (error && !student) return <ErrorState message={error} retry={() => void load()} />;
   if (!student) return null;
 
-  const currentCampusName = campuses.find((c) => c.id === student.enrollment.campusId)?.name || "—";
+  const currentCampusName = profileDetailsLoading
+    ? "Loading…"
+    : profileDetailIssues.includes("campus list")
+      ? "Unavailable"
+      : (campuses.find((c) => c.id === student.enrollment.campusId)?.name ?? "—");
+  const feeOrdersUnavailable = profileDetailIssues.includes("fee orders");
+  const feeSummaryValue = (minor: number) =>
+    profileDetailsLoading ? "Loading…" : feeOrdersUnavailable ? "Unavailable" : money(minor);
   const openOrders = orders.filter(
     (o) => o.balanceMinor > 0 && !["PAID", "CLOSED", "CANCELLED"].includes(o.status),
   );
@@ -764,6 +769,32 @@ export function StudentProfile() {
           <span className="text-slate-900 font-bold">Student Details</span>
         </div>
       </div>
+
+      {profileDetailsLoading || profileDetailIssues.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+          role="status"
+          aria-live="polite"
+        >
+          <p className="min-w-0">
+            {profileDetailsLoading
+              ? "Loading academic, fee and account details…"
+              : `Some related details could not be loaded: ${profileDetailIssues.join(", ")}.`}
+          </p>
+          {!profileDetailsLoading ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={loading}
+              onClick={() => void load()}
+              className="shrink-0 border-amber-300 bg-white"
+            >
+              Retry details
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-2xs">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
@@ -1040,15 +1071,17 @@ export function StudentProfile() {
                     <span className="text-[10px] font-bold block text-emerald-700">
                       Total Payable
                     </span>
-                    <strong className="text-xs font-black">{money(totals.total)}</strong>
+                    <strong className="text-xs font-black">{feeSummaryValue(totals.total)}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-brand-50 text-brand-900">
                     <span className="text-[10px] font-bold block text-brand-700">Total Paid</span>
-                    <strong className="text-xs font-black">{money(totals.paid)}</strong>
+                    <strong className="text-xs font-black">{feeSummaryValue(totals.paid)}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-amber-50 text-amber-900">
                     <span className="text-[10px] font-bold block text-amber-700">Balance Due</span>
-                    <strong className="text-xs font-black">{money(totals.balance)}</strong>
+                    <strong className="text-xs font-black">
+                      {feeSummaryValue(totals.balance)}
+                    </strong>
                   </div>
                 </div>
                 <button
@@ -1133,7 +1166,11 @@ export function StudentProfile() {
                             {accountType === "STUDENT" ? "Student login" : "Parent login"}
                           </span>
                           <strong className="mt-1 block truncate font-mono text-slate-900">
-                            {account?.loginId ?? "Not created"}
+                            {profileDetailIssues.includes("portal access")
+                              ? "Status unavailable"
+                              : profileDetailsLoading
+                                ? "Checking status…"
+                                : (account?.loginId ?? "Not created")}
                           </strong>
                           {account?.email && (
                             <span className="mt-0.5 block truncate text-[11px] text-slate-500">
@@ -1141,10 +1178,17 @@ export function StudentProfile() {
                             </span>
                           )}
                         </div>
-                        {account && <Badge variant="secondary">{account.status}</Badge>}
+                        {account && !profileDetailIssues.includes("portal access") ? (
+                          <Badge variant="secondary">{account.status}</Badge>
+                        ) : null}
                       </div>
-                      {(account && canResetStudentAccess) ||
-                      (!account && canManageStudentAccess) ? (
+                      {(account &&
+                        canResetStudentAccess &&
+                        !profileDetailIssues.includes("portal access")) ||
+                      (!account &&
+                        canManageStudentAccess &&
+                        !profileDetailsLoading &&
+                        !profileDetailIssues.includes("portal access")) ? (
                         <div className="mt-3 flex gap-2">
                           {account ? (
                             <Button
@@ -1642,7 +1686,7 @@ export function StudentProfile() {
                   Total Payable
                 </span>
                 <strong className="text-sm font-black text-slate-900 block mt-0.5">
-                  {money(totals.total)}
+                  {feeSummaryValue(totals.total)}
                 </strong>
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
@@ -1650,7 +1694,7 @@ export function StudentProfile() {
                   Total Paid
                 </span>
                 <strong className="text-sm font-black text-emerald-600 block mt-0.5">
-                  {money(totals.paid)}
+                  {feeSummaryValue(totals.paid)}
                 </strong>
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
@@ -1658,7 +1702,7 @@ export function StudentProfile() {
                   Balance Due
                 </span>
                 <strong className="text-sm font-black text-amber-600 block mt-0.5">
-                  {money(totals.balance)}
+                  {feeSummaryValue(totals.balance)}
                 </strong>
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
@@ -1666,7 +1710,11 @@ export function StudentProfile() {
                   Open Fee Orders
                 </span>
                 <strong className="text-sm font-black text-slate-900 block mt-0.5">
-                  {openOrders.length}
+                  {profileDetailsLoading
+                    ? "Loading…"
+                    : feeOrdersUnavailable
+                      ? "Unavailable"
+                      : openOrders.length}
                 </strong>
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
@@ -1683,10 +1731,16 @@ export function StudentProfile() {
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <h3 className="text-xs font-extrabold text-slate-900">
-                  Fee Orders ({orders.length})
+                  Fee Orders ({feeOrdersUnavailable ? "unavailable" : orders.length})
                 </h3>
               </div>
-              {orders.length === 0 ? (
+              {profileDetailsLoading ? (
+                <p className="p-4 text-center text-xs text-slate-500">Loading fee orders…</p>
+              ) : feeOrdersUnavailable ? (
+                <p className="p-4 text-center text-xs text-amber-800">
+                  Fee order details could not be loaded. Use Retry details above.
+                </p>
+              ) : orders.length === 0 ? (
                 <p className="text-xs text-slate-400 p-4 text-center">
                   No fee orders generated for this student yet.
                 </p>
@@ -2109,7 +2163,19 @@ export function StudentProfile() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {documents.length === 0 ? (
+                {profileDetailsLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="py-10 text-center text-xs text-slate-500">
+                      Loading student documents…
+                    </TableCell>
+                  </TableRow>
+                ) : profileDetailIssues.includes("student documents") ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="py-10 text-center text-xs text-amber-800">
+                      Student documents could not be loaded. Use Retry details above.
+                    </TableCell>
+                  </TableRow>
+                ) : documents.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="py-10 text-center text-xs text-slate-500">
                       No student record files uploaded.
