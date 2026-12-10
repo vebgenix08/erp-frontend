@@ -542,12 +542,35 @@ export function CampusesManagement() {
                 onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))}
               />
             </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="campus-address">Address</Label>
+              <Input
+                id="campus-address"
+                autoComplete="street-address"
+                value={form.address ?? ""}
+                onChange={(e) => setForm((v) => ({ ...v, address: e.target.value }))}
+                placeholder="Campus address or locality"
+              />
+            </div>
             <div className="space-y-1.5">
               <Label htmlFor="campus-phone">Contact phone</Label>
               <Input
                 id="campus-phone"
+                type="tel"
+                autoComplete="tel"
                 value={form.contactPhone ?? ""}
                 onChange={(e) => setForm((v) => ({ ...v, contactPhone: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="campus-email">Contact email</Label>
+              <Input
+                id="campus-email"
+                type="email"
+                autoComplete="email"
+                value={form.contactEmail ?? ""}
+                onChange={(e) => setForm((v) => ({ ...v, contactEmail: e.target.value }))}
+                placeholder="office@institution.edu"
               />
             </div>
             <fieldset className="space-y-3 sm:col-span-2">

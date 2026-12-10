@@ -83,7 +83,12 @@ describe("CampusesManagement", () => {
       campus: createdCampus,
       academicUnits: [createdUnit],
     });
-    vi.mocked(updateCampus).mockResolvedValue({ ...campus, name: "Main Learning Campus" });
+    vi.mocked(updateCampus).mockResolvedValue({
+      ...campus,
+      name: "Main Learning Campus",
+      address: "Bengaluru",
+      contactEmail: "office@learning.example",
+    });
     vi.mocked(updateCampusAcademicUnit).mockResolvedValue({
       ...academicUnit,
       name: "Main School",
@@ -101,13 +106,17 @@ describe("CampusesManagement", () => {
     await user.click(await screen.findByRole("button", { name: "Add campus" }));
     const createDialog = within(screen.getByRole("dialog", { name: "Add campus" }));
     await user.type(createDialog.getByLabelText("Campus name"), "Learning Campus");
+    await user.type(createDialog.getByLabelText("Address"), "Mysuru Road, Bengaluru");
     await user.type(createDialog.getByLabelText("Contact phone"), "9876501234");
+    await user.type(createDialog.getByLabelText("Contact email"), "office@learning.example");
     await user.click(createDialog.getByRole("button", { name: "Create campus" }));
 
     await waitFor(() =>
       expect(createCampusSetup).toHaveBeenCalledWith({
         name: "Learning Campus",
+        address: "Mysuru Road, Bengaluru",
         contactPhone: "9876501234",
+        contactEmail: "office@learning.example",
         academicUnits: [{ type: "SCHOOL", name: "School", curriculumOrAffiliationId: "CBSE" }],
       }),
     );
@@ -118,6 +127,10 @@ describe("CampusesManagement", () => {
     const editDialog = within(screen.getByRole("dialog", { name: "Edit campus" }));
     await user.clear(editDialog.getByLabelText("Campus name"));
     await user.type(editDialog.getByLabelText("Campus name"), "Main Learning Campus");
+    await user.clear(editDialog.getByLabelText("Address"));
+    await user.type(editDialog.getByLabelText("Address"), "Bengaluru");
+    await user.clear(editDialog.getByLabelText("Contact email"));
+    await user.type(editDialog.getByLabelText("Contact email"), "office@learning.example");
     await user.clear(editDialog.getByLabelText("School name (SCHOOL)"));
     await user.type(editDialog.getByLabelText("School name (SCHOOL)"), "Main School");
     await user.selectOptions(
@@ -128,8 +141,8 @@ describe("CampusesManagement", () => {
     await waitFor(() =>
       expect(updateCampus).toHaveBeenCalledWith("campus-1", {
         name: "Main Learning Campus",
-        address: "Davanagere",
-        contactEmail: "office@example.edu",
+        address: "Bengaluru",
+        contactEmail: "office@learning.example",
         contactPhone: "9876543210",
       }),
     );
