@@ -54,9 +54,13 @@ describe("Razorpay Checkout", () => {
     });
   });
 
-  it("returns structured failure details for durable reporting", async () => {
+  it("keeps checkout open after a failed attempt so the payer can retry", async () => {
     let failed: ((value: Record<string, unknown>) => void) | undefined;
+    let options: Record<string, unknown> | undefined;
     class CheckoutMock {
+      constructor(value: Record<string, unknown>) {
+        options = value;
+      }
       on(_event: string, handler: (value: Record<string, unknown>) => void) {
         failed = handler;
       }
@@ -71,6 +75,8 @@ describe("Razorpay Checkout", () => {
             metadata: { payment_id: "pay_1" },
           },
         });
+        const modal = options?.modal as { ondismiss?: () => void } | undefined;
+        modal?.ondismiss?.();
       }
     }
     window.Razorpay = CheckoutMock;
@@ -97,6 +103,49 @@ describe("Razorpay Checkout", () => {
         errorSource: "bank",
       },
     } satisfies Partial<RazorpayCheckoutError>);
+  });
+
+  it("verifies a successful retry after an earlier bank decline", async () => {
+    let options: Record<string, unknown> | undefined;
+    let failed: ((value: Record<string, unknown>) => void) | undefined;
+    class CheckoutMock {
+      constructor(value: Record<string, unknown>) {
+        options = value;
+      }
+      on(_event: string, handler: (value: Record<string, unknown>) => void) {
+        failed = handler;
+      }
+      open() {
+        failed?.({ error: { description: "Declined", metadata: { payment_id: "pay_failed" } } });
+        const handler = options?.handler as ((value: Record<string, string>) => void) | undefined;
+        handler?.({
+          razorpay_order_id: "order_1",
+          razorpay_payment_id: "pay_captured",
+          razorpay_signature: "signed_response",
+        });
+      }
+    }
+    window.Razorpay = CheckoutMock;
+
+    await expect(
+      openRazorpayCheckout(
+        {
+          id: "internal_1",
+          gatewayOrderId: "order_1",
+          keyId: "rzp_test_public",
+          amountMinor: 500,
+          currency: "INR",
+          studentName: "Aarav",
+          description: "Fee",
+          status: "CREATED",
+        },
+        "Fee",
+      ),
+    ).resolves.toEqual({
+      razorpay_order_id: "order_1",
+      razorpay_payment_id: "pay_captured",
+      razorpay_signature: "signed_response",
+    });
   });
 
   it("distinguishes a checkout cancellation from a gateway failure", async () => {
