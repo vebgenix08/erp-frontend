@@ -395,6 +395,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [amountNotice, setAmountNotice] = useState<string | null>(null);
+  const [collectionError, setCollectionError] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("UPI");
   const [paymentDate, setPaymentDate] = useState(() => todayForPaymentInput());
   const [paymentTime, setPaymentTime] = useState(() => currentPaymentTimeInput());
@@ -518,6 +519,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       setCollectionRequestId(crypto.randomUUID());
       setError(null);
       setAmountNotice(null);
+      setCollectionError(null);
       setAmount((order.balanceMinor / 100).toFixed(2));
     },
     [canCollectPayments],
@@ -812,6 +814,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       );
       return;
     }
+    if (method === "ONLINE" && !onlineAmountAllowed) {
+      setAmountNotice(onlineAmountMessage);
+      return;
+    }
     const chargeAllocations = adjustAllocation
       ? selected.charges
           .map((charge) => ({
@@ -824,7 +830,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       chargeAllocations &&
       chargeAllocations.reduce((sum, allocation) => sum + allocation.amountMinor, 0) !== minor
     ) {
-      setError("Adjusted allocation must equal the amount received");
+      setCollectionError("Adjusted allocation must equal the amount received");
       return;
     }
     if (
@@ -833,11 +839,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         return !charge || allocation.amountMinor > charge.balanceMinor;
       })
     ) {
-      setError("Adjusted allocation cannot exceed a fee-head balance");
+      setCollectionError("Adjusted allocation cannot exceed a fee-head balance");
       return;
     }
     setBusy(true);
-    setError(null);
+    setCollectionError(null);
     try {
       const allocations = [
         {
@@ -908,7 +914,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       const [, receiptDetails] = await Promise.all([load(), getFinanceReceipt(payload.id)]);
       setReceipt(receiptDetails);
     } catch (value) {
-      setError(
+      setCollectionError(
         value instanceof Error ? value.message : "Payment collection could not be completed",
       );
     } finally {
@@ -983,13 +989,32 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     false;
 
   const parsedCollectionMinor = Math.round(Number(amount || "0") * 100);
-  const collectionAmountAllowed = selected
-    ? isPaymentAmountAllowed(
+  const onlineInstallmentMinimumMinor = razorpayConfig?.minimumAnnualInstallmentMinor ?? 0;
+  const onlineInstallmentsAllowed = Boolean(
+    selected?.sourceType === "ANNUAL" &&
+      selected.collectionPolicy === "PARTIAL_ALLOWED" &&
+      onlineInstallmentMinimumMinor > 0,
+  );
+  const onlineAmountAllowed = Boolean(
+    method !== "ONLINE" ||
+      !selected ||
+      parsedCollectionMinor === selected.balanceMinor ||
+      (onlineInstallmentsAllowed && parsedCollectionMinor >= onlineInstallmentMinimumMinor),
+  );
+  const onlineAmountMessage = selected
+    ? onlineInstallmentsAllowed
+      ? `Online installments must be at least ${money(onlineInstallmentMinimumMinor)}; paying the full balance of ${money(selected.balanceMinor)} is also allowed.`
+      : `Online payment requires the full outstanding balance of ${money(selected.balanceMinor)}. Partial online installments are not enabled for this order.`
+    : "Online payment requires the full outstanding balance.";
+  const collectionAmountAllowed = Boolean(
+    selected &&
+      isPaymentAmountAllowed(
         amount,
         selected.balanceMinor,
         selected.collectionPolicy === "FULL_ONLY",
-      )
-    : false;
+      ) &&
+      onlineAmountAllowed,
+  );
   const automaticAllocationPreview = useMemo(() => {
     if (!selected || !Number.isSafeInteger(parsedCollectionMinor)) return [];
     let remaining = Math.max(0, parsedCollectionMinor);
@@ -1562,6 +1587,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             setSelected(null);
             setCollectionRequestId("");
             setAmountNotice(null);
+            setCollectionError(null);
           }
         }}
       >
@@ -1580,6 +1606,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <strong className="text-slate-900">{money(selected?.balanceMinor ?? 0)}</strong>
             </div>
           </div>
+          {collectionError ? (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+            >
+              {collectionError}
+            </div>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -1605,6 +1639,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                       ? `Amount capped at the outstanding balance of ${money(selected.balanceMinor)}.`
                       : null,
                   );
+                  setCollectionError(null);
                 }}
                 placeholder="0.00"
               />
@@ -1613,9 +1648,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 className={`text-xs ${amountNotice || !collectionAmountAllowed ? "text-red-700" : "text-slate-500"}`}
               >
                 {amountNotice ??
-                  (selected?.collectionPolicy === "FULL_ONLY"
-                    ? `Full payment required: ${money(selected.balanceMinor)}`
-                    : `Maximum: ${money(selected?.balanceMinor ?? 0)}`)}
+                  (method === "ONLINE"
+                    ? onlineAmountMessage
+                    : selected?.collectionPolicy === "FULL_ONLY"
+                      ? `Full payment required: ${money(selected.balanceMinor)}`
+                      : `Maximum: ${money(selected?.balanceMinor ?? 0)}`)}
               </p>
             </div>
             <div className="space-y-1.5">
@@ -1623,7 +1660,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <select
                 id="col-method"
                 value={method}
-                onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+                onChange={(event) => {
+                  setMethod(event.target.value as PaymentMethod);
+                  setAmountNotice(null);
+                  setCollectionError(null);
+                }}
                 className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
               >
                 <option value="UPI">UPI</option>

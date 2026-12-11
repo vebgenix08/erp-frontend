@@ -81,6 +81,29 @@ function feeOrder(
   };
 }
 
+function configureOnlineFeeOrder() {
+  const order = feeOrder("open", "Open Student", "OPEN", 0, 100_000);
+  order.charges = [
+    {
+      id: "tuition",
+      feeHeadId: "fee-head-tuition",
+      feeHeadCode: "TUITION",
+      label: "Tuition fee",
+      refundable: false,
+      sequence: 1,
+      amountMinor: 100_000,
+      paidMinor: 0,
+      balanceMinor: 100_000,
+    },
+  ];
+  financeApi.listFeeOrderPage.mockResolvedValue({
+    items: [order],
+    total: 1,
+    limit: 25,
+    offset: 0,
+  });
+}
+
 describe("fee collection fee-order visibility", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -167,6 +190,120 @@ describe("fee collection fee-order visibility", () => {
         academicYearId: "year-1",
       }),
     );
+  });
+
+  it("blocks partial Razorpay payments when the institution has not enabled installments", async () => {
+    configureOnlineFeeOrder();
+    financeApi.getRazorpayGatewayConfig.mockResolvedValue({
+      enabled: true,
+      mode: "TEST",
+      minimumAnnualInstallmentMinor: 0,
+      credentialsConfigured: true,
+      connectionVerified: true,
+      webhookPath: "/payments/razorpay/webhook/test",
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    const openOrderRow = await screen.findByText("Open Student");
+    await user.click(
+      within(openOrderRow.closest("tr") as HTMLElement).getByRole("button", {
+        name: "Collect",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await screen.findByRole("option", { name: "Online · Razorpay" });
+    await user.selectOptions(within(dialog).getByLabelText("Payment method"), "ONLINE");
+    const amount = within(dialog).getByLabelText("Amount (INR)");
+    await user.clear(amount);
+    await user.type(amount, "10.00");
+
+    expect(within(dialog).getByText(/full outstanding balance/i)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Open Razorpay Checkout" })).toBeDisabled();
+    expect(financeApi.createRazorpayOrder).not.toHaveBeenCalled();
+    expect(screen.queryByText("Unable to load this view")).toBeNull();
+  });
+
+  it("enforces the administrator-set minimum for partial online installments", async () => {
+    configureOnlineFeeOrder();
+    financeApi.getRazorpayGatewayConfig.mockResolvedValue({
+      enabled: true,
+      mode: "TEST",
+      minimumAnnualInstallmentMinor: 5_000,
+      credentialsConfigured: true,
+      connectionVerified: true,
+      webhookPath: "/payments/razorpay/webhook/test",
+    });
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    const openOrderRow = await screen.findByText("Open Student");
+    await user.click(
+      within(openOrderRow.closest("tr") as HTMLElement).getByRole("button", {
+        name: "Collect",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await screen.findByRole("option", { name: "Online · Razorpay" });
+    await user.selectOptions(within(dialog).getByLabelText("Payment method"), "ONLINE");
+    const amount = within(dialog).getByLabelText("Amount (INR)");
+    await user.clear(amount);
+    await user.type(amount, "49.99");
+
+    expect(within(dialog).getByText(/at least ₹50\.00/i)).toBeTruthy();
+    const checkoutButton = within(dialog).getByRole("button", {
+      name: "Open Razorpay Checkout",
+    });
+    expect(checkoutButton).toBeDisabled();
+    await user.clear(amount);
+    await user.type(amount, "50.00");
+    expect(checkoutButton).toBeEnabled();
+    expect(financeApi.createRazorpayOrder).not.toHaveBeenCalled();
+  });
+
+  it("keeps gateway order errors inside the collection dialog", async () => {
+    configureOnlineFeeOrder();
+    financeApi.getRazorpayGatewayConfig.mockResolvedValue({
+      enabled: true,
+      mode: "TEST",
+      minimumAnnualInstallmentMinor: 0,
+      credentialsConfigured: true,
+      connectionVerified: true,
+      webhookPath: "/payments/razorpay/webhook/test",
+    });
+    financeApi.createRazorpayOrder.mockRejectedValueOnce(
+      new Error("Razorpay checkout could not be started. Try again or contact your administrator."),
+    );
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+
+    const openOrderRow = await screen.findByText("Open Student");
+    await user.click(
+      within(openOrderRow.closest("tr") as HTMLElement).getByRole("button", {
+        name: "Collect",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await screen.findByRole("option", { name: "Online · Razorpay" });
+    await user.selectOptions(within(dialog).getByLabelText("Payment method"), "ONLINE");
+    await user.click(within(dialog).getByRole("button", { name: "Open Razorpay Checkout" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Razorpay checkout could not be started. Try again or contact your administrator.",
+    );
+    expect(screen.queryByText("Unable to load this view")).toBeNull();
   });
 
   it("does not request class lists or gateway settings in the receipts view", async () => {
