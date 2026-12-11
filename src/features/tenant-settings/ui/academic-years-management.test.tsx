@@ -1,10 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  listAcademicYears,
-  updateAcademicYear,
-} from "../api/settings.api";
+import { listAcademicYears, updateAcademicYear } from "../api/settings.api";
 import type { AcademicYear } from "../model/settings.types";
 import { AcademicYearsManagement } from "./academic-years-management";
 
