@@ -334,6 +334,84 @@ export function OperationalAdminDashboard() {
         })}
       </div>
 
+      <Card className="overflow-hidden border border-slate-200/90 bg-white shadow-xs">
+        <CardHeader className="flex-row items-center justify-between gap-3 border-b border-slate-100 p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600">
+              <Cake aria-hidden="true" size={19} />
+            </span>
+            <div>
+              <CardTitle className="text-sm font-bold text-slate-900">Upcoming birthdays</CardTitle>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Students and teachers · next 30 days · {selectedCampus.name}
+              </p>
+            </div>
+          </div>
+          <Badge variant="secondary" className="shrink-0 text-xs">
+            {data.upcomingBirthdays.length} upcoming
+          </Badge>
+        </CardHeader>
+        <CardContent className="grid gap-5 p-4 md:grid-cols-2">
+          {[
+            {
+              title: "Students",
+              items: studentBirthdays,
+              to: "/admin/students",
+              empty: "No student birthdays in the next 30 days.",
+            },
+            {
+              title: "Teachers",
+              items: teacherBirthdays,
+              to: "/admin/staff",
+              empty: "No teacher birthdays in the next 30 days.",
+            },
+          ].map((group) => (
+            <div key={group.title} className="min-w-0">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                  {group.title}
+                </h3>
+                <Link
+                  to={group.to}
+                  className="text-xs font-semibold text-brand-600 hover:underline"
+                >
+                  View directory
+                </Link>
+              </div>
+              {group.items.length ? (
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                  {group.items.map((item) => (
+                    <li
+                      key={`${item.category}-${item.id}`}
+                      className="flex items-center justify-between gap-3 px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
+                        {item.detail && (
+                          <p className="mt-0.5 truncate text-xs capitalize text-slate-500">
+                            {item.detail}
+                          </p>
+                        )}
+                      </div>
+                      <time
+                        dateTime={item.upcomingDate}
+                        className="shrink-0 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700"
+                      >
+                        {birthdayDateLabel(item.upcomingDate)}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-500">
+                  {group.empty}
+                </p>
+              )}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       {/* 3. ROW 2: 3 UPGRADED CORE CHARTS & REALIZATION CARDS */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Card 1: Today's Operational Realization Hub */}
@@ -700,84 +778,6 @@ export function OperationalAdminDashboard() {
           </CardContent>
         </Card>
       </div>
-
-      <Card className="overflow-hidden border border-slate-200/90 bg-white shadow-xs">
-        <CardHeader className="flex-row items-center justify-between gap-3 border-b border-slate-100 p-4">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600">
-              <Cake aria-hidden="true" size={19} />
-            </span>
-            <div>
-              <CardTitle className="text-sm font-bold text-slate-900">
-                Upcoming student & teaching staff birthdays
-              </CardTitle>
-              <p className="mt-0.5 text-xs text-slate-500">Next 30 days · {selectedCampus.name}</p>
-            </div>
-          </div>
-          <Badge variant="secondary" className="shrink-0 text-xs">
-            {data.upcomingBirthdays.length} upcoming
-          </Badge>
-        </CardHeader>
-        <CardContent className="grid gap-5 p-4 md:grid-cols-2">
-          {[
-            {
-              title: "Students",
-              items: studentBirthdays,
-              to: "/admin/students",
-              empty: "No student birthdays in the next 30 days.",
-            },
-            {
-              title: "Teaching staff",
-              items: teacherBirthdays,
-              to: "/admin/staff",
-              empty: "No teaching staff birthdays in the next 30 days.",
-            },
-          ].map((group) => (
-            <div key={group.title} className="min-w-0">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                  {group.title}
-                </h3>
-                <Link
-                  to={group.to}
-                  className="text-xs font-semibold text-brand-600 hover:underline"
-                >
-                  View directory
-                </Link>
-              </div>
-              {group.items.length ? (
-                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
-                  {group.items.map((item) => (
-                    <li
-                      key={`${item.category}-${item.id}`}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
-                        {item.detail && (
-                          <p className="mt-0.5 truncate text-xs capitalize text-slate-500">
-                            {item.detail}
-                          </p>
-                        )}
-                      </div>
-                      <time
-                        dateTime={item.upcomingDate}
-                        className="shrink-0 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700"
-                      >
-                        {birthdayDateLabel(item.upcomingDate)}
-                      </time>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-500">
-                  {group.empty}
-                </p>
-              )}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
 
       {/* 5. ROW 4: ACTIONABLE EXCEPTIONS, OUTSTANDING CLASSES LEADERBOARD, AND SECURITY GOVERNANCE */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
