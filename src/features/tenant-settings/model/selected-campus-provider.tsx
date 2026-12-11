@@ -23,7 +23,13 @@ interface SelectedCampusContextValue {
 
 const SelectedCampusContext = createContext<SelectedCampusContextValue | null>(null);
 
-export function SelectedCampusProvider({ children }: { children: ReactNode }) {
+export function SelectedCampusProvider({
+  children,
+  scopedRoleCodes,
+}: {
+  children: ReactNode;
+  scopedRoleCodes?: readonly string[];
+}) {
   const { session } = useSession();
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId ?? "unknown";
   const userId = session?.user.id ?? "anonymous";
@@ -40,6 +46,7 @@ export function SelectedCampusProvider({ children }: { children: ReactNode }) {
       const activeCampuses = campusesVisibleToUser(
         (await listCampuses()).filter((campus) => campus.status === "ACTIVE"),
         session?.user ?? null,
+        scopedRoleCodes,
       );
       const storedCampusId = window.localStorage.getItem(storageKey);
       const nextCampusId = activeCampuses.some((campus) => campus.id === storedCampusId)
@@ -58,7 +65,7 @@ export function SelectedCampusProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [session?.user, storageKey]);
+  }, [scopedRoleCodes, session?.user, storageKey]);
 
   useEffect(() => {
     void refreshCampuses();

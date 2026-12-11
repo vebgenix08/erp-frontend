@@ -13,6 +13,8 @@ export interface Enquiry {
   email?: string;
   interestedClass?: string;
   source?: string;
+  templateId?: string;
+  templateVersion?: number;
   customFields?: Record<string, unknown>;
   status: EnquiryStatus;
   notes?: string;

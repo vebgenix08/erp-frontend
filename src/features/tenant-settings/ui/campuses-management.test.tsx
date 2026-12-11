@@ -105,6 +105,8 @@ describe("CampusesManagement", () => {
 
     await user.click(await screen.findByRole("button", { name: "Add campus" }));
     const createDialog = within(screen.getByRole("dialog", { name: "Add campus" }));
+    expect(createDialog.getAllByLabelText("Address")).toHaveLength(1);
+    expect(createDialog.getAllByLabelText("Contact email")).toHaveLength(1);
     await user.type(createDialog.getByLabelText("Campus name"), "Learning Campus");
     await user.type(createDialog.getByLabelText("Address"), "Mysuru Road, Bengaluru");
     await user.type(createDialog.getByLabelText("Contact phone"), "9876501234");
@@ -125,6 +127,8 @@ describe("CampusesManagement", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit Main Campus" }));
     const editDialog = within(screen.getByRole("dialog", { name: "Edit campus" }));
+    expect(editDialog.getAllByLabelText("Address")).toHaveLength(1);
+    expect(editDialog.getAllByLabelText("Contact email")).toHaveLength(1);
     await user.clear(editDialog.getByLabelText("Campus name"));
     await user.type(editDialog.getByLabelText("Campus name"), "Main Learning Campus");
     await user.clear(editDialog.getByLabelText("Address"));

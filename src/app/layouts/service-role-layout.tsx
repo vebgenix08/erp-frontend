@@ -26,6 +26,15 @@ import { cn } from "../../shared/ui/utils";
 import { NetworkStatusProvider } from "../../shared/ui/offline-screen";
 
 const serviceRoles = ["HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN"] as const;
+const academicWorkspaceRoles = new Set([
+  "TEACHER",
+  "CLASS_TEACHER",
+  "ACADEMIC_COORDINATOR",
+  "HOD",
+  "DEAN",
+  "PRINCIPAL",
+  "VICE_PRINCIPAL",
+]);
 type ServiceRole = (typeof serviceRoles)[number];
 
 const roleLabels: Record<ServiceRole, string> = {
@@ -47,7 +56,7 @@ function getServiceRoles(session: ReturnType<typeof useSession>["session"]): Ser
 export function ServiceRoleLayout() {
   return (
     <NetworkStatusProvider>
-      <SelectedCampusProvider>
+      <SelectedCampusProvider scopedRoleCodes={serviceRoles}>
         <SelectedAcademicYearProvider>
           <ServiceRoleWorkspace />
         </SelectedAcademicYearProvider>
@@ -61,6 +70,14 @@ function ServiceRoleWorkspace() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const serviceRoleCodes = getServiceRoles(session);
+  const assignedRoleCodes = new Set(
+    [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
+      .filter((code): code is string => Boolean(code))
+      .map((code) => code.trim().toUpperCase()),
+  );
+  const canOpenAcademicWorkspace = [...academicWorkspaceRoles].some((code) =>
+    assignedRoleCodes.has(code),
+  );
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const { name: institutionName, logoUrl } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
@@ -87,8 +104,11 @@ function ServiceRoleWorkspace() {
       ...(canReadStaff
         ? [{ to: "/operations/staff", label: "Staff Directory", icon: UsersRound }]
         : []),
+      ...(canOpenAcademicWorkspace
+        ? [{ to: "/workspace/dashboard", label: "Academic workspace", icon: BookOpen }]
+        : []),
     ],
-    [canReadStaff, canReadStudents],
+    [canOpenAcademicWorkspace, canReadStaff, canReadStudents],
   );
 
   useEffect(() => setMobileOpen(false), [location.pathname]);

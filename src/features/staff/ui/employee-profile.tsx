@@ -56,6 +56,7 @@ import { AcademicResponsibilityAssignment } from "./academic-responsibility-assi
 import { staffDirectoryPath } from "../model/staff-routes";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
+import { campusAccessForScope, campusNameForScope } from "../model/campus-labels";
 
 const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "SUMMARY", label: "Summary", icon: UserRound },
@@ -183,7 +184,7 @@ export function EmployeeProfile() {
       setAssignments([]);
       setAcademicDetailsLoaded(false);
       setAccessHistoryLoaded(false);
-      if (value.templateId) {
+      if (value.templateId && hasSessionPermission(session, "settings.templates.read")) {
         const templates = await listTenantTemplates();
         const template = templates.find((item) => item.id === value.templateId);
         setFieldLabels(
@@ -208,7 +209,11 @@ export function EmployeeProfile() {
       } else {
         setFieldLabels({});
         setProfilePhotoKey(null);
-        setProfilePhotoUrl(null);
+        setProfilePhotoUrl(
+          value.profilePhotoFileId
+            ? await getFileDownloadUrl(value.profilePhotoFileId).catch(() => null)
+            : null,
+        );
       }
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load employee");
@@ -220,7 +225,7 @@ export function EmployeeProfile() {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employeeId]);
+  }, [employeeId, session]);
 
   useEffect(() => {
     if (!employee) return;
@@ -257,8 +262,7 @@ export function EmployeeProfile() {
   if (error && !employee) return <ErrorState message={error} retry={() => void load()} />;
   if (!employee) return null;
 
-  const campus = (id: string) =>
-    campuses.find((item) => item.id === id)?.name ?? "Unavailable campus";
+  const campus = (id: string) => campusNameForScope(id, campuses);
 
   const customFields = Object.entries(employee.customFields ?? {});
   const documents = customFields.filter(
@@ -519,7 +523,7 @@ export function EmployeeProfile() {
                         Campus Access
                       </dt>
                       <dd className="mt-1 font-bold text-slate-900">
-                        {employee.campusIds.map(campus).join(", ")}
+                        {campusAccessForScope(employee.campusIds, campuses)}
                       </dd>
                     </div>
                     <div>

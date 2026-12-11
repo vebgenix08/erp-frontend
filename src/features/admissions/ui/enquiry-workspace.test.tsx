@@ -52,6 +52,11 @@ const enquiry = {
   parentName: "Kiran Rao",
   phone: "9000000000",
   interestedClass: "Grade 1",
+  customFields: JSON.stringify({
+    "enquiry.enquiry.f2": "2019-05-15",
+    "enquiry.enquiry.f3": "Female",
+    "enquiry.enquiry.f16": "Walk-in",
+  }),
   status: "CONTACTED" as const,
   templateId: "enquiry-template",
   templateVersion: 1,
@@ -95,12 +100,29 @@ describe("EnquiryWorkspace conversion retry", () => {
     api.listClasses.mockResolvedValue([{ id: "class-1", name: "Grade 1", status: "ACTIVE" }]);
     api.listTenantTemplates.mockResolvedValue([
       {
+        id: "enquiry-template",
+        name: "Enquiry Form",
+        status: "PUBLISHED",
+        layout: "ENQUIRY_FORM",
+        version: 1,
+        publishedVersion: 1,
+        fields: [
+          { key: "enquiry.enquiry.f2", label: "Date of Birth", type: "date", order: 1, required: false, visible: true },
+          { key: "enquiry.enquiry.f3", label: "Gender", type: "select", order: 2, required: false, visible: true },
+          { key: "enquiry.enquiry.f16", label: "How did you hear about us?", type: "select", order: 3, required: false, visible: true },
+        ],
+      },
+      {
         id: "application-template",
         name: "Application Form",
         status: "PUBLISHED",
         layout: "APPLICATION_FORM",
         version: 1,
         publishedVersion: 1,
+        fields: [
+          { key: "application.dateOfBirth", label: "Date of Birth", type: "date", order: 1, required: false, visible: true },
+          { key: "application.gender", label: "Gender", type: "select", order: 2, required: false, visible: true },
+        ],
       },
     ]);
   });
@@ -114,14 +136,29 @@ describe("EnquiryWorkspace conversion retry", () => {
     api.updateEnquiry.mockResolvedValue({ ...enquiry, status: "CONVERTED" });
     renderWorkspace();
 
+    expect(await screen.findByText("Walk-in")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Convert" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Temporary network error");
     await user.click(screen.getByRole("button", { name: "Convert" }));
 
     expect(await screen.findByText("Application detail opened")).toBeInTheDocument();
     expect(api.createApplication).toHaveBeenCalledTimes(2);
+    expect(api.createApplication).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dateOfBirth: "2019-05-15T00:00:00.000Z",
+        gender: "FEMALE",
+        customFields: expect.objectContaining({
+          "application.dateOfBirth": "2019-05-15",
+          "application.gender": "Female",
+        }),
+      }),
+    );
     expect(api.submitApplication).toHaveBeenCalledTimes(2);
     expect(api.updateEnquiry).toHaveBeenCalledTimes(1);
+    expect(api.updateEnquiry).toHaveBeenLastCalledWith("enquiry-1", {
+      status: "CONVERTED",
+      source: "Walk-in",
+    });
   });
 
   it("finishes marking the enquiry converted when its application was already submitted", async () => {
@@ -143,5 +180,9 @@ describe("EnquiryWorkspace conversion retry", () => {
     await waitFor(() => expect(api.createApplication).toHaveBeenCalledTimes(2));
     expect(api.submitApplication).toHaveBeenCalledTimes(1);
     expect(api.updateEnquiry).toHaveBeenCalledTimes(2);
+    expect(api.updateEnquiry).toHaveBeenLastCalledWith("enquiry-1", {
+      status: "CONVERTED",
+      source: "Walk-in",
+    });
   });
 });

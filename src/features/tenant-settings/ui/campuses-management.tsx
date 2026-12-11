@@ -813,25 +813,6 @@ export function CampusesManagement() {
                 Classes, streams, programs and semesters are configured after the campus is saved.
               </p>
             </fieldset>
-            <div className="space-y-1.5">
-              <Label htmlFor="campus-email">Contact email</Label>
-              <Input
-                id="campus-email"
-                type="email"
-                value={form.contactEmail ?? ""}
-                onChange={(e) => setForm((v) => ({ ...v, contactEmail: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="campus-address">Address</Label>
-              <textarea
-                id="campus-address"
-                value={form.address ?? ""}
-                onChange={(e) => setForm((v) => ({ ...v, address: e.target.value }))}
-                rows={3}
-                className="flex w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600 resize-none"
-              />
-            </div>
           </div>
           {error && (
             <div

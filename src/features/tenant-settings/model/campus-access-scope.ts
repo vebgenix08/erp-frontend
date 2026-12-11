@@ -3,15 +3,24 @@ import type { Campus } from "./settings.types";
 
 const tenantWideRoleCodes = new Set(["ADMIN", "SUPER_ADMIN", "TENANT_ADMIN"]);
 
-export function campusesVisibleToUser(campuses: Campus[], user: SessionUserSnapshot | null) {
+export function campusesVisibleToUser(
+  campuses: Campus[],
+  user: SessionUserSnapshot | null,
+  scopedRoleCodes?: readonly string[],
+) {
   if (!user) return [];
 
   const activeRole = user.role?.trim().toUpperCase();
-  if (!activeRole) return [];
-  if (tenantWideRoleCodes.has(activeRole)) return campuses;
+  const permittedRoleCodes = new Set(
+    (scopedRoleCodes?.length ? scopedRoleCodes : activeRole ? [activeRole] : []).map((code) =>
+      code.trim().toUpperCase(),
+    ),
+  );
+  if (permittedRoleCodes.size === 0) return [];
+  if ([...permittedRoleCodes].some((code) => tenantWideRoleCodes.has(code))) return campuses;
 
   const scopes = user.scopes
-    .filter((assignment) => assignment.roleCode.trim().toUpperCase() === activeRole)
+    .filter((assignment) => permittedRoleCodes.has(assignment.roleCode.trim().toUpperCase()))
     .map((assignment) => assignment.scope);
   if (scopes.some((scope) => scope.scopeType.trim().toUpperCase() === "TENANT")) return campuses;
 

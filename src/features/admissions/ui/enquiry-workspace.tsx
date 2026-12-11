@@ -23,6 +23,12 @@ import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-st
 import { closeEnquiry, createEnquiry, listEnquiryPage, updateEnquiry } from "../api/enquiries.api";
 import { createApplication, submitApplication } from "../api/applications.api";
 import type { Enquiry, EnquiryStatus } from "../model/enquiry.types";
+import {
+  ENQUIRY_SOURCES,
+  enquirySourceFromFields,
+  enquiryTemplateFieldValue,
+  transferEnquiryTemplateFields,
+} from "../model/enquiry-source";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { DateInput } from "../../../shared/ui/date-input";
@@ -40,16 +46,6 @@ import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
 
 const statuses: EnquiryStatus[] = ["NEW", "CONTACTED", "FOLLOW_UP", "CONVERTED", "CLOSED"];
-const sources = [
-  "Walk-in",
-  "Newspaper Ad",
-  "Social Media",
-  "Friend / Relative",
-  "Google Search",
-  "School Banner",
-  "Website",
-  "Referral",
-];
 const pageSizes = new Set([10, 25, 50, 100]);
 
 const positiveInteger = (value: string | null, fallback: number) => {
@@ -277,10 +273,7 @@ export function EnquiryWorkspace({
       const email = form.email.trim();
       const notes = form.notes.trim();
       const academicClass = classes.find((item) => item.id === form.academicTargetId);
-      const source =
-        typeof customFields.admission_source === "string"
-          ? customFields.admission_source
-          : undefined;
+      const source = enquirySourceFromFields(customFields, template.fields);
       await createEnquiry({
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
@@ -332,7 +325,8 @@ export function EnquiryWorkspace({
     setBusy(true);
     setError(null);
     try {
-      const applicationTemplate = (await listTenantTemplates())
+      const templates = await listTenantTemplates();
+      const applicationTemplate = templates
         .filter((value) => value.status === "PUBLISHED" && value.layout === "APPLICATION_FORM")
         .sort(
           (left, right) =>
@@ -343,6 +337,7 @@ export function EnquiryWorkspace({
           "Publish an application form under Settings → Templates before converting an enquiry.",
         );
       }
+      const enquiryTemplate = templates.find((value) => value.id === item.templateId);
       const rawCustomFields = item.customFields;
       const transferredFields =
         typeof rawCustomFields === "string"
@@ -357,18 +352,77 @@ export function EnquiryWorkspace({
               }
             })()
           : (rawCustomFields ?? {});
+      const enquiryFields = enquiryTemplate?.fields ?? [];
+      const applicationFields = applicationTemplate.fields ?? [];
+      const applicationCustomFields = transferEnquiryTemplateFields(
+        transferredFields,
+        enquiryFields,
+        applicationFields,
+      );
       const dateValue =
-        item.dateOfBirth ?? transferredFields.date_of_birth ?? transferredFields.dateOfBirth;
-      const genderValue = item.gender ?? transferredFields.gender;
-      const emailValue = item.email ?? transferredFields.student_email ?? transferredFields.email;
+        item.dateOfBirth ??
+        enquiryTemplateFieldValue(
+          transferredFields,
+          enquiryFields,
+          /date\s*of\s*birth|\bdob\b/i,
+          ["date_of_birth", "dateOfBirth"],
+        );
+      const genderValue =
+        item.gender ??
+        enquiryTemplateFieldValue(transferredFields, enquiryFields, /gender|\bsex\b/i, ["gender"]);
+      const emailValue =
+        item.email ??
+        enquiryTemplateFieldValue(
+          transferredFields,
+          enquiryFields,
+          /email/i,
+          ["student_email", "email"],
+        );
+      const parentNameValue =
+        item.parentName ??
+        enquiryTemplateFieldValue(
+          transferredFields,
+          enquiryFields,
+          /parent.*name|guardian.*name/i,
+          ["parentName", "parent_name", "guardian_name"],
+        );
+      const parentPhoneValue = enquiryTemplateFieldValue(
+        transferredFields,
+        enquiryFields,
+        /parent.*phone|guardian.*phone|parent.*mobile|guardian.*mobile/i,
+        ["parentPhone", "parent_phone", "guardian_phone"],
+      );
+      const parentRelationValue = enquiryTemplateFieldValue(
+        transferredFields,
+        enquiryFields,
+        /relationship|parent.*relation|guardian.*relation/i,
+        ["parentRelation", "parent_relation", "guardian_relation"],
+      );
+      const addressValue = enquiryTemplateFieldValue(
+        transferredFields,
+        enquiryFields,
+        /residential address|address/i,
+        ["address", "residential_address"],
+      );
       const application = await createApplication({
         enquiryId: item.id,
         campusId: item.campusId ?? selectedCampus.id,
         academicYearId: item.academicYearId ?? selectedAcademicYear.id,
         academicTargetId: item.academicTargetId,
         studentName: item.studentName,
-        ...(item.parentName ? { parentName: item.parentName } : {}),
+        ...(typeof parentNameValue === "string" && parentNameValue.trim()
+          ? { parentName: parentNameValue.trim() }
+          : {}),
         phone: item.phone,
+        ...(typeof parentPhoneValue === "string" && parentPhoneValue.trim()
+          ? { parentPhone: parentPhoneValue.trim() }
+          : {}),
+        ...(typeof parentRelationValue === "string" && parentRelationValue.trim()
+          ? { parentRelation: parentRelationValue.trim() }
+          : {}),
+        ...(typeof addressValue === "string" && addressValue.trim()
+          ? { address: addressValue.trim() }
+          : {}),
         ...(typeof emailValue === "string" && emailValue.trim()
           ? { email: emailValue.trim() }
           : {}),
@@ -381,11 +435,16 @@ export function EnquiryWorkspace({
           : {}),
         templateId: applicationTemplate.id,
         templateVersion: applicationTemplate.publishedVersion ?? applicationTemplate.version,
-        customFields: transferredFields,
+        customFields: applicationCustomFields,
       });
       const submitted =
         application.status === "DRAFT" ? await submitApplication(application.id) : application;
-      const converted = await updateEnquiry(item.id, { status: "CONVERTED" });
+      const source =
+        item.source ?? enquirySourceFromFields(transferredFields, enquiryFields);
+      const converted = await updateEnquiry(item.id, {
+        status: "CONVERTED",
+        ...(source ? { source } : {}),
+      });
       if (!converted) {
         throw new Error(
           "The application is saved, but the enquiry could not be updated. Convert it again to finish linking the records.",
@@ -554,7 +613,7 @@ export function EnquiryWorkspace({
           className="w-[140px]"
           options={[
             { label: "All Sources", value: "" },
-            ...sources.map((value) => ({ label: value, value })),
+            ...ENQUIRY_SOURCES.map((value) => ({ label: value, value })),
           ]}
         />
         <DateInput
@@ -645,7 +704,7 @@ export function EnquiryWorkspace({
                   </TableCell>
 
                   <TableCell className="py-3 text-xs font-medium text-slate-600">
-                    {item.source || "—"}
+                    {item.source ?? enquirySourceFromFields(item.customFields, template?.fields) ?? "—"}
                   </TableCell>
 
                   <TableCell className="py-3 text-xs">

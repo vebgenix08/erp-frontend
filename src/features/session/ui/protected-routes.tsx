@@ -18,6 +18,11 @@ export function ProtectedRoutes({
   const { status, session, error, refreshSession } = useSession();
   const location = useLocation();
   const isMobileDevice = useIsMobileDevice();
+  const assignedRoleCodes = new Set(
+    [session?.user.role, ...(session?.user.roles ?? []).map((assignment) => assignment.code)]
+      .filter((value): value is string => Boolean(value))
+      .map((value) => value.trim().toUpperCase()),
+  );
   const role = session?.user.role?.trim().toUpperCase();
   const mobileAccess = useMobileRoleAccess({
     enabled: enforceMobileAccess && isMobileDevice && status === "authenticated",
@@ -77,7 +82,10 @@ export function ProtectedRoutes({
     return <MobileAccessBlocked />;
   }
 
-  if (allowedRoles?.length && (!role || !allowedRoles.includes(role))) {
+  if (
+    allowedRoles?.length &&
+    !allowedRoles.some((code) => assignedRoleCodes.has(code.trim().toUpperCase()))
+  ) {
     return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
 

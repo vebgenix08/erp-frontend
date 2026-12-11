@@ -75,6 +75,7 @@ export function FinanceDashboard({
       listFinancePaymentPage({
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
+        statuses: ["SUCCESS", "PARTIALLY_REFUNDED"],
         limit: 6,
         offset: 0,
       }),
@@ -82,6 +83,7 @@ export function FinanceDashboard({
         {
           campusId: selectedCampus.id,
           academicYearId: selectedAcademicYear.id,
+          statuses: ["SUCCESS", "PARTIALLY_REFUNDED"],
           paidFrom: todayDate,
           paidTo: todayDate,
           limit: 8,

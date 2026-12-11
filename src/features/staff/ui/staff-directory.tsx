@@ -48,6 +48,7 @@ import type {
 import { staffCreatePath, staffDetailPath } from "../model/staff-routes";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
+import { campusNameForScope } from "../model/campus-labels";
 
 const pageSizes = new Set([10, 20, 25, 50, 100]);
 const integer = (value: string | null, fallback: number) => {
@@ -201,6 +202,10 @@ export function StaffDirectory() {
   }, [load]);
 
   useEffect(() => {
+    if (!hasSessionPermission(session, "settings.templates.read")) {
+      setTemplateFields([]);
+      return;
+    }
     void listTenantTemplates()
       .then((templates) => {
         const fields =
@@ -214,7 +219,7 @@ export function StaffDirectory() {
         setTemplateFields(fields);
       })
       .catch(() => setTemplateFields([]));
-  }, []);
+  }, [session]);
 
   useEffect(() => setDraftSearch(search), [search]);
 
@@ -234,10 +239,7 @@ export function StaffDirectory() {
     saveColumnPreference(staffColumnPreferenceKey, selectedColumnIds);
   }, [selectedColumnIds]);
 
-  const campusName = useCallback(
-    (id: string) => campuses.find((item) => item.id === id)?.name ?? "Unavailable campus",
-    [campuses],
-  );
+  const campusName = useCallback((id: string) => campusNameForScope(id, campuses), [campuses]);
 
   const columnDefinitions = useMemo<StaffColumn[]>(() => {
     const base: StaffColumn[] = [

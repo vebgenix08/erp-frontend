@@ -1,6 +1,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Building2,
   GraduationCap,
   LogOut,
   Menu,
@@ -455,6 +456,26 @@ function TeacherWorkspaceShell() {
                 })}
               </SidebarSection>
             ))}
+            {["HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN"].some((code) =>
+              roleCodes.has(code),
+            ) ? (
+              <SidebarSection
+                label="Other workspaces"
+                active={location.pathname.startsWith("/operations")}
+              >
+                <Link
+                  to="/operations/dashboard"
+                  className={cn(
+                    "flex min-h-10 items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium leading-5 text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-white",
+                    collapsed && "justify-center px-0",
+                  )}
+                  title={collapsed ? "Operations workspace" : undefined}
+                >
+                  <Building2 size={16} className="shrink-0 text-slate-400" />
+                  {!collapsed ? <span className="truncate">Operations workspace</span> : null}
+                </Link>
+              </SidebarSection>
+            ) : null}
           </nav>
 
           {/* Sidebar Footer User Info */}

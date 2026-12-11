@@ -72,6 +72,25 @@ describe("campusesVisibleToUser", () => {
     expect(campusesVisibleToUser(campuses, multiRoleUser)).toEqual([campuses[1]]);
   });
 
+  it("uses the workspace role scope when a user has several assigned roles", () => {
+    const multiRoleUser = user("TEACHER", [
+      {
+        assignmentId: "assignment-teacher",
+        roleId: "role-teacher",
+        roleCode: "TEACHER",
+        scope: { scopeType: "CAMPUS", campusIds: ["campus-a", "campus-c"] },
+      },
+      {
+        assignmentId: "assignment-librarian",
+        roleId: "role-librarian",
+        roleCode: "LIBRARIAN",
+        scope: { scopeType: "CAMPUS", campusIds: ["campus-b"] },
+      },
+    ]);
+
+    expect(campusesVisibleToUser(campuses, multiRoleUser, ["LIBRARIAN"])).toEqual([campuses[1]]);
+  });
+
   it("shows no campuses when a non-admin has no campus scope", () => {
     expect(campusesVisibleToUser(campuses, user("EXAM_COORDINATOR", []))).toEqual([]);
     expect(campusesVisibleToUser(campuses, null)).toEqual([]);

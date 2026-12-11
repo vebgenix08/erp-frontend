@@ -190,4 +190,40 @@ describe("session provider recovery", () => {
     expect(await screen.findByRole("heading", { name: "Teacher workspace" })).toBeInTheDocument();
     expect(getSessionDashboardPath).toHaveBeenCalledWith(session);
   });
+
+  it("allows a protected workspace granted through a secondary assigned role", async () => {
+    const session = {
+      user: {
+        id: "teacher-1",
+        role: "TEACHER",
+        roles: [
+          { code: "TEACHER", name: "Teacher" },
+          { code: "HR_MANAGER", name: "HR Manager" },
+        ],
+        permissions: ["identity.employee.read"],
+        scopes: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } satisfies SessionPayload;
+    fetchSession.mockResolvedValueOnce(session);
+    getSessionDashboardPath.mockReturnValue("/workspace/dashboard");
+
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={["/operations/staff"]}>
+          <Routes>
+            <Route element={<ProtectedRoutes allowedRoles={["HR_MANAGER"]} />}>
+              <Route path="/operations/staff" element={<h1>Staff directory</h1>} />
+            </Route>
+            <Route path="/workspace/dashboard" element={<h1>Teaching workspace</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Staff directory" })).toBeInTheDocument();
+  });
 });
