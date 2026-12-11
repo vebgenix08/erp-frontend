@@ -74,7 +74,16 @@ describe("loadStudentProfileData", () => {
     api.listFeeOrders.mockRejectedValue(new Error("service temporarily busy"));
     api.getStudentPortalAccess.mockRejectedValue(new Error("service temporarily busy"));
 
-    const result = await loadStudentProfileData(student, true);
+    const result = await loadStudentProfileData(student, {
+      readPrograms: true,
+      readClasses: true,
+      readSections: true,
+      readFeeOrders: true,
+      readCampuses: true,
+      readStudentAccess: true,
+      readAdmissionApplication: true,
+      readStudentFiles: true,
+    });
 
     expect(result.programs).toEqual([{ id: "program-1", name: "Primary School" }]);
     expect(result.classes).toEqual([]);
@@ -85,9 +94,25 @@ describe("loadStudentProfileData", () => {
   });
 
   it("does not request student documents when the role cannot read them", async () => {
-    const result = await loadStudentProfileData(student, false);
+    const result = await loadStudentProfileData(student, {
+      readPrograms: false,
+      readClasses: false,
+      readSections: false,
+      readFeeOrders: false,
+      readCampuses: false,
+      readStudentAccess: false,
+      readAdmissionApplication: false,
+      readStudentFiles: false,
+    });
 
     expect(api.listFiles).not.toHaveBeenCalled();
+    expect(api.listPrograms).not.toHaveBeenCalled();
+    expect(api.listClasses).not.toHaveBeenCalled();
+    expect(api.listSections).not.toHaveBeenCalled();
+    expect(api.listFeeOrders).not.toHaveBeenCalled();
+    expect(api.listCampuses).not.toHaveBeenCalled();
+    expect(api.getStudentPortalAccess).not.toHaveBeenCalled();
+    expect(api.getApplication).not.toHaveBeenCalled();
     expect(result.files).toEqual([]);
     expect(result.issues).toEqual([]);
   });

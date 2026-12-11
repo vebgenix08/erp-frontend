@@ -368,7 +368,7 @@ describe("AccessManagement permission editor", () => {
     expect(within(roleSelect).queryByRole("option", { name: "Parent" })).toBeNull();
   });
 
-  it("labels unsupported roles as coming soon and prevents assignment", async () => {
+  it("shows a configured service role as active and assignable", async () => {
     vi.mocked(listIdentityRolePage).mockResolvedValue({
       items: [librarian],
       page: 1,
@@ -384,10 +384,11 @@ describe("AccessManagement permission editor", () => {
     });
     renderRoleList();
 
-    expect(await screen.findByText("Coming soon · cannot be assigned yet")).toBeVisible();
+    expect(await screen.findByText("ACTIVE")).toBeVisible();
+    expect(screen.queryByText("Coming soon · cannot be assigned yet")).toBeNull();
   });
 
-  it("keeps unsupported roles visible but disables their permission profiles", async () => {
+  it("allows service-role permission profiles to be configured", async () => {
     vi.mocked(listIdentityRolePage).mockResolvedValue({
       items: [accountant, librarian],
       page: 1,
@@ -398,7 +399,7 @@ describe("AccessManagement permission editor", () => {
     renderPermissionEditor();
 
     const roleName = await screen.findByText("Librarian");
-    expect(roleName.closest("button")).toBeDisabled();
-    expect(screen.getByText("Coming soon · workspace not ready")).toBeVisible();
+    expect(roleName.closest("button")).toBeEnabled();
+    expect(screen.queryByText("Coming soon · workspace not ready")).toBeNull();
   });
 });

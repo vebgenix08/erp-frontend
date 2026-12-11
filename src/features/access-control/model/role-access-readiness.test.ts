@@ -13,11 +13,14 @@ const role = (code: string): IdentityRole => ({
 });
 
 describe("role workspace readiness", () => {
-  it("marks implemented staff roles assignable and known unimplemented workspaces unavailable", () => {
+  it("marks staff roles with a scoped operations workspace as assignable", () => {
     expect(hasWorkspaceRoute(role("ACCOUNTANT"))).toBe(true);
     for (const code of ["LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN", "HR_MANAGER"]) {
-      expect(hasWorkspaceRoute(role(code))).toBe(false);
+      expect(hasWorkspaceRoute(role(code))).toBe(true);
     }
+    expect(hasWorkspaceRoute(role("STUDENT"))).toBe(true);
+    expect(hasWorkspaceRoute(role("PARENT"))).toBe(true);
+    expect(hasWorkspaceRoute(role("CUSTOM_OPERATIONS"))).toBe(false);
   });
 
   it("recognizes linked student and parent portal roles without case sensitivity", () => {

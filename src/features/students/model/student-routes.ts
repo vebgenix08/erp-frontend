@@ -1,4 +1,5 @@
 export function studentDirectoryPath(pathname: string): string {
+  if (pathname.startsWith("/operations/")) return "/operations/students";
   return pathname.startsWith("/accountant/") ? "/accountant/students" : "/admin/students";
 }
 

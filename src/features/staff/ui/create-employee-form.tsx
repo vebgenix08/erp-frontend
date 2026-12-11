@@ -1,6 +1,6 @@
 import { ArrowLeft, LoaderCircle, Save, Send } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { listIdentityRoles } from "../../access-control/api/access.api";
 import type { IdentityRole } from "../../access-control/model/access.types";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -10,6 +10,9 @@ import { TemplateFields } from "../../tenant-settings/ui/template-fields";
 import { createEmployee } from "../api/staff.api";
 import { deleteFile, uploadFile } from "../../storage/api/files.api";
 import type { EmploymentType, StaffCategory, StaffType } from "../model/staff.types";
+import { staffDetailPath, staffDirectoryPath } from "../model/staff-routes";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
@@ -38,6 +41,11 @@ const nonTeaching: Array<[StaffType, string]> = [
 
 export function CreateEmployeeForm() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { session } = useSession();
+  const canInviteEmployee =
+    hasSessionPermission(session, "identity.employee.invite") &&
+    hasSessionPermission(session, "identity.role.assign");
   const { campuses, selectedCampus } = useSelectedCampus();
   const [roles, setRoles] = useState<IdentityRole[]>([]);
   const [template, setTemplate] = useState<TenantTemplate | null>(null);
@@ -200,7 +208,9 @@ export function CreateEmployeeForm() {
         ...(designation ? { designation } : {}),
         ...(department ? { department } : {}),
       });
-      runWithoutPrompt(() => navigate(`/admin/staff/${saved.id}`, { replace: true }));
+      runWithoutPrompt(() =>
+        navigate(staffDetailPath(location.pathname, saved.id), { replace: true }),
+      );
     } catch (value) {
       // Preserve files after a save attempt: the server may have saved them even if its response was lost.
       if (!saveAttempted)
@@ -218,7 +228,7 @@ export function CreateEmployeeForm() {
     <section className="space-y-6 max-w-4xl mx-auto">
       {/* Back Link */}
       <Link
-        to="/admin/staff"
+        to={staffDirectoryPath(location.pathname)}
         className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors"
       >
         <ArrowLeft size={14} /> Back to Staff directory
@@ -504,6 +514,14 @@ export function CreateEmployeeForm() {
                   setCustomFields((current) => ({ ...current, [key]: value }));
                 }}
                 renderField={(field) => {
+                  if (field.key === inviteTemplateField?.key && !canInviteEmployee) {
+                    return (
+                      <p className="text-xs leading-5 text-slate-600">
+                        Login invitations and role assignment are restricted to authorized
+                        administrators.
+                      </p>
+                    );
+                  }
                   if (field.key === "staffCategory") {
                     return (
                       <select
@@ -590,6 +608,14 @@ export function CreateEmployeeForm() {
                     );
                   }
                   if (field.key === "roleIds") {
+                    if (!canInviteEmployee) {
+                      return (
+                        <p className="text-xs leading-5 text-slate-600">
+                          Staff records can be created here. An authorized administrator must assign
+                          a login role and send an invitation.
+                        </p>
+                      );
+                    }
                     return (
                       <div className="grid grid-cols-1 gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
                         {roles.map((role) => (
@@ -688,7 +714,7 @@ export function CreateEmployeeForm() {
               {/* Form buttons */}
               <div className="flex items-center justify-end gap-3">
                 <Button variant="outline" asChild>
-                  <Link to="/admin/staff">Cancel</Link>
+                  <Link to={staffDirectoryPath(location.pathname)}>Cancel</Link>
                 </Button>
                 <Button
                   type="submit"

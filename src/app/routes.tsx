@@ -15,6 +15,10 @@ const RoleProfilePage = lazyComponent(
 );
 const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
 const TenantLayout = lazyComponent(() => import("./layouts/tenant-layout"), "TenantLayout");
+const ServiceRoleLayout = lazyComponent(
+  () => import("./layouts/service-role-layout"),
+  "ServiceRoleLayout",
+);
 const ExaminationWorkspaceLayout = lazyComponent(
   () => import("./layouts/examination-workspace-layout"),
   "ExaminationWorkspaceLayout",
@@ -236,6 +240,18 @@ const AdminStudentDetailPage = lazyComponent(
   () => import("../pages/admin/student-detail-page"),
   "AdminStudentDetailPage",
 );
+const RoleWorkspaceDashboardPage = lazyComponent(
+  () => import("../features/role-workspace/ui/role-workspace-dashboard-page"),
+  "RoleWorkspaceDashboardPage",
+);
+const RoleWorkspaceStudentsPage = lazyComponent(
+  () => import("../pages/operations/students-page"),
+  "RoleWorkspaceStudentsPage",
+);
+const RoleWorkspaceStudentDetailPage = lazyComponent(
+  () => import("../pages/operations/student-detail-page"),
+  "RoleWorkspaceStudentDetailPage",
+);
 const AdminStudentDocumentsPage = lazyComponent(
   () => import("../pages/admin/student-documents-page"),
   "AdminStudentDocumentsPage",
@@ -410,6 +426,26 @@ export function AppRoutes() {
               path="/examinations/events/:eventId/report"
               element={<ExaminationOperationsReportPage />}
             />
+          </Route>
+          <Route
+            element={
+              <ProtectedRoutes
+                allowedRoles={["HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN"]}
+              />
+            }
+          >
+            <Route element={<ServiceRoleLayout />}>
+              <Route path="/operations" element={<Navigate to="/operations/dashboard" replace />} />
+              <Route path="/operations/dashboard" element={<RoleWorkspaceDashboardPage />} />
+              <Route path="/operations/students" element={<RoleWorkspaceStudentsPage />} />
+              <Route
+                path="/operations/students/:studentId"
+                element={<RoleWorkspaceStudentDetailPage />}
+              />
+              <Route path="/operations/staff" element={<AdminStaffPage />} />
+              <Route path="/operations/staff/new" element={<AdminStaffNewPage />} />
+              <Route path="/operations/staff/:employeeId" element={<AdminStaffDetailPage />} />
+            </Route>
           </Route>
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>

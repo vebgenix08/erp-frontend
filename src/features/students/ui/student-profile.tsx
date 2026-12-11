@@ -166,6 +166,13 @@ export function StudentProfile() {
   const canChangeEnrollment = hasSessionPermission(session, "academics.enrollment.create");
   const canReadStudentAccess = hasSessionPermission(session, "identity.student-access.read");
   const canReadStudentFiles = hasSessionPermission(session, "storage.files.read");
+  const canReadPrograms = hasSessionPermission(session, "academics.programs.read");
+  const canReadClasses = hasSessionPermission(session, "academics.classes.read");
+  const canReadSections = hasSessionPermission(session, "academics.sections.read");
+  const canReadFeeOrders = hasSessionPermission(session, "finance.fee-order.read");
+  const canReadStudentNotes = hasSessionPermission(session, "academics.student-note.read");
+  const canReadCampuses = hasSessionPermission(session, "settings.campuses.read");
+  const canReadAdmissionApplication = hasSessionPermission(session, "admissions.application.read");
   const canReadAcademicProgress =
     hasSessionPermission(session, "academics.student.read") &&
     hasSessionPermission(session, "academics.attendance.read") &&
@@ -264,7 +271,16 @@ export function StudentProfile() {
       setDocuments([]);
       setIssuedDocuments([]);
       setPortalAccess(null);
-      const profileData = await loadStudentProfileData(record, canReadStudentFiles);
+      const profileData = await loadStudentProfileData(record, {
+        readPrograms: canReadPrograms,
+        readClasses: canReadClasses,
+        readSections: canReadSections,
+        readFeeOrders: canReadFeeOrders,
+        readCampuses: canReadCampuses,
+        readStudentAccess: canReadStudentAccess,
+        readAdmissionApplication: canReadAdmissionApplication,
+        readStudentFiles: canReadStudentFiles,
+      });
       if (canReadStudentFiles && !profileData.issues.includes("student documents"))
         loadedResources.current.add("files");
       setProfilePhotoUrl("");
@@ -337,7 +353,17 @@ export function StudentProfile() {
       setLoading(false);
       setProfileDetailsLoading(false);
     }
-  }, [canReadStudentFiles, studentId]);
+  }, [
+    canReadAdmissionApplication,
+    canReadCampuses,
+    canReadClasses,
+    canReadFeeOrders,
+    canReadPrograms,
+    canReadSections,
+    canReadStudentAccess,
+    canReadStudentFiles,
+    studentId,
+  ]);
 
   async function saveNote() {
     if (!noteBody.trim()) return;
@@ -740,9 +766,15 @@ export function StudentProfile() {
     ...(canChangeEnrollment
       ? [{ label: "Change class or campus", icon: GraduationCap, action: beginEnrollmentChange }]
       : []),
-    { label: "Open fee payments", icon: CreditCard, action: () => setTab("finance") },
-    { label: "Open documents", icon: FileText, action: () => setTab("documents") },
-    { label: "Open internal notes", icon: NotebookPen, action: () => setTab("notes") },
+    ...(canReadFeeOrders
+      ? [{ label: "Open fee payments", icon: CreditCard, action: () => setTab("finance") }]
+      : []),
+    ...(canReadStudentFiles
+      ? [{ label: "Open documents", icon: FileText, action: () => setTab("documents") }]
+      : []),
+    ...(canReadStudentNotes
+      ? [{ label: "Open internal notes", icon: NotebookPen, action: () => setTab("notes") }]
+      : []),
   ];
   const directoryPath = studentDirectoryPath(location.pathname);
   const returnTo = (location.state as { from?: string } | null)?.from ?? directoryPath;
@@ -769,6 +801,12 @@ export function StudentProfile() {
           <span className="text-slate-900 font-bold">Student Details</span>
         </div>
       </div>
+
+      {location.pathname.startsWith("/operations/") && !canUpdateStudent ? (
+        <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">
+          View-only access: you can review this student profile but cannot change it.
+        </div>
+      ) : null}
 
       {profileDetailsLoading || profileDetailIssues.length > 0 ? (
         <div
@@ -885,6 +923,8 @@ export function StudentProfile() {
           .filter(
             (tabKey) =>
               (tabKey !== "documents" || canReadStudentFiles) &&
+              (tabKey !== "finance" || canReadFeeOrders) &&
+              (tabKey !== "notes" || canReadStudentNotes) &&
               ((tabKey !== "grading" && tabKey !== "attendance") || canReadAcademicProgress),
           )
           .map((tabKey) => {

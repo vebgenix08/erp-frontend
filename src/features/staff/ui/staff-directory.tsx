@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   exportRowsToExcel,
   exportRowsToPdf,
@@ -45,6 +45,9 @@ import type {
   EmployeeStatus,
   StaffCategory,
 } from "../model/staff.types";
+import { staffCreatePath, staffDetailPath } from "../model/staff-routes";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 
 const pageSizes = new Set([10, 20, 25, 50, 100]);
 const integer = (value: string | null, fallback: number) => {
@@ -116,6 +119,9 @@ const staffColumnPreferenceKey = "vebgenix.staff-directory.columns.v2";
 
 export function StaffDirectory() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { session } = useSession();
+  const canCreateEmployee = hasSessionPermission(session, "identity.employee.create");
   const [query, setQuery] = useSearchParams();
   const { campuses, selectedCampus } = useSelectedCampus();
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -486,18 +492,28 @@ export function StaffDirectory() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Staff Directory</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Manage employee records, campus assignments and login readiness for{" "}
+            {canCreateEmployee
+              ? "Manage employee records, campus assignments and login readiness for"
+              : "View employee records and campus assignments for"}{" "}
             {selectedCampus.name}.
           </p>
         </div>
-        <Button
-          size="sm"
-          onClick={() => navigate("/admin/staff/new")}
-          className="h-9 px-4 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
-        >
-          <Plus size={15} className="mr-1" /> Add Employee
-        </Button>
+        {canCreateEmployee ? (
+          <Button
+            size="sm"
+            onClick={() => navigate(staffCreatePath(location.pathname))}
+            className="h-9 px-4 text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-xs"
+          >
+            <Plus size={15} className="mr-1" /> Add Employee
+          </Button>
+        ) : null}
       </header>
+
+      {!canCreateEmployee ? (
+        <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">
+          View-only access: you can review staff records but cannot add or edit them.
+        </div>
+      ) : null}
 
       {error && (
         <div
@@ -742,10 +758,10 @@ export function StaffDirectory() {
                     role="link"
                     tabIndex={0}
                     className="cursor-pointer hover:bg-slate-50/60 transition-all"
-                    onClick={() => navigate(`/admin/staff/${employee.id}`)}
+                    onClick={() => navigate(staffDetailPath(location.pathname, employee.id))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ")
-                        navigate(`/admin/staff/${employee.id}`);
+                        navigate(staffDetailPath(location.pathname, employee.id));
                     }}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
@@ -766,7 +782,7 @@ export function StaffDirectory() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => navigate(`/admin/staff/${employee.id}`)}
+                        onClick={() => navigate(staffDetailPath(location.pathname, employee.id))}
                         className="h-7 text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50"
                       >
                         <Eye className="h-3 w-3 mr-1" /> View Profile
@@ -827,9 +843,11 @@ export function StaffDirectory() {
           title="No employees found"
           description="No employees match the selected campus and filters."
           action={
-            <Button onClick={() => navigate("/admin/staff/new")}>
-              <Plus size={15} /> Add Employee
-            </Button>
+            canCreateEmployee ? (
+              <Button onClick={() => navigate(staffCreatePath(location.pathname))}>
+                <Plus size={15} /> Add Employee
+              </Button>
+            ) : undefined
           }
         />
       )}

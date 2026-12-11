@@ -147,7 +147,7 @@ const formatDate = (value?: string) =>
       })
     : "-";
 
-export function StudentDirectory() {
+export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
@@ -527,28 +527,32 @@ export function StudentDirectory() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Student Directory</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Manage student records, active class enrollments, and academic profiles for{" "}
+            {readOnly
+              ? "View student records and active enrollments for"
+              : "Manage student records and active class enrollments for"}{" "}
             {selectedCampus.name}.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setBulkImportOpen(true)}
-            className="h-8 text-xs font-bold"
-          >
-            <Upload size={14} /> Bulk import
-          </Button>
-          <Button
-            variant="brand"
-            size="sm"
-            onClick={() => navigate("/admin/admissions/applications")}
-            className="h-8 text-xs font-bold shadow-xs"
-          >
-            <Plus size={14} /> New Application
-          </Button>
-        </div>
+        {!readOnly ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkImportOpen(true)}
+              className="h-8 text-xs font-bold"
+            >
+              <Upload size={14} /> Bulk import
+            </Button>
+            <Button
+              variant="brand"
+              size="sm"
+              onClick={() => navigate("/admin/admissions/applications")}
+              className="h-8 text-xs font-bold shadow-xs"
+            >
+              <Plus size={14} /> New Application
+            </Button>
+          </div>
+        ) : null}
       </header>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">

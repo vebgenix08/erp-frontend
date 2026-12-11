@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import {
@@ -53,6 +53,9 @@ import { EditEmployeeDialog } from "./edit-employee-dialog";
 import { TeacherWorkloadPage } from "../../teacher-workload/ui/teacher-workload-page";
 import { isTeachingProfileTab, profileTabsFor, type ProfileTab } from "../model/staff-profile-tabs";
 import { AcademicResponsibilityAssignment } from "./academic-responsibility-assignment";
+import { staffDirectoryPath } from "../model/staff-routes";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 
 const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "SUMMARY", label: "Summary", icon: UserRound },
@@ -73,6 +76,13 @@ const label = (value: string) =>
 export function EmployeeProfile() {
   const { employeeId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { session } = useSession();
+  const canUpdateEmployee = hasSessionPermission(session, "identity.employee.update");
+  const canInviteEmployee =
+    hasSessionPermission(session, "identity.employee.invite") &&
+    hasSessionPermission(session, "identity.role.assign");
+  const canDisableEmployeeLogin = hasSessionPermission(session, "identity.employee.disableLogin");
   const { campuses } = useSelectedCampus();
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [attempts, setAttempts] = useState<EmployeeInviteAttempt[]>([]);
@@ -315,7 +325,10 @@ export function EmployeeProfile() {
     <section className="min-w-0 max-w-full space-y-6 pb-12 font-sans text-slate-900">
       {/* Top Breadcrumb Link */}
       <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-        <Link to="/admin/staff" className="hover:text-blue-600 transition-colors">
+        <Link
+          to={staffDirectoryPath(location.pathname)}
+          className="hover:text-blue-600 transition-colors"
+        >
           Staff Directory
         </Link>
         <span>/</span>
@@ -389,35 +402,39 @@ export function EmployeeProfile() {
           </div>
 
           <div className="flex items-center gap-2">
-            <EditEmployeeDialog
-              employee={employee}
-              campuses={campuses}
-              disabled={busy}
-              onUpdated={(updated) => {
-                setEmployee(updated);
-                void load();
-              }}
-            />
+            {canUpdateEmployee ? (
+              <EditEmployeeDialog
+                employee={employee}
+                campuses={campuses}
+                disabled={busy}
+                onUpdated={(updated) => {
+                  setEmployee(updated);
+                  void load();
+                }}
+              />
+            ) : null}
             <Button
               variant="outline"
               size="sm"
-              onClick={() => navigate("/admin/staff")}
+              onClick={() => navigate(staffDirectoryPath(location.pathname))}
               className="h-9 px-3 text-xs font-semibold border-slate-200 text-slate-700 hover:bg-slate-50"
             >
               <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back
             </Button>
-            {employee.email && ["INVITED", "FAILED"].includes(employee.loginStatus) && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void resend()}
-                className="h-9 px-3 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100"
-              >
-                <RefreshCw className="h-3.5 w-3.5 mr-1" /> Resend Invite
-              </Button>
-            )}
-            {employee.status !== "ENDED" && (
+            {canInviteEmployee &&
+              employee.email &&
+              ["INVITED", "FAILED"].includes(employee.loginStatus) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void resend()}
+                  className="h-9 px-3 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100"
+                >
+                  <RefreshCw className="h-3.5 w-3.5 mr-1" /> Resend Invite
+                </Button>
+              )}
+            {canDisableEmployeeLogin && employee.status !== "ENDED" && (
               <Button
                 size="sm"
                 variant="outline"
@@ -432,6 +449,12 @@ export function EmployeeProfile() {
           </div>
         </div>
       </div>
+
+      {!canUpdateEmployee && !canDisableEmployeeLogin ? (
+        <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">
+          View-only access: you can review this staff profile but cannot change it.
+        </div>
+      ) : null}
 
       {error && (
         <div

@@ -50,23 +50,46 @@ export interface StudentProfileData {
   issues: ProfileDataKey[];
 }
 
+export interface StudentProfileDataAccess {
+  readPrograms: boolean;
+  readClasses: boolean;
+  readSections: boolean;
+  readFeeOrders: boolean;
+  readCampuses: boolean;
+  readStudentAccess: boolean;
+  readAdmissionApplication: boolean;
+  readStudentFiles: boolean;
+}
+
 export async function loadStudentProfileData(
   student: Student,
-  canReadStudentFiles: boolean,
+  access: StudentProfileDataAccess,
 ): Promise<StudentProfileData> {
   const settled = await Promise.allSettled([
-    listPrograms(student.enrollment.campusId),
-    listClasses(student.enrollment.campusId),
-    listSections(student.enrollment.campusId),
-    listFeeOrders({
-      studentId: student.id,
-      campusId: student.enrollment.campusId,
-      academicYearId: student.enrollment.academicYearId,
-    }),
-    listCampuses(),
-    getStudentPortalAccess(student.id),
-    getApplication(student.admissionApplicationId),
-    canReadStudentFiles
+    access.readPrograms
+      ? listPrograms(student.enrollment.campusId)
+      : Promise.resolve([] as Program[]),
+    access.readClasses
+      ? listClasses(student.enrollment.campusId)
+      : Promise.resolve([] as AcademicClass[]),
+    access.readSections
+      ? listSections(student.enrollment.campusId)
+      : Promise.resolve([] as Section[]),
+    access.readFeeOrders
+      ? listFeeOrders({
+          studentId: student.id,
+          campusId: student.enrollment.campusId,
+          academicYearId: student.enrollment.academicYearId,
+        })
+      : Promise.resolve([] as FeeOrder[]),
+    access.readCampuses ? listCampuses() : Promise.resolve([] as Campus[]),
+    access.readStudentAccess
+      ? getStudentPortalAccess(student.id)
+      : Promise.resolve(null as StudentPortalAccess | null),
+    access.readAdmissionApplication && student.admissionApplicationId
+      ? getApplication(student.admissionApplicationId)
+      : Promise.resolve(null as Awaited<ReturnType<typeof getApplication>> | null),
+    access.readStudentFiles
       ? listFiles({ scopeType: "STUDENT", scopeId: student.id, status: "AVAILABLE" })
       : Promise.resolve([] as StoredFile[]),
   ]);

@@ -1,10 +1,25 @@
 import type { IdentityAccessSnapshot, IdentityRole } from "./access.types";
 
 const PORTAL_ROLE_CODES = new Set(["STUDENT", "PARENT"]);
-const ROLES_WITHOUT_WORKSPACES = new Set([
+const WORKSPACE_ROLE_CODES = new Set([
+  "SUPER_ADMIN",
+  "TENANT_ADMIN",
+  "ADMIN",
+  "PRINCIPAL",
+  "DEAN",
+  "VICE_PRINCIPAL",
+  "HOD",
+  "ACADEMIC_COORDINATOR",
+  "ACCOUNTANT",
+  "ADMISSION_OFFICER",
+  "TEACHER",
+  "CLASS_TEACHER",
+  "STUDENT",
+  "PARENT",
   "LIBRARIAN",
   "TRANSPORT_MANAGER",
   "HOSTEL_WARDEN",
+  "EXAM_COORDINATOR",
   "HR_MANAGER",
 ]);
 
@@ -13,7 +28,7 @@ export function isPortalManagedRole(role: IdentityRole) {
 }
 
 export function hasWorkspaceRoute(role: IdentityRole) {
-  return !ROLES_WITHOUT_WORKSPACES.has(role.code.trim().toUpperCase());
+  return WORKSPACE_ROLE_CODES.has(role.code.trim().toUpperCase());
 }
 
 export function hasConfiguredRoleAccess(role: IdentityRole, access: IdentityAccessSnapshot | null) {

@@ -253,6 +253,28 @@ describe("session API authentication", () => {
     expect(getSessionDashboardPath(session)).toBe("/workspace-unavailable");
   });
 
+  it.each(["HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN"])(
+    "routes %s into the permission-scoped operations workspace",
+    (role) => {
+      const session = {
+        user: {
+          id: "service-user-1",
+          role,
+          roles: [],
+          scopes: [],
+          permissions: ["settings.dashboard.read"],
+          source: "jwt-claims",
+        },
+        tenant: null,
+        selectedTenant: null,
+        capabilities: {},
+        authenticatedAt: new Date().toISOString(),
+      } as SessionPayload;
+
+      expect(getSessionDashboardPath(session)).toBe("/operations/dashboard");
+    },
+  );
+
   it("matches only explicitly granted permissions or the global wildcard", () => {
     const session = {
       user: {

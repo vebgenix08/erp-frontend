@@ -8,6 +8,9 @@ import { CreateEmployeeForm } from "./create-employee-form";
 
 vi.mock("../../access-control/api/access.api", () => ({ listIdentityRoles: vi.fn() }));
 vi.mock("../../tenant-settings/api/settings.api", () => ({ listTenantTemplates: vi.fn() }));
+vi.mock("../../session/model/session-provider", () => ({
+  useSession: () => ({ session: null }),
+}));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({
     campuses: [{ id: "campus-1", name: "Kaveri Learning Campus" }],

@@ -116,11 +116,11 @@ export function getSessionDashboardPath(session: SessionPayload | null): string 
     class_teacher: "/workspace/dashboard",
     student: "/student/dashboard",
     parent: "/parent/dashboard",
-    librarian: "/workspace-unavailable",
-    transport_manager: "/workspace-unavailable",
-    hostel_warden: "/workspace-unavailable",
+    librarian: "/operations/dashboard",
+    transport_manager: "/operations/dashboard",
+    hostel_warden: "/operations/dashboard",
     exam_coordinator: "/admin/examinations",
-    hr_manager: "/workspace-unavailable",
+    hr_manager: "/operations/dashboard",
   };
 
   const requiredCapabilities: Partial<Record<string, readonly TenantCapabilityCode[]>> = {
