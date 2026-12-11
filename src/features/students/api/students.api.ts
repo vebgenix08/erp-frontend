@@ -47,6 +47,38 @@ export interface StudentPageFilter {
   sortBy: StudentPage["sortBy"];
   sortDirection: StudentPage["sortDirection"];
 }
+export interface StudentLookupEntry {
+  id: string;
+  name: string;
+  className: string;
+  sectionName?: string | null;
+  status: Student["status"];
+}
+export interface StudentLookupPage {
+  items: StudentLookupEntry[];
+  overall: StudentPage["overall"];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+export async function listStudentLookupPage(filter: {
+  campusId: string;
+  academicYearId: string;
+  status?: Student["status"];
+  search?: string;
+  page: number;
+  pageSize: number;
+}) {
+  return (
+    await graphqlClient<{ studentLookupPage: StudentLookupPage }, { filter: typeof filter }>(
+      `query StudentLookupPage($filter: StudentFilter) { studentLookupPage(filter:$filter) { items { id name className sectionName status } overall { total active inactive missingSection } page pageSize total totalPages } }`,
+      { filter },
+      undefined,
+      { cacheTimeMs: 0 },
+    )
+  ).studentLookupPage;
+}
 export async function listStudentPage(
   filter: StudentPageFilter,
   options: { bypassCache?: boolean } = {},

@@ -91,7 +91,7 @@ function ServiceRoleWorkspace() {
 
   const canReadStudents =
     serviceRoleCodes.some((role) => role !== "HR_MANAGER") &&
-    hasSessionPermission(session, "academics.student.read");
+    hasSessionPermission(session, "academics.student.directory.read");
   const canReadStaff =
     serviceRoleCodes.includes("HR_MANAGER") &&
     hasSessionPermission(session, "identity.employee.read");
@@ -99,7 +99,7 @@ function ServiceRoleWorkspace() {
     () => [
       { to: "/operations/dashboard", label: "Overview", icon: LayoutDashboard },
       ...(canReadStudents
-        ? [{ to: "/operations/students", label: "Student Directory", icon: GraduationCap }]
+        ? [{ to: "/operations/students", label: "Student Lookup", icon: GraduationCap }]
         : []),
       ...(canReadStaff
         ? [{ to: "/operations/staff", label: "Staff Directory", icon: UsersRound }]

@@ -22,15 +22,15 @@ export function RoleWorkspaceDashboardPage() {
     .filter((code, index, all) => code in roleLabels && all.indexOf(code) === index);
   const canReadStudents =
     roles.some((role) => role !== "HR_MANAGER") &&
-    hasSessionPermission(session, "academics.student.read");
+    hasSessionPermission(session, "academics.student.directory.read");
   const canReadStaff =
     roles.includes("HR_MANAGER") && hasSessionPermission(session, "identity.employee.read");
   const workAreas = [
     ...(canReadStudents
       ? [
           {
-            title: "Student Directory",
-            description: "Find students and review their current enrollment details.",
+            title: "Student Lookup",
+            description: "Find students and check their current class and section.",
             to: "/operations/students",
             action: "Open directory",
             icon: GraduationCap,
