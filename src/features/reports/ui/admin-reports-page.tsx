@@ -58,6 +58,7 @@ import {
 } from "../../../shared/ui/table";
 import { adminReportCatalog, type AdminReportDefinition } from "../model/admin-report-catalog";
 import { formatAppDate, formatAppDateTime } from "../../../shared/lib/date-format";
+import { formatClockTime } from "../../../shared/lib/time-format";
 
 type ReportRow = Record<string, string | number>;
 interface GeneratedReport {
@@ -1188,7 +1189,10 @@ export function AdminReportsPage() {
           const versionStatus = new Map(versions.map((item) => [item.id, item.status]));
           const roomNames = new Map(rooms.map((item) => [item.id, item.name]));
           const slotNames = new Map(
-            slots.map((item) => [item.id, `${item.label} (${item.startTime}–${item.endTime})`]),
+            slots.map((item) => [
+              item.id,
+              `${item.label} (${formatClockTime(item.startTime)}–${formatClockTime(item.endTime)})`,
+            ]),
           );
           const offeringById = new Map(offerings.map((item) => [item.id, item]));
           const sectionById = new Map(sections.map((item) => [item.id, item]));

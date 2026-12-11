@@ -11,6 +11,7 @@ import type {
   TeacherAttendanceWorkspace,
 } from "../../teacher-attendance/model/teacher-attendance.types";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
 import { ModernSelect } from "../../../shared/ui/select";
 import { Button } from "../../../shared/ui/button";
@@ -238,7 +239,7 @@ export function TeacherAttendancePage() {
   const locked = workspace?.attendance?.status === "SUBMITTED";
 
   const sessionOptions = (workspace?.sessions ?? []).map((session) => ({
-    label: `${session.state === "EXTRA" ? "Extra class · " : ""}${session.startTime} - ${session.endTime} · ${session.subjectName} (${groupLabel(session)})`,
+    label: `${session.state === "EXTRA" ? "Extra class · " : ""}${formatClockTime(session.startTime)} - ${formatClockTime(session.endTime)} · ${session.subjectName} (${groupLabel(session)})`,
     value: session.id,
   }));
 
@@ -291,8 +292,12 @@ export function TeacherAttendancePage() {
         />
         <WorkspaceKpi
           label="Period Timing"
-          value={selected ? selected.startTime : "Not selected"}
-          detail={selected ? `${selected.startTime} - ${selected.endTime}` : "No assigned period"}
+          value={selected ? formatClockTime(selected.startTime) : "Not selected"}
+          detail={
+            selected
+              ? `${formatClockTime(selected.startTime)} - ${formatClockTime(selected.endTime)}`
+              : "No assigned period"
+          }
           icon={Clock3}
           tone="amber"
         />

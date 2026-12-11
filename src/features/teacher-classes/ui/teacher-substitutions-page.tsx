@@ -1,5 +1,6 @@
 import { Network } from "lucide-react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
   WorkspacePageHeader,
@@ -46,7 +47,7 @@ export function TeacherSubstitutionsPage() {
               >
                 <span className="text-xs font-bold">{readable(entry.dayOfWeek)}</span>
                 <span className="text-xs font-semibold text-slate-600">
-                  {entry.startTime} - {entry.endTime}
+                  {formatClockTime(entry.startTime)} - {formatClockTime(entry.endTime)}
                 </span>
                 <span>
                   <strong className="block text-xs text-slate-950">{entry.subjectName}</strong>

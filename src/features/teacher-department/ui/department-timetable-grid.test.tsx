@@ -64,6 +64,7 @@ describe("department section timetable", () => {
     );
     const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows[1]?.textContent).toContain("Period 1");
+    expect(rows[1]?.textContent).toContain("9:00 AM - 9:45 AM");
     expect(rows[1]?.textContent).toContain("Mathematics");
     expect(rows[2]?.textContent).toContain("Break");
     expect(rows[3]?.textContent).toContain("English");
@@ -129,7 +130,7 @@ describe("department section timetable", () => {
     );
     expect(screen.getByRole("columnheader", { name: "SAT" })).toBeTruthy();
     expect(screen.getByText("Times vary by day")).toBeTruthy();
-    expect(screen.getByText("08:00 - 08:40")).toBeTruthy();
+    expect(screen.getByText("8:00 AM - 8:40 AM")).toBeTruthy();
     expect(screen.getByText("Physical Education")).toBeTruthy();
   });
   it("does not invent periods when configuration is missing", () => {

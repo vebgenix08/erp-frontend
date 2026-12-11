@@ -2,6 +2,7 @@ import { Download, History } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "../../../shared/ui/button";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
   WorkspacePageHeader,
@@ -33,7 +34,7 @@ function download(mode: Mode, rows: Row[]) {
           row.date,
           group(row),
           row.subjectName,
-          `${row.startTime} - ${row.endTime}`,
+          `${formatClockTime(row.startTime)} - ${formatClockTime(row.endTime)}`,
           String(row.studentCount),
           String(row.presentCount),
           String(row.absentCount),
@@ -202,7 +203,7 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
                             <td className="px-4 py-3">
                               <strong className="block">{date(row.date)}</strong>
                               <small className="text-slate-500">
-                                {row.startTime} - {row.endTime}
+                                {formatClockTime(row.startTime)} - {formatClockTime(row.endTime)}
                               </small>
                             </td>
                             <td className="px-4 py-3 font-semibold">{group(row)}</td>

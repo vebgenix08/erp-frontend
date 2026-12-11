@@ -346,7 +346,7 @@ export function TeacherDashboardPage() {
                 >
                   <span>
                     <strong className="block text-xs text-slate-900">
-                      {item.startTime} - {item.endTime}
+                      {formatClockTime(item.startTime)} - {formatClockTime(item.endTime)}
                     </strong>
                     <small className="text-[11px] font-semibold text-slate-500">
                       {readableDay(item.dayOfWeek)}

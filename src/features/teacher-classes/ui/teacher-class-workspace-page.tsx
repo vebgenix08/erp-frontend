@@ -909,7 +909,8 @@ export function TeacherClassWorkspacePage() {
                             </span>
                             <div>
                               <strong className="block text-xs font-bold text-slate-900">
-                                {entry.startTime} - {entry.endTime}
+                                {formatClockTime(entry.startTime)} -{" "}
+                                {formatClockTime(entry.endTime)}
                               </strong>
                               <span className="text-[11px] font-semibold text-brand-600">
                                 {entry.subjectName} · {readable(entry.componentType || "Theory")}

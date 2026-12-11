@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
   WorkspaceKpi,
@@ -338,7 +339,7 @@ export function TeacherSectionWorkspacePage() {
                       <tr key={item.id}>
                         <td className="p-3 font-bold">{item.dayOfWeek}</td>
                         <td className="p-3">
-                          {item.startTime} - {item.endTime}
+                          {formatClockTime(item.startTime)} - {formatClockTime(item.endTime)}
                         </td>
                         <td className="p-3 font-semibold">{item.subjectName}</td>
                         <td className="p-3">{item.teacherName}</td>

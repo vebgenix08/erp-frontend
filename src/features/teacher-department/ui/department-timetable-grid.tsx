@@ -1,4 +1,5 @@
 import type { TeacherDepartmentWorkspace } from "../model/teacher-department.types";
+import { formatClockTime } from "../../../shared/lib/time-format";
 
 type Timetable = TeacherDepartmentWorkspace["timetables"][number];
 type Slot = Timetable["slots"][number];
@@ -50,7 +51,7 @@ function NonTeachingCells({ slots, workingDays }: { slots: Slot[]; workingDays: 
           {segment.slot.label}
           {hasDifferentTimes ? (
             <span className="ml-2 text-xs font-normal text-slate-500">
-              {segment.slot.startTime} - {segment.slot.endTime}
+              {formatClockTime(segment.slot.startTime)} - {formatClockTime(segment.slot.endTime)}
             </span>
           ) : null}
         </>
@@ -106,7 +107,9 @@ export function DepartmentTimetableGrid({ timetable }: { timetable: Timetable | 
                 <th scope="row" className="bg-slate-50 p-2 text-left font-medium">
                   {first.label}
                   <span className="mt-1 block text-xs font-normal text-slate-500">
-                    {commonTime ? `${first.startTime} - ${first.endTime}` : "Times vary by day"}
+                    {commonTime
+                      ? `${formatClockTime(first.startTime)} - ${formatClockTime(first.endTime)}`
+                      : "Times vary by day"}
                   </span>
                 </th>
                 {isTeaching ? (
@@ -128,7 +131,8 @@ export function DepartmentTimetableGrid({ timetable }: { timetable: Timetable | 
                             <div key={lesson.id} className="py-1">
                               {!commonTime ? (
                                 <span className="mb-1 block text-xs text-slate-500">
-                                  {slot.startTime} - {slot.endTime}
+                                  {formatClockTime(slot.startTime)} -{" "}
+                                  {formatClockTime(slot.endTime)}
                                 </span>
                               ) : null}
                               <strong className="block break-words font-semibold text-slate-900">
