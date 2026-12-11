@@ -107,9 +107,30 @@ describe("EnquiryWorkspace conversion retry", () => {
         version: 1,
         publishedVersion: 1,
         fields: [
-          { key: "enquiry.enquiry.f2", label: "Date of Birth", type: "date", order: 1, required: false, visible: true },
-          { key: "enquiry.enquiry.f3", label: "Gender", type: "select", order: 2, required: false, visible: true },
-          { key: "enquiry.enquiry.f16", label: "How did you hear about us?", type: "select", order: 3, required: false, visible: true },
+          {
+            key: "enquiry.enquiry.f2",
+            label: "Date of Birth",
+            type: "date",
+            order: 1,
+            required: false,
+            visible: true,
+          },
+          {
+            key: "enquiry.enquiry.f3",
+            label: "Gender",
+            type: "select",
+            order: 2,
+            required: false,
+            visible: true,
+          },
+          {
+            key: "enquiry.enquiry.f16",
+            label: "How did you hear about us?",
+            type: "select",
+            order: 3,
+            required: false,
+            visible: true,
+          },
         ],
       },
       {
@@ -120,8 +141,22 @@ describe("EnquiryWorkspace conversion retry", () => {
         version: 1,
         publishedVersion: 1,
         fields: [
-          { key: "application.dateOfBirth", label: "Date of Birth", type: "date", order: 1, required: false, visible: true },
-          { key: "application.gender", label: "Gender", type: "select", order: 2, required: false, visible: true },
+          {
+            key: "application.dateOfBirth",
+            label: "Date of Birth",
+            type: "date",
+            order: 1,
+            required: false,
+            visible: true,
+          },
+          {
+            key: "application.gender",
+            label: "Gender",
+            type: "select",
+            order: 2,
+            required: false,
+            visible: true,
+          },
         ],
       },
     ]);

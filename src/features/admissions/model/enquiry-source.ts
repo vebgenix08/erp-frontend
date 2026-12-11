@@ -15,8 +15,7 @@ const knownEnquirySources = new Set<string>(ENQUIRY_SOURCES);
 
 function sourceTemplateField(fields: readonly TenantTemplateField[]) {
   return fields.find(
-    (field) =>
-      field.key === "admission_source" || /source|hear about|referr/i.test(field.label),
+    (field) => field.key === "admission_source" || /source|hear about|referr/i.test(field.label),
   );
 }
 
@@ -57,11 +56,7 @@ export function transferEnquiryTemplateFields(
 
   for (const field of enquiryFields) {
     const value = values[field.key];
-    if (
-      value === undefined ||
-      value === null ||
-      (typeof value === "string" && !value.trim())
-    ) {
+    if (value === undefined || value === null || (typeof value === "string" && !value.trim())) {
       continue;
     }
 
@@ -85,8 +80,7 @@ export function enquirySourceFromFields(
   if (typeof mappedValue === "string" && mappedValue.trim()) return mappedValue.trim();
 
   return Object.values(values).find(
-    (value): value is string =>
-      typeof value === "string" && knownEnquirySources.has(value.trim()),
+    (value): value is string => typeof value === "string" && knownEnquirySources.has(value.trim()),
   );
 }
 
@@ -108,5 +102,8 @@ function parseEnquiryCustomFields(rawValues: unknown): Record<string, unknown> |
 }
 
 function normalizeFieldLabel(label: string) {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, "").trim();
+  return label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .trim();
 }

@@ -18,9 +18,9 @@ const sourceField: TenantTemplateField = {
 
 describe("enquirySourceFromFields", () => {
   it("maps the tenant's source field even when the template uses a generated key", () => {
-    expect(
-      enquirySourceFromFields({ [sourceField.key]: "Walk-in" }, [sourceField]),
-    ).toBe("Walk-in");
+    expect(enquirySourceFromFields({ [sourceField.key]: "Walk-in" }, [sourceField])).toBe(
+      "Walk-in",
+    );
   });
 
   it("reads legacy dynamic source values when template metadata is unavailable", () => {
@@ -28,9 +28,9 @@ describe("enquirySourceFromFields", () => {
   });
 
   it("reads the JSON-string customFields shape returned by AppSync", () => {
-    expect(
-      enquirySourceFromFields(JSON.stringify({ "enquiry.enquiry.f16": "Walk-in" })),
-    ).toBe("Walk-in");
+    expect(enquirySourceFromFields(JSON.stringify({ "enquiry.enquiry.f16": "Walk-in" }))).toBe(
+      "Walk-in",
+    );
   });
 
   it("returns no source for unrelated field values", () => {

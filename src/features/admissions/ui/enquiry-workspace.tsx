@@ -361,23 +361,19 @@ export function EnquiryWorkspace({
       );
       const dateValue =
         item.dateOfBirth ??
-        enquiryTemplateFieldValue(
-          transferredFields,
-          enquiryFields,
-          /date\s*of\s*birth|\bdob\b/i,
-          ["date_of_birth", "dateOfBirth"],
-        );
+        enquiryTemplateFieldValue(transferredFields, enquiryFields, /date\s*of\s*birth|\bdob\b/i, [
+          "date_of_birth",
+          "dateOfBirth",
+        ]);
       const genderValue =
         item.gender ??
         enquiryTemplateFieldValue(transferredFields, enquiryFields, /gender|\bsex\b/i, ["gender"]);
       const emailValue =
         item.email ??
-        enquiryTemplateFieldValue(
-          transferredFields,
-          enquiryFields,
-          /email/i,
-          ["student_email", "email"],
-        );
+        enquiryTemplateFieldValue(transferredFields, enquiryFields, /email/i, [
+          "student_email",
+          "email",
+        ]);
       const parentNameValue =
         item.parentName ??
         enquiryTemplateFieldValue(
@@ -439,8 +435,7 @@ export function EnquiryWorkspace({
       });
       const submitted =
         application.status === "DRAFT" ? await submitApplication(application.id) : application;
-      const source =
-        item.source ?? enquirySourceFromFields(transferredFields, enquiryFields);
+      const source = item.source ?? enquirySourceFromFields(transferredFields, enquiryFields);
       const converted = await updateEnquiry(item.id, {
         status: "CONVERTED",
         ...(source ? { source } : {}),
@@ -704,7 +699,9 @@ export function EnquiryWorkspace({
                   </TableCell>
 
                   <TableCell className="py-3 text-xs font-medium text-slate-600">
-                    {item.source ?? enquirySourceFromFields(item.customFields, template?.fields) ?? "—"}
+                    {item.source ??
+                      enquirySourceFromFields(item.customFields, template?.fields) ??
+                      "—"}
                   </TableCell>
 
                   <TableCell className="py-3 text-xs">
