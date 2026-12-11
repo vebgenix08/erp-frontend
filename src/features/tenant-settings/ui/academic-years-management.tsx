@@ -1,4 +1,4 @@
-import { CalendarCheck, CheckCircle2, LockKeyhole, Plus, RotateCcw } from "lucide-react";
+import { CalendarCheck, CheckCircle2, LockKeyhole, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   activateAcademicYear,
@@ -6,6 +6,7 @@ import {
   createAcademicYear,
   listAcademicYears,
   reopenAcademicYear,
+  updateAcademicYear,
 } from "../api/settings.api";
 import type { AcademicYear, AcademicYearInput } from "../model/settings.types";
 import { useSelectedAcademicYear } from "../model/selected-academic-year-provider";
@@ -37,6 +38,7 @@ export function AcademicYearsManagement() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState<LifecycleAction>(null);
+  const [editing, setEditing] = useState<AcademicYear | null>(null);
   const [reason, setReason] = useState("");
   const [form, setForm] = useState<AcademicYearInput>({ name: "", startDate: "", endDate: "" });
 
@@ -63,15 +65,39 @@ export function AcademicYearsManagement() {
     setBusy(true);
     setError(null);
     try {
-      await createAcademicYear(form);
+      if (editing) await updateAcademicYear(editing.id, form);
+      else await createAcademicYear(form);
       await sync();
       setOpen(false);
+      setEditing(null);
       setForm({ name: "", startDate: "", endDate: "" });
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to create academic year");
+      setError(
+        value instanceof Error
+          ? value.message
+          : `Unable to ${editing ? "update" : "create"} academic year`,
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  function startCreate() {
+    setEditing(null);
+    setForm({ name: "", startDate: "", endDate: "" });
+    setError(null);
+    setOpen(true);
+  }
+
+  function startEdit(item: AcademicYear) {
+    setEditing(item);
+    setForm({
+      name: item.name,
+      startDate: item.startDate.slice(0, 10),
+      endDate: item.endDate.slice(0, 10),
+    });
+    setError(null);
+    setOpen(true);
   }
 
   async function activate(item: AcademicYear) {
@@ -118,12 +144,7 @@ export function AcademicYearsManagement() {
             Control the institution-wide operating period. Only one year can be current.
           </p>
         </div>
-        <Button
-          size="sm"
-          variant="brand"
-          onClick={() => setOpen(true)}
-          className="h-8 text-xs font-bold"
-        >
+        <Button size="sm" variant="brand" onClick={startCreate} className="h-8 text-xs font-bold">
           <Plus size={14} /> Add academic year
         </Button>
       </header>
@@ -189,6 +210,18 @@ export function AcademicYearsManagement() {
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
+                      {item.status !== "CLOSED" && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          title="Edit academic year"
+                          aria-label={`Edit ${item.name}`}
+                          disabled={busy}
+                          onClick={() => startEdit(item)}
+                        >
+                          <Pencil size={15} />
+                        </Button>
+                      )}
                       {item.status === "DRAFT" && (
                         <Button
                           variant="ghost"
@@ -245,12 +278,19 @@ export function AcademicYearsManagement() {
         />
       )}
 
-      {/* Create modal */}
+      {/* Create and edit modal */}
       <Modal
         open={open}
-        title="Add academic year"
-        description="The first year becomes current automatically. Later years begin as drafts."
-        onClose={() => setOpen(false)}
+        title={editing ? "Edit academic year" : "Add academic year"}
+        description={
+          editing
+            ? "Update the academic year details. The generated code follows its date range."
+            : "The first year becomes current automatically. Later years begin as drafts."
+        }
+        onClose={() => {
+          setOpen(false);
+          setEditing(null);
+        }}
       >
         <form onSubmit={(e) => void submit(e)} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -270,6 +310,7 @@ export function AcademicYearsManagement() {
                 id="year-start"
                 required
                 type="date"
+                disabled={editing?.status === "ACTIVE"}
                 value={form.startDate}
                 onChange={(e) => setForm((v) => ({ ...v, startDate: e.target.value }))}
               />
@@ -280,11 +321,18 @@ export function AcademicYearsManagement() {
                 id="year-end"
                 required
                 type="date"
+                disabled={editing?.status === "ACTIVE"}
                 value={form.endDate}
                 onChange={(e) => setForm((v) => ({ ...v, endDate: e.target.value }))}
               />
             </div>
           </div>
+          {editing?.status === "ACTIVE" && (
+            <p className="text-xs text-slate-500">
+              Current-year dates are locked. Close the year and reopen it as a draft to correct its
+              period.
+            </p>
+          )}
           <Separator />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
@@ -293,8 +341,10 @@ export function AcademicYearsManagement() {
             <Button type="submit" size="sm" disabled={busy}>
               {busy ? (
                 <>
-                  <Spinner className="h-3.5 w-3.5" /> Creating…
+                  <Spinner className="h-3.5 w-3.5" /> {editing ? "Saving…" : "Creating…"}
                 </>
+              ) : editing ? (
+                "Save changes"
               ) : (
                 "Create academic year"
               )}

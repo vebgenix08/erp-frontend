@@ -194,6 +194,7 @@ export interface TwilioMessagingTestResult {
   recipientMasked: string;
 }
 export type AcademicYearInput = Pick<AcademicYear, "name" | "startDate" | "endDate">;
+export type AcademicYearUpdateInput = Partial<AcademicYearInput>;
 export interface TenantAdminDashboardActivity {
   id: string;
   occurredAt: string;

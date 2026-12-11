@@ -2,6 +2,7 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type {
   AcademicYear,
   AcademicYearInput,
+  AcademicYearUpdateInput,
   Campus,
   CampusAcademicUnit,
   CampusAcademicUnitInput,
@@ -157,20 +158,10 @@ export async function listAcademicYears() {
   ).academicYears;
 }
 export async function createAcademicYear(input: AcademicYearInput) {
-  function toDateTime(value: string, endOfDay: boolean): string {
-    const normalized = value.trim();
-    if (!normalized) throw new Error("Start date and end date are required");
-    const candidate = /^\d{4}-\d{2}-\d{2}$/.test(normalized)
-      ? `${normalized}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`
-      : normalized;
-    const date = new Date(candidate);
-    if (Number.isNaN(date.getTime())) throw new Error("Enter valid academic year dates");
-    return date.toISOString();
-  }
   const graphqlInput: AcademicYearInput = {
     ...input,
-    startDate: toDateTime(input.startDate, false),
-    endDate: toDateTime(input.endDate, true),
+    startDate: toAcademicYearDateTime(input.startDate, false),
+    endDate: toAcademicYearDateTime(input.endDate, true),
   };
   return (
     await graphqlClient<{ createAcademicYear: AcademicYear }, { input: AcademicYearInput }>(
@@ -178,6 +169,36 @@ export async function createAcademicYear(input: AcademicYearInput) {
       { input: graphqlInput },
     )
   ).createAcademicYear;
+}
+export async function updateAcademicYear(id: string, input: AcademicYearUpdateInput) {
+  const graphqlInput: AcademicYearUpdateInput = {
+    ...input,
+    ...(input.startDate !== undefined
+      ? { startDate: toAcademicYearDateTime(input.startDate, false) }
+      : {}),
+    ...(input.endDate !== undefined
+      ? { endDate: toAcademicYearDateTime(input.endDate, true) }
+      : {}),
+  };
+  return (
+    await graphqlClient<
+      { updateAcademicYear: AcademicYear },
+      { id: string; input: AcademicYearUpdateInput }
+    >(
+      `mutation UpdateAcademicYear($id: ID!, $input: UpdateAcademicYearInput!) { updateAcademicYear(id: $id, input: $input) { ${academicYearFields} } }`,
+      { id, input: graphqlInput },
+    )
+  ).updateAcademicYear;
+}
+function toAcademicYearDateTime(value: string, endOfDay: boolean): string {
+  const normalized = value.trim();
+  if (!normalized) throw new Error("Start date and end date are required");
+  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(normalized)
+    ? `${normalized}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}Z`
+    : normalized;
+  const date = new Date(candidate);
+  if (Number.isNaN(date.getTime())) throw new Error("Enter valid academic year dates");
+  return date.toISOString();
 }
 export async function activateAcademicYear(id: string) {
   return (
