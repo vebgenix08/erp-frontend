@@ -84,7 +84,7 @@ export interface RazorpayCheckoutOrder {
   currency: "INR";
   studentName: string;
   description: string;
-  status: "CREATED" | "PAID" | "FAILED";
+  status: "CREATED" | "PAID" | "FAILED" | "REVIEW_REQUIRED";
 }
 export interface RazorpayPaymentAttempt {
   id: string;
@@ -97,7 +97,7 @@ export interface RazorpayPaymentAttempt {
   academicYearId: string;
   amountMinor: number;
   currency: "INR";
-  status: "ORDER_CREATED" | "FAILED" | "CANCELLED" | "CAPTURED";
+  status: "ORDER_CREATED" | "FAILED" | "CANCELLED" | "CAPTURED" | "CAPTURED_REVIEW_REQUIRED";
   source: "ORDER" | "CHECKOUT" | "VERIFICATION" | "WEBHOOK" | "RECONCILIATION";
   paymentMethod?: string;
   errorCode?: string;

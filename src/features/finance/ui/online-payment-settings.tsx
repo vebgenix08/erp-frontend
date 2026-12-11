@@ -430,9 +430,9 @@ export function OnlinePaymentSettings() {
                   <td className="whitespace-nowrap px-4 py-3">{money(attempt.amountMinor)}</td>
                   <td className="px-4 py-3">
                     <span
-                      className={`rounded-full px-2 py-1 font-bold ${attempt.status === "CAPTURED" ? "bg-emerald-50 text-emerald-700" : attempt.status === "FAILED" ? "bg-red-50 text-red-700" : attempt.status === "CANCELLED" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-700"}`}
+                      className={`rounded-full px-2 py-1 font-bold ${attempt.status === "CAPTURED" ? "bg-emerald-50 text-emerald-700" : attempt.status === "CAPTURED_REVIEW_REQUIRED" || attempt.status === "CANCELLED" ? "bg-amber-50 text-amber-800" : attempt.status === "FAILED" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}
                     >
-                      {attempt.status.replace("_", " ")}
+                      {attempt.status.replaceAll("_", " ")}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-slate-600">{attempt.source}</td>
