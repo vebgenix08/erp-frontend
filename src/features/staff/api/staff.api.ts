@@ -12,7 +12,7 @@ import type {
 } from "../model/staff.types";
 
 const fields =
-  "id employeeCode fullName email phone staffCategory staffType employmentType designation department primaryCampusId campusIds joiningDate status loginStatus inviteAttempts inviteError lastInviteAttemptAt invitedAt externalHrCode profilePhotoFileId templateId templateVersion customFields createdAt updatedAt endedAt endReason";
+  "id employeeCode fullName email phone staffCategory staffType employmentType designation department primaryCampusId campusIds joiningDate dateOfBirth status loginStatus inviteAttempts inviteError lastInviteAttemptAt invitedAt externalHrCode profilePhotoFileId templateId templateVersion customFields createdAt updatedAt endedAt endReason";
 
 export interface EmployeeFilter {
   search?: string;

@@ -66,6 +66,7 @@ export function CreateEmployeeForm() {
     primaryCampusId: selectedCampus?.id ?? "",
     campusIds: selectedCampus ? [selectedCampus.id] : ([] as string[]),
     joiningDate: new Date().toISOString().slice(0, 10),
+    dateOfBirth: "",
     loginEnabled: false,
     roleIds: [] as string[],
     scopeType: "CAMPUS" as "TENANT" | "CAMPUS",
@@ -74,6 +75,7 @@ export function CreateEmployeeForm() {
     form.fullName.trim() ||
       form.email.trim() ||
       form.phone.trim() ||
+      form.dateOfBirth ||
       form.designation.trim() ||
       form.department.trim() ||
       form.staffType !== "TEACHER" ||
@@ -196,6 +198,7 @@ export function CreateEmployeeForm() {
         primaryCampusId: form.primaryCampusId,
         campusIds: form.campusIds,
         joiningDate: new Date(`${form.joiningDate}T00:00:00.000Z`).toISOString(),
+        ...(form.dateOfBirth ? { dateOfBirth: form.dateOfBirth } : {}),
         loginEnabled: invite,
         roleIds: invite ? form.roleIds : [],
         scopeType: form.scopeType,
@@ -476,6 +479,7 @@ export function CreateEmployeeForm() {
                   designation: form.designation,
                   department: form.department,
                   joiningDate: form.joiningDate,
+                  dateOfBirth: form.dateOfBirth,
                   primaryCampusId: form.primaryCampusId,
                   roleIds: form.roleIds,
                   ...(inviteTemplateField ? { [inviteTemplateField.key]: form.loginEnabled } : {}),
@@ -490,6 +494,7 @@ export function CreateEmployeeForm() {
                   "designation",
                   "department",
                   "joiningDate",
+                  "dateOfBirth",
                   "primaryCampusId",
                   "roleIds",
                 ]}
@@ -506,6 +511,7 @@ export function CreateEmployeeForm() {
                       "designation",
                       "department",
                       "joiningDate",
+                      "dateOfBirth",
                     ].includes(key)
                   ) {
                     setForm((current) => ({ ...current, [key]: String(value ?? "") }));
@@ -583,6 +589,18 @@ export function CreateEmployeeForm() {
                       </select>
                     );
                   }
+                  if (field.key === "dateOfBirth") {
+                    return (
+                      <DateInput
+                        value={form.dateOfBirth}
+                        onChange={(dateOfBirth) =>
+                          setForm((current) => ({ ...current, dateOfBirth }))
+                        }
+                        className="flex h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs"
+                        aria-label={field.label}
+                      />
+                    );
+                  }
                   if (field.key === "primaryCampusId") {
                     return (
                       <select
@@ -644,6 +662,17 @@ export function CreateEmployeeForm() {
                   return null;
                 }}
               />
+
+              {!template.fields.some((field) => field.key === "dateOfBirth") && (
+                <div className="max-w-sm space-y-1.5">
+                  <Label htmlFor="staff-date-of-birth">Date of birth (optional)</Label>
+                  <DateInput
+                    id="staff-date-of-birth"
+                    value={form.dateOfBirth}
+                    onChange={(dateOfBirth) => setForm((current) => ({ ...current, dateOfBirth }))}
+                  />
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label>Additional campus access</Label>

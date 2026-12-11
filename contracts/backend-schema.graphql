@@ -218,6 +218,7 @@ type Employee {
   primaryCampusId: ID!
   campusIds: [ID!]!
   joiningDate: AWSDateTime!
+  dateOfBirth: AWSDate
   status: EmployeeStatus!
   loginStatus: EmployeeLoginStatus!
   inviteAttempts: Int!
@@ -300,6 +301,7 @@ input CreateEmployeeInput {
   primaryCampusId: ID!
   campusIds: [ID!]!
   joiningDate: AWSDateTime!
+  dateOfBirth: AWSDate
   loginEnabled: Boolean!
   roleIds: [ID!]!
   scopeType: AccessScopeType!
@@ -320,6 +322,7 @@ input UpdateEmployeeInput {
   primaryCampusId: ID
   campusIds: [ID!]
   joiningDate: AWSDateTime
+  dateOfBirth: AWSDate
   externalHrCode: String
   profilePhotoFileId: ID
   customFields: AWSJSON
@@ -467,6 +470,7 @@ type MyPortalContext {
   displayName: String!
   loginId: String!
   email: AWSEmail
+  profilePhotoFileId: ID
   students: [PortalStudentContext!]!
 }
 type PortalFeeOrder {
@@ -478,6 +482,8 @@ type PortalFeeOrder {
   paidAmount: Float!
   balance: Float!
   status: String!
+  sourceType: String!
+  collectionPolicy: String!
 }
 type PortalFeePayment {
   paymentId: ID!
@@ -498,6 +504,7 @@ type PortalFeeLedger {
 }
 type PortalPaymentAvailability {
   enabled: Boolean!
+  minimumAnnualInstallmentMinor: Int!
 }
 type PortalReceiptFile {
   fileName: String!
@@ -776,6 +783,8 @@ enum AcademicUnitType {
   SCHOOL
   PU
   DEGREE
+  DIPLOMA
+  OTHER
 }
 enum AcademicYearStatus {
   DRAFT
@@ -826,6 +835,11 @@ type Campus {
   createdAt: AWSDateTime!
   updatedAt: AWSDateTime!
   deactivatedAt: AWSDateTime
+}
+
+type TenantCampusCount {
+  tenantId: ID!
+  activeCampusCount: Int!
 }
 type CampusAcademicUnit {
   id: ID!
@@ -917,6 +931,14 @@ type TenantAdminDashboardSecurityChange {
   status: String!
 }
 
+type TenantAdminDashboardBirthday {
+  id: ID!
+  name: String!
+  category: String!
+  upcomingDate: AWSDate!
+  detail: String
+}
+
 type TenantAdminDashboard {
   activeStudents: Int!
   activeStaff: Int!
@@ -945,6 +967,7 @@ type TenantAdminDashboard {
   recentSecurityChanges: [TenantAdminDashboardSecurityChange!]!
   recentApplications: [TenantAdminDashboardApplication!]!
   recentActivity: [TenantAdminDashboardActivity!]!
+  upcomingBirthdays: [TenantAdminDashboardBirthday!]!
   generatedAt: AWSDateTime!
 }
 
@@ -2349,6 +2372,14 @@ type TeacherClassWorkspace {
   assignment: TeacherWorkloadAssignment!
   students: [TeacherClassStudent!]!
   timetableEntries: [TeacherWorkloadLesson!]!
+  attendanceSummary: TeacherClassAttendanceSummary!
+}
+type TeacherClassAttendanceSummary {
+  sessionCount: Int!
+  presentCount: Int!
+  absentCount: Int!
+  recordedCount: Int!
+  attendanceRate: Float
 }
 input TeacherHistoryPageInput {
   academicYearId: ID
@@ -4327,6 +4358,8 @@ type TeacherMarksOffering {
   id: ID!
   campusId: ID!
   campusName: String!
+  programId: ID
+  programName: String
   subjectName: String!
   classId: ID
   className: String
@@ -5650,6 +5683,21 @@ type StudentPage {
   sortBy: StudentSortField!
   sortDirection: SortDirection!
 }
+type StudentLookupEntry {
+  id: ID!
+  name: String!
+  className: String!
+  sectionName: String
+  status: StudentStatus!
+}
+type StudentLookupPage {
+  items: [StudentLookupEntry!]!
+  overall: StudentDirectorySummary!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
 type StudentDirectorySummary {
   total: Int!
   active: Int!
@@ -6250,6 +6298,7 @@ enum RazorpayMode {
 type RazorpayGatewayConfig {
   enabled: Boolean!
   mode: RazorpayMode!
+  minimumAnnualInstallmentMinor: Int!
   keyIdLast4: String
   credentialsConfigured: Boolean!
   connectionVerified: Boolean!
@@ -6260,6 +6309,7 @@ type RazorpayGatewayConfig {
 input SaveRazorpayGatewayConfigInput {
   enabled: Boolean!
   mode: RazorpayMode!
+  minimumAnnualInstallmentMinor: Int
   keyId: String
   keySecret: String
   webhookSecret: String
@@ -6290,6 +6340,7 @@ enum RazorpayPaymentAttemptStatus {
   FAILED
   CANCELLED
   CAPTURED
+  CAPTURED_REVIEW_REQUIRED
 }
 enum RazorpayPaymentAttemptSource {
   ORDER
@@ -6623,6 +6674,7 @@ type EmailDeliveryEvent {
 input UpdateTenantInput {
   tenantId: ID!
   name: String
+  slug: String
   contactEmail: String
   contactPhone: String
   address: String
@@ -6635,6 +6687,8 @@ type Query {
   currentTenantSummary: CurrentTenantSummary!
   tenants(first: Int = 25, after: String): TenantConnection!
   tenant(tenantId: ID!): Tenant
+  platformTenantCampusCounts(tenantIds: [ID!]!): [TenantCampusCount!]!
+  platformTenantCampuses(tenantId: ID!, status: CampusStatus): [Campus!]!
   platformDashboardSummary: PlatformDashboardSummary!
   platformFeatureFlags: [PlatformFeatureFlag!]!
   platformAuditLogs(
@@ -6754,6 +6808,7 @@ type Query {
   studentDocument(id: ID!): StudentDocument!
   students(filter: StudentFilter): [Student!]!
   studentPage(filter: StudentFilter): StudentPage!
+  studentLookupPage(filter: StudentFilter): StudentLookupPage!
   student(id: ID!): Student!
   studentByAdmissionApplicationId(id: ID!): Student!
   campusTransfers(studentId: ID!): [CampusTransfer!]!
@@ -6803,6 +6858,10 @@ type Query {
 type Mutation {
   provisionTenant(input: ProvisionTenantInput!): ProvisionTenantPayload!
   updateTenant(input: UpdateTenantInput!): Tenant!
+  platformCreateTenantCampus(tenantId: ID!, input: CreateCampusInput!): Campus!
+  platformUpdateTenantCampus(tenantId: ID!, id: ID!, input: UpdateCampusInput!): Campus!
+  platformDeactivateTenantCampus(tenantId: ID!, id: ID!): Campus!
+  platformReactivateTenantCampus(tenantId: ID!, id: ID!): Campus!
   deactivateTenant(tenantId: ID!, clientRequestId: ID!): Tenant!
   activateTenant(tenantId: ID!, clientRequestId: ID!): Tenant!
   suspendTenant(tenantId: ID!, clientRequestId: ID!): Tenant!
@@ -6994,6 +7053,7 @@ type Mutation {
   configureInstitutionAccess(input: ConfigureInstitutionAccessInput!): InstitutionAccessSettings!
   provisionPortalAccount(input: ProvisionPortalAccountInput!): ProvisionPortalAccountPayload!
   resetPortalPassword(id: ID!): ResetPortalPasswordPayload!
+  setMyPortalProfilePhoto(fileId: ID): ID
   createMyPortalRazorpayOrder(input: CreateRazorpayOrderInput!): RazorpayCheckoutOrder!
   verifyMyPortalRazorpayPayment(input: VerifyRazorpayPaymentInput!): FinancePayment!
   recordMyPortalRazorpayCheckoutOutcome(

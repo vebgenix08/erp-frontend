@@ -239,6 +239,13 @@ export interface TenantAdminDashboardSecurityChange {
   occurredAt: string;
   status: string;
 }
+export interface TenantAdminDashboardBirthday {
+  id: string;
+  name: string;
+  category: "STUDENT" | "TEACHER";
+  upcomingDate: string;
+  detail?: string;
+}
 export interface TenantAdminDashboard {
   activeStudents: number;
   activeStaff: number;
@@ -267,6 +274,7 @@ export interface TenantAdminDashboard {
   recentSecurityChanges: TenantAdminDashboardSecurityChange[];
   recentApplications: TenantAdminDashboardApplication[];
   recentActivity: TenantAdminDashboardActivity[];
+  upcomingBirthdays: TenantAdminDashboardBirthday[];
   generatedAt: string;
 }
 export type TenantTemplateType = "FORM" | "EMAIL" | "PRINT";

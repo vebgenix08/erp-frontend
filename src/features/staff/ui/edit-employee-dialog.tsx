@@ -58,6 +58,7 @@ interface EditForm {
   primaryCampusId: string;
   campusIds: string[];
   joiningDate: string;
+  dateOfBirth: string;
 }
 
 function fromEmployee(employee: Employee): EditForm {
@@ -73,6 +74,7 @@ function fromEmployee(employee: Employee): EditForm {
     primaryCampusId: employee.primaryCampusId,
     campusIds: [...employee.campusIds],
     joiningDate: employee.joiningDate.slice(0, 10),
+    dateOfBirth: employee.dateOfBirth?.slice(0, 10) ?? "",
   };
 }
 
@@ -205,6 +207,7 @@ export function EditEmployeeDialog({ employee, campuses, disabled, onUpdated }: 
         primaryCampusId: form.primaryCampusId,
         campusIds: form.campusIds,
         joiningDate: new Date(`${form.joiningDate}T00:00:00.000Z`).toISOString(),
+        dateOfBirth: form.dateOfBirth || null,
         ...(uploadedFileId ? { profilePhotoFileId: uploadedFileId } : {}),
       };
       const updated = await updateEmployee(employee.id, input);
@@ -337,6 +340,14 @@ export function EditEmployeeDialog({ employee, campuses, disabled, onUpdated }: 
                   id="edit-joining-date"
                   value={form.joiningDate}
                   onChange={(value) => setForm({ ...form, joiningDate: value })}
+                />
+              </div>
+              <div>
+                <Label htmlFor="edit-date-of-birth">Date of birth</Label>
+                <DateInput
+                  id="edit-date-of-birth"
+                  value={form.dateOfBirth}
+                  onChange={(dateOfBirth) => setForm({ ...form, dateOfBirth })}
                 />
               </div>
               <div>

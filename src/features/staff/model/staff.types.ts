@@ -29,6 +29,7 @@ export interface Employee {
   primaryCampusId: string;
   campusIds: string[];
   joiningDate: string;
+  dateOfBirth?: string | null;
   status: EmployeeStatus;
   loginStatus: EmployeeLoginStatus;
   inviteAttempts: number;
@@ -58,6 +59,7 @@ export interface CreateEmployeeInput {
   primaryCampusId: string;
   campusIds: string[];
   joiningDate: string;
+  dateOfBirth?: string;
   loginEnabled: boolean;
   roleIds: string[];
   scopeType: "TENANT" | "CAMPUS";
@@ -77,6 +79,7 @@ export interface UpdateEmployeeInput {
   primaryCampusId?: string;
   campusIds?: string[];
   joiningDate?: string;
+  dateOfBirth?: string | null;
   externalHrCode?: string;
   profilePhotoFileId?: string;
   customFields?: Record<string, unknown>;

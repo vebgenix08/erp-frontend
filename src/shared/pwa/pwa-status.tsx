@@ -123,7 +123,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   };
 
   const updateBannerClass =
-    "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
+    "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-[#1d5b8d] bg-[#043f77] p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
   const statusBannerClass =
     "sticky top-0 z-[100] border-b border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-md sm:px-5";
 
@@ -133,7 +133,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
         className={`mx-auto flex w-full gap-3 ${needsRefresh ? "items-center md:mx-0 md:items-start" : "max-w-screen-2xl items-center"}`}
       >
         <div
-          className={`shrink-0 rounded-lg bg-blue-50 p-2 text-blue-700 ${
+          className={`shrink-0 rounded-lg ${needsRefresh ? "bg-white/10 text-white" : "bg-blue-50 text-blue-700"} p-2 ${
             needsRefresh ? "hidden md:mt-0.5 md:block" : "hidden sm:block"
           }`}
         >
@@ -158,7 +158,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
                 : "Application ready for offline launch"}
           </strong>
           <p
-            className={`mt-0.5 text-xs leading-5 text-slate-600 ${isUpdating ? "block" : "hidden sm:block"}`}
+            className={`mt-0.5 text-xs leading-5 ${needsRefresh ? "text-blue-100" : "text-slate-600"} ${isUpdating ? "block" : "hidden sm:block"}`}
           >
             {!online
               ? "Saved screens can open, but live ERP data and changes require an internet connection."
@@ -173,7 +173,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           {needsRefresh && online && (
             <button
               type="button"
-              className="mt-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-blue-500 px-3 text-xs font-semibold text-white hover:bg-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 md:ml-0 md:mt-3"
+              className="mt-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-white px-3 text-xs font-semibold text-[#043f77] hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 md:ml-0 md:mt-3"
               onClick={updateApplication}
               disabled={isUpdating}
               aria-busy={isUpdating}
@@ -187,7 +187,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           <button
             type="button"
             aria-label="Dismiss application status"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${needsRefresh ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}
             onClick={dismiss}
           >
             <X aria-hidden="true" size={16} />

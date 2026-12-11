@@ -568,6 +568,23 @@ export function EmployeeProfile() {
                     </div>
                     <div>
                       <dt className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
+                        Date of Birth
+                      </dt>
+                      <dd className="mt-1 font-bold text-slate-900">
+                        {employee.dateOfBirth
+                          ? new Date(
+                              `${employee.dateOfBirth.slice(0, 10)}T00:00:00.000Z`,
+                            ).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              timeZone: "UTC",
+                            })
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
                         Phone Contact
                       </dt>
                       <dd className="mt-1 font-bold text-slate-900">{employee.phone || "—"}</dd>
