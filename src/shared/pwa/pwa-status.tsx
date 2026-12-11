@@ -16,6 +16,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
   const stopUpdateChecks = useRef<(() => void) | null>(null);
   const clearUpdateFallback = useRef<(() => void) | null>(null);
+  const dismissedUpdate = useRef(false);
 
   useEffect(() => {
     const markOnline = () => setOnline(true);
@@ -27,16 +28,24 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
       updateServiceWorker.current = registerPwaServiceWorker({
         immediate: true,
         onOfflineReady: () => setOfflineReady(true),
-        onNeedRefresh: () => setNeedsRefresh(true),
+        onNeedRefresh: () => {
+          if (!dismissedUpdate.current) setNeedsRefresh(true);
+        },
         onRegisteredSW: (_serviceWorkerUrl, registration) => {
           if (!registration) return;
 
           const showWaitingUpdate = () => {
-            if (registration.waiting && navigator.serviceWorker.controller) setNeedsRefresh(true);
+            if (
+              registration.waiting &&
+              navigator.serviceWorker.controller &&
+              !dismissedUpdate.current
+            )
+              setNeedsRefresh(true);
           };
           const onUpdateFound = () => {
             const worker = registration.installing;
             if (!worker) return;
+            dismissedUpdate.current = false;
             worker.addEventListener("statechange", () => {
               if (worker.state === "installed" && navigator.serviceWorker.controller)
                 setNeedsRefresh(true);
@@ -84,6 +93,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   if (online && !offlineReady && !needsRefresh) return null;
 
   const dismiss = () => {
+    if (needsRefresh) dismissedUpdate.current = true;
     setOfflineReady(false);
     setNeedsRefresh(false);
   };

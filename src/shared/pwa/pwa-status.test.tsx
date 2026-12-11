@@ -80,6 +80,35 @@ describe("PwaStatus", () => {
     expect(registration.update).toHaveBeenCalledOnce();
   });
 
+  it("keeps a dismissed update hidden during later checks for the same waiting worker", async () => {
+    originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { controller: {} },
+    });
+    const registration = {
+      waiting: { state: "installed" },
+      update: vi.fn().mockResolvedValue(undefined),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as ServiceWorkerRegistration;
+    render(<PwaStatus />);
+    await act(async () => {
+      onRegisteredSW?.("/sw.js", registration);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Application update available")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss application status" }));
+    expect(screen.queryByText("Application update available")).not.toBeInTheDocument();
+
+    await act(async () => {
+      onRegisteredSW?.("/sw.js", registration);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText("Application update available")).not.toBeInTheDocument();
+  });
+
   it("exposes a retry action when service-worker activation fails", async () => {
     updateServiceWorker.mockRejectedValueOnce(new Error("worker activation failed"));
     render(<PwaStatus />);
