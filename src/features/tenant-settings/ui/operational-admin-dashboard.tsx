@@ -22,6 +22,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTenantAdminDashboard } from "../api/settings.api";
@@ -33,6 +34,13 @@ import { paymentMethodColor } from "./dashboard-chart-utils";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "../../../shared/ui/dialog";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import {
   Table,
@@ -58,6 +66,7 @@ export function OperationalAdminDashboard() {
   const [data, setData] = useState<TenantAdminDashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [birthdaysOpen, setBirthdaysOpen] = useState(false);
 
   const loadData = useCallback(() => {
     if (!selectedCampus || !selectedAcademicYear) return;
@@ -122,7 +131,17 @@ export function OperationalAdminDashboard() {
     data.failedAdmissionEvents;
 
   // 10 Sleek RO-Style Top Stat Cards
-  const kpiCards = [
+  const kpiCards: Array<{
+    title: string;
+    value: string;
+    subtext: string;
+    badge: string;
+    badgeClass: string;
+    icon: LucideIcon;
+    iconClass: string;
+    to?: string;
+    onClick?: () => void;
+  }> = [
     {
       title: "Active Students",
       value: data.activeStudents.toLocaleString("en-IN"),
@@ -218,6 +237,16 @@ export function OperationalAdminDashboard() {
           ? "text-rose-600 bg-rose-50 border-rose-200"
           : "text-emerald-600 bg-emerald-50 border-emerald-200",
       to: "/admin/finance/reconciliation",
+    },
+    {
+      title: "Upcoming Birthdays",
+      value: data.upcomingBirthdays.length.toLocaleString("en-IN"),
+      subtext: "Students & teachers · next 30 days",
+      badge: "View list",
+      badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
+      icon: Cake,
+      iconClass: "text-rose-600 bg-rose-50 border-rose-200",
+      onClick: () => setBirthdaysOpen(true),
     },
   ];
 
@@ -326,91 +355,100 @@ export function OperationalAdminDashboard() {
             </Card>
           );
 
-          return (
+          if (card.onClick) {
+            return (
+              <button
+                key={card.title}
+                type="button"
+                aria-label={`${card.title}, ${card.value} people in the next 30 days`}
+                aria-haspopup="dialog"
+                onClick={card.onClick}
+                className="block w-full text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+              >
+                {CardInner}
+              </button>
+            );
+          }
+          return card.to ? (
             <Link key={card.title} to={card.to} className="block transition-all">
               {CardInner}
             </Link>
-          );
+          ) : null;
         })}
       </div>
-
-      <Card className="overflow-hidden border border-slate-200/90 bg-white shadow-xs">
-        <CardHeader className="flex-row items-center justify-between gap-3 border-b border-slate-100 p-4">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600">
-              <Cake aria-hidden="true" size={19} />
-            </span>
-            <div>
-              <CardTitle className="text-sm font-bold text-slate-900">Upcoming birthdays</CardTitle>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Students and teachers · next 30 days · {selectedCampus.name}
-              </p>
-            </div>
-          </div>
-          <Badge variant="secondary" className="shrink-0 text-xs">
-            {data.upcomingBirthdays.length} upcoming
-          </Badge>
-        </CardHeader>
-        <CardContent className="grid gap-5 p-4 md:grid-cols-2">
-          {[
-            {
-              title: "Students",
-              items: studentBirthdays,
-              to: "/admin/students",
-              empty: "No student birthdays in the next 30 days.",
-            },
-            {
-              title: "Teachers",
-              items: teacherBirthdays,
-              to: "/admin/staff",
-              empty: "No teacher birthdays in the next 30 days.",
-            },
-          ].map((group) => (
-            <div key={group.title} className="min-w-0">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                  {group.title}
-                </h3>
-                <Link
-                  to={group.to}
-                  className="text-xs font-semibold text-brand-600 hover:underline"
-                >
-                  View directory
-                </Link>
-              </div>
-              {group.items.length ? (
-                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
-                  {group.items.map((item) => (
-                    <li
-                      key={`${item.category}-${item.id}`}
-                      className="flex items-center justify-between gap-3 px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
-                        {item.detail && (
-                          <p className="mt-0.5 truncate text-xs capitalize text-slate-500">
-                            {item.detail}
-                          </p>
-                        )}
-                      </div>
-                      <time
-                        dateTime={item.upcomingDate}
-                        className="shrink-0 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700"
+      <Dialog open={birthdaysOpen} onOpenChange={setBirthdaysOpen}>
+        <DialogContent>
+          <DialogHeader className="pr-12">
+            <DialogTitle>Upcoming birthdays</DialogTitle>
+            <DialogDescription>
+              {selectedCampus.name} · Students and teachers · next 30 days ·{" "}
+              {data.upcomingBirthdays.length} upcoming
+            </DialogDescription>
+          </DialogHeader>
+          <div className="app-scroll-region grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-y-contain p-4 sm:grid-cols-2">
+            {[
+              {
+                title: "Students",
+                items: studentBirthdays,
+                to: "/admin/students",
+                empty: "No student birthdays in the next 30 days.",
+              },
+              {
+                title: "Teachers",
+                items: teacherBirthdays,
+                to: "/admin/staff",
+                empty: "No teacher birthdays in the next 30 days.",
+              },
+            ].map((group) => (
+              <section key={group.title} className="min-w-0">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                    {group.title} ({group.items.length})
+                  </h3>
+                  <Link
+                    to={group.to}
+                    onClick={() => setBirthdaysOpen(false)}
+                    className="text-xs font-semibold text-brand-600 hover:underline"
+                  >
+                    View directory
+                  </Link>
+                </div>
+                {group.items.length ? (
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                    {group.items.map((item) => (
+                      <li
+                        key={`${item.category}-${item.id}`}
+                        className="flex items-center justify-between gap-3 px-3 py-2.5"
                       >
-                        {birthdayDateLabel(item.upcomingDate)}
-                      </time>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-500">
-                  {group.empty}
-                </p>
-              )}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {item.name}
+                          </p>
+                          {item.detail && (
+                            <p className="mt-0.5 truncate text-xs capitalize text-slate-500">
+                              {item.detail}
+                            </p>
+                          )}
+                        </div>
+                        <time
+                          dateTime={item.upcomingDate}
+                          className="shrink-0 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700"
+                        >
+                          {birthdayDateLabel(item.upcomingDate)}
+                        </time>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-xs text-slate-500">
+                    {group.empty}
+                  </p>
+                )}
+              </section>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* 3. ROW 2: 3 UPGRADED CORE CHARTS & REALIZATION CARDS */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

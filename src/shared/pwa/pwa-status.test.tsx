@@ -45,13 +45,13 @@ describe("PwaStatus", () => {
     expect(banner).toHaveClass(
       "fixed",
       "md:right-4",
-      "bg-[#043f77]",
+      "bg-slate-900",
       "text-white",
-      "border-[#1d5b8d]",
+      "border-slate-800",
     );
     expect(screen.getByRole("button", { name: "Update now" })).toHaveClass(
       "bg-white",
-      "text-[#043f77]",
+      "text-slate-900",
     );
     expect(banner?.className).toContain("bottom-[max(0.75rem,env(safe-area-inset-bottom))]");
     expect(banner).not.toHaveClass("top-3");

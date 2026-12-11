@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { getTenantAdminDashboard } from "../api/settings.api";
@@ -78,25 +79,29 @@ describe("OperationalAdminDashboard birthdays", () => {
     vi.clearAllMocks();
   });
 
-  it("shows student and teacher birthdays directly below the KPI row", async () => {
+  it("shows birthday count in the KPI area and opens the grouped list", async () => {
     render(
       <MemoryRouter>
         <OperationalAdminDashboard />
       </MemoryRouter>,
     );
 
-    const birthdaysHeading = await screen.findByRole("heading", { name: "Upcoming birthdays" });
-    const nextDashboardSection = screen.getByText("Today's Operational Realization");
+    const birthdayCount = await screen.findByRole("button", {
+      name: "Upcoming Birthdays, 2 people in the next 30 days",
+    });
+    expect(screen.queryByRole("heading", { name: "Upcoming birthdays" })).not.toBeInTheDocument();
+    await userEvent.click(birthdayCount);
 
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(
-      screen.getByText("Students and teachers · next 30 days · Aarohan North Learning Campus"),
+      screen.getByText(
+        "Aarohan North Learning Campus · Students and teachers · next 30 days · 2 upcoming",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Mira Rao")).toBeInTheDocument();
     expect(screen.getByText("Ananya Rao")).toBeInTheDocument();
-    expect(
-      birthdaysHeading.compareDocumentPosition(nextDashboardSection) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /students \(1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /teachers \(1\)/i })).toBeInTheDocument();
   });
 
   it("keeps a clear empty state for both groups when there are no upcoming birthdays", async () => {
@@ -107,6 +112,11 @@ describe("OperationalAdminDashboard birthdays", () => {
         <OperationalAdminDashboard />
       </MemoryRouter>,
     );
+
+    const birthdayCount = await screen.findByRole("button", {
+      name: "Upcoming Birthdays, 0 people in the next 30 days",
+    });
+    await userEvent.click(birthdayCount);
 
     expect(
       await screen.findByText("No student birthdays in the next 30 days."),
