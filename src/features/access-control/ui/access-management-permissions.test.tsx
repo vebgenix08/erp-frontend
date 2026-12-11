@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import {
+  assignIdentityUserRole,
   listIdentityAssignmentPage,
   getIdentityAccess,
   listIdentityRolePage,
@@ -27,6 +28,20 @@ vi.mock("../api/access.api", () => ({
 
 vi.mock("../../tenant-settings/api/settings.api", () => ({
   listCampuses: vi.fn(),
+}));
+
+vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({
+    selectedCampus: {
+      id: "campus-current",
+      tenantId: "tenant-1",
+      code: "AAR-N",
+      name: "Aarohan North Learning Campus",
+      status: "ACTIVE",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    },
+  }),
 }));
 
 const accountant: IdentityRole = {
@@ -152,6 +167,15 @@ describe("AccessManagement permission editor", () => {
       pageSize: 100,
       total: 0,
       totalPages: 0,
+    });
+    vi.mocked(assignIdentityUserRole).mockResolvedValue({
+      id: "assignment-1",
+      userId: "staff-user",
+      roleId: accountant.id,
+      scope: { scopeType: "CAMPUS", campusIds: ["campus-current"] },
+      isActive: true,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     });
     vi.mocked(listCampuses).mockResolvedValue([]);
     vi.mocked(saveIdentityRolePermissions).mockImplementation(async ({ roleId, permissions }) =>
@@ -366,6 +390,62 @@ describe("AccessManagement permission editor", () => {
     expect(within(roleSelect).queryByRole("option", { name: "Administrator" })).toBeNull();
     expect(within(roleSelect).queryByRole("option", { name: "Student" })).toBeNull();
     expect(within(roleSelect).queryByRole("option", { name: "Parent" })).toBeNull();
+  });
+
+  it("defaults new role assignments to the current campus instead of global access", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [accountant],
+      page: 1,
+      pageSize: 100,
+      total: 1,
+      totalPages: 1,
+    });
+    vi.mocked(listIdentityUserPage).mockResolvedValue({
+      items: [
+        {
+          id: "staff-user",
+          name: "Ananya Rao",
+          email: "ananya@example.com",
+          status: "ACTIVE",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+      totalPages: 1,
+    });
+    vi.mocked(listCampuses).mockResolvedValue([
+      {
+        id: "campus-current",
+        tenantId: "tenant-1",
+        code: "AAR-N",
+        name: "Aarohan North Learning Campus",
+        status: "ACTIVE",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+
+    render(
+      <MemoryRouter>
+        <AccessManagement view="users" />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Assign Role" }));
+    expect(screen.getByLabelText("Access Scope")).toHaveValue("CAMPUS");
+    expect(screen.getByLabelText("Aarohan North Learning Campus")).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Confirm Assignment" }));
+
+    await waitFor(() => expect(assignIdentityUserRole).toHaveBeenCalledOnce());
+    expect(assignIdentityUserRole).toHaveBeenCalledWith({
+      userId: "staff-user",
+      roleId: accountant.id,
+      scope: { scopeType: "CAMPUS", campusIds: ["campus-current"] },
+    });
   });
 
   it("shows a configured service role as active and assignable", async () => {

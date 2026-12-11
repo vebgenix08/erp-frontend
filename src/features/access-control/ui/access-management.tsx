@@ -60,10 +60,12 @@ import { Badge } from "../../../shared/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../../shared/ui/card";
 import { Separator } from "../../../shared/ui/separator";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
+import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 
 export type AccessView = "users" | "roles" | "permissions";
 
 export function AccessManagement({ view }: { view: AccessView }) {
+  const { selectedCampus } = useSelectedCampus();
   const [users, setUsers] = useState<IdentityUser[]>([]);
   const [roles, setRoles] = useState<IdentityRole[]>([]);
   const [roleOptions, setRoleOptions] = useState<IdentityRole[]>([]);
@@ -94,7 +96,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
   const [roleForm, setRoleForm] = useState({ code: "", name: "", description: "" });
   const [assignment, setAssignment] = useState({
     roleId: "",
-    scopeType: "TENANT" as AccessScopeType,
+    scopeType: "CAMPUS" as AccessScopeType,
     campusIds: [] as string[],
   });
   const skipFirstPageLoad = useRef(true);
@@ -251,8 +253,8 @@ export function AccessManagement({ view }: { view: AccessView }) {
     setSelectedUser(user);
     setAssignment({
       roleId: availableRoles[0]?.id ?? "",
-      scopeType: "TENANT",
-      campusIds: [],
+      scopeType: "CAMPUS",
+      campusIds: selectedCampus ? [selectedCampus.id] : [],
     });
     setAssignModal(true);
   }
@@ -1594,8 +1596,8 @@ export function AccessManagement({ view }: { view: AccessView }) {
         title={`${selectedUser && assignmentsFor(selectedUser.id).length ? "Manage Roles for" : "Assign Role to"} ${selectedUser?.name ?? "User"}`}
         description={
           selectedUser && assignmentsFor(selectedUser.id).length
-            ? "Review the current assignment or add another role with its institutional scope."
-            : "Select the security role and specify the institutional scope."
+            ? "Review the current assignment or add a role for the campuses this person needs."
+            : "Select a role and grant access only to the campuses this person needs."
         }
         onClose={() => setAssignModal(false)}
       >
