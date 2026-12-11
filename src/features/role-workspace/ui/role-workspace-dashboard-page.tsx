@@ -12,6 +12,17 @@ const roleLabels: Record<string, string> = {
   HOSTEL_WARDEN: "Hostel Warden",
 };
 
+const roleScopeDescriptions: Record<string, string> = {
+  HR_MANAGER:
+    "Staff records are available in your assigned campus. User invitations and role changes require separate permissions.",
+  LIBRARIAN:
+    "Student lookup is available for basic class and section details. Book circulation tools are not part of this workspace.",
+  TRANSPORT_MANAGER:
+    "Student lookup is available for basic class and section details. Route and vehicle tools are not part of this workspace.",
+  HOSTEL_WARDEN:
+    "Student lookup is available for basic class and section details. Room allocation tools are not part of this workspace.",
+};
+
 export function RoleWorkspaceDashboardPage() {
   const { session } = useSession();
   const { selectedCampus } = useSelectedCampus();
@@ -25,6 +36,9 @@ export function RoleWorkspaceDashboardPage() {
     hasSessionPermission(session, "academics.student.directory.read");
   const canReadStaff =
     roles.includes("HR_MANAGER") && hasSessionPermission(session, "identity.employee.read");
+  const canManageStaff =
+    hasSessionPermission(session, "identity.employee.create") ||
+    hasSessionPermission(session, "identity.employee.update");
   const workAreas = [
     ...(canReadStudents
       ? [
@@ -34,7 +48,7 @@ export function RoleWorkspaceDashboardPage() {
             to: "/operations/students",
             action: "Open directory",
             icon: GraduationCap,
-            access: "View access",
+            access: "Read-only",
           },
         ]
       : []),
@@ -46,9 +60,7 @@ export function RoleWorkspaceDashboardPage() {
             to: "/operations/staff",
             action: "Open directory",
             icon: UsersRound,
-            access: hasSessionPermission(session, "identity.employee.create")
-              ? "Staff management"
-              : "View access",
+            access: canManageStaff ? "Manage records" : "Read-only",
           },
         ]
       : []),
@@ -83,6 +95,18 @@ export function RoleWorkspaceDashboardPage() {
             {selectedAcademicYear?.name ?? "No academic year selected"}
           </p>
         </div>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-slate-100/70 px-4 py-3 text-sm text-slate-700">
+        <p className="font-semibold text-slate-900">Your current role scope</p>
+        <ul className="mt-1 space-y-1">
+          {roles.map((role) => (
+            <li key={role}>{roleScopeDescriptions[role]}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">
+          Only the work areas listed below are enabled for your assigned role and campus.
+        </p>
       </div>
 
       <div>
