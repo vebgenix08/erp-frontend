@@ -105,9 +105,18 @@ export function OnlinePaymentSettings() {
       setError("Enter a valid minimum annual-fee installment with up to two decimal places");
       return;
     }
+    const hasApiCredentials = Boolean(keyId || keySecret);
     const hasAnyCredential = Boolean(keyId || keySecret || webhookSecret);
-    if (hasAnyCredential && !(keyId && keySecret && webhookSecret)) {
-      setError("Enter the key ID, key secret and webhook secret together");
+    if (Boolean(keyId) !== Boolean(keySecret)) {
+      setError("Enter the Key ID and Key secret together");
+      return;
+    }
+    if (
+      hasAnyCredential &&
+      !config?.credentialsConfigured &&
+      !(keyId && keySecret && webhookSecret)
+    ) {
+      setError("For first-time setup, enter the Key ID, Key secret and Webhook secret");
       return;
     }
     setSaving(true);
@@ -118,7 +127,8 @@ export function OnlinePaymentSettings() {
         enabled,
         mode,
         minimumAnnualInstallmentMinor: minimumMinor,
-        ...(hasAnyCredential ? { keyId, keySecret, webhookSecret } : {}),
+        ...(hasApiCredentials ? { keyId, keySecret } : {}),
+        ...(webhookSecret ? { webhookSecret } : {}),
       });
       setConfig(value);
       setKeyId("");
@@ -215,6 +225,12 @@ export function OnlinePaymentSettings() {
               <p className="mt-1 text-xs text-slate-500">
                 Secrets are stored on the server. Saved values are never returned to this page.
               </p>
+              {config?.credentialsConfigured ? (
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  Replace the Key ID and Key secret together. Leave Webhook secret blank to keep its
+                  saved value; enter a new one if you changed the webhook secret in Razorpay.
+                </p>
+              ) : null}
               {config?.credentialsConfigured && !config.connectionVerified ? (
                 <p role="status" className="mt-2 text-xs font-medium text-amber-700">
                   Test the saved connection before enabling online checkout for students and
@@ -256,7 +272,9 @@ export function OnlinePaymentSettings() {
                   autoComplete="off"
                   onChange={(event) => setKeyId(event.target.value.trim())}
                   placeholder={
-                    config?.keyIdLast4 ? `Configured · ending ${config.keyIdLast4}` : "rzp_test_..."
+                    config?.keyIdLast4
+                      ? `Leave blank to keep saved key · ending ${config.keyIdLast4}`
+                      : "rzp_test_..."
                   }
                 />
               </div>

@@ -368,7 +368,7 @@ describe("AccessManagement permission editor", () => {
     expect(within(roleSelect).queryByRole("option", { name: "Parent" })).toBeNull();
   });
 
-  it("warns when a permission-configured role still has no usable workspace", async () => {
+  it("labels unsupported roles as coming soon and prevents assignment", async () => {
     vi.mocked(listIdentityRolePage).mockResolvedValue({
       items: [librarian],
       page: 1,
@@ -384,6 +384,21 @@ describe("AccessManagement permission editor", () => {
     });
     renderRoleList();
 
-    expect(await screen.findByText("Workspace not available · cannot assign")).toBeVisible();
+    expect(await screen.findByText("Coming soon · cannot be assigned yet")).toBeVisible();
+  });
+
+  it("keeps unsupported roles visible but disables their permission profiles", async () => {
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [accountant, librarian],
+      page: 1,
+      pageSize: 100,
+      total: 2,
+      totalPages: 1,
+    });
+    renderPermissionEditor();
+
+    const roleName = await screen.findByText("Librarian");
+    expect(roleName.closest("button")).toBeDisabled();
+    expect(screen.getByText("Coming soon · workspace not ready")).toBeVisible();
   });
 });

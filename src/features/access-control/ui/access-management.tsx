@@ -360,6 +360,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
   }
 
   function selectPermissionRole(role: IdentityRole) {
+    if (!hasWorkspaceRoute(role)) return;
     setSelectedRole(role);
     setDraftPermissionsByRole((current) =>
       role.id in current ? current : { ...current, [role.id]: [...rolePermissionSet(role.id)] },
@@ -492,6 +493,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
 
   function roleAccessLabel(roleId: string) {
     const role = roleOptions.find((item) => item.id === roleId);
+    if (role && !hasWorkspaceRoute(role)) return "Coming soon · workspace not ready";
     if (role?.code === "TENANT_ADMIN") return "System-managed · Full access";
     if (role?.code === "STUDENT") return "Student portal access";
     if (role?.code === "PARENT") return "Parent portal access";
@@ -737,8 +739,8 @@ export function AccessManagement({ view }: { view: AccessView }) {
                             </span>
                           )}
                           {roleWorkspaceIsUnavailable(item.roleId) && (
-                            <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800">
-                              Workspace unavailable
+                            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                              Coming soon · not assignable
                             </span>
                           )}
                           <span className="text-slate-300">·</span>
@@ -835,10 +837,20 @@ export function AccessManagement({ view }: { view: AccessView }) {
                         </div>
                       </div>
                       <Badge
-                        variant={role.isActive ? "success" : "secondary"}
+                        variant={
+                          !workspaceAvailable && role.isActive
+                            ? "warning"
+                            : role.isActive
+                              ? "success"
+                              : "secondary"
+                        }
                         className="text-[9px] px-1.5 py-0 font-bold shrink-0"
                       >
-                        {role.isActive ? "ACTIVE" : "INACTIVE"}
+                        {!workspaceAvailable && role.isActive
+                          ? "COMING SOON"
+                          : role.isActive
+                            ? "ACTIVE"
+                            : "INACTIVE"}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -856,8 +868,8 @@ export function AccessManagement({ view }: { view: AccessView }) {
                             Portal managed
                           </span>
                         ) : !workspaceAvailable ? (
-                          <span className="text-[10px] font-semibold text-rose-700">
-                            Workspace not available · cannot assign
+                          <span className="text-[10px] font-semibold text-amber-800">
+                            Coming soon · cannot be assigned yet
                           </span>
                         ) : !accessConfigured ? (
                           <Link
@@ -933,12 +945,15 @@ export function AccessManagement({ view }: { view: AccessView }) {
                   <button
                     key={role.id}
                     type="button"
+                    disabled={!hasWorkspaceRoute(role)}
                     onClick={() => selectPermissionRole(role)}
                     className={cn(
                       "w-full rounded-xl border px-3 py-2.5 text-left text-xs transition-colors",
-                      selectedRole?.id === role.id
-                        ? "border-indigo-200 bg-indigo-50 text-indigo-700"
-                        : "border-transparent text-slate-700 hover:border-slate-200 hover:bg-slate-50",
+                      !hasWorkspaceRoute(role)
+                        ? "cursor-not-allowed border-transparent bg-slate-50 text-slate-400"
+                        : selectedRole?.id === role.id
+                          ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                          : "border-transparent text-slate-700 hover:border-slate-200 hover:bg-slate-50",
                     )}
                   >
                     <div className="flex items-center gap-2">
@@ -954,6 +969,9 @@ export function AccessManagement({ view }: { view: AccessView }) {
                           {roleAccessLabel(role.id)}
                         </p>
                       </div>
+                      {!hasWorkspaceRoute(role) ? (
+                        <Badge variant="warning">Coming soon</Badge>
+                      ) : null}
                     </div>
                   </button>
                 ))}
