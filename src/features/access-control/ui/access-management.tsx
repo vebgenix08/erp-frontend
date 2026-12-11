@@ -214,6 +214,10 @@ export function AccessManagement({ view }: { view: AccessView }) {
   const roleName = (id: string) =>
     roleOptions.find((item) => item.id === id)?.name ?? "Unavailable role";
   const roleForId = (id: string) => roleOptions.find((item) => item.id === id);
+  const roleIsPortalManaged = (id: string) => {
+    const role = roleForId(id);
+    return role ? isPortalManagedRole(role) : false;
+  };
   const roleAccessIsConfigured = (id: string) => {
     const role = roleForId(id);
     return role ? hasConfiguredRoleAccess(role, access) : false;
@@ -735,11 +739,15 @@ export function AccessManagement({ view }: { view: AccessView }) {
                           <span className="font-bold text-slate-800 text-[11px]">
                             {roleName(item.roleId)}
                           </span>
-                          {!roleAccessIsConfigured(item.roleId) && (
+                          {roleIsPortalManaged(item.roleId) ? (
+                            <span className="rounded-md bg-sky-100 px-1.5 py-0.5 text-[9px] font-bold text-sky-800">
+                              Portal managed
+                            </span>
+                          ) : !roleAccessIsConfigured(item.roleId) ? (
                             <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
                               Access not configured
                             </span>
-                          )}
+                          ) : null}
                           {roleWorkspaceIsUnavailable(item.roleId) && (
                             <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
                               Coming soon · not assignable

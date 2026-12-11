@@ -352,6 +352,75 @@ describe("AccessManagement permission editor", () => {
     expect(screen.getAllByText("Portal managed")).toHaveLength(2);
   });
 
+  it("labels assigned student and parent access as portal managed, not unconfigured", async () => {
+    vi.mocked(listIdentityRolePage).mockResolvedValue({
+      items: [studentRole, parentRole],
+      page: 1,
+      pageSize: 100,
+      total: 2,
+      totalPages: 1,
+    });
+    vi.mocked(listIdentityUserPage).mockResolvedValue({
+      items: [
+        {
+          id: "student-user",
+          name: "Aarav Rao",
+          email: "aarav@example.edu",
+          status: "ACTIVE",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "parent-user",
+          name: "Rao Parent",
+          email: "parent@example.edu",
+          status: "ACTIVE",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      total: 2,
+      totalPages: 1,
+    });
+    vi.mocked(listIdentityAssignmentPage).mockResolvedValue({
+      items: [
+        {
+          id: "student-assignment",
+          userId: "student-user",
+          roleId: studentRole.id,
+          scope: { scopeType: "CAMPUS", campusIds: ["campus-current"] },
+          isActive: true,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "parent-assignment",
+          userId: "parent-user",
+          roleId: parentRole.id,
+          scope: { scopeType: "CAMPUS", campusIds: ["campus-current"] },
+          isActive: true,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 100,
+      total: 2,
+      totalPages: 1,
+    });
+
+    render(
+      <MemoryRouter>
+        <AccessManagement view="users" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findAllByText("Portal managed")).toHaveLength(2);
+    expect(screen.queryByText("Access not configured")).not.toBeInTheDocument();
+  });
+
   it("does not offer unconfigured or portal-managed roles for manual assignment", async () => {
     const user = userEvent.setup();
     vi.mocked(listIdentityRolePage).mockResolvedValue({
