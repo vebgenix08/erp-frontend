@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -99,6 +101,8 @@ export function TeacherWorkloadPage({
 } = {}) {
   const { teacherId: routeTeacherId = "" } = useParams();
   const teacherId = suppliedTeacherId ?? routeTeacherId;
+  const { session } = useSession();
+  const canManageWorkload = hasSessionPermission(session, "academics.faculty-planning.manage");
   const {
     academicYears,
     selectedAcademicYear,
@@ -360,6 +364,15 @@ export function TeacherWorkloadPage({
           {error}
         </div>
       )}
+
+      {!canManageWorkload ? (
+        <div
+          role="status"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600"
+        >
+          View-only access: you can review workload and availability, but cannot change them.
+        </div>
+      ) : null}
 
       <div className="grid gap-4 border-y border-slate-200 bg-white py-4 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex min-w-0 items-center gap-4">
@@ -696,10 +709,12 @@ export function TeacherWorkloadPage({
                 All teaching periods are available unless listed here.
               </p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => editAvailability()}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              Add
-            </Button>
+            {canManageWorkload ? (
+              <Button size="sm" variant="outline" onClick={() => editAvailability()}>
+                <Plus className="mr-1.5 h-4 w-4" />
+                Add
+              </Button>
+            ) : null}
           </div>
           <div className="divide-y divide-slate-100">
             {workspace.availabilityExceptions.length ? (
@@ -726,14 +741,16 @@ export function TeacherWorkloadPage({
                       {item.reason ? ` · ${item.reason}` : ""}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => editAvailability(item)}
-                    aria-label="Edit availability exception"
-                    className="rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
+                  {canManageWorkload ? (
+                    <button
+                      type="button"
+                      onClick={() => editAvailability(item)}
+                      aria-label="Edit availability exception"
+                      className="rounded p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-700"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  ) : null}
                 </div>
               ))
             ) : (
@@ -754,10 +771,12 @@ export function TeacherWorkloadPage({
                 Inherited defaults with an optional time-bound teacher override.
               </p>
             </div>
-            <Button size="sm" variant="outline" onClick={editPolicy}>
-              <Pencil className="mr-1.5 h-4 w-4" />
-              Override
-            </Button>
+            {canManageWorkload ? (
+              <Button size="sm" variant="outline" onClick={editPolicy}>
+                <Pencil className="mr-1.5 h-4 w-4" />
+                Override
+              </Button>
+            ) : null}
           </div>
           <dl className="grid grid-cols-3 divide-x divide-slate-200 py-4 text-center">
             <div>

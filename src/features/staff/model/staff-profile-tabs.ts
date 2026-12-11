@@ -12,10 +12,23 @@ export type ProfileTab =
 const commonTabs: ProfileTab[] = ["SUMMARY", "DOCUMENTS", "ACCESS", "TIMELINE"];
 const teachingTabs: ProfileTab[] = ["ACADEMICS", "WORKLOAD", "MENTORING"];
 
-export function profileTabsFor(category: StaffCategory): ProfileTab[] {
-  return category === "TEACHING"
-    ? ["SUMMARY", ...teachingTabs, "DOCUMENTS", "ACCESS", "TIMELINE"]
-    : commonTabs;
+export interface StaffProfileTabAccess {
+  canReadAcademicDetails?: boolean;
+  canReadWorkload?: boolean;
+}
+
+export function profileTabsFor(
+  category: StaffCategory,
+  access: StaffProfileTabAccess = {},
+): ProfileTab[] {
+  if (category !== "TEACHING") return commonTabs;
+
+  const tabs: ProfileTab[] = ["SUMMARY", ...teachingTabs, "DOCUMENTS", "ACCESS", "TIMELINE"];
+  return tabs.filter((tab) => {
+    if (tab === "ACADEMICS" || tab === "MENTORING") return access.canReadAcademicDetails !== false;
+    if (tab === "WORKLOAD") return access.canReadWorkload !== false;
+    return true;
+  });
 }
 
 export function isTeachingProfileTab(tab: ProfileTab): boolean {

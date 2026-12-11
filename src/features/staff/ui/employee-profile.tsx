@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -51,7 +51,7 @@ import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { cn } from "../../../shared/ui/utils";
 import { EditEmployeeDialog } from "./edit-employee-dialog";
 import { TeacherWorkloadPage } from "../../teacher-workload/ui/teacher-workload-page";
-import { isTeachingProfileTab, profileTabsFor, type ProfileTab } from "../model/staff-profile-tabs";
+import { profileTabsFor, type ProfileTab } from "../model/staff-profile-tabs";
 import { AcademicResponsibilityAssignment } from "./academic-responsibility-assignment";
 import { staffDirectoryPath } from "../model/staff-routes";
 import { hasSessionPermission } from "../../session/api/session.api";
@@ -67,6 +67,15 @@ const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "ACCESS", label: "Access & Security", icon: Mail },
   { key: "TIMELINE", label: "Timeline", icon: Clock },
 ];
+const academicProfileReadPermissions = [
+  "academics.faculty-planning.read",
+  "academics.curriculum-subject.read",
+  "academics.subject-catalogue.read",
+  "academics.programs.read",
+  "academics.classes.read",
+  "academics.sections.read",
+  "academics.subject-offering.read",
+] as const;
 
 const label = (value: string) =>
   value
@@ -84,6 +93,11 @@ export function EmployeeProfile() {
     hasSessionPermission(session, "identity.employee.invite") &&
     hasSessionPermission(session, "identity.role.assign");
   const canDisableEmployeeLogin = hasSessionPermission(session, "identity.employee.disableLogin");
+  const canReadAcademicDetails = academicProfileReadPermissions.every((permission) =>
+    hasSessionPermission(session, permission),
+  );
+  const canReadWorkload =
+    canReadAcademicDetails || hasSessionPermission(session, "academics.teacher-workload.read");
   const { campuses } = useSelectedCampus();
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [attempts, setAttempts] = useState<EmployeeInviteAttempt[]>([]);
@@ -107,6 +121,13 @@ export function EmployeeProfile() {
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [academicDetailsLoaded, setAcademicDetailsLoaded] = useState(false);
   const [accessHistoryLoaded, setAccessHistoryLoaded] = useState(false);
+  const visibleProfileTabs = useMemo(
+    () =>
+      employee
+        ? profileTabsFor(employee.staffCategory, { canReadAcademicDetails, canReadWorkload })
+        : [],
+    [canReadAcademicDetails, canReadWorkload, employee],
+  );
 
   const loadAcademicDetails = async (value: Employee) => {
     const [assignmentRows, responsibilities, curricula, catalogue] = await Promise.all([
@@ -229,7 +250,7 @@ export function EmployeeProfile() {
 
   useEffect(() => {
     if (!employee) return;
-    if (employee.staffCategory !== "TEACHING" && isTeachingProfileTab(tab)) {
+    if (!visibleProfileTabs.includes(tab)) {
       setTab("SUMMARY");
       return;
     }
@@ -256,7 +277,7 @@ export function EmployeeProfile() {
           setError(value instanceof Error ? value.message : "Unable to load access history"),
         );
     }
-  }, [accessHistoryLoaded, academicDetailsLoaded, employee, tab]);
+  }, [accessHistoryLoaded, academicDetailsLoaded, employee, tab, visibleProfileTabs]);
 
   if (loading) return <LoadingState label="Loading employee profile" />;
   if (error && !employee) return <ErrorState message={error} retry={() => void load()} />;
@@ -472,7 +493,7 @@ export function EmployeeProfile() {
       {/* Modern Horizontal Sub-Tabs Bar (Matching Student Profile) */}
       <nav className="flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
         {tabConfig
-          .filter((item) => profileTabsFor(employee.staffCategory).includes(item.key))
+          .filter((item) => visibleProfileTabs.includes(item.key))
           .map((t) => {
             const isActive = tab === t.key;
             const Icon = t.icon;
