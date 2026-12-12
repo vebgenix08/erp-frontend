@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listAcademicYears, updateAcademicYear } from "../api/settings.api";
+import { activateAcademicYear, listAcademicYears, updateAcademicYear } from "../api/settings.api";
 import type { AcademicYear } from "../model/settings.types";
 import { AcademicYearsManagement } from "./academic-years-management";
 
@@ -52,6 +52,16 @@ describe("AcademicYearsManagement", () => {
     yearContext.refreshAcademicYears.mockResolvedValue(undefined);
     rows = [activeYear, draftYear];
     vi.mocked(listAcademicYears).mockImplementation(async () => rows);
+    vi.mocked(activateAcademicYear).mockImplementation(async (id) => {
+      rows = rows.map((item) =>
+        item.id === id
+          ? { ...item, status: "ACTIVE" }
+          : item.status === "ACTIVE"
+            ? { ...item, status: "CLOSED" }
+            : item,
+      );
+      return rows.find((item) => item.id === id)!;
+    });
     vi.mocked(updateAcademicYear).mockImplementation(async (id, input) => {
       const previous = rows.find((item) => item.id === id)!;
       const updated = { ...previous, ...input, updatedAt: "2026-02-01T00:00:00.000Z" };
@@ -61,6 +71,25 @@ describe("AcademicYearsManagement", () => {
   });
 
   afterEach(cleanup);
+
+  it("explains the campus-wide effect and requires confirmation before activation", async () => {
+    const user = userEvent.setup();
+    render(<AcademicYearsManagement />);
+
+    await user.click(await screen.findByRole("button", { name: "Activate Academic Year 2027-28" }));
+    const dialogElement = screen.getByRole("dialog", { name: "Activate academic year" });
+    const dialog = within(dialogElement);
+    expect(dialogElement).toHaveTextContent(
+      "This changes the operating year for every campus from Academic Year 2026-2027 to Academic Year 2027-28. The current year will close.",
+    );
+    expect(activateAcademicYear).not.toHaveBeenCalled();
+
+    await user.click(dialog.getByRole("button", { name: "Activate Academic Year 2027-28" }));
+
+    await waitFor(() => expect(activateAcademicYear).toHaveBeenCalledWith("year-draft"));
+    expect(await screen.findByText("Current operating year")).toBeInTheDocument();
+    expect(yearContext.refreshAcademicYears).toHaveBeenCalledOnce();
+  });
 
   it("edits a draft year and refreshes both the table and operating-year context", async () => {
     const user = userEvent.setup();

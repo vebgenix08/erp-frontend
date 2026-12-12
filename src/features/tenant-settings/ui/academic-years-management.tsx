@@ -37,10 +37,14 @@ export function AcademicYearsManagement() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [activationTarget, setActivationTarget] = useState<AcademicYear | null>(null);
   const [action, setAction] = useState<LifecycleAction>(null);
   const [editing, setEditing] = useState<AcademicYear | null>(null);
   const [reason, setReason] = useState("");
   const [form, setForm] = useState<AcademicYearInput>({ name: "", startDate: "", endDate: "" });
+  const currentYearToClose = activationTarget
+    ? items.find((item) => item.status === "ACTIVE" && item.id !== activationTarget.id)
+    : undefined;
 
   const load = () => {
     setLoading(true);
@@ -100,12 +104,14 @@ export function AcademicYearsManagement() {
     setOpen(true);
   }
 
-  async function activate(item: AcademicYear) {
+  async function applyActivation() {
+    if (!activationTarget) return;
     setBusy(true);
     setError(null);
     try {
-      await activateAcademicYear(item.id);
+      await activateAcademicYear(activationTarget.id);
       await sync();
+      setActivationTarget(null);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to activate academic year");
     } finally {
@@ -229,7 +235,10 @@ export function AcademicYearsManagement() {
                           title="Activate academic year"
                           aria-label={`Activate ${item.name}`}
                           disabled={busy}
-                          onClick={() => void activate(item)}
+                          onClick={() => {
+                            setError(null);
+                            setActivationTarget(item);
+                          }}
                         >
                           <CheckCircle2 size={15} />
                         </Button>
@@ -351,6 +360,41 @@ export function AcademicYearsManagement() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Activation changes the institution-wide operating year. Confirm before switching. */}
+      <Modal
+        open={Boolean(activationTarget)}
+        title="Activate academic year"
+        description={
+          activationTarget
+            ? currentYearToClose
+              ? `This changes the operating year for every campus from ${currentYearToClose.name} to ${activationTarget.name}. The current year will close.`
+              : `This sets ${activationTarget.name} as the operating year for every campus.`
+            : "Confirm the institution-wide operating-year change."
+        }
+        onClose={() => setActivationTarget(null)}
+      >
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => setActivationTarget(null)}
+          >
+            Cancel
+          </Button>
+          <Button type="button" size="sm" disabled={busy} onClick={() => void applyActivation()}>
+            {busy ? (
+              <>
+                <Spinner className="h-3.5 w-3.5" /> Activating…
+              </>
+            ) : (
+              `Activate ${activationTarget?.name ?? "year"}`
+            )}
+          </Button>
+        </div>
       </Modal>
 
       {/* Lifecycle modal */}
