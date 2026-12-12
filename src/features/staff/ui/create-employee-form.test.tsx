@@ -31,9 +31,12 @@ vi.mock("../../tenant-settings/ui/template-fields", () => ({
   }) => (
     <div>
       {template.fields.map((field) => (
-        <div key={field.key}>
+        <div key={field.key} data-testid={`template-field-${field.key}`}>
           <span>{field.label}</span>
           {renderField?.(field)}
+          <output data-testid={`template-options-${field.key}`}>
+            {(field.options ?? []).join("|")}
+          </output>
         </div>
       ))}
     </div>
@@ -167,5 +170,67 @@ describe("CreateEmployeeForm configuration loading", () => {
     fireEvent.change(input, { target: { value: "02/01/2000" } });
     fireEvent.blur(input);
     expect(input).toHaveValue("02/01/2000");
+  });
+
+  it("uses a neutral staff-profile label and category-specific designation choices", async () => {
+    vi.mocked(listIdentityRoles).mockResolvedValue([]);
+    vi.mocked(listTenantTemplates).mockResolvedValue([
+      {
+        ...staffTemplate,
+        fields: [
+          {
+            key: "staffCategory",
+            label: "Staff Category",
+            type: "select",
+            order: 1,
+            required: true,
+            visible: true,
+            scope: "BOTH",
+          },
+          {
+            key: "staffType",
+            label: "Teaching Profile",
+            type: "select",
+            order: 2,
+            required: true,
+            visible: true,
+            scope: "BOTH",
+          },
+          {
+            key: "designation",
+            label: "Designation",
+            type: "select",
+            order: 3,
+            required: true,
+            visible: true,
+            scope: "BOTH",
+          },
+        ],
+      },
+    ]);
+
+    renderForm();
+
+    expect(await screen.findByText("Staff Onboarding Form · version 1")).toBeInTheDocument();
+    expect(screen.getByTestId("template-field-staffType")).toHaveTextContent("Staff profile");
+    expect(screen.getByTestId("template-field-staffType")).not.toHaveTextContent(
+      "Teaching Profile",
+    );
+    expect(screen.getByTestId("template-options-designation")).toHaveTextContent("Principal");
+
+    const categoryInputs = screen.getAllByLabelText("Staff Category");
+    fireEvent.change(categoryInputs[categoryInputs.length - 1]!, {
+      target: { value: "NON_TEACHING" },
+    });
+
+    expect(screen.getByTestId("template-options-staffType")).toHaveTextContent(
+      "Administrative staff|Support staff|Other",
+    );
+    const nonTeachingDesignations = screen.getByTestId("template-options-designation");
+    expect(nonTeachingDesignations).toHaveTextContent("Librarian");
+    expect(nonTeachingDesignations).toHaveTextContent("HR Manager");
+    expect(nonTeachingDesignations).toHaveTextContent("Transport Manager");
+    expect(nonTeachingDesignations).toHaveTextContent("Hostel Warden");
+    expect(nonTeachingDesignations).not.toHaveTextContent("Principal");
   });
 });

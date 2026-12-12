@@ -40,6 +40,37 @@ const nonTeaching: Array<[StaffType, string]> = [
   ["OTHER", "Other"],
 ];
 
+const teachingDesignations = [
+  "Principal",
+  "Vice Principal",
+  "Dean",
+  "Senior Teacher",
+  "Assistant Teacher",
+  "PRT Teacher",
+  "Lecturer",
+  "Professor",
+  "Head of Department",
+  "Academic Coordinator",
+  "Exam Coordinator",
+  "Lab Faculty",
+  "Lab Assistant",
+  "Other",
+];
+
+const nonTeachingDesignations = [
+  "Accountant",
+  "Admission Officer",
+  "Administrator",
+  "HR Manager",
+  "Librarian",
+  "Office Assistant",
+  "Receptionist",
+  "Support Staff",
+  "Transport Manager",
+  "Hostel Warden",
+  "Other",
+];
+
 export function CreateEmployeeForm() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -144,6 +175,25 @@ export function CreateEmployeeForm() {
     () => (form.staffCategory === "TEACHING" ? teaching : nonTeaching),
     [form.staffCategory],
   );
+  const formTemplate = useMemo<TenantTemplate | null>(() => {
+    if (!template) return null;
+    const designationOptions =
+      form.staffCategory === "TEACHING" ? teachingDesignations : nonTeachingDesignations;
+    return {
+      ...template,
+      fields: template.fields.map((field) => {
+        if (field.key === "staffType") {
+          return {
+            ...field,
+            label: "Staff profile",
+            options: staffTypes.map(([, label]) => label),
+          };
+        }
+        if (field.key === "designation") return { ...field, options: designationOptions };
+        return field;
+      }),
+    };
+  }, [form.staffCategory, staffTypes, template]);
   const inviteTemplateField = template?.fields.find((field) =>
     field.label.toLowerCase().includes("portal activation invite"),
   );
@@ -339,6 +389,7 @@ export function CreateEmployeeForm() {
                         ...form,
                         staffCategory,
                         staffType: staffCategory === "TEACHING" ? "TEACHER" : "ADMIN_STAFF",
+                        designation: "",
                       });
                     }}
                     className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
@@ -469,7 +520,7 @@ export function CreateEmployeeForm() {
 
               {/* Template custom fields */}
               <TemplateFields
-                template={template}
+                template={formTemplate ?? template}
                 values={{
                   ...customFields,
                   fullName: form.fullName,
@@ -540,6 +591,7 @@ export function CreateEmployeeForm() {
                   if (field.key === "staffCategory") {
                     return (
                       <select
+                        aria-label={field.label}
                         required={field.required}
                         value={form.staffCategory}
                         onChange={(event) => {
@@ -548,6 +600,7 @@ export function CreateEmployeeForm() {
                             ...current,
                             staffCategory,
                             staffType: staffCategory === "TEACHING" ? "TEACHER" : "ADMIN_STAFF",
+                            designation: "",
                           }));
                         }}
                         className="flex h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs"
@@ -560,6 +613,7 @@ export function CreateEmployeeForm() {
                   if (field.key === "staffType") {
                     return (
                       <select
+                        aria-label={field.label}
                         required={field.required}
                         value={form.staffType}
                         onChange={(event) =>

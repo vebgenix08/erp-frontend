@@ -99,10 +99,20 @@ const DESIGNATION_OPTIONS = [
   "Academic Coordinator",
   "Exam Coordinator",
   "Accountant",
+  "Admission Officer",
   "Administrator",
+  "HR Manager",
   "Librarian",
+  "Office Assistant",
+  "Receptionist",
+  "Support Staff",
+  "Transport Manager",
+  "Hostel Warden",
   "Lab Faculty",
   "Lab Assistant",
+  "Driver",
+  "Security Staff",
+  "Other",
 ];
 const DEPARTMENT_OPTIONS = [
   "Mathematics",
@@ -580,7 +590,7 @@ const INITIAL_STAFF_SECTIONS: FormSectionItem[] = [
       },
       {
         id: "sf10_profile",
-        label: "Teaching Profile",
+        label: "Staff Profile",
         type: "Dropdown",
         required: true,
         visible: true,
@@ -825,6 +835,9 @@ export function TemplatesManagement() {
         return { ...field, label: "Parent / Guardian Name", required: false };
       }
       if (layout !== "STAFF_ONBOARDING") return field;
+      if (field.key === "staffType") {
+        return { ...field, label: "Staff Profile", options: TEACHING_PROFILE_OPTIONS };
+      }
       if (field.key === "employmentType") {
         return { ...field, label: "Employment Type", options: EMPLOYMENT_TYPE_OPTIONS };
       }
@@ -842,7 +855,7 @@ export function TemplatesManagement() {
     ) {
       normalizedFields.push({
         key: "staffType",
-        label: "Teaching Profile",
+        label: "Staff Profile",
         type: "select",
         order: 2,
         required: true,
@@ -1071,8 +1084,9 @@ export function TemplatesManagement() {
             ["mobile", "phone"],
             ["staff category", "staffCategory"],
             ["teaching profile", "staffType"],
+            ["staff profile", "staffType"],
             ["employment type", "employmentType"],
-            ["staff type", "employmentType"],
+            ["staff type", "staffType"],
             ["designation", "designation"],
             ["department", "department"],
             ["joining date", "joiningDate"],
