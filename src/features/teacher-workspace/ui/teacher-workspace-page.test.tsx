@@ -11,6 +11,7 @@ import { TeacherWorkspacePage } from "./teacher-workspace-page";
 import {
   createTeacherAttendanceSession,
   getTeacherAttendanceWorkspace,
+  saveTeacherAttendance,
 } from "../../teacher-attendance/api/teacher-attendance.api";
 import { getTeacherMarksWorkspace } from "../../teacher-marks/api/teacher-marks.api";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
@@ -581,14 +582,14 @@ describe("teacher workspace pages", () => {
           enrollmentId: "enrollment-1",
           studentName: "Aarav Sharma",
           rollNumber: "01",
-          status: "PRESENT",
+          status: "UNMARKED",
         },
         {
           studentId: "student-2",
           enrollmentId: "enrollment-2",
           studentName: "Ananya Verma",
           rollNumber: "02",
-          status: "PRESENT",
+          status: "UNMARKED",
         },
       ],
       canEdit: true,
@@ -893,19 +894,49 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByText(/enter valid marks for each student/i)).not.toBeInTheDocument();
   });
 
-  it("renders Present and Absent as the only attendance states", async () => {
+  it("requires explicit marks and keeps partial attendance as a draft", async () => {
     renderPage("/workspace/attendance", assignedTeacherWorkspace);
     const presentButtons = await screen.findAllByRole("button", { name: "Present" });
     const absentButtons = screen.getAllByRole("button", { name: "Absent" });
     expect(presentButtons).toHaveLength(2);
     expect(absentButtons).toHaveLength(2);
-    expect(presentButtons[0]).toHaveClass("bg-emerald-600");
+    expect(presentButtons[0]).not.toHaveClass("bg-emerald-600");
     expect(absentButtons[0]).not.toHaveClass("bg-rose-600");
+    expect(screen.getByRole("button", { name: "Save Draft" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Submit & Lock" })).toBeDisabled();
+    expect(screen.getByText(/2 students are still unmarked/i)).toBeInTheDocument();
+    expect(screen.getByLabelText("Attendance Date")).toHaveAttribute("max");
 
     fireEvent.click(absentButtons[0]!);
     expect(absentButtons[0]).toHaveClass("bg-rose-600");
     expect(presentButtons[0]).not.toHaveClass("bg-emerald-600");
+    expect(screen.getByRole("button", { name: "Save Draft" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Submit & Lock" })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+    await waitFor(() =>
+      expect(saveTeacherAttendance).toHaveBeenCalledWith(
+        expect.objectContaining({
+          submit: false,
+          students: [
+            { studentId: "student-1", status: "ABSENT" },
+            { studentId: "student-2", status: "UNMARKED" },
+          ],
+        }),
+      ),
+    );
     expect(screen.queryByRole("button", { name: /late/i })).not.toBeInTheDocument();
+  });
+
+  it("enables submission only after every student is marked", async () => {
+    renderPage("/workspace/attendance", assignedTeacherWorkspace);
+    const presentButtons = await screen.findAllByRole("button", { name: "Present" });
+    const submit = screen.getByRole("button", { name: "Submit & Lock" });
+    expect(submit).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark All Present" }));
+    expect(submit).toBeEnabled();
+    expect(presentButtons[0]).toHaveAttribute("aria-pressed", "true");
   });
 
   it("opens the extra-class form and allows cancellation without creating a session", async () => {

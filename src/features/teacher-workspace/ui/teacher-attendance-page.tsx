@@ -1,4 +1,14 @@
-import { CheckCircle2, Clock3, Plus, Save, Send, UserCheck, UserX, Users } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  Plus,
+  Save,
+  Send,
+  UserCheck,
+  UserX,
+  Users,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -28,10 +38,14 @@ import {
 } from "./teacher-workspace-primitives";
 
 function localDateValue(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
 const groupLabel = (value?: { className?: string; sectionName?: string }) =>
@@ -141,6 +155,13 @@ export function TeacherAttendancePage() {
     () => Object.values(attendance).filter((status) => status === "ABSENT").length,
     [attendance],
   );
+  const present = useMemo(
+    () => Object.values(attendance).filter((status) => status === "PRESENT").length,
+    [attendance],
+  );
+  const unmarked = (workspace?.students.length ?? 0) - present - absent;
+  const hasMarkedStudents = present + absent > 0;
+  const isFutureAttendanceDate = date > localDateValue();
 
   async function persist(submit: boolean) {
     if (!workspace?.selectedSession || !workspace.canEdit) return;
@@ -157,7 +178,7 @@ export function TeacherAttendancePage() {
         submit,
         students: workspace.students.map((student) => ({
           studentId: student.studentId,
-          status: attendance[student.studentId] ?? "PRESENT",
+          status: attendance[student.studentId] ?? "UNMARKED",
         })),
       });
       setNotice(submit ? "Attendance submitted and locked." : "Attendance draft saved.");
@@ -252,7 +273,14 @@ export function TeacherAttendancePage() {
           <div className="flex items-center gap-2">
             <WorkspaceButton
               icon={Save}
-              disabled={busy || !selected || !students.length || locked}
+              disabled={
+                busy ||
+                !selected ||
+                !students.length ||
+                locked ||
+                isFutureAttendanceDate ||
+                !hasMarkedStudents
+              }
               onClick={() => void persist(false)}
             >
               Save Draft
@@ -260,7 +288,14 @@ export function TeacherAttendancePage() {
             <WorkspaceButton
               variant="primary"
               icon={Send}
-              disabled={busy || !selected || !students.length || locked}
+              disabled={
+                busy ||
+                !selected ||
+                !students.length ||
+                locked ||
+                isFutureAttendanceDate ||
+                unmarked > 0
+              }
               onClick={() => void persist(true)}
             >
               Submit & Lock
@@ -269,7 +304,7 @@ export function TeacherAttendancePage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <WorkspaceKpi
           label="Enrolled Students"
           value={students.length}
@@ -278,17 +313,24 @@ export function TeacherAttendancePage() {
         />
         <WorkspaceKpi
           label="Present"
-          value={students.length - absent}
-          detail="Current recorded count"
+          value={present}
+          detail="Marked present"
           icon={CheckCircle2}
           tone="green"
         />
         <WorkspaceKpi
           label="Absent"
           value={absent}
-          detail="Current recorded count"
+          detail="Marked absent"
           icon={UserX}
           tone="rose"
+        />
+        <WorkspaceKpi
+          label="Unmarked"
+          value={unmarked}
+          detail="Still needs a mark"
+          icon={AlertCircle}
+          tone="amber"
         />
         <WorkspaceKpi
           label="Period Timing"
@@ -313,6 +355,17 @@ export function TeacherAttendancePage() {
       ) : null}
       {notice ? <WorkspaceAlert tone="success">{notice}</WorkspaceAlert> : null}
       {error ? <WorkspaceAlert tone="danger">{error}</WorkspaceAlert> : null}
+      {isFutureAttendanceDate ? (
+        <WorkspaceAlert tone="danger">
+          Attendance cannot be recorded for a future date. Choose today or an earlier date.
+        </WorkspaceAlert>
+      ) : null}
+      {selected && unmarked > 0 && !isFutureAttendanceDate ? (
+        <WorkspaceAlert tone="info">
+          {unmarked} {unmarked === 1 ? "student is" : "students are"} still unmarked. Save a draft
+          to keep partial work; mark every student Present or Absent before submitting.
+        </WorkspaceAlert>
+      ) : null}
 
       <WorkspaceSurface>
         {/* Class and Session Selection Controls */}
@@ -339,6 +392,7 @@ export function TeacherAttendancePage() {
             <input
               type="date"
               value={date}
+              max={localDateValue()}
               onChange={(event) => {
                 setDate(event.target.value);
                 setLessonId("");
@@ -367,7 +421,7 @@ export function TeacherAttendancePage() {
             <Button
               type="button"
               variant="outline"
-              disabled={!classOptions.length || busy}
+              disabled={!classOptions.length || busy || isFutureAttendanceDate}
               onClick={() => {
                 if (!selectedClassOfferingId && classOptions[0])
                   setSelectedClassOfferingId(classOptions[0].value);
@@ -416,7 +470,7 @@ export function TeacherAttendancePage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={locked}
+                  disabled={locked || isFutureAttendanceDate}
                   onClick={() => markAll("PRESENT")}
                   className="rounded-xl border-emerald-200 bg-white text-xs font-bold text-emerald-700 hover:bg-emerald-50"
                 >
@@ -425,7 +479,7 @@ export function TeacherAttendancePage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={locked}
+                  disabled={locked || isFutureAttendanceDate}
                   onClick={() => markAll("ABSENT")}
                   className="rounded-xl text-xs font-bold bg-white text-rose-700 hover:bg-rose-50 border-rose-200"
                 >
@@ -445,7 +499,9 @@ export function TeacherAttendancePage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {students.map((student) => {
-                    const isPresent = attendance[student.studentId] === "PRESENT";
+                    const status = attendance[student.studentId] ?? "UNMARKED";
+                    const isPresent = status === "PRESENT";
+                    const isAbsent = status === "ABSENT";
                     return (
                       <tr
                         key={student.studentId}
@@ -473,7 +529,8 @@ export function TeacherAttendancePage() {
                           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs">
                             <button
                               type="button"
-                              disabled={locked}
+                              disabled={locked || isFutureAttendanceDate}
+                              aria-pressed={isPresent}
                               onClick={() =>
                                 setAttendance((current) => ({
                                   ...current,
@@ -490,7 +547,8 @@ export function TeacherAttendancePage() {
                             </button>
                             <button
                               type="button"
-                              disabled={locked}
+                              disabled={locked || isFutureAttendanceDate}
+                              aria-pressed={isAbsent}
                               onClick={() =>
                                 setAttendance((current) => ({
                                   ...current,
@@ -498,7 +556,7 @@ export function TeacherAttendancePage() {
                                 }))
                               }
                               className={`min-h-8 min-w-20 rounded-lg px-3 text-xs font-bold transition-all ${
-                                !isPresent
+                                isAbsent
                                   ? "bg-rose-600 text-white shadow-xs"
                                   : "text-slate-600 hover:text-slate-900"
                               }`}
@@ -537,6 +595,7 @@ export function TeacherAttendancePage() {
                 id="extra-class-date"
                 type="date"
                 required
+                max={localDateValue()}
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
