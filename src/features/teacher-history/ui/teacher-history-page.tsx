@@ -81,7 +81,9 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [offering, setOffering] = useState("");
+  const [classId, setClassId] = useState("");
+  const [sectionId, setSectionId] = useState("");
+  const [subjectOfferingId, setSubjectOfferingId] = useState("");
   const [status, setStatus] = useState<"ALL" | "DRAFT" | "SUBMITTED">("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +98,9 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
     try {
       const result = await list({
         academicYearId: workspace.academicYear.id,
-        ...(offering ? { subjectOfferingId: offering } : {}),
+        ...(classId ? { classId } : {}),
+        ...(sectionId ? { sectionId } : {}),
+        ...(subjectOfferingId ? { subjectOfferingId } : {}),
         ...(status !== "ALL" ? { status } : {}),
         page,
         pageSize: 10,
@@ -109,12 +113,65 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
     } finally {
       setLoading(false);
     }
-  }, [list, offering, page, status, workspace]);
+  }, [classId, list, page, sectionId, status, subjectOfferingId, workspace]);
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => setPage(1), [offering, status]);
+  useEffect(() => setPage(1), [classId, sectionId, status, subjectOfferingId]);
   const assignmentOptions = useMemo(() => workspace?.assignments ?? [], [workspace]);
+  const classOptions = useMemo(() => {
+    const options = new Map<string, { id: string; label: string }>();
+    for (const assignment of assignmentOptions) {
+      const id = assignment.classId ?? assignment.programId;
+      const label = assignment.className ?? assignment.programName;
+      if (id && label) options.set(id, { id, label });
+    }
+    return [...options.values()].sort((left, right) => left.label.localeCompare(right.label));
+  }, [assignmentOptions]);
+  const classAssignments = useMemo(
+    () =>
+      classId
+        ? assignmentOptions.filter(
+            (assignment) => (assignment.classId ?? assignment.programId) === classId,
+          )
+        : [],
+    [assignmentOptions, classId],
+  );
+  const sectionOptions = useMemo(() => {
+    const options = new Map<string, { id: string; label: string }>();
+    for (const assignment of classAssignments) {
+      const id = assignment.sectionId ?? assignment.subjectBatchId;
+      const label = assignment.sectionName ?? assignment.subjectBatchName;
+      if (id && label) options.set(id, { id, label });
+    }
+    return [...options.values()].sort((left, right) => left.label.localeCompare(right.label));
+  }, [classAssignments]);
+  const scopedAssignments = useMemo(
+    () =>
+      assignmentOptions.filter((assignment) => {
+        const assignmentClassId = assignment.classId ?? assignment.programId;
+        const assignmentSectionId = assignment.sectionId ?? assignment.subjectBatchId;
+        return (
+          (!classId || assignmentClassId === classId) &&
+          (!sectionId || assignmentSectionId === sectionId)
+        );
+      }),
+    [assignmentOptions, classId, sectionId],
+  );
+  const subjectOptions = useMemo(() => {
+    const options = new Map<string, { id: string; label: string }>();
+    for (const assignment of scopedAssignments) {
+      const section = assignment.sectionName ?? assignment.subjectBatchName;
+      const labelParts = [assignment.subjectName];
+      if (!sectionId && section) labelParts.push(section);
+      if (assignment.componentType) labelParts.push(assignment.componentType.toLowerCase());
+      options.set(assignment.subjectOfferingId, {
+        id: assignment.subjectOfferingId,
+        label: labelParts.join(" · "),
+      });
+    }
+    return [...options.values()].sort((left, right) => left.label.localeCompare(right.label));
+  }, [scopedAssignments, sectionId]);
 
   if (workspaceLoading && !workspace) return <LoadingState label="Loading history" />;
   if (workspaceError) return <ErrorState message={workspaceError} />;
@@ -139,24 +196,59 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
         }
       />
       <WorkspaceSurface>
-        <div className="grid gap-3 border-b border-slate-200 p-4 md:grid-cols-2">
+        <div className="grid gap-3 border-b border-slate-200 p-4 sm:grid-cols-2 xl:grid-cols-4">
           <label className="text-xs font-bold text-slate-600">
-            Assigned class and subject
+            Class / program
             <select
-              value={offering}
-              onChange={(event) => setOffering(event.target.value)}
+              aria-label="Filter history by class or program"
+              value={classId}
+              onChange={(event) => {
+                setClassId(event.target.value);
+                setSectionId("");
+                setSubjectOfferingId("");
+              }}
               className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
             >
-              <option value="">All assigned classes and subjects</option>
-              {assignmentOptions.map((assignment) => (
-                <option key={assignment.id} value={assignment.subjectOfferingId}>
-                  {[
-                    assignment.className ?? assignment.programName,
-                    assignment.sectionName ?? assignment.subjectBatchName,
-                    assignment.subjectName,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+              <option value="">All assigned classes / programs</option>
+              {classOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-bold text-slate-600">
+            Section / group
+            <select
+              aria-label="Filter history by section or group"
+              value={sectionId}
+              disabled={!classId || sectionOptions.length === 0}
+              onChange={(event) => {
+                setSectionId(event.target.value);
+                setSubjectOfferingId("");
+              }}
+              className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
+            >
+              <option value="">{classId ? "All sections / groups" : "Select a class first"}</option>
+              {sectionOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs font-bold text-slate-600">
+            Subject
+            <select
+              aria-label="Filter history by subject"
+              value={subjectOfferingId}
+              onChange={(event) => setSubjectOfferingId(event.target.value)}
+              className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
+            >
+              <option value="">All assigned subjects</option>
+              {subjectOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
                 </option>
               ))}
             </select>

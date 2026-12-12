@@ -42,6 +42,8 @@ export interface TeacherMarksHistoryItem {
 
 export interface TeacherHistoryFilter {
   academicYearId?: string;
+  classId?: string;
+  sectionId?: string;
   subjectOfferingId?: string;
   status?: string;
   page: number;

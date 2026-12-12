@@ -1108,6 +1108,60 @@ describe("teacher workspace pages", () => {
     expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
   });
 
+  it("filters teacher history with separate cascading class and section controls", async () => {
+    const workspace = {
+      ...assignedTeacherWorkspace,
+      assignments: [
+        ...assignedTeacherWorkspace.assignments,
+        {
+          ...assignedTeacherWorkspace.assignments[0]!,
+          id: "assignment-2",
+          classId: "class-9",
+          className: "Grade 9",
+          sectionId: "section-2",
+          sectionName: "Section B",
+          subjectOfferingId: "offering-2",
+          subjectName: "Science",
+        },
+      ],
+    };
+    renderPage("/workspace/attendance-history", workspace);
+
+    expect(await screen.findByRole("heading", { name: "Attendance History" })).toBeInTheDocument();
+    const classFilter = screen.getByRole("combobox", {
+      name: "Filter history by class or program",
+    });
+    const sectionFilter = screen.getByRole("combobox", {
+      name: "Filter history by section or group",
+    });
+    const subjectFilter = screen.getByRole("combobox", { name: "Filter history by subject" });
+    expect(sectionFilter).toBeDisabled();
+    vi.mocked(listTeacherAttendanceHistory).mockClear();
+
+    fireEvent.change(classFilter, { target: { value: "class-8" } });
+    expect(within(sectionFilter).getByRole("option", { name: "Section A" })).toBeInTheDocument();
+    expect(within(sectionFilter).queryByRole("option", { name: "Section B" })).toBeNull();
+    await waitFor(() =>
+      expect(listTeacherAttendanceHistory).toHaveBeenCalledWith(
+        expect.objectContaining({ classId: "class-8", page: 1, pageSize: 10 }),
+      ),
+    );
+
+    fireEvent.change(sectionFilter, { target: { value: "section-1" } });
+    fireEvent.change(subjectFilter, { target: { value: "offering-1" } });
+    await waitFor(() =>
+      expect(listTeacherAttendanceHistory).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          classId: "class-8",
+          sectionId: "section-1",
+          subjectOfferingId: "offering-1",
+          page: 1,
+          pageSize: 10,
+        }),
+      ),
+    );
+  });
+
   it("dispatches the HOD overview to the scoped department aggregate", async () => {
     const hodWorkspace: TeacherWorkloadWorkspace = {
       ...emptyTeacherWorkspace,
