@@ -194,7 +194,11 @@ describe("fee collection fee-order visibility", () => {
     expect(screen.queryByRole("option", { name: "Archived Class" })).toBeNull();
     expect(academicApi.listClasses).toHaveBeenCalledWith("campus-1");
     expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
-      expect.objectContaining({ campusId: "campus-1", academicYearId: "year-1", payableOnly: true }),
+      expect.objectContaining({
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        payableOnly: true,
+      }),
     );
   });
 
