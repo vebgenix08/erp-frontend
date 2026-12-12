@@ -42,6 +42,7 @@ export function CurriculumSubjectManagement() {
   const [catalogue, setCatalogue] = useState<SubjectCatalogueItem[]>([]);
   const [subjects, setSubjects] = useState<CurriculumSubject[]>([]);
   const [components, setComponents] = useState<SubjectComponent[]>([]);
+  const [subjectsLoading, setSubjectsLoading] = useState(false);
   const [unitId, setUnitId] = useState("");
   const [curriculumId, setCurriculumId] = useState("");
   const [programId, setProgramId] = useState("");
@@ -57,6 +58,7 @@ export function CurriculumSubjectManagement() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const loadSequence = useRef(0);
+  const subjectLoadSequence = useRef(0);
   const selection = useRef({ unitId: "", curriculumId: "", programId: "", classId: "" });
   selection.current = { unitId, curriculumId, programId, classId };
 
@@ -119,24 +121,11 @@ export function CurriculumSubjectManagement() {
       )
         ? previous.classId
         : (classRowsAll.find((item) => item.programId === nextProgramId)?.id ?? "");
-      const [catalogueRows, subjectRows] = await Promise.all([
-        listSubjectCatalogue({ status: "ACTIVE" }),
-        nextUnitId && nextClassId
-          ? listCurriculumSubjects({
-              academicUnitId: nextUnitId,
-              academicLevelId: nextClassId,
-              status: "ACTIVE",
-              ...(nextCurriculumId ? { curriculumId: nextCurriculumId } : {}),
-            })
-          : Promise.resolve([]),
-      ]);
-      const componentRows = subjectRows.length ? await listSubjectComponents() : [];
+      const catalogueRows = await listSubjectCatalogue({ status: "ACTIVE" });
       if (sequence !== loadSequence.current) return;
       setUnits(activeUnits);
       setCurricula(activeCurricula);
       setCatalogue(catalogueRows);
-      setSubjects(subjectRows);
-      setComponents(componentRows);
       setClasses(classRowsAll);
       setUnitId(nextUnitId);
       setCurriculumId(nextCurriculumId);
@@ -158,9 +147,53 @@ export function CurriculumSubjectManagement() {
     };
   }, [load]);
 
+  useEffect(() => {
+    const sequence = ++subjectLoadSequence.current;
+    if (loading || !unitId || !curriculumId || !classId) {
+      setSubjects([]);
+      setComponents([]);
+      setSubjectsLoading(false);
+      return;
+    }
+
+    setSubjects([]);
+    setComponents([]);
+    setError(null);
+    setLoadError(null);
+    setSubjectsLoading(true);
+    void (async () => {
+      try {
+        const rows = await listCurriculumSubjects({
+          academicUnitId: unitId,
+          curriculumId,
+          academicLevelId: classId,
+          status: "ACTIVE",
+        });
+        const componentRows = rows.length ? await listSubjectComponents() : [];
+        if (sequence !== subjectLoadSequence.current) return;
+        setSubjects(rows);
+        setComponents(componentRows);
+      } catch (value) {
+        if (sequence === subjectLoadSequence.current)
+          setLoadError(
+            value instanceof Error ? value.message : "Unable to load curriculum subjects",
+          );
+      } finally {
+        if (sequence === subjectLoadSequence.current) setSubjectsLoading(false);
+      }
+    })();
+
+    return () => {
+      subjectLoadSequence.current += 1;
+    };
+  }, [classId, curriculumId, loading, unitId]);
+
   async function handleUnitChange(nextId: string) {
     setUnitId(nextId);
+    setProgramId("");
+    setClassId("");
     setError(null);
+    setLoadError(null);
     try {
       const rows = await listPrograms(campusId, nextId);
       setPrograms(rows);
@@ -180,6 +213,16 @@ export function CurriculumSubjectManagement() {
     event.preventDefault();
     if (!selectedUnit || !selectedCurriculum || !programId || !classId || !subjectName.trim())
       return;
+    const normalizedSubjectName = subjectName.trim().toLowerCase();
+    if (
+      subjectRows.some(
+        ({ subject }) => subject?.name.trim().toLowerCase() === normalizedSubjectName,
+      )
+    ) {
+      const selectedClassName = classRows.find((item) => item.id === classId)?.name ?? "this class";
+      setError(`${subjectName.trim()} is already assigned to ${selectedClassName}.`);
+      return;
+    }
     setSaving(true);
     setError(null);
     setNotice("");
@@ -340,7 +383,11 @@ export function CurriculumSubjectManagement() {
                 <SelectField
                   label="Curriculum"
                   value={curriculumId}
-                  onChange={setCurriculumId}
+                  onChange={(value) => {
+                    setCurriculumId(value);
+                    setError(null);
+                    setLoadError(null);
+                  }}
                   options={curricula.map((item) => ({
                     id: item.id,
                     name: `${item.name} (${item.code})`,
@@ -352,13 +399,19 @@ export function CurriculumSubjectManagement() {
                   onChange={(value) => {
                     setProgramId(value);
                     setClassId(classes.find((item) => item.programId === value)?.id ?? "");
+                    setError(null);
+                    setLoadError(null);
                   }}
                   options={programRows}
                 />
                 <SelectField
                   label="Class / level"
                   value={classId}
-                  onChange={setClassId}
+                  onChange={(value) => {
+                    setClassId(value);
+                    setError(null);
+                    setLoadError(null);
+                  }}
                   options={classRows}
                 />
                 <div className="space-y-1.5">
@@ -414,7 +467,12 @@ export function CurriculumSubjectManagement() {
                   <Button
                     type="submit"
                     disabled={
-                      saving || !selectedUnit || !selectedCurriculum || !programId || !classId
+                      saving ||
+                      subjectsLoading ||
+                      !selectedUnit ||
+                      !selectedCurriculum ||
+                      !programId ||
+                      !classId
                     }
                   >
                     <Plus size={14} /> {saving ? "Adding subject…" : "Add curriculum subject"}
@@ -433,40 +491,48 @@ export function CurriculumSubjectManagement() {
                     </tr>
                   </thead>
                   <tbody>
-                    {subjectRows.map(({ subject, record, components: activeComponents }) => (
-                      <tr key={record.id} className="border-t border-slate-100">
-                        <td className="p-3 font-semibold text-slate-900">
-                          {subject?.name ?? "Unlinked subject"}
-                        </td>
-                        <td className="p-3">{record.subjectCategory}</td>
-                        <td className="p-3">
-                          {activeComponents.map((item) => item.componentType).join(", ") || "None"}
-                        </td>
-                        <td className="p-3">
-                          {activeComponents.reduce(
-                            (sum, item) => sum + (item.baselinePeriodsPerWeek ?? 0),
-                            0,
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void deactivateSubject(record.id)}
-                          >
-                            <Trash2 size={13} /> Deactivate
-                          </Button>
+                    {subjectsLoading ? (
+                      <tr>
+                        <td className="p-6 text-center text-slate-500" colSpan={5}>
+                          Loading curriculum subjects…
                         </td>
                       </tr>
-                    ))}
-                    {!subjectRows.length ? (
+                    ) : subjectRows.length ? (
+                      subjectRows.map(({ subject, record, components: activeComponents }) => (
+                        <tr key={record.id} className="border-t border-slate-100">
+                          <td className="p-3 font-semibold text-slate-900">
+                            {subject?.name ?? "Unlinked subject"}
+                          </td>
+                          <td className="p-3">{record.subjectCategory}</td>
+                          <td className="p-3">
+                            {activeComponents.map((item) => item.componentType).join(", ") ||
+                              "None"}
+                          </td>
+                          <td className="p-3">
+                            {activeComponents.reduce(
+                              (sum, item) => sum + (item.baselinePeriodsPerWeek ?? 0),
+                              0,
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void deactivateSubject(record.id)}
+                            >
+                              <Trash2 size={13} /> Deactivate
+                            </Button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
                       <tr>
                         <td className="p-6 text-center text-slate-500" colSpan={5}>
                           No curriculum subjects for this class yet.
                         </td>
                       </tr>
-                    ) : null}
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -489,10 +555,12 @@ function SelectField({
   onChange: (value: string) => void;
   options: Array<{ id: string; name: string }>;
 }) {
+  const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <div className="space-y-1.5">
-      <Label>{label}</Label>
+      <Label htmlFor={id}>{label}</Label>
       <select
+        id={id}
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}

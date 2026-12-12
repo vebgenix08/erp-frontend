@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listClasses, listPrograms } from "../../academic-structure/api/academic-structure.api";
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import {
+  createCurriculumSubject,
   listCurricula,
   listCurriculumSubjects,
   listSubjectCatalogue,
@@ -81,13 +82,47 @@ const academicClass = {
   status: "ACTIVE",
 } as const;
 
+const secondClass = {
+  ...academicClass,
+  id: "class-2",
+  code: "CLASS-2",
+  name: "Class 2",
+} as const;
+
+const english = {
+  id: "catalogue-english",
+  code: "ENG",
+  name: "English",
+  status: "ACTIVE",
+  version: 1,
+} as const;
+
+const secondClassEnglish = {
+  id: "curriculum-subject-class-2-english",
+  academicUnitId: unit.id,
+  curriculumId: curriculum.id,
+  programId: program.id,
+  academicLevelId: secondClass.id,
+  subjectCatalogueId: english.id,
+  subjectCategory: "CORE",
+  isMandatory: true,
+  status: "ACTIVE",
+  version: 1,
+} as const;
+
+const firstClassEnglish = {
+  ...secondClassEnglish,
+  id: "curriculum-subject-class-1-english",
+  academicLevelId: academicClass.id,
+} as const;
+
 describe("CurriculumSubjectManagement", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(listCampusAcademicUnits).mockResolvedValue([unit]);
     vi.mocked(listCurricula).mockResolvedValue([curriculum]);
     vi.mocked(listPrograms).mockResolvedValue([program]);
-    vi.mocked(listClasses).mockResolvedValue([academicClass]);
+    vi.mocked(listClasses).mockResolvedValue([academicClass, secondClass]);
     vi.mocked(listSubjectCatalogue).mockResolvedValue([]);
     vi.mocked(listCurriculumSubjects).mockResolvedValue([]);
     vi.mocked(listSubjectComponents).mockResolvedValue([]);
@@ -134,5 +169,54 @@ describe("CurriculumSubjectManagement", () => {
       expect(screen.getByRole("button", { name: "Add curriculum subject" })).toBeInTheDocument();
     });
     expect(listCampusAcademicUnits).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads class subjects when the selected class changes and does not flash a false empty state", async () => {
+    const user = userEvent.setup();
+    let resolveSecondClassSubjects!: (rows: (typeof secondClassEnglish)[]) => void;
+    const secondClassRequest = new Promise<(typeof secondClassEnglish)[]>((resolve) => {
+      resolveSecondClassSubjects = resolve;
+    });
+    vi.mocked(listSubjectCatalogue).mockResolvedValue([english]);
+    vi.mocked(listCurriculumSubjects).mockImplementation(async (filter) =>
+      filter?.academicLevelId === secondClass.id ? secondClassRequest : [],
+    );
+
+    render(<CurriculumSubjectManagement />);
+
+    await screen.findByRole("button", { name: "Add curriculum subject" });
+    await user.selectOptions(screen.getByLabelText("Class / level"), secondClass.id);
+
+    expect(await screen.findByText("Loading curriculum subjects…")).toBeInTheDocument();
+    expect(
+      screen.queryByText("No curriculum subjects for this class yet."),
+    ).not.toBeInTheDocument();
+
+    resolveSecondClassSubjects([secondClassEnglish]);
+
+    expect(await screen.findByText("English")).toBeInTheDocument();
+    expect(listCurriculumSubjects).toHaveBeenLastCalledWith({
+      academicUnitId: unit.id,
+      academicLevelId: secondClass.id,
+      curriculumId: curriculum.id,
+      status: "ACTIVE",
+    });
+  });
+
+  it("blocks adding a subject that is already configured for the selected class", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listSubjectCatalogue).mockResolvedValue([english]);
+    vi.mocked(listCurriculumSubjects).mockResolvedValue([firstClassEnglish]);
+
+    render(<CurriculumSubjectManagement />);
+
+    expect(await screen.findByText("English")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Subject name"), "English");
+    await user.click(screen.getByRole("button", { name: "Add curriculum subject" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "English is already assigned to Class 1.",
+    );
+    expect(createCurriculumSubject).not.toHaveBeenCalled();
   });
 });
