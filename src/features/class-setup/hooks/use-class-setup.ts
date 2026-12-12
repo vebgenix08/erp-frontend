@@ -126,6 +126,7 @@ export function useClassSetup() {
   const [generationIssues, setGenerationIssues] = useState<string[]>([]);
   const classesRef = useRef<AcademicClass[]>([]);
   const workspaceRef = useRef<ClassSetupWorkspace | null>(null);
+  const workspaceRequest = useRef(0);
 
   const selectedClass = classes.find((item) => item.id === classId);
   const selectedProgram = programs.find((item) => item.id === selectedClass?.programId);
@@ -143,8 +144,8 @@ export function useClassSetup() {
     const academicClass = classesRef.current.find((item) => item.id === nextClassId);
     const section = workspaceRef.current?.sections.find((item) => item.id === nextSectionId);
     routeContext.current = {
-      classKey: academicClass ? academicRouteKey(academicClass) : nextClassId,
-      sectionKey: section ? academicRouteKey(section) : "",
+      classKey: nextClassId,
+      sectionKey: section?.id ?? "",
     };
     setParamsRef.current(
       (current) => {
@@ -163,6 +164,7 @@ export function useClassSetup() {
   const loadWorkspace = useCallback(
     async (nextClassId: string, requestedSectionId?: string) => {
       if (!selectedCampus || !selectedAcademicYear || !nextClassId) return;
+      const requestId = ++workspaceRequest.current;
       setClassIdState(nextClassId);
       setLoading(true);
       setError(null);
@@ -226,6 +228,7 @@ export function useClassSetup() {
             listEmployeeCampusAssignments({ campusId: selectedCampus.id, status: "ACTIVE" }),
           ),
         ]);
+        if (requestId !== workspaceRequest.current) return;
         workspaceRef.current = nextWorkspace;
         setWorkspace(nextWorkspace);
         setEmployees(nextEmployees);
@@ -244,9 +247,10 @@ export function useClassSetup() {
         setSectionIdState(validSection);
         updateUrl(nextClassId, validSection);
       } catch (value) {
-        setError(value instanceof Error ? value.message : "Unable to load Class Setup");
+        if (requestId === workspaceRequest.current)
+          setError(value instanceof Error ? value.message : "Unable to load Class Setup");
       } finally {
-        setLoading(false);
+        if (requestId === workspaceRequest.current) setLoading(false);
       }
     },
     [selectedAcademicYear, selectedCampus, updateUrl],
@@ -307,9 +311,10 @@ export function useClassSetup() {
   const selectClass = useCallback(
     async (nextClassId: string) => {
       setGenerationIssues([]);
+      updateUrl(nextClassId);
       await loadWorkspace(nextClassId);
     },
-    [loadWorkspace],
+    [loadWorkspace, updateUrl],
   );
 
   const selectSection = useCallback(

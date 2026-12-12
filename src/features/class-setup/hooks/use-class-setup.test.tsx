@@ -70,7 +70,7 @@ vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
 }));
 
 const nursery = { id: "class-nursery", code: "CLASS-001", name: "Nursery", status: "ACTIVE" };
-const gradeOne = { id: "class-grade-1", code: "GRADE-01", name: "Grade 1", status: "ACTIVE" };
+const gradeOne = { id: "class-grade-1", code: "CLASS-001", name: "Grade 1", status: "ACTIVE" };
 const sectionA = { id: "section-a", code: "A", name: "Section A" };
 const sectionB = { id: "section-b", code: "B", name: "Section B" };
 
@@ -102,7 +102,7 @@ describe("useClassSetup route selection", () => {
 
   afterEach(cleanup);
 
-  it("keeps the chosen class and section when academic-year data reloads", async () => {
+  it("keeps the chosen class and section across a fast year switch and stale response", async () => {
     const { result, rerender } = renderHook(
       () => ({ setup: useClassSetup(), location: useLocation() }),
       {
@@ -115,14 +115,37 @@ describe("useClassSetup route selection", () => {
     );
 
     await waitFor(() => expect(result.current.setup.classId).toBe(nursery.id), { timeout: 2000 });
-    await act(async () => {
-      await result.current.setup.selectClass(gradeOne.id);
+    let resolveStaleWorkspace!: (value: unknown) => void;
+    const staleWorkspace = new Promise<unknown>((resolve) => {
+      resolveStaleWorkspace = resolve;
     });
-    act(() => result.current.setup.selectSection(sectionB.id));
+    vi.mocked(getClassSetupWorkspace).mockImplementation(async ({ classId, academicYearId }) => {
+      if (classId === gradeOne.id && academicYearId === "year-2026") return staleWorkspace as never;
+      return {
+        sections: classId === gradeOne.id ? [sectionA, sectionB] : [sectionA],
+        offerings: [],
+        assignments: [],
+        currentVersion: { id: academicYearId },
+      } as never;
+    });
 
-    expect(new URLSearchParams(result.current.location.search).get("class")).toBe("grade-01");
-    expect(new URLSearchParams(result.current.location.search).get("section")).toBe("b");
+    let pendingSelection!: Promise<void>;
+    act(() => {
+      pendingSelection = result.current.setup.selectClass(gradeOne.id);
+    });
+    expect(new URLSearchParams(result.current.location.search).get("class")).toBe("class-001");
+    expect(new URLSearchParams(result.current.location.search).get("section")).toBeNull();
 
+    await waitFor(() =>
+      expect(getClassSetupWorkspace).toHaveBeenLastCalledWith({
+        campusId: "campus-1",
+        academicYearId: "year-2026",
+        classId: gradeOne.id,
+      }),
+    );
+
+    // The class's human-readable route key is intentionally duplicated. The reload must use
+    // the stable class ID held in memory instead of resolving the URL key back to Nursery.
     state.academicYear = { id: "year-2027", startDate: "2027-06-01", name: "2027-28" };
     rerender();
 
@@ -133,8 +156,24 @@ describe("useClassSetup route selection", () => {
         classId: gradeOne.id,
       }),
     );
-    await waitFor(() => expect(result.current.setup.sectionId).toBe(sectionB.id));
-    expect(new URLSearchParams(result.current.location.search).get("class")).toBe("grade-01");
+    await waitFor(() =>
+      expect(result.current.setup.workspace?.currentVersion?.id).toBe("year-2027"),
+    );
+    act(() => result.current.setup.selectSection(sectionB.id));
+    expect(result.current.setup.sectionId).toBe(sectionB.id);
+    expect(new URLSearchParams(result.current.location.search).get("class")).toBe("class-001");
     expect(new URLSearchParams(result.current.location.search).get("section")).toBe("b");
+
+    await act(async () => {
+      resolveStaleWorkspace({
+        sections: [sectionA, sectionB],
+        offerings: [],
+        assignments: [],
+        currentVersion: { id: "year-2026-stale" },
+      });
+      await pendingSelection;
+    });
+    expect(result.current.setup.workspace?.currentVersion?.id).toBe("year-2027");
+    expect(result.current.setup.sectionId).toBe(sectionB.id);
   });
 });
