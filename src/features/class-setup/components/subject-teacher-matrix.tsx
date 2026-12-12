@@ -65,6 +65,7 @@ export function SubjectTeacherMatrix({
   const [pending, setPending] = useState<PendingAssignment | null>(null);
   const [qualificationReference, setQualificationReference] = useState("");
   const [bulkSubject, setBulkSubject] = useState("");
+  const [bulkComponent, setBulkComponent] = useState("");
   const [bulkTeacher, setBulkTeacher] = useState("");
   const [bulkSections, setBulkSections] = useState<string[]>([]);
   const [bulkReference, setBulkReference] = useState("");
@@ -83,10 +84,11 @@ export function SubjectTeacherMatrix({
       ),
     [workspace.assignments],
   );
-  const offeringFor = (subjectPlanId: string, sectionId: string) =>
+  const offeringFor = (subjectPlanId: string, subjectComponentId: string, sectionId: string) =>
     workspace.offerings.find(
       (item) =>
         item.subjectPlanId === subjectPlanId &&
+        item.subjectComponentId === subjectComponentId &&
         item.sectionId === sectionId &&
         item.status === "ACTIVE",
     );
@@ -94,8 +96,43 @@ export function SubjectTeacherMatrix({
     ? workspace.sections.filter((item) => item.id === sectionId)
     : workspace.sections;
   const missingSubjectsInSelectedSection = sectionId
-    ? workspace.subjects.filter((subject) => !offeringFor(subject.subjectPlanId, sectionId)).length
+    ? workspace.subjects.filter(
+        (subject) =>
+          !workspace.offerings.some(
+            (item) =>
+              item.subjectPlanId === subject.subjectPlanId &&
+              item.sectionId === sectionId &&
+              item.status === "ACTIVE",
+          ),
+      ).length
     : 0;
+  const bulkSubjectRow = workspace.subjects.find((item) => item.subjectPlanId === bulkSubject);
+  const bulkComponentRow = bulkSubjectRow?.components.find(
+    (item) => item.subjectComponentId === bulkComponent,
+  );
+  const subjectComponents = (subject: ClassSetupWorkspace["subjects"][number]) =>
+    subject.components.length
+      ? subject.components
+      : (plans
+          .find((item) => item.id === subject.subjectPlanId)
+          ?.componentPlans.map((item) => {
+            const component = components.find(
+              (candidate) => candidate.id === item.subjectComponentId,
+            );
+            return {
+              subjectComponentId: item.subjectComponentId,
+              componentType: component?.componentType ?? "OTHER",
+              periodsPerWeek: item.plannedPeriodsPerWeek,
+              offeringCount: 0,
+              sectionCount: workspace.sections.length,
+              primaryTeacherIds: [],
+              status: "NEEDS_SETUP" as const,
+            };
+          }) ?? []);
+  const subjectRows = workspace.subjects.flatMap((subject) => {
+    const rows = subjectComponents(subject);
+    return rows.map((component, index) => ({ subject, component, index }));
+  });
   const editingPlan = plans.find((item) => item.id === editingPlanId);
   const editingComponents =
     editingPlan?.componentPlans.map((planComponent) => ({
@@ -166,9 +203,9 @@ export function SubjectTeacherMatrix({
   };
 
   const applyBulk = async () => {
-    if (!bulkSubject || !bulkTeacher || !bulkSections.length) return;
+    if (!bulkSubject || !bulkComponent || !bulkTeacher || !bulkSections.length) return;
     const selectedOfferings = bulkSections
-      .map((sectionId) => offeringFor(bulkSubject, sectionId))
+      .map((sectionId) => offeringFor(bulkSubject, bulkComponent, sectionId))
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
     if (
       selectedOfferings.some((item) => needsQualification(item.id, bulkTeacher)) &&
@@ -184,6 +221,7 @@ export function SubjectTeacherMatrix({
     }
     setBulkOpen(false);
     setBulkSubject("");
+    setBulkComponent("");
     setBulkTeacher("");
     setBulkSections([]);
     setBulkReference("");
@@ -195,7 +233,7 @@ export function SubjectTeacherMatrix({
         <div>
           <h2 className="text-base font-bold text-slate-950">Subjects and section teachers</h2>
           <p className="text-sm text-slate-500">
-            Weekly requirements are class-level. Every section has its own explicit primary teacher.
+            Assign a primary teacher separately for each teaching component and section.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -231,7 +269,12 @@ export function SubjectTeacherMatrix({
                 className={`${selectClass} mt-1`}
                 value={bulkSubject}
                 onChange={(event) => {
-                  setBulkSubject(event.target.value);
+                  const subjectId = event.target.value;
+                  const nextSubject = workspace.subjects.find(
+                    (item) => item.subjectPlanId === subjectId,
+                  );
+                  setBulkSubject(subjectId);
+                  setBulkComponent(nextSubject?.components[0]?.subjectComponentId ?? "");
                   setBulkSections([]);
                 }}
               >
@@ -239,6 +282,25 @@ export function SubjectTeacherMatrix({
                 {workspace.subjects.map((item) => (
                   <option key={item.subjectPlanId} value={item.subjectPlanId}>
                     {item.subjectName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-semibold text-slate-700">
+              Component
+              <select
+                className={`${selectClass} mt-1`}
+                value={bulkComponent}
+                disabled={!bulkSubjectRow?.components.length}
+                onChange={(event) => {
+                  setBulkComponent(event.target.value);
+                  setBulkSections([]);
+                }}
+              >
+                <option value="">Select component</option>
+                {bulkSubjectRow?.components.map((item) => (
+                  <option key={item.subjectComponentId} value={item.subjectComponentId}>
+                    {item.componentType.replaceAll("_", " ")}
                   </option>
                 ))}
               </select>
@@ -269,8 +331,13 @@ export function SubjectTeacherMatrix({
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="text-xs text-slate-600">
+              {bulkComponentRow
+                ? `${bulkComponentRow.componentType.replaceAll("_", " ")} · ${bulkComponentRow.periodsPerWeek} periods per week`
+                : "Choose a subject component to select sections."}
+            </span>
             {workspace.sections.map((section) => {
-              const available = Boolean(offeringFor(bulkSubject, section.id));
+              const available = Boolean(offeringFor(bulkSubject, bulkComponent, section.id));
               return (
                 <label
                   key={section.id}
@@ -294,7 +361,9 @@ export function SubjectTeacherMatrix({
             })}
             <Button
               className="ml-auto"
-              disabled={busy || !bulkSubject || !bulkTeacher || !bulkSections.length}
+              disabled={
+                busy || !bulkSubject || !bulkComponent || !bulkTeacher || !bulkSections.length
+              }
               onClick={() => void applyBulk()}
             >
               <Users className="h-4 w-4" /> Apply assignment
@@ -318,31 +387,41 @@ export function SubjectTeacherMatrix({
             </tr>
           </thead>
           <tbody>
-            {workspace.subjects.map((subject) => (
-              <tr key={subject.subjectPlanId} className="border-t border-slate-200 align-top">
+            {subjectRows.map(({ subject, component, index }) => (
+              <tr
+                key={`${subject.subjectPlanId}-${component.subjectComponentId}`}
+                className="border-t border-slate-200 align-top"
+              >
                 <td className="p-3">
                   <p className="font-bold text-slate-950">{subject.subjectName}</p>
+                  <p className="mt-1 text-xs font-medium text-slate-600">
+                    {component.componentType.replaceAll("_", " ")}
+                  </p>
                   <p
-                    className={`mt-1 text-xs font-medium ${subject.status === "READY" ? "text-emerald-700" : "text-amber-700"}`}
+                    className={`mt-1 text-xs font-medium ${component.status === "READY" ? "text-emerald-700" : "text-amber-700"}`}
                   >
-                    {subject.status === "READY"
+                    {component.status === "READY"
                       ? "Ready"
-                      : subject.offeringCount < subject.sectionCount
-                        ? "Section subject setup required"
+                      : component.offeringCount < component.sectionCount
+                        ? "Section setup required"
                         : "Teacher assignment required"}
                   </p>
                 </td>
                 <td className="p-3 text-center font-semibold text-slate-700">
-                  {subject.periodsPerWeek}
+                  {component.periodsPerWeek}
                 </td>
                 {visibleSections.map((section) => {
-                  const offering = offeringFor(subject.subjectPlanId, section.id);
+                  const offering = offeringFor(
+                    subject.subjectPlanId,
+                    component.subjectComponentId,
+                    section.id,
+                  );
                   const assignment = offering ? assignmentMap.get(offering.id) : undefined;
                   return (
-                    <td key={section.id} className="p-3">
+                    <td key={`${section.id}-${component.subjectComponentId}`} className="p-3">
                       {offering ? (
                         <select
-                          aria-label={`${subject.subjectName} teacher for ${section.name}`}
+                          aria-label={`${subject.subjectName} ${component.componentType.replaceAll("_", " ")} teacher for ${section.name}`}
                           className={selectClass}
                           value={assignment?.employeeId ?? ""}
                           disabled={busy}
@@ -352,7 +431,7 @@ export function SubjectTeacherMatrix({
                             setPending({
                               offeringId: offering.id,
                               employeeId,
-                              label: `${subject.subjectName} - ${section.name}`,
+                              label: `${subject.subjectName} · ${component.componentType.replaceAll("_", " ")} · ${section.name}`,
                             });
                             setQualificationReference("");
                           }}
@@ -378,31 +457,33 @@ export function SubjectTeacherMatrix({
                   );
                 })}
                 <td className="p-3">
-                  <div className="flex justify-end gap-1">
-                    <button
-                      type="button"
-                      title="Edit weekly allocation"
-                      aria-label={`Edit ${subject.subjectName}`}
-                      className="grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50 disabled:text-slate-300"
-                      disabled={busy || workspace.currentVersion?.status === "PUBLISHED"}
-                      onClick={() => openEdit(subject.subjectPlanId)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Remove class subject"
-                      aria-label={`Remove ${subject.subjectName}`}
-                      className="grid h-8 w-8 place-items-center rounded-md text-rose-700 hover:bg-rose-50 disabled:text-slate-300"
-                      disabled={busy || workspace.currentVersion?.status === "PUBLISHED"}
-                      onClick={() => {
-                        setRemovingPlanId(subject.subjectPlanId);
-                        setRemovalReason("");
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
+                  {index === 0 && (
+                    <div className="flex justify-end gap-1">
+                      <button
+                        type="button"
+                        title="Edit weekly allocation"
+                        aria-label={`Edit ${subject.subjectName}`}
+                        className="grid h-8 w-8 place-items-center rounded-md text-blue-700 hover:bg-blue-50 disabled:text-slate-300"
+                        disabled={busy || workspace.currentVersion?.status === "PUBLISHED"}
+                        onClick={() => openEdit(subject.subjectPlanId)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        title="Remove class subject"
+                        aria-label={`Remove ${subject.subjectName}`}
+                        className="grid h-8 w-8 place-items-center rounded-md text-rose-700 hover:bg-rose-50 disabled:text-slate-300"
+                        disabled={busy || workspace.currentVersion?.status === "PUBLISHED"}
+                        onClick={() => {
+                          setRemovingPlanId(subject.subjectPlanId);
+                          setRemovalReason("");
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
                 </td>
               </tr>
             ))}

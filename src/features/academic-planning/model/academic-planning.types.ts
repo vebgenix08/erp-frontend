@@ -159,6 +159,15 @@ export interface ClassSetupSubjectRow {
   offeringCount: number;
   sectionCount: number;
   primaryTeacherIds: string[];
+  components: Array<{
+    subjectComponentId: string;
+    componentType: string;
+    periodsPerWeek: number;
+    offeringCount: number;
+    sectionCount: number;
+    primaryTeacherIds: string[];
+    status: "READY" | "NEEDS_SETUP";
+  }>;
   status: "READY" | "NEEDS_SETUP";
 }
 export interface ClassSetupWorkspace {

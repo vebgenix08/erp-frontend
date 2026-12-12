@@ -23,7 +23,14 @@ const plan: SubjectPlan = {
   academicLevelId: "class-1",
   curriculumSubjectId: "subject-english",
   appliesToAllSections: true,
-  componentPlans: [],
+  componentPlans: [
+    {
+      subjectComponentId: "component-english",
+      plannedPeriodsPerWeek: 6,
+      preferredSessionLength: 1,
+      isOverride: false,
+    },
+  ],
   status: "ACTIVE",
 };
 
@@ -41,6 +48,17 @@ const workspace = (includeOffering: boolean): ClassSetupWorkspace => ({
       offeringCount: includeOffering ? 1 : 0,
       sectionCount: 1,
       primaryTeacherIds: [],
+      components: [
+        {
+          subjectComponentId: "component-english",
+          componentType: "THEORY",
+          periodsPerWeek: 6,
+          offeringCount: includeOffering ? 1 : 0,
+          sectionCount: 1,
+          primaryTeacherIds: [],
+          status: "NEEDS_SETUP",
+        },
+      ],
       status: "NEEDS_SETUP",
     },
   ],
@@ -121,5 +139,165 @@ describe("section subject setup recovery", () => {
 
     expect(screen.queryByRole("button", { name: /Set up missing subjects/ })).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("assigns a teacher to the selected theory or lab offering separately", async () => {
+    const user = userEvent.setup();
+    const onAssign = vi.fn().mockResolvedValue(undefined);
+    const physicsPlan: SubjectPlan = {
+      ...plan,
+      id: "plan-physics",
+      curriculumSubjectId: "subject-physics",
+      componentPlans: [
+        {
+          subjectComponentId: "component-theory",
+          plannedPeriodsPerWeek: 4,
+          preferredSessionLength: 1,
+          isOverride: false,
+        },
+        {
+          subjectComponentId: "component-lab",
+          plannedPeriodsPerWeek: 2,
+          preferredSessionLength: 1,
+          isOverride: false,
+        },
+      ],
+    };
+    const physicsWorkspace: ClassSetupWorkspace = {
+      ...workspace(true),
+      subjects: [
+        {
+          ...workspace(true).subjects[0]!,
+          subjectPlanId: physicsPlan.id,
+          curriculumSubjectId: physicsPlan.curriculumSubjectId,
+          subjectName: "Physics",
+          periodsPerWeek: 6,
+          offeringCount: 1,
+          components: [
+            {
+              subjectComponentId: "component-theory",
+              componentType: "THEORY",
+              periodsPerWeek: 4,
+              offeringCount: 1,
+              sectionCount: 1,
+              primaryTeacherIds: ["teacher-theory"],
+              status: "READY",
+            },
+            {
+              subjectComponentId: "component-lab",
+              componentType: "LAB",
+              periodsPerWeek: 2,
+              offeringCount: 1,
+              sectionCount: 1,
+              primaryTeacherIds: ["teacher-lab"],
+              status: "READY",
+            },
+          ],
+          status: "READY",
+        },
+      ],
+      offerings: [
+        {
+          ...workspace(true).offerings[0]!,
+          id: "offering-physics-theory",
+          subjectPlanId: physicsPlan.id,
+          curriculumSubjectId: physicsPlan.curriculumSubjectId,
+          subjectComponentId: "component-theory",
+          subjectName: "Physics",
+          requiredPeriodsPerWeek: 4,
+        },
+        {
+          ...workspace(true).offerings[0]!,
+          id: "offering-physics-lab",
+          subjectPlanId: physicsPlan.id,
+          curriculumSubjectId: physicsPlan.curriculumSubjectId,
+          subjectComponentId: "component-lab",
+          subjectName: "Physics",
+          requiredPeriodsPerWeek: 2,
+        },
+      ],
+      assignments: [
+        {
+          id: "assignment-theory",
+          subjectOfferingId: "offering-physics-theory",
+          employeeId: "teacher-theory",
+          assignmentRole: "PRIMARY",
+          eligibilityStatus: "ELIGIBLE",
+          status: "ACTIVE",
+        },
+        {
+          id: "assignment-lab",
+          subjectOfferingId: "offering-physics-lab",
+          employeeId: "teacher-lab",
+          assignmentRole: "PRIMARY",
+          eligibilityStatus: "ELIGIBLE",
+          status: "ACTIVE",
+        },
+      ],
+    };
+
+    render(
+      <SubjectTeacherMatrix
+        workspace={physicsWorkspace}
+        plans={[physicsPlan]}
+        components={[
+          {
+            id: "component-theory",
+            curriculumSubjectId: physicsPlan.curriculumSubjectId,
+            componentType: "THEORY",
+            workloadMultiplier: 1,
+            preferredSessionLength: 1,
+            requiresConsecutivePeriods: false,
+            status: "ACTIVE",
+          },
+          {
+            id: "component-lab",
+            curriculumSubjectId: physicsPlan.curriculumSubjectId,
+            componentType: "LAB",
+            workloadMultiplier: 1,
+            preferredSessionLength: 1,
+            requiresConsecutivePeriods: false,
+            status: "ACTIVE",
+          },
+        ]}
+        sectionId={section.id}
+        employees={[
+          { id: "teacher-theory", fullName: "Theory Teacher" },
+          { id: "teacher-lab", fullName: "Lab Teacher" },
+          { id: "teacher-new", fullName: "New Lab Teacher" },
+        ].map((item) => ({
+          employeeCode: item.id,
+          email: "qa@example.com",
+          phone: "9000000000",
+          staffCategory: "TEACHING",
+          staffType: "TEACHER",
+          employmentType: "FULL_TIME",
+          primaryCampusId: "campus-1",
+          campusIds: ["campus-1"],
+          joiningDate: "2026-06-01",
+          status: "ACTIVE",
+          loginStatus: "NONE",
+          inviteAttempts: 0,
+          createdAt: "2026-06-01",
+          updatedAt: "2026-06-01",
+          ...item,
+        }))}
+        employeeNames={new Map()}
+        busy={false}
+        needsQualification={() => false}
+        onAssign={onAssign}
+        onPrepareMissingSubjects={vi.fn()}
+        onUpdateSubject={vi.fn()}
+        onRemoveSubject={vi.fn()}
+      />,
+    );
+
+    const labTeacher = screen.getByRole("combobox", {
+      name: "Physics LAB teacher for Section B",
+    });
+    expect(labTeacher).toHaveValue("teacher-lab");
+    await user.selectOptions(labTeacher, "teacher-new");
+    await user.click(screen.getByRole("button", { name: "Confirm assignment" }));
+    expect(onAssign).toHaveBeenCalledWith("offering-physics-lab", "teacher-new", undefined);
   });
 });
