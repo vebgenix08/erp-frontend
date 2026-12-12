@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -52,6 +52,9 @@ export function CurriculumSubjectManagement() {
   const [category, setCategory] = useState<CurriculumSubject["subjectCategory"]>("CORE");
   const [componentType, setComponentType] = useState("THEORY");
   const [periods, setPeriods] = useState("5");
+  const [componentSubjectId, setComponentSubjectId] = useState("");
+  const [additionalComponentType, setAdditionalComponentType] = useState("PRACTICAL");
+  const [additionalPeriods, setAdditionalPeriods] = useState("2");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -285,6 +288,39 @@ export function CurriculumSubjectManagement() {
     }
   }
 
+  async function submitAdditionalComponent(event: FormEvent, subjectId: string) {
+    event.preventDefault();
+    if (!subjectId) return;
+    const existingTypes = components
+      .filter((item) => item.curriculumSubjectId === subjectId && item.status === "ACTIVE")
+      .map((item) => item.componentType);
+    if (existingTypes.includes(additionalComponentType)) {
+      setError(`${additionalComponentType} is already configured for this subject.`);
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice("");
+    try {
+      const created = await createSubjectComponent({
+        curriculumSubjectId: subjectId,
+        componentType: additionalComponentType,
+        baselinePeriodsPerWeek: Number(additionalPeriods),
+        preferredSessionLength: 1,
+        workloadMultiplier: 1,
+      });
+      setComponents((current) => [...current, created]);
+      setComponentSubjectId("");
+      setAdditionalComponentType("PRACTICAL");
+      setAdditionalPeriods("2");
+      setNotice(`${additionalComponentType} component added.`);
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to add subject component");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function deactivateSubject(subjectId: string) {
     if (!window.confirm("Deactivate this curriculum subject and its active components?")) return;
     setError(null);
@@ -499,32 +535,118 @@ export function CurriculumSubjectManagement() {
                       </tr>
                     ) : subjectRows.length ? (
                       subjectRows.map(({ subject, record, components: activeComponents }) => (
-                        <tr key={record.id} className="border-t border-slate-100">
-                          <td className="p-3 font-semibold text-slate-900">
-                            {subject?.name ?? "Unlinked subject"}
-                          </td>
-                          <td className="p-3">{record.subjectCategory}</td>
-                          <td className="p-3">
-                            {activeComponents.map((item) => item.componentType).join(", ") ||
-                              "None"}
-                          </td>
-                          <td className="p-3">
-                            {activeComponents.reduce(
-                              (sum, item) => sum + (item.baselinePeriodsPerWeek ?? 0),
-                              0,
-                            )}
-                          </td>
-                          <td className="p-3">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void deactivateSubject(record.id)}
-                            >
-                              <Trash2 size={13} /> Deactivate
-                            </Button>
-                          </td>
-                        </tr>
+                        <Fragment key={record.id}>
+                          <tr className="border-t border-slate-100">
+                            <td className="p-3 font-semibold text-slate-900">
+                              {subject?.name ?? "Unlinked subject"}
+                            </td>
+                            <td className="p-3">{record.subjectCategory}</td>
+                            <td className="p-3">
+                              {activeComponents.map((item) => item.componentType).join(", ") ||
+                                "None"}
+                            </td>
+                            <td className="p-3">
+                              {activeComponents.reduce(
+                                (sum, item) => sum + (item.baselinePeriodsPerWeek ?? 0),
+                                0,
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={saving}
+                                  onClick={() => {
+                                    setComponentSubjectId((current) =>
+                                      current === record.id ? "" : record.id,
+                                    );
+                                    setError(null);
+                                  }}
+                                >
+                                  <Plus size={13} /> Add component
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={saving}
+                                  onClick={() => void deactivateSubject(record.id)}
+                                >
+                                  <Trash2 size={13} /> Deactivate
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                          {componentSubjectId === record.id && (
+                            <tr className="border-t border-slate-100 bg-slate-50">
+                              <td className="p-3" colSpan={5}>
+                                <form
+                                  className="flex flex-wrap items-end gap-3"
+                                  onSubmit={(event) =>
+                                    void submitAdditionalComponent(event, record.id)
+                                  }
+                                >
+                                  <div className="min-w-48 space-y-1.5">
+                                    <Label htmlFor={`component-type-${record.id}`}>
+                                      Teaching component
+                                    </Label>
+                                    <select
+                                      id={`component-type-${record.id}`}
+                                      value={additionalComponentType}
+                                      onChange={(event) =>
+                                        setAdditionalComponentType(event.target.value)
+                                      }
+                                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-xs"
+                                    >
+                                      {[
+                                        "THEORY",
+                                        "LECTURE",
+                                        "PRACTICAL",
+                                        "LAB",
+                                        "TUTORIAL",
+                                        "PROJECT",
+                                        "SEMINAR",
+                                        "ACTIVITY",
+                                      ].map((item) => (
+                                        <option key={item} value={item}>
+                                          {item}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                  <div className="w-36 space-y-1.5">
+                                    <Label htmlFor={`component-periods-${record.id}`}>
+                                      Periods per week
+                                    </Label>
+                                    <Input
+                                      id={`component-periods-${record.id}`}
+                                      type="number"
+                                      min="1"
+                                      max="40"
+                                      required
+                                      value={additionalPeriods}
+                                      onChange={(event) => setAdditionalPeriods(event.target.value)}
+                                    />
+                                  </div>
+                                  <Button type="submit" size="sm" disabled={saving}>
+                                    {saving ? "Adding…" : "Save component"}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={saving}
+                                    onClick={() => setComponentSubjectId("")}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </form>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
                       ))
                     ) : (
                       <tr>

@@ -5,6 +5,7 @@ import { listClasses, listPrograms } from "../../academic-structure/api/academic
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import {
   createCurriculumSubject,
+  createSubjectComponent,
   listCurricula,
   listCurriculumSubjects,
   listSubjectCatalogue,
@@ -218,5 +219,50 @@ describe("CurriculumSubjectManagement", () => {
       "English is already assigned to Class 1.",
     );
     expect(createCurriculumSubject).not.toHaveBeenCalled();
+  });
+
+  it("adds an additional teaching component to an existing curriculum subject", async () => {
+    const user = userEvent.setup();
+    const theory = {
+      id: "component-theory",
+      curriculumSubjectId: firstClassEnglish.id,
+      componentType: "THEORY",
+      baselinePeriodsPerWeek: 4,
+      workloadMultiplier: 1,
+      preferredSessionLength: 1,
+      requiresConsecutivePeriods: false,
+      status: "ACTIVE",
+    } as const;
+    const lab = {
+      ...theory,
+      id: "component-lab",
+      componentType: "LAB",
+      baselinePeriodsPerWeek: 2,
+    } as const;
+    vi.mocked(listSubjectCatalogue).mockResolvedValue([english]);
+    vi.mocked(listCurriculumSubjects).mockResolvedValue([firstClassEnglish]);
+    vi.mocked(listSubjectComponents).mockResolvedValue([theory]);
+    vi.mocked(createSubjectComponent).mockResolvedValue(lab);
+
+    render(<CurriculumSubjectManagement />);
+
+    expect(await screen.findByText("THEORY")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add component" }));
+    await user.selectOptions(screen.getAllByLabelText("Teaching component")[1]!, "LAB");
+    await user.clear(screen.getAllByLabelText("Periods per week")[1]!);
+    await user.type(screen.getAllByLabelText("Periods per week")[1]!, "2");
+    await user.click(screen.getByRole("button", { name: "Save component" }));
+
+    await waitFor(() => {
+      expect(createSubjectComponent).toHaveBeenCalledWith({
+        curriculumSubjectId: firstClassEnglish.id,
+        componentType: "LAB",
+        baselinePeriodsPerWeek: 2,
+        preferredSessionLength: 1,
+        workloadMultiplier: 1,
+      });
+    });
+    expect(await screen.findByText("THEORY, LAB")).toBeInTheDocument();
+    expect(screen.getByText("6")).toBeInTheDocument();
   });
 });
