@@ -100,7 +100,7 @@ export function useClassSetup() {
   const [params, setParams] = useSearchParams();
   const setParamsRef = useRef(setParams);
   setParamsRef.current = setParams;
-  const initialContext = useRef({
+  const routeContext = useRef({
     classKey: params.get("class") ?? params.get("classId") ?? "",
     sectionKey: params.get("section") ?? params.get("sectionId") ?? "",
   });
@@ -140,11 +140,15 @@ export function useClassSetup() {
   );
 
   const updateUrl = useCallback((nextClassId: string, nextSectionId?: string) => {
+    const academicClass = classesRef.current.find((item) => item.id === nextClassId);
+    const section = workspaceRef.current?.sections.find((item) => item.id === nextSectionId);
+    routeContext.current = {
+      classKey: academicClass ? academicRouteKey(academicClass) : nextClassId,
+      sectionKey: section ? academicRouteKey(section) : "",
+    };
     setParamsRef.current(
       (current) => {
         const next = new URLSearchParams(current);
-        const academicClass = classesRef.current.find((item) => item.id === nextClassId);
-        const section = workspaceRef.current?.sections.find((item) => item.id === nextSectionId);
         next.set("class", academicClass ? academicRouteKey(academicClass) : nextClassId);
         if (section) next.set("section", academicRouteKey(section));
         else next.delete("section");
@@ -264,10 +268,10 @@ export function useClassSetup() {
         const activeClasses = nextClasses.filter((item) => item.status === "ACTIVE");
         classesRef.current = activeClasses;
         setClasses(activeClasses);
-        const requested = initialContext.current.classKey;
+        const requested = routeContext.current.classKey;
         const initialClass = findByAcademicRouteKey(activeClasses, requested) ?? activeClasses[0];
         if (initialClass)
-          await loadWorkspace(initialClass.id, initialContext.current.sectionKey || undefined);
+          await loadWorkspace(initialClass.id, routeContext.current.sectionKey || undefined);
         else setLoading(false);
       })
       .catch((value) => {
