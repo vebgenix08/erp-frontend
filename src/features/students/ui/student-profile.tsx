@@ -16,7 +16,6 @@ import {
   MoreHorizontal,
   NotebookPen,
   Pencil,
-  Printer,
   Trash2,
   Upload,
   UserRound,
@@ -109,6 +108,7 @@ import type { Campus } from "../../tenant-settings/model/settings.types";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
 import { loadStudentProfileData } from "../lib/student-profile-data";
+import { StudentPaymentHistoryPanel } from "./student-payment-history-panel";
 
 type Tab =
   | "summary"
@@ -199,6 +199,9 @@ export function StudentProfile() {
   } | null>(null);
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
+  const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState<string | null>(null);
+  const [tabDataRetry, setTabDataRetry] = useState(0);
   const [academicProgress, setAcademicProgress] = useState<StudentAcademicProgress | null>(null);
   const [academicProgressLoading, setAcademicProgressLoading] = useState(false);
   const [programs, setPrograms] = useState<Program[]>([]);
@@ -268,6 +271,8 @@ export function StudentProfile() {
       setLabels({ program: "Loading…", academicClass: "Loading…", section: "Loading…" });
       setOrders([]);
       setPayments([]);
+      setPaymentsLoading(false);
+      setPaymentHistoryError(null);
       setDocuments([]);
       setIssuedDocuments([]);
       setPortalAccess(null);
@@ -412,15 +417,27 @@ export function StudentProfile() {
     const missing = [...required].filter((key) => !loadedResources.current.has(key));
     if (!missing.length) return;
     if (missing.includes("academicProgress")) setAcademicProgressLoading(true);
+    if (missing.includes("payments")) {
+      setPaymentsLoading(true);
+      setPaymentHistoryError(null);
+    }
 
     const requests = missing.map(async (key) => {
       if (key === "payments") {
-        const rows = await listFinancePayments({
-          studentId: student.id,
-          campusId: student.enrollment.campusId,
-          academicYearId: student.enrollment.academicYearId,
-        });
-        if (active) setPayments(rows);
+        try {
+          const rows = await listFinancePayments({
+            studentId: student.id,
+            campusId: student.enrollment.campusId,
+            academicYearId: student.enrollment.academicYearId,
+          });
+          if (active) setPayments(rows);
+        } catch (value) {
+          if (active)
+            setPaymentHistoryError(
+              value instanceof Error ? value.message : "Unable to load payment history",
+            );
+          throw value;
+        }
       } else if (key === "academicProgress") {
         const progress = await getStudentAcademicProgress(
           student.id,
@@ -453,12 +470,15 @@ export function StudentProfile() {
           setError(value instanceof Error ? value.message : "Unable to load student tab details");
       })
       .finally(() => {
-        if (active) setAcademicProgressLoading(false);
+        if (active) {
+          setAcademicProgressLoading(false);
+          if (missing.includes("payments")) setPaymentsLoading(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [academicSubTab, canReadAcademicProgress, canReadStudentFiles, student, tab]);
+  }, [academicSubTab, canReadAcademicProgress, canReadStudentFiles, student, tab, tabDataRetry]);
 
   const totals = useMemo(
     () =>
@@ -1839,119 +1859,20 @@ export function StudentProfile() {
               )}
             </div>
 
-            {/* Payment & Receipts History Table */}
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <h3 className="text-xs font-extrabold text-slate-900">
-                  Payment History & Receipts ({payments.length})
-                </h3>
-                {downloadingReceiptId && (
-                  <p
-                    className="inline-flex items-center gap-1.5 text-xs text-slate-500"
-                    role="status"
-                    aria-live="polite"
-                  >
-                    <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
-                    {receiptDownloadStage === "downloading"
-                      ? "Starting receipt download…"
-                      : "Generating receipt PDF…"}
-                  </p>
-                )}
-              </div>
-              {payments.length === 0 ? (
-                <div className="p-8 text-center space-y-1">
-                  <CreditCard size={28} className="mx-auto text-slate-300" />
-                  <p className="text-xs font-bold text-slate-700">
-                    No payment receipts recorded yet.
-                  </p>
-                  <p className="text-[11px] text-slate-400">
-                    Payments collected will appear here with instant receipt download.
-                  </p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50 text-xs font-bold text-slate-600">
-                      <TableHead>Receipt No.</TableHead>
-                      <TableHead>Payment Date</TableHead>
-                      <TableHead>Mode</TableHead>
-                      <TableHead>Reference No.</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="text-xs">
-                    {payments.map((payment) => (
-                      <TableRow key={payment.id} className="hover:bg-slate-50/60">
-                        <TableCell className="font-mono font-bold text-brand-700">
-                          {payment.receiptNumber}
-                        </TableCell>
-                        <TableCell className="text-slate-600 font-medium">
-                          {dateStr(payment.paidAt)}
-                        </TableCell>
-                        <TableCell className="font-bold text-slate-800">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-[10.5px]">
-                            {payment.method.replaceAll("_", " ")}
-                          </span>
-                        </TableCell>
-                        <TableCell className="font-mono text-slate-600 text-[11px]">
-                          {payment.reference || "—"}
-                        </TableCell>
-                        <TableCell className="font-extrabold text-slate-900">
-                          {money(payment.amountMinor)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={payment.status === "SUCCESS" ? "success" : "secondary"}>
-                            {payment.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              title="Print Receipt"
-                              onClick={() => void receiptAction(payment.id, "print")}
-                              className="h-7 w-7 text-slate-600 hover:text-brand-600"
-                            >
-                              <Printer size={14} />
-                            </Button>
-                            <Button
-                              size="icon-sm"
-                              variant="ghost"
-                              title={
-                                downloadingReceiptId === payment.id
-                                  ? receiptDownloadStage === "downloading"
-                                    ? "Starting receipt download"
-                                    : "Generating receipt PDF"
-                                  : "Download Receipt PDF"
-                              }
-                              aria-label={
-                                downloadingReceiptId === payment.id
-                                  ? receiptDownloadStage === "downloading"
-                                    ? "Starting receipt download"
-                                    : "Generating receipt PDF"
-                                  : "Download Receipt PDF"
-                              }
-                              disabled={Boolean(downloadingReceiptId)}
-                              onClick={() => void receiptAction(payment.id, "download")}
-                              className="h-7 w-7 text-slate-600 hover:text-brand-600"
-                            >
-                              {downloadingReceiptId === payment.id ? (
-                                <LoaderCircle size={14} className="animate-spin" />
-                              ) : (
-                                <Download size={14} />
-                              )}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
+            <StudentPaymentHistoryPanel
+              payments={payments}
+              loading={paymentsLoading}
+              error={paymentHistoryError}
+              downloadingReceiptId={downloadingReceiptId}
+              receiptDownloadStage={receiptDownloadStage}
+              formatDate={dateStr}
+              formatMoney={money}
+              onReceiptAction={(paymentId, action) => void receiptAction(paymentId, action)}
+              onRetry={() => {
+                loadedResources.current.delete("payments");
+                setTabDataRetry((current) => current + 1);
+              }}
+            />
           </div>
 
           {/* Right Sidebar */}
