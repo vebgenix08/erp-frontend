@@ -61,6 +61,12 @@ const label = (value: string) =>
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
+const customFieldLabel = (key: string) => {
+  const fieldKey = key.split(".").at(-1) ?? key;
+  const legacyFieldNumber = /^SF(\d+)$/i.exec(fieldKey)?.[1];
+  return legacyFieldNumber ? `Additional detail ${Number(legacyFieldNumber)}` : label(key);
+};
+
 type StaffColumnId =
   | "employee"
   | "code"
@@ -299,7 +305,7 @@ export function StaffDirectory() {
       ...base,
       ...keys.map<StaffColumn>((key) => ({
         id: `custom:${key}`,
-        label: templateFieldByKey.get(key)?.label ?? label(key),
+        label: templateFieldByKey.get(key)?.label ?? customFieldLabel(key),
         width: 18,
         value: (item) => {
           const value = item.customFields?.[key];

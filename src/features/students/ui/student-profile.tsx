@@ -1884,19 +1884,27 @@ export function StudentProfile() {
               <div className="space-y-1.5 text-xs font-bold">
                 <button
                   type="button"
-                  onClick={() => {
-                    const firstOrder = orders[0];
-                    if (firstOrder) beginCollection(firstOrder);
-                  }}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer"
+                  disabled={openOrders.length === 0 || feeOrdersUnavailable}
+                  onClick={() => openOrders[0] && beginCollection(openOrders[0])}
+                  title={
+                    openOrders.length > 0
+                      ? "Open fee collection for the outstanding balance"
+                      : "There are no outstanding fee orders"
+                  }
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                 >
                   <Banknote size={14} className="text-brand-600" /> Collect Payment
                 </button>
                 <button
                   type="button"
-                  disabled={Boolean(downloadingReceiptId)}
+                  disabled={Boolean(downloadingReceiptId) || payments.length === 0}
                   onClick={() => payments[0] && void receiptAction(payments[0].id, "download")}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                  title={
+                    payments.length > 0
+                      ? "Download the latest payment receipt"
+                      : "No payment receipt is available yet"
+                  }
+                  className="w-full text-left p-2 rounded-lg hover:bg-slate-100 text-slate-700 flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                 >
                   {downloadingReceiptId === payments[0]?.id ? (
                     <LoaderCircle size={14} className="animate-spin text-brand-600" />
@@ -1907,7 +1915,9 @@ export function StudentProfile() {
                     ? receiptDownloadStage === "downloading"
                       ? "Starting download…"
                       : "Generating PDF…"
-                    : "Download Last Receipt"}
+                    : payments.length > 0
+                      ? "Download Last Receipt"
+                      : "No receipt available"}
                 </button>
               </div>
             </div>

@@ -293,7 +293,14 @@ export function EmployeeProfile() {
   const profileFields = customFields.filter(
     ([, value]) => !(value && typeof value === "object" && "fileId" in value),
   );
-  const fieldLabel = (key: string) => fieldLabels[key] ?? label(key.split(".").at(-1) ?? key);
+  const fieldLabel = (key: string) => {
+    const fieldKey = key.split(".").at(-1) ?? key;
+    const legacyFieldNumber = /^SF(\d+)$/i.exec(fieldKey)?.[1];
+    return (
+      fieldLabels[key] ??
+      (legacyFieldNumber ? `Additional detail ${Number(legacyFieldNumber)}` : label(fieldKey))
+    );
+  };
 
   const downloadDocument = async (fileId: string) => {
     try {
