@@ -11,6 +11,7 @@ import {
 } from "../../students/api/students.api";
 import { listCampuses } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
+import { formatAppDate, formatAppDateTime } from "../../../shared/lib/date-format";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -213,7 +214,7 @@ export function CampusTransferManagement() {
                         {classNames.get(item.target.classId) ?? "Unavailable class"}
                       </span>
                     </TableCell>
-                    <TableCell>{new Date(item.effectiveAt).toLocaleDateString("en-IN")}</TableCell>
+                    <TableCell>{formatAppDate(item.effectiveAt)}</TableCell>
                     <TableCell className="max-w-64 text-xs text-slate-600">
                       {item.warning ??
                         (item.financeAssessment
@@ -313,7 +314,7 @@ export function CampusTransferManagement() {
                   >
                     <span>{item.note ?? item.status.replaceAll("_", " ")}</span>
                     <time className="shrink-0 text-xs text-slate-400">
-                      {new Date(item.at).toLocaleString("en-IN")}
+                      {formatAppDateTime(item.at)}
                     </time>
                   </div>
                 ))}

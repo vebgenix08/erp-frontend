@@ -1,9 +1,13 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listIdentityRoles } from "../../access-control/api/access.api";
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
-import type { TenantTemplate } from "../../tenant-settings/model/settings.types";
+import type {
+  TenantTemplate,
+  TenantTemplateField,
+} from "../../tenant-settings/model/settings.types";
 import { CreateEmployeeForm } from "./create-employee-form";
 
 vi.mock("../../access-control/api/access.api", () => ({ listIdentityRoles: vi.fn() }));
@@ -17,7 +21,24 @@ vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
     selectedCampus: { id: "campus-1", name: "Kaveri Learning Campus" },
   }),
 }));
-vi.mock("../../tenant-settings/ui/template-fields", () => ({ TemplateFields: () => null }));
+vi.mock("../../tenant-settings/ui/template-fields", () => ({
+  TemplateFields: ({
+    template,
+    renderField,
+  }: {
+    template: TenantTemplate;
+    renderField?: (field: TenantTemplateField) => ReactNode;
+  }) => (
+    <div>
+      {template.fields.map((field) => (
+        <div key={field.key}>
+          <span>{field.label}</span>
+          {renderField?.(field)}
+        </div>
+      ))}
+    </div>
+  ),
+}));
 vi.mock("../api/staff.api", () => ({ createEmployee: vi.fn() }));
 vi.mock("../../storage/api/files.api", () => ({ deleteFile: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("../../../shared/navigation/unsaved-changes", () => ({
@@ -116,5 +137,35 @@ describe("CreateEmployeeForm configuration loading", () => {
       "href",
       "/admin/setup/templates",
     );
+  });
+
+  it("uses one controlled date-of-birth input when the template uses an alias key", async () => {
+    vi.mocked(listIdentityRoles).mockResolvedValue([]);
+    vi.mocked(listTenantTemplates).mockResolvedValue([
+      {
+        ...staffTemplate,
+        fields: [
+          {
+            key: "date_of_birth",
+            label: "Date of Birth",
+            type: "date",
+            order: 1,
+            required: false,
+            visible: true,
+            scope: "BOTH",
+          },
+        ],
+      },
+    ]);
+
+    renderForm();
+    const input = await screen.findByLabelText("Date of Birth");
+
+    expect(screen.queryByLabelText("Date of birth (optional)")).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText("Date of Birth")).toHaveLength(1);
+
+    fireEvent.change(input, { target: { value: "02/01/2000" } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue("02/01/2000");
   });
 });

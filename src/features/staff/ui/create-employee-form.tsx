@@ -9,6 +9,7 @@ import type { TenantTemplate } from "../../tenant-settings/model/settings.types"
 import { TemplateFields } from "../../tenant-settings/ui/template-fields";
 import { createEmployee } from "../api/staff.api";
 import { deleteFile, uploadFile } from "../../storage/api/files.api";
+import { isDateOfBirthStaffField } from "../model/staff-form-fields";
 import type { EmploymentType, StaffCategory, StaffType } from "../model/staff.types";
 import { staffDetailPath, staffDirectoryPath } from "../model/staff-routes";
 import { hasSessionPermission } from "../../session/api/session.api";
@@ -17,9 +18,9 @@ import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { DateInput } from "../../../shared/ui/date-input";
+import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
 import { Card, CardContent } from "../../../shared/ui/card";
 import { Separator } from "../../../shared/ui/separator";
-import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
 
 const teaching: Array<[StaffType, string]> = [
   ["PRINCIPAL", "Principal"],
@@ -84,6 +85,7 @@ export function CreateEmployeeForm() {
       form.roleIds.length > 0 ||
       Object.keys(customFields).length > 0,
   );
+  const dateOfBirthTemplateField = template?.fields.find(isDateOfBirthStaffField);
   const { runWithoutPrompt } = useUnsavedChanges("create-employee", hasDraft);
 
   useEffect(() => {
@@ -480,6 +482,9 @@ export function CreateEmployeeForm() {
                   department: form.department,
                   joiningDate: form.joiningDate,
                   dateOfBirth: form.dateOfBirth,
+                  ...(dateOfBirthTemplateField
+                    ? { [dateOfBirthTemplateField.key]: form.dateOfBirth }
+                    : {}),
                   primaryCampusId: form.primaryCampusId,
                   roleIds: form.roleIds,
                   ...(inviteTemplateField ? { [inviteTemplateField.key]: form.loginEnabled } : {}),
@@ -501,6 +506,10 @@ export function CreateEmployeeForm() {
                 onChange={(key, value) => {
                   if (key === inviteTemplateField?.key) {
                     setForm((current) => ({ ...current, loginEnabled: value === true }));
+                    return;
+                  }
+                  if (isDateOfBirthStaffField({ key, label: key })) {
+                    setForm((current) => ({ ...current, dateOfBirth: String(value ?? "") }));
                     return;
                   }
                   if (
@@ -589,13 +598,14 @@ export function CreateEmployeeForm() {
                       </select>
                     );
                   }
-                  if (field.key === "dateOfBirth") {
+                  if (isDateOfBirthStaffField(field)) {
                     return (
                       <DateInput
                         value={form.dateOfBirth}
                         onChange={(dateOfBirth) =>
                           setForm((current) => ({ ...current, dateOfBirth }))
                         }
+                        required={field.required}
                         className="flex h-8 w-full rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs"
                         aria-label={field.label}
                       />
@@ -663,7 +673,7 @@ export function CreateEmployeeForm() {
                 }}
               />
 
-              {!template.fields.some((field) => field.key === "dateOfBirth") && (
+              {!template.fields.some(isDateOfBirthStaffField) && (
                 <div className="max-w-sm space-y-1.5">
                   <Label htmlFor="staff-date-of-birth">Date of birth (optional)</Label>
                   <DateInput
