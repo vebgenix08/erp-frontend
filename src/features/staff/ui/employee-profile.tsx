@@ -57,6 +57,7 @@ import { staffDirectoryPath } from "../model/staff-routes";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
 import { campusAccessForScope, campusNameForScope } from "../model/campus-labels";
+import { legacyStaffFieldLabel } from "../model/custom-field-label";
 
 const tabConfig: Array<{ key: ProfileTab; label: string; icon: LucideIcon }> = [
   { key: "SUMMARY", label: "Summary", icon: UserRound },
@@ -295,11 +296,8 @@ export function EmployeeProfile() {
   );
   const fieldLabel = (key: string) => {
     const fieldKey = key.split(".").at(-1) ?? key;
-    const legacyFieldNumber = /^SF(\d+)$/i.exec(fieldKey)?.[1];
-    return (
-      fieldLabels[key] ??
-      (legacyFieldNumber ? `Additional detail ${Number(legacyFieldNumber)}` : label(fieldKey))
-    );
+    const configuredLabel = fieldLabels[key];
+    return legacyStaffFieldLabel(configuredLabel ?? fieldKey) ?? configuredLabel ?? label(fieldKey);
   };
 
   const downloadDocument = async (fileId: string) => {

@@ -49,6 +49,7 @@ import { staffCreatePath, staffDetailPath } from "../model/staff-routes";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
 import { campusNameForScope } from "../model/campus-labels";
+import { legacyStaffFieldLabel } from "../model/custom-field-label";
 
 const pageSizes = new Set([10, 20, 25, 50, 100]);
 const integer = (value: string | null, fallback: number) => {
@@ -60,12 +61,6 @@ const label = (value: string) =>
     .replaceAll("_", " ")
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-const customFieldLabel = (key: string) => {
-  const fieldKey = key.split(".").at(-1) ?? key;
-  const legacyFieldNumber = /^SF(\d+)$/i.exec(fieldKey)?.[1];
-  return legacyFieldNumber ? `Additional detail ${Number(legacyFieldNumber)}` : label(key);
-};
 
 type StaffColumnId =
   | "employee"
@@ -305,7 +300,10 @@ export function StaffDirectory() {
       ...base,
       ...keys.map<StaffColumn>((key) => ({
         id: `custom:${key}`,
-        label: templateFieldByKey.get(key)?.label ?? customFieldLabel(key),
+        label:
+          legacyStaffFieldLabel(templateFieldByKey.get(key)?.label ?? key) ??
+          templateFieldByKey.get(key)?.label ??
+          label(key),
         width: 18,
         value: (item) => {
           const value = item.customFields?.[key];
