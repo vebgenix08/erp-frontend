@@ -1,5 +1,19 @@
 export type StudentAttendanceValue = "PRESENT" | "ABSENT" | "UNMARKED";
 export type AttendanceSessionStatus = "DRAFT" | "SUBMITTED";
+export interface AttendanceCorrectionStatusChange {
+  studentName: string;
+  fromStatus: Exclude<StudentAttendanceValue, "UNMARKED">;
+  toStatus: Exclude<StudentAttendanceValue, "UNMARKED">;
+}
+
+export interface AttendanceCorrectionHistoryEntry {
+  versionFrom: number;
+  versionTo: number;
+  reason: string;
+  correctedByEmail?: string;
+  correctedAt: string;
+  changes: AttendanceCorrectionStatusChange[];
+}
 
 export interface TeacherAttendanceStudent {
   studentId: string;
@@ -36,6 +50,7 @@ export interface AttendanceSession {
   updatedAt: string;
   submittedAt?: string;
   students: TeacherAttendanceStudent[];
+  correctionHistory?: AttendanceCorrectionHistoryEntry[] | null;
 }
 
 export interface TeacherAttendanceWorkspace {
@@ -48,4 +63,5 @@ export interface TeacherAttendanceWorkspace {
   attendance?: AttendanceSession;
   students: TeacherAttendanceStudent[];
   canEdit: boolean;
+  canCorrect: boolean;
 }

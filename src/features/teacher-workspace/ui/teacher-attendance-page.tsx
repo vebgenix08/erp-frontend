@@ -2,9 +2,11 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock3,
+  Pencil,
   Plus,
   Save,
   Send,
+  X,
   UserCheck,
   UserX,
   Users,
@@ -12,6 +14,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  correctTeacherAttendance,
   createTeacherAttendanceSession,
   getTeacherAttendanceWorkspace,
   saveTeacherAttendance,
@@ -72,6 +75,8 @@ export function TeacherAttendancePage() {
   const [extraStartTime, setExtraStartTime] = useState("");
   const [extraEndTime, setExtraEndTime] = useState("");
   const [extraReason, setExtraReason] = useState("");
+  const [isCorrecting, setIsCorrecting] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState("");
 
   const assignments = useMemo(
     () =>
@@ -124,6 +129,7 @@ export function TeacherAttendancePage() {
               sessions: result.sessions,
               students: [],
               canEdit: false,
+              canCorrect: false,
             };
           }
         }
@@ -188,6 +194,45 @@ export function TeacherAttendancePage() {
       });
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to save attendance");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCorrection() {
+    if (
+      !workspace?.selectedSession ||
+      !workspace.attendance ||
+      !workspace.canCorrect ||
+      !correctionReason.trim()
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await correctTeacherAttendance({
+        date,
+        academicYearId: workspace.academicYear.id,
+        ...(operatingContext.campusId ? { campusId: operatingContext.campusId } : {}),
+        lessonId: workspace.selectedSession.id,
+        expectedVersion: workspace.attendance.version,
+        reason: correctionReason.trim(),
+        students: workspace.students.map((student) => ({
+          studentId: student.studentId,
+          status: attendance[student.studentId] === "ABSENT" ? "ABSENT" : "PRESENT",
+        })),
+      });
+      setNotice("Attendance correction saved and added to the audit history.");
+      setIsCorrecting(false);
+      setCorrectionReason("");
+      await load({
+        lessonId: workspace.selectedSession.id,
+        offeringId: workspace.selectedSession.subjectOfferingId,
+      });
+    } catch (value) {
+      setError(value instanceof Error ? value.message : "Unable to correct attendance");
     } finally {
       setBusy(false);
     }
@@ -258,6 +303,14 @@ export function TeacherAttendancePage() {
   const selected = workspace?.selectedSession;
   const students = workspace?.students ?? [];
   const locked = workspace?.attendance?.status === "SUBMITTED";
+  const correctionHistory = workspace?.attendance?.correctionHistory ?? [];
+  const correctionMode = locked && isCorrecting && workspace?.canCorrect === true;
+  const canEditStatuses = !locked || correctionMode;
+  const hasCorrectionChanges = students.some(
+    (student) =>
+      (attendance[student.studentId] ?? "UNMARKED") !== student.status &&
+      (attendance[student.studentId] ?? "UNMARKED") !== "UNMARKED",
+  );
 
   const sessionOptions = (workspace?.sessions ?? []).map((session) => ({
     label: `${session.state === "EXTRA" ? "Extra class · " : ""}${formatClockTime(session.startTime)} - ${formatClockTime(session.endTime)} · ${session.subjectName} (${groupLabel(session)})`,
@@ -271,34 +324,65 @@ export function TeacherAttendancePage() {
         description="Record student attendance against assigned teaching classes and sessions. Select class and date to mark Present or Absent."
         actions={
           <div className="flex items-center gap-2">
-            <WorkspaceButton
-              icon={Save}
-              disabled={
-                busy ||
-                !selected ||
-                !students.length ||
-                locked ||
-                isFutureAttendanceDate ||
-                !hasMarkedStudents
-              }
-              onClick={() => void persist(false)}
-            >
-              Save Draft
-            </WorkspaceButton>
+            {locked && workspace?.canCorrect && !isCorrecting ? (
+              <WorkspaceButton
+                icon={Pencil}
+                disabled={busy}
+                onClick={() => {
+                  setCorrectionReason("");
+                  setIsCorrecting(true);
+                }}
+              >
+                Correct attendance
+              </WorkspaceButton>
+            ) : null}
+            {correctionMode ? (
+              <WorkspaceButton
+                icon={X}
+                disabled={busy}
+                onClick={() => {
+                  setAttendance(
+                    Object.fromEntries(
+                      students.map((student) => [student.studentId, student.status]),
+                    ),
+                  );
+                  setCorrectionReason("");
+                  setIsCorrecting(false);
+                }}
+              >
+                Cancel correction
+              </WorkspaceButton>
+            ) : null}
+            {!locked ? (
+              <WorkspaceButton
+                icon={Save}
+                disabled={
+                  busy ||
+                  !selected ||
+                  !students.length ||
+                  isFutureAttendanceDate ||
+                  !hasMarkedStudents
+                }
+                onClick={() => void persist(false)}
+              >
+                Save Draft
+              </WorkspaceButton>
+            ) : null}
             <WorkspaceButton
               variant="primary"
-              icon={Send}
+              icon={correctionMode ? Save : Send}
               disabled={
                 busy ||
                 !selected ||
                 !students.length ||
-                locked ||
                 isFutureAttendanceDate ||
-                unmarked > 0
+                unmarked > 0 ||
+                (locked && !correctionMode) ||
+                (correctionMode && (!hasCorrectionChanges || correctionReason.trim().length < 3))
               }
-              onClick={() => void persist(true)}
+              onClick={() => (correctionMode ? void submitCorrection() : void persist(true))}
             >
-              Submit & Lock
+              {correctionMode ? "Submit correction" : "Submit & Lock"}
             </WorkspaceButton>
           </div>
         }
@@ -346,8 +430,31 @@ export function TeacherAttendancePage() {
       </div>
 
       <WorkspaceAlert>
-        Submitted attendance is immutable. A later change must use the audited correction workflow.
+        {locked
+          ? workspace?.canCorrect
+            ? "Submitted attendance is locked. Corrections require a reason and are recorded in the audit history."
+            : "Submitted attendance is locked. Contact an authorized academic administrator if a correction is needed."
+          : "Submitted attendance is locked after submission. Authorized staff can correct it with an audit reason."}
       </WorkspaceAlert>
+      {correctionMode ? (
+        <WorkspaceSurface>
+          <div className="space-y-2 p-4">
+            <Label htmlFor="attendance-correction-reason">Reason for correction</Label>
+            <Input
+              id="attendance-correction-reason"
+              aria-label="Reason for correction"
+              minLength={3}
+              maxLength={500}
+              placeholder="Explain why the submitted attendance needs correction"
+              value={correctionReason}
+              onChange={(event) => setCorrectionReason(event.target.value)}
+            />
+            <p className="text-xs text-slate-500">
+              The original attendance and each changed student status remain in the audit history.
+            </p>
+          </div>
+        </WorkspaceSurface>
+      ) : null}
       {selected?.state === "EXTRA" ? (
         <WorkspaceAlert tone="info">
           Extra class · {selected.extraClassReason ?? "Added by the teacher"}
@@ -470,7 +577,7 @@ export function TeacherAttendancePage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={locked || isFutureAttendanceDate}
+                  disabled={!canEditStatuses || isFutureAttendanceDate}
                   onClick={() => markAll("PRESENT")}
                   className="rounded-xl border-emerald-200 bg-white text-xs font-bold text-emerald-700 hover:bg-emerald-50"
                 >
@@ -479,7 +586,7 @@ export function TeacherAttendancePage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={locked || isFutureAttendanceDate}
+                  disabled={!canEditStatuses || isFutureAttendanceDate}
                   onClick={() => markAll("ABSENT")}
                   className="rounded-xl text-xs font-bold bg-white text-rose-700 hover:bg-rose-50 border-rose-200"
                 >
@@ -529,7 +636,7 @@ export function TeacherAttendancePage() {
                           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs">
                             <button
                               type="button"
-                              disabled={locked || isFutureAttendanceDate}
+                              disabled={!canEditStatuses || isFutureAttendanceDate}
                               aria-pressed={isPresent}
                               onClick={() =>
                                 setAttendance((current) => ({
@@ -547,7 +654,7 @@ export function TeacherAttendancePage() {
                             </button>
                             <button
                               type="button"
-                              disabled={locked || isFutureAttendanceDate}
+                              disabled={!canEditStatuses || isFutureAttendanceDate}
                               aria-pressed={isAbsent}
                               onClick={() =>
                                 setAttendance((current) => ({
@@ -574,6 +681,43 @@ export function TeacherAttendancePage() {
           </div>
         )}
       </WorkspaceSurface>
+      {correctionHistory.length ? (
+        <WorkspaceSurface>
+          <div className="border-b border-slate-200 px-4 py-3">
+            <h2 className="text-sm font-bold text-slate-900">Correction history</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Changes to submitted attendance, with the reason and person who made each correction.
+            </p>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {correctionHistory.map((entry) => (
+              <article key={`${entry.versionFrom}-${entry.versionTo}`} className="space-y-2 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm text-slate-900">{entry.reason}</strong>
+                  <span className="text-xs text-slate-500">
+                    {new Intl.DateTimeFormat("en-IN", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(entry.correctedAt))}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Updated by {entry.correctedByEmail || "authorized staff member"}
+                </p>
+                <ul className="space-y-1 text-xs text-slate-700">
+                  {entry.changes.map((change, index) => (
+                    <li key={`${entry.versionTo}-${change.studentName}-${index}`}>
+                      {change.studentName}: {change.fromStatus === "PRESENT" ? "Present" : "Absent"}
+                      {" → "}
+                      {change.toStatus === "PRESENT" ? "Present" : "Absent"}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+          </div>
+        </WorkspaceSurface>
+      ) : null}
       <Modal
         open={extraSessionOpen}
         title="Add an extra class"

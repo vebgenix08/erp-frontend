@@ -9,6 +9,7 @@ import {
 import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-context";
 import { TeacherWorkspacePage } from "./teacher-workspace-page";
 import {
+  correctTeacherAttendance,
   createTeacherAttendanceSession,
   getTeacherAttendanceWorkspace,
   saveTeacherAttendance,
@@ -41,6 +42,7 @@ import { updateEmployee } from "../../staff/api/staff.api";
 import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
 
 vi.mock("../../teacher-attendance/api/teacher-attendance.api", () => ({
+  correctTeacherAttendance: vi.fn(),
   createTeacherAttendanceSession: vi.fn(),
   getTeacherAttendanceWorkspace: vi.fn(),
   saveTeacherAttendance: vi.fn(),
@@ -593,6 +595,7 @@ describe("teacher workspace pages", () => {
         },
       ],
       canEdit: true,
+      canCorrect: false,
     });
     vi.mocked(getTeacherMarksWorkspace).mockResolvedValue({
       teacher: { id: "employee-1", name: "Anitha Rao" },
@@ -937,6 +940,160 @@ describe("teacher workspace pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mark All Present" }));
     expect(submit).toBeEnabled();
     expect(presentButtons[0]).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("allows a scoped attendance correction with a reason and shows the audit trail", async () => {
+    const dateParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const attendanceDate = `${dateParts.find((part) => part.type === "year")?.value}-${dateParts.find((part) => part.type === "month")?.value}-${dateParts.find((part) => part.type === "day")?.value}`;
+    const session = {
+      id: "lesson-1",
+      timetableEntryId: "entry-1",
+      timetableVersionId: "version-1",
+      campusId: "campus-1",
+      campusName: "Vidyapeetha Campus",
+      academicYearId: "year-1",
+      subjectOfferingId: "offering-1",
+      sectionId: "section-1",
+      subjectName: "Mathematics",
+      className: "Grade 8",
+      sectionName: "Section A",
+      startTime: "09:00",
+      endTime: "09:45",
+      state: "PERMANENT" as const,
+    };
+    const originalStudents = [
+      {
+        studentId: "student-1",
+        enrollmentId: "enrollment-1",
+        studentName: "Aarav Sharma",
+        rollNumber: "01",
+        status: "PRESENT" as const,
+      },
+      {
+        studentId: "student-2",
+        enrollmentId: "enrollment-2",
+        studentName: "Ananya Verma",
+        rollNumber: "02",
+        status: "ABSENT" as const,
+      },
+    ];
+    const submittedWorkspace = {
+      date: attendanceDate,
+      teacherId: "employee-1",
+      teacherName: "Anitha Rao",
+      academicYear: { id: "year-1", name: "2026 - 2027" },
+      sessions: [session],
+      selectedSession: session,
+      attendance: {
+        id: "attendance-1",
+        status: "SUBMITTED" as const,
+        version: 1,
+        updatedAt: `${attendanceDate}T10:00:00.000Z`,
+        submittedAt: `${attendanceDate}T10:00:00.000Z`,
+        students: originalStudents,
+        correctionHistory: [],
+      },
+      students: originalStudents,
+      canEdit: false,
+      canCorrect: true,
+    };
+    const correctedWorkspace = {
+      ...submittedWorkspace,
+      attendance: {
+        ...submittedWorkspace.attendance,
+        version: 2,
+        updatedAt: `${attendanceDate}T11:00:00.000Z`,
+        students: [originalStudents[0]!, { ...originalStudents[1]!, status: "PRESENT" as const }],
+        correctionHistory: [
+          {
+            versionFrom: 1,
+            versionTo: 2,
+            reason: "Teacher checked the roll-call register",
+            correctedByEmail: "anitha.rao@vebgenix.com",
+            correctedAt: `${attendanceDate}T11:00:00.000Z`,
+            changes: [
+              {
+                studentName: "Ananya Verma",
+                fromStatus: "ABSENT" as const,
+                toStatus: "PRESENT" as const,
+              },
+            ],
+          },
+        ],
+      },
+      students: [originalStudents[0]!, { ...originalStudents[1]!, status: "PRESENT" as const }],
+    };
+    vi.mocked(getTeacherAttendanceWorkspace)
+      .mockResolvedValueOnce(submittedWorkspace)
+      .mockResolvedValueOnce(correctedWorkspace);
+    vi.mocked(correctTeacherAttendance).mockResolvedValue({} as never);
+
+    renderPage("/workspace/attendance", assignedTeacherWorkspace);
+    expect(
+      await screen.findByRole("heading", { name: "Student Roll Call & Attendance" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Correct attendance" }));
+    fireEvent.click(
+      within(screen.getByRole("row", { name: /Ananya Verma/ })).getByRole("button", {
+        name: "Present",
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Reason for correction"), {
+      target: { value: "Teacher checked the roll-call register" },
+    });
+    const submit = screen.getByRole("button", { name: "Submit correction" });
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+
+    await waitFor(() =>
+      expect(correctTeacherAttendance).toHaveBeenCalledWith({
+        date: attendanceDate,
+        academicYearId: "year-1",
+        campusId: "campus-1",
+        lessonId: "lesson-1",
+        expectedVersion: 1,
+        reason: "Teacher checked the roll-call register",
+        students: [
+          { studentId: "student-1", status: "PRESENT" },
+          { studentId: "student-2", status: "PRESENT" },
+        ],
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "Correction history" })).toBeInTheDocument();
+    expect(screen.getByText("Teacher checked the roll-call register")).toBeInTheDocument();
+    expect(screen.getByText("Updated by anitha.rao@vebgenix.com")).toBeInTheDocument();
+    expect(screen.getByText("Ananya Verma: Absent → Present")).toBeInTheDocument();
+  });
+
+  it("does not expose correction controls without the correction permission", async () => {
+    vi.mocked(getTeacherAttendanceWorkspace).mockResolvedValueOnce({
+      date: "2026-08-15",
+      teacherId: "employee-1",
+      teacherName: "Anitha Rao",
+      academicYear: { id: "year-1", name: "2026 - 2027" },
+      sessions: [],
+      students: [],
+      canEdit: false,
+      canCorrect: false,
+      attendance: {
+        id: "attendance-1",
+        status: "SUBMITTED",
+        version: 1,
+        updatedAt: "2026-08-15T10:00:00.000Z",
+        students: [],
+      },
+    } as never);
+    renderPage("/workspace/attendance", assignedTeacherWorkspace);
+    expect(
+      await screen.findByRole("heading", { name: "Student Roll Call & Attendance" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Correct attendance" })).not.toBeInTheDocument();
+    expect(screen.getByText(/contact an authorized academic administrator/i)).toBeInTheDocument();
   });
 
   it("opens the extra-class form and allows cancellation without creating a session", async () => {
