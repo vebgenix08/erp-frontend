@@ -169,6 +169,35 @@ describe("fee collection fee-order visibility", () => {
     await waitFor(() => expect(financeApi.listFeeOrderPage).toHaveBeenCalled());
   });
 
+  it("loads class names and class filter options for outstanding fee orders", async () => {
+    academicApi.listClasses.mockResolvedValue([
+      { id: "class-1", name: "Class 1", status: "ACTIVE" },
+      { id: "class-inactive", name: "Archived Class", status: "INACTIVE" },
+    ] as never);
+    financeApi.listFeeOrderPage.mockResolvedValue({
+      items: [feeOrder("open", "Open Student", "OPEN", 0, 100_000)],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="outstanding" />
+      </MemoryRouter>,
+    );
+
+    const row = (await screen.findByText("Open Student")).closest("tr");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText("Class 1")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Class 1" })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Archived Class" })).toBeNull();
+    expect(academicApi.listClasses).toHaveBeenCalledWith("campus-1");
+    expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
+      expect.objectContaining({ campusId: "campus-1", academicYearId: "year-1", payableOnly: true }),
+    );
+  });
+
   it("opens the selected fee order when reached from a student profile", async () => {
     window.history.replaceState(
       {},

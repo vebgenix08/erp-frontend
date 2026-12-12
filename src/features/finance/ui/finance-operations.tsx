@@ -555,7 +555,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [collectionTab, mode]);
 
   useEffect(() => {
-    if (!selectedCampusId || mode !== "collections") {
+    if (!selectedCampusId || mode === "receipts") {
       setClasses([]);
       return;
     }
