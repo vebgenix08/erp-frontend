@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useNavigate } from "react-router-dom";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -121,6 +121,7 @@ export function EmployeeProfile() {
   const [profilePhotoKey, setProfilePhotoKey] = useState<string | null>(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState<string | null>(null);
   const [academicDetailsLoaded, setAcademicDetailsLoaded] = useState(false);
+  const [academicDetailsError, setAcademicDetailsError] = useState<string | null>(null);
   const [accessHistoryLoaded, setAccessHistoryLoaded] = useState(false);
   const visibleProfileTabs = useMemo(
     () =>
@@ -130,7 +131,9 @@ export function EmployeeProfile() {
     [canReadAcademicDetails, canReadWorkload, employee],
   );
 
-  const loadAcademicDetails = async (value: Employee) => {
+  const loadAcademicDetails = useCallback(async (value: Employee) => {
+    setAcademicDetailsLoaded(false);
+    setAcademicDetailsError(null);
     const [assignmentRows, responsibilities, curricula, catalogue] = await Promise.all([
       listOfferingAssignments({ employeeId: value.id }),
       listAcademicResponsibilities({ employeeId: value.id }),
@@ -193,7 +196,22 @@ export function EmployeeProfile() {
       })),
     ]);
     setAcademicDetailsLoaded(true);
-  };
+  }, []);
+
+  const refreshAcademicDetails = useCallback(
+    async (value: Employee) => {
+      try {
+        await loadAcademicDetails(value);
+      } catch (reason) {
+        setAssignments([]);
+        setAcademicDetailsError(
+          reason instanceof Error ? reason.message : "Unable to load academic assignments",
+        );
+        setAcademicDetailsLoaded(true);
+      }
+    },
+    [loadAcademicDetails],
+  );
 
   const load = async () => {
     if (!employeeId) return;
@@ -205,6 +223,7 @@ export function EmployeeProfile() {
       setDeliveryEvents([]);
       setAssignments([]);
       setAcademicDetailsLoaded(false);
+      setAcademicDetailsError(null);
       setAccessHistoryLoaded(false);
       if (value.templateId && hasSessionPermission(session, "settings.templates.read")) {
         const templates = await listTenantTemplates();
@@ -260,9 +279,7 @@ export function EmployeeProfile() {
       (tab === "ACADEMICS" || tab === "MENTORING") &&
       !academicDetailsLoaded
     ) {
-      void loadAcademicDetails(employee).catch((value) =>
-        setError(value instanceof Error ? value.message : "Unable to load academic assignments"),
-      );
+      void refreshAcademicDetails(employee);
     }
     if (tab === "ACCESS" && !accessHistoryLoaded) {
       void Promise.all([
@@ -278,7 +295,14 @@ export function EmployeeProfile() {
           setError(value instanceof Error ? value.message : "Unable to load access history"),
         );
     }
-  }, [accessHistoryLoaded, academicDetailsLoaded, employee, tab, visibleProfileTabs]);
+  }, [
+    accessHistoryLoaded,
+    academicDetailsLoaded,
+    employee,
+    refreshAcademicDetails,
+    tab,
+    visibleProfileTabs,
+  ]);
 
   if (loading) return <LoadingState label="Loading employee profile" />;
   if (error && !employee) return <ErrorState message={error} retry={() => void load()} />;
@@ -650,7 +674,24 @@ export function EmployeeProfile() {
                 <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
                   <BookOpen className="h-4 w-4 text-blue-600" /> Academic & Teaching Assignments
                 </h3>
-                {assignments.length ? (
+                {!academicDetailsLoaded ? (
+                  <p role="status" className="py-6 text-center text-xs text-slate-500">
+                    Loading academic and teaching assignments…
+                  </p>
+                ) : academicDetailsError ? (
+                  <div role="alert" className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-rose-700">
+                      Unable to load academic assignments: {academicDetailsError}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void refreshAcademicDetails(employee)}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                ) : assignments.length ? (
                   <div className="divide-y divide-slate-100">
                     {assignments.map((assignment) => (
                       <div
@@ -681,7 +722,7 @@ export function EmployeeProfile() {
                   employeeId={employee.id}
                   employeeCampusIds={employee.campusIds}
                   campuses={campuses}
-                  onSaved={() => loadAcademicDetails(employee)}
+                  onSaved={() => refreshAcademicDetails(employee)}
                 />
               </div>
             )}
