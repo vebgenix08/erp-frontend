@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { appDateInput } from "../../../shared/lib/date-format";
 import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
@@ -32,7 +33,7 @@ import type {
 } from "../model/teacher-section.types";
 
 type Tab = "OVERVIEW" | "STUDENTS" | "EXAMINATIONS" | "TIMETABLE" | "FOLLOW_UPS";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => appDateInput();
 const dateLabel = (value?: string) =>
   value
     ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(

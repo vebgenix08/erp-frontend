@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatAppDate, formatAppDateTime, formatAppMonth } from "./date-format";
+import { appDateInput, formatAppDate, formatAppDateTime, formatAppMonth } from "./date-format";
+
+describe("appDateInput", () => {
+  it("uses the institution calendar date when UTC is still on the prior day", () => {
+    expect(appDateInput(new Date("2026-12-11T20:00:00.000Z"))).toBe("2026-12-12");
+  });
+});
 
 describe("formatAppDate", () => {
   it("formats dates in India time without showing the clock", () => {

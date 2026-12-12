@@ -1,11 +1,12 @@
 import { graphqlClient } from "../../../shared/api/graphql-client";
+import { appDateInput } from "../../../shared/lib/date-format";
 
 interface MobileTeachingAccessWorkspace {
   assignments: Array<{ id: string }>;
 }
 
 export async function getMobileTeachingAccess(): Promise<boolean> {
-  const weekStartDate = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const weekStartDate = `${appDateInput()}T00:00:00.000Z`;
   const input = { viewMode: "PUBLISHED" as const, weekStartDate };
 
   try {

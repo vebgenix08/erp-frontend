@@ -17,6 +17,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
+import { appDateInput } from "../../../shared/lib/date-format";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { ModernSelect } from "../../../shared/ui/select";
@@ -49,9 +50,9 @@ const dateOnly = (value?: string) => value?.slice(0, 10) ?? "";
 const isoDate = (value: string) =>
   value ? new Date(`${value}T00:00:00.000Z`).toISOString() : undefined;
 const currentMonday = () => {
-  const value = new Date();
-  const day = value.getDay();
-  value.setDate(value.getDate() - (day === 0 ? 6 : day - 1));
+  const value = new Date(`${appDateInput()}T00:00:00.000Z`);
+  const day = value.getUTCDay();
+  value.setUTCDate(value.getUTCDate() - (day === 0 ? 6 : day - 1));
   return value.toISOString().slice(0, 10);
 };
 const clock = (value: string) => {
@@ -87,7 +88,7 @@ const emptyAvailability = (startDate?: string): AvailabilityForm => ({
   startTime: "08:00",
   endTime: "09:00",
   type: "BLOCKED",
-  effectiveFrom: dateOnly(startDate) || new Date().toISOString().slice(0, 10),
+  effectiveFrom: dateOnly(startDate) || appDateInput(),
   effectiveUntil: "",
   reason: "",
 });

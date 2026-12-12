@@ -12,6 +12,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
+import { appDateInput } from "../../../shared/lib/date-format";
 import { useSession } from "../../session/model/session-provider";
 import {
   SelectedAcademicYearProvider,
@@ -155,7 +156,7 @@ function TeacherWorkspaceShell() {
       {
         ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
         viewMode: "PUBLISHED",
-        weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+        weekStartDate: `${appDateInput()}T00:00:00.000Z`,
       },
       { refresh: workspaceRevision > 0 },
     )

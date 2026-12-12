@@ -1,5 +1,17 @@
 const institutionTimeZone = "Asia/Kolkata";
 
+/** Return a YYYY-MM-DD value for date inputs using the institution's calendar day. */
+export function appDateInput(value: Date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: institutionTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const dateParts = Object.fromEntries(parts.map(({ type, value: part }) => [type, part]));
+  return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+}
+
 /** Render dates in the institution's timezone and omit clock time. */
 export function formatAppDate(value?: string | Date | null) {
   if (!value) return "—";

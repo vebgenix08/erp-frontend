@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { appDateInput } from "../../../shared/lib/date-format";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
   WorkspaceKpi,
@@ -29,7 +30,7 @@ import type {
   TeacherMentoringPageResult,
 } from "../model/teacher-mentoring.types";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => appDateInput();
 const displayDate = (value?: string) =>
   value
     ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(

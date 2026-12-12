@@ -5,6 +5,7 @@ import { DepartmentOverview } from "./department-overview";
 import { ScopedAcademicReports } from "./scoped-academic-reports";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { appDateInput } from "../../../shared/lib/date-format";
 import { formatClockTime } from "../../../shared/lib/time-format";
 import type { TeacherPageDefinition } from "../../teacher-workspace/model/teacher-workspace.types";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
@@ -78,7 +79,7 @@ const academicOverviewPageIds = new Set(["academic_overview"]);
 const completionPageIds = new Set(["coord_attendance", "coord_marks", "attendance_timetable_mon"]);
 const reportPageIds = new Set(["dept_reports", "coord_reports", "leadership_reports"]);
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => appDateInput();
 const daysBefore = (date: string, days: number) => {
   const value = new Date(`${date}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() - days);
@@ -785,7 +786,7 @@ function FacultyDetailsWorkspace({
       teacherId: faculty.employeeId,
       academicYearId,
       viewMode: "PUBLISHED",
-      weekStartDate: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+      weekStartDate: `${appDateInput()}T00:00:00.000Z`,
     })
       .then((result) => {
         if (active) setWorkload(result);
