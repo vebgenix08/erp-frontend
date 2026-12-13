@@ -75,7 +75,10 @@ describe("fee receipt preview", () => {
       "element.style.fontSize = `${((18 * availableWidth) / textWidth).toFixed(2)}pt`",
     );
     expect(studentDocument).toContain("overflow-wrap: anywhere");
+    expect(studentDocument).toContain("overflow: visible");
+    expect(studentDocument).toContain("text-overflow: clip");
     expect(studentDocument).toContain("#166534");
+    expect(studentDocument).toContain(".pay .paid-amount");
     expect(studentDocument).not.toContain("margin-top: auto");
     expect(studentDocument).not.toContain("Fee Order No.");
 
