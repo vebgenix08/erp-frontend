@@ -144,7 +144,7 @@ export interface FinanceReceipt {
   receiptNumber: string;
   paymentId: string;
   status: FinancePayment["status"];
-  student: { id: string; name: string };
+  student: { id: string; name: string; admissionNumber?: string };
   campusId: string;
   academicYearId: string;
   currency: "INR";
@@ -188,6 +188,7 @@ export interface FinanceReceiptTemplateData {
   };
   student: {
     name: string;
+    admissionNumber?: string;
     dateOfBirth?: string;
     registrationNumber: string;
     className: string;

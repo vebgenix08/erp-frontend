@@ -24,6 +24,7 @@ const receipt: FeeReceiptData = {
   },
   student: {
     name: "Aarav Sharma",
+    admissionNumber: "ADM/2026-27/000101",
     dateOfBirth: "10 Jan 2015",
     registrationNumber: "REG-0001",
     className: "Grade 5",
@@ -63,9 +64,11 @@ describe("fee receipt preview", () => {
     expect(studentDocument).not.toContain("--accent: #176b55");
     expect(studentDocument).toContain("background: #334155");
     expect(studentDocument).toContain(receipt.institution.logoUrl);
-    expect(studentDocument).toContain("Date of Birth");
-    expect(studentDocument).not.toContain("Admission No.");
-    expect(studentDocument).not.toContain("ADM-0001");
+    expect(studentDocument).toContain("Class / Section");
+    expect(studentDocument).toContain("Admission No.");
+    expect(studentDocument).toContain("ADM/2026-27/000101");
+    expect(studentDocument).toContain('class="lbl">Year</td>');
+    expect(studentDocument).not.toContain('class="lbl">Academic Year</td>');
     expect(studentDocument).not.toContain("Fee Order No.");
 
     fireEvent.click(screen.getByRole("button", { name: "Both Copies · A4 Landscape" }));

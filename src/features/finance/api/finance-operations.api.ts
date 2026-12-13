@@ -240,7 +240,7 @@ export async function recordRazorpayCheckoutOutcome(input: {
 export async function getFinanceReceipt(paymentId: string) {
   return (
     await graphqlClient<{ financeReceipt: FinanceReceipt }, { paymentId: string }>(
-      `query FinanceReceipt($paymentId: ID!) { financeReceipt(paymentId:$paymentId) { receiptNumber paymentId status student { id name } campusId academicYearId currency amountMinor method reference note allocations { feeOrderId label amountMinor chargeAllocations { chargeId feeHeadId label amountMinor } } paidAt issuedAt collectedBy fileName documentHtml templateData paperSize } }`,
+      `query FinanceReceipt($paymentId: ID!) { financeReceipt(paymentId:$paymentId) { receiptNumber paymentId status student { id name admissionNumber } campusId academicYearId currency amountMinor method reference note allocations { feeOrderId label amountMinor chargeAllocations { chargeId feeHeadId label amountMinor } } paidAt issuedAt collectedBy fileName documentHtml templateData paperSize } }`,
       { paymentId },
     )
   ).financeReceipt;

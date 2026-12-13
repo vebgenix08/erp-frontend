@@ -2440,6 +2440,12 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
           <dt className="text-slate-400 font-medium text-xs">Student</dt>
           <dd className="font-semibold text-slate-800">{receipt.student.name}</dd>
         </div>
+        {receipt.student.admissionNumber ? (
+          <div>
+            <dt className="text-slate-400 font-medium text-xs">Admission number</dt>
+            <dd className="font-semibold text-slate-800">{receipt.student.admissionNumber}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="text-slate-400 font-medium text-xs">Paid amount</dt>
           <dd className="font-semibold text-slate-800">{money(receipt.amountMinor)}</dd>
