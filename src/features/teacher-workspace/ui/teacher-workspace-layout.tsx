@@ -194,11 +194,11 @@ function TeacherWorkspaceShell() {
     };
   }, []);
 
-  const scopedCampuses = workspace
-    ? workspace.campusBreakdown
-        .filter((campus) => workspace.teacher.campusIds.includes(campus.campusId))
-        .map((campus) => ({ id: campus.campusId, name: campus.campusName }))
-    : campuses.map((campus) => ({ id: campus.id, name: campus.name }));
+  // SelectedCampusProvider has already filtered these to the current role's
+  // authorized active-campus scope. Employee home-campus IDs are not the role
+  // scope: leadership responsibilities and tenant-wide assignments can span
+  // campuses where the employee is not the primary campus member.
+  const scopedCampuses = campuses.map((campus) => ({ id: campus.id, name: campus.name }));
 
   const selectedWorkspaceCampus =
     scopedCampuses.find((campus) => campus.id === workspaceCampusId) ??
