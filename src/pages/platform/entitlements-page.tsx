@@ -16,6 +16,10 @@ import { Card, CardContent } from "../../shared/ui/card";
 import { Badge } from "../../shared/ui/badge";
 import { Label } from "../../shared/ui/label";
 import { cn } from "../../shared/ui/utils";
+import {
+  buildVisibleTenantCapabilities,
+  getNextTenantCapabilityStatus,
+} from "./entitlements-page.model";
 
 export function PlatformEntitlementsPage() {
   const [tenants, setTenants] = useState<TenantRecord[]>([]);
@@ -43,31 +47,7 @@ export function PlatformEntitlementsPage() {
   useEffect(load, []);
 
   const visible = useMemo(() => {
-    const selectedItems = items.filter((item) => item.tenantId === selected);
-    const enabledCodes = new Set(
-      selectedItems.filter((item) => item.status === "ENABLED").map((item) => item.featureCode),
-    );
-    return capabilities.map((capability) => {
-      const entitlement = selectedItems.find((item) => item.featureCode === capability.code);
-      const missingDependencies = capability.dependencies.filter(
-        (dependency) => !enabledCodes.has(dependency),
-      );
-      const enabledDependents = capabilities
-        .filter(
-          (candidate) =>
-            enabledCodes.has(candidate.code) && candidate.dependencies.includes(capability.code),
-        )
-        .map((candidate) => candidate.code);
-      const blockedReason =
-        entitlement?.status === "ENABLED"
-          ? enabledDependents.length
-            ? `Disable these modules first: ${enabledDependents.join(", ")}`
-            : ""
-          : missingDependencies.length
-            ? `Enable these modules first: ${missingDependencies.join(", ")}`
-            : "";
-      return { capability, entitlement, blockedReason };
-    });
+    return buildVisibleTenantCapabilities(capabilities, items, selected);
   }, [capabilities, items, selected]);
 
   async function toggle(featureCode: string, current?: PlatformEntitlement) {
@@ -76,7 +56,7 @@ export function PlatformEntitlementsPage() {
       const updated = await setPlatformEntitlement({
         tenantId: selected,
         featureCode,
-        status: current?.status === "ENABLED" ? "DISABLED" : "ENABLED",
+        status: getNextTenantCapabilityStatus(current),
       });
       setItems((values) => [...values.filter((x) => x.id !== updated.id), updated]);
     } catch (e) {
@@ -96,7 +76,8 @@ export function PlatformEntitlementsPage() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Tenant capabilities</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Grant product capabilities per tenant without changing the global feature catalog.
+            Unsaved capabilities are enabled by default. Turn off only the modules this tenant
+            should not access.
           </p>
         </div>
       </header>
@@ -128,14 +109,13 @@ export function PlatformEntitlementsPage() {
           </select>
         </div>
         <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full leading-none">
-          {visible.filter((x) => x.entitlement?.status === "ENABLED").length} enabled
+          {visible.filter((x) => x.isEnabled).length} enabled
         </span>
       </div>
 
       {/* Feature Grid List */}
       <div className="space-y-3">
-        {visible.map(({ capability, entitlement, blockedReason }) => {
-          const isEnabled = entitlement?.status === "ENABLED";
+        {visible.map(({ capability, entitlement, isEnabled, statusLabel, blockedReason }) => {
           return (
             <Card key={capability.code}>
               <CardContent className="p-4 flex flex-wrap items-start justify-between gap-4">
@@ -148,9 +128,7 @@ export function PlatformEntitlementsPage() {
                       <strong className="text-sm font-bold text-slate-805">
                         {capability.name}
                       </strong>
-                      <Badge variant={isEnabled ? "success" : "secondary"}>
-                        {entitlement?.status ?? "DISABLED"}
-                      </Badge>
+                      <Badge variant={isEnabled ? "success" : "secondary"}>{statusLabel}</Badge>
                     </div>
                     <p className="text-xs text-slate-500 leading-normal">
                       {capability.description}
