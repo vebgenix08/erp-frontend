@@ -14,6 +14,7 @@ interface PushSubscriptionPayload {
 }
 
 const statusFields = "configured subscribed deviceCount publicKey";
+const PUSH_REQUEST_TIMEOUT_MS = 12_000;
 
 export async function getPushNotificationStatus() {
   return (
@@ -21,7 +22,7 @@ export async function getPushNotificationStatus() {
       `query PushNotificationStatus { pushNotificationStatus { ${statusFields} } }`,
       undefined,
       undefined,
-      { cacheTimeMs: 0 },
+      { cacheTimeMs: 0, timeoutMs: PUSH_REQUEST_TIMEOUT_MS },
     )
   ).pushNotificationStatus;
 }
@@ -34,6 +35,8 @@ export async function registerPushSubscription(input: PushSubscriptionPayload) {
     >(
       `mutation RegisterPushSubscription($input: RegisterPushSubscriptionInput!) { registerPushSubscription(input: $input) { ${statusFields} } }`,
       { input },
+      undefined,
+      { timeoutMs: PUSH_REQUEST_TIMEOUT_MS },
     )
   ).registerPushSubscription;
 }
@@ -43,6 +46,8 @@ export async function removePushSubscription(endpoint: string) {
     await graphqlClient<{ removePushSubscription: PushNotificationStatus }, { endpoint: string }>(
       `mutation RemovePushSubscription($endpoint: String!) { removePushSubscription(endpoint: $endpoint) { ${statusFields} } }`,
       { endpoint },
+      undefined,
+      { timeoutMs: PUSH_REQUEST_TIMEOUT_MS },
     )
   ).removePushSubscription;
 }
@@ -55,6 +60,8 @@ export async function sendTestPushNotification(endpoint: string) {
     >(
       `mutation SendTestPushNotification($endpoint: String!) { sendTestPushNotification(endpoint: $endpoint) { delivered failed removed } }`,
       { endpoint },
+      undefined,
+      { timeoutMs: PUSH_REQUEST_TIMEOUT_MS },
     )
   ).sendTestPushNotification;
 }

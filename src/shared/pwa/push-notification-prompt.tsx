@@ -19,12 +19,12 @@ const UNSUPPORTED_BROWSER_MESSAGE =
 
 function notificationErrorMessage(error: unknown, action: "check" | "enable") {
   const rawMessage = error instanceof Error ? error.message : "";
-  if (/too\s*many\s*requests|rate exceeded|\b429\b|throttl/i.test(rawMessage)) {
+  if (/temporarily busy|too\s*many\s*requests|rate exceeded|\b429\b|throttl/i.test(rawMessage)) {
     return "The notification service is busy right now. Wait a minute, then try again.";
   }
   if (rawMessage === BLOCKED_PERMISSION_MESSAGE) return BLOCKED_PERMISSION_MESSAGE;
   if (
-    /push notifications are not supported|notification permission was not granted|notification service did not become ready|browser did not provide valid push encryption keys|browser could not register with its notification service/i.test(
+    /push notifications are not supported|notification permission was not granted|notification permission request|notification service did not become ready|browser notification service did not respond|browser did not provide valid push encryption keys|browser could not register with its notification service/i.test(
       rawMessage,
     )
   ) {
@@ -44,6 +44,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [working, setWorking] = useState(false);
+  const [workingStage, setWorkingStage] = useState<string | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [statusRetry, setStatusRetry] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,9 +122,19 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   async function enable() {
     if (!publicKey) return;
     setWorking(true);
+    setWorkingStage("Waiting for browser permission…");
     setMessage(null);
     try {
-      const subscription = await enablePushNotifications(publicKey);
+      const subscription = await enablePushNotifications(publicKey, (stage) => {
+        setWorkingStage(
+          stage === "permission"
+            ? "Waiting for browser permission…"
+            : stage === "browser"
+              ? "Connecting to the browser notification service…"
+              : "Saving this device…",
+        );
+      });
+      setWorkingStage("Sending a test alert…");
       const result = await testPushNotifications(subscription);
       if (result.delivered !== 1) {
         throw new Error(
@@ -136,6 +147,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
       setMessage(notificationErrorMessage(error, "enable"));
     } finally {
       setWorking(false);
+      setWorkingStage(null);
     }
   }
 
@@ -167,7 +179,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
             {publicKey ? (
               <Button size="sm" disabled={working || checkingStatus} onClick={() => void enable()}>
                 {working ? <Loader2 className="animate-spin" /> : <BellRing />}
-                {working ? "Enabling..." : "Enable alerts"}
+                {working ? (workingStage ?? "Setting up…") : "Enable alerts"}
               </Button>
             ) : (
               <Button size="sm" disabled={checkingStatus} onClick={retryStatusCheck}>

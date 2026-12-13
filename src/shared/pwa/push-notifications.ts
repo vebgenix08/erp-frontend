@@ -4,6 +4,22 @@ import {
   sendTestPushNotification,
 } from "./push-notifications.api";
 
+const BROWSER_PUSH_TIMEOUT_MS = 20_000;
+
+export type PushSetupStage = "permission" | "browser" | "saving";
+
+function withTimeout<T>(promise: Promise<T>, message: string, timeoutMs = BROWSER_PUSH_TIMEOUT_MS) {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
+    }),
+  ]).finally(() => {
+    if (timeoutId) clearTimeout(timeoutId);
+  });
+}
+
 export function supportsWebPush() {
   return (
     typeof window !== "undefined" &&
@@ -61,9 +77,16 @@ function subscriptionPayload(subscription: PushSubscription) {
   };
 }
 
-export async function enablePushNotifications(publicKey: string) {
+export async function enablePushNotifications(
+  publicKey: string,
+  onStage?: (stage: PushSetupStage) => void,
+) {
   if (!supportsWebPush()) throw new Error("Push notifications are not supported on this device.");
-  const permission = await Notification.requestPermission();
+  onStage?.("permission");
+  const permission = await withTimeout(
+    Notification.requestPermission(),
+    "The browser did not finish the notification permission request. Check the browser prompt and try again.",
+  );
   if (permission !== "granted") {
     throw new Error(
       permission === "denied"
@@ -71,14 +94,18 @@ export async function enablePushNotifications(publicKey: string) {
         : "Notification permission was not granted.",
     );
   }
+  onStage?.("browser");
   const registration = await readyServiceWorker();
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
     try {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(publicKey),
-      });
+      subscription = await withTimeout(
+        registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
+        }),
+        "The browser notification service did not respond. Check your connection and site notification settings, then retry.",
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (/push service error|registration failed/i.test(message)) {
@@ -89,6 +116,7 @@ export async function enablePushNotifications(publicKey: string) {
       throw error;
     }
   }
+  onStage?.("saving");
   await registerPushSubscription(subscriptionPayload(subscription));
   return subscription;
 }
