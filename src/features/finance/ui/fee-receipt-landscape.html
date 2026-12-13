@@ -203,7 +203,7 @@
         line-height: 1.05;
         letter-spacing: -0.015em;
         color: var(--ink);
-        text-wrap: balance;
+        white-space: nowrap;
       }
       .brand-campus {
         margin-top: 0.8mm;
@@ -540,6 +540,23 @@
       const dash = (value) => (value === undefined || value === null || value === "" ? "-" : value);
       const sumOf = (key) => receiptData.feeItems.reduce((total, row) => total + row[key], 0);
 
+      function fitInstitutionNames(root) {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        root.querySelectorAll(".brand-name").forEach((element) => {
+          const availableWidth = (element.parentElement?.clientWidth ?? 0) * 0.96;
+          const text = element.textContent ?? "";
+          if (!availableWidth || !text) return;
+          const style = getComputedStyle(element);
+          context.font = `${style.fontWeight} 14pt ${style.fontFamily}`;
+          const textWidth = context.measureText(text).width;
+          if (textWidth > availableWidth) {
+            element.style.fontSize = `${((14 * availableWidth) / textWidth).toFixed(2)}pt`;
+          }
+        });
+      }
+
       const PLACEHOLDER_CREST = `data:image/svg+xml;utf8,${encodeURIComponent(`
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
           <circle cx="50" cy="50" r="47" fill="#1e293b"/>
@@ -616,7 +633,7 @@
               <tr>
                 <td class="lbl">Class / Section</td>
                 <td class="val">${dash(student.className)} &ndash; ${dash(student.sectionName)}</td>
-                <td class="lbl">Year</td><td class="val">${dash(student.academicYear)}</td>
+                <td class="lbl">Academic Year</td><td class="val">${dash(student.academicYear)}</td>
               </tr>
             </tbody>
           </table>
@@ -723,6 +740,7 @@
           renderCopy("Office Copy", "office"),
         ].join("");
       }
+      fitInstitutionNames(sheet);
     </script>
   </body>
 </html>

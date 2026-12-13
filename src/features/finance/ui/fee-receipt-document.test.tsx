@@ -29,7 +29,7 @@ const receipt: FeeReceiptData = {
     registrationNumber: "REG-0001",
     className: "Grade 5",
     sectionName: "A",
-    academicYear: "2026-27",
+    academicYear: "Academic Year 2026-27",
     campusName: "Central Campus",
   },
   feeItems: [
@@ -67,8 +67,12 @@ describe("fee receipt preview", () => {
     expect(studentDocument).toContain("Class / Section");
     expect(studentDocument).toContain("Admission No.");
     expect(studentDocument).toContain("ADM/2026-27/000101");
-    expect(studentDocument).toContain('class="lbl">Year</td>');
-    expect(studentDocument).not.toContain('class="lbl">Academic Year</td>');
+    expect(studentDocument).toContain('class="lbl">Academic Year</td>');
+    expect(studentDocument).toContain('"academicYear":"2026-27"');
+    expect(studentDocument).toContain("function fitInstitutionNames(root)");
+    expect(studentDocument).toContain(
+      "element.style.fontSize = `${((14 * availableWidth) / textWidth).toFixed(2)}pt`",
+    );
     expect(studentDocument).not.toContain("Fee Order No.");
 
     fireEvent.click(screen.getByRole("button", { name: "Both Copies · A4 Landscape" }));

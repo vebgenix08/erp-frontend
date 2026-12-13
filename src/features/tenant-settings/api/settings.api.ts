@@ -56,14 +56,33 @@ export async function getInstitutionBranding() {
     )
   ).institutionBranding;
 }
+export function sanitizeInstitutionProfileInput(input: InstitutionProfileInput) {
+  const allowedFields = [
+    "name",
+    "shortName",
+    "contactEmail",
+    "contactPhone",
+    "address",
+    "logoUrl",
+    "logoFileId",
+  ] as const;
+  const profileInput = Object.fromEntries(
+    allowedFields.flatMap((field) =>
+      Object.prototype.hasOwnProperty.call(input, field) ? [[field, input[field]]] : [],
+    ),
+  ) as InstitutionProfileInput;
+  return profileInput;
+}
+
 export async function saveInstitutionProfile(input: InstitutionProfileInput) {
+  const profileInput = sanitizeInstitutionProfileInput(input);
   return (
     await graphqlClient<
       { updateInstitutionProfile: InstitutionProfile },
       { input: InstitutionProfileInput }
     >(
       `mutation UpdateInstitutionProfile($input: UpdateInstitutionProfileInput!) { updateInstitutionProfile(input: $input) { ${institutionFields} } }`,
-      { input },
+      { input: profileInput },
     )
   ).updateInstitutionProfile;
 }

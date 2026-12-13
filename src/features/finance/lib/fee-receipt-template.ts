@@ -52,6 +52,10 @@ export interface FeeReceiptData {
   accentColor?: string;
 }
 export type CopyMode = "STUDENT" | "OFFICE" | "BOTH";
+export function normalizeAcademicYearValue(value: string) {
+  return value.trim().replace(/^academic\s+year\b\s*:?\s*/i, "");
+}
+
 function escapeText(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -72,6 +76,10 @@ function escapeTemplateValues<T>(value: T): T {
 export function buildReceiptDocument(data: FeeReceiptData, mode: CopyMode) {
   const payload = escapeTemplateValues({
     ...data,
+    student: {
+      ...data.student,
+      academicYear: normalizeAcademicYearValue(data.student.academicYear),
+    },
     payment: {
       bankOrUpi: data.payment?.bankOrUpi || "-",
       paidAmount: data.summary.paidNow,
