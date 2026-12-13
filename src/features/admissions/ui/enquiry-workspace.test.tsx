@@ -229,12 +229,12 @@ describe("EnquiryWorkspace conversion retry", () => {
         id: "class-1",
         name: "First PUC",
         programName: "Commerce",
-        programCode: "COM",
+        programCode: "",
         status: "ACTIVE",
       },
     ]);
     renderWorkspace();
 
-    expect(await screen.findByText("Commerce (COM) · First PUC")).toBeInTheDocument();
+    expect(await screen.findByText("Commerce · First PUC")).toBeInTheDocument();
   });
 });

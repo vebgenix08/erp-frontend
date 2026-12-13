@@ -29,18 +29,30 @@ export function withProgramContext(
   if (![...activeNameCounts.values()].some((count) => count > 1)) return classes;
 
   const programsById = new Map(programs.map((program) => [program.id, program]));
+  const programsUsedByActiveClasses = new Map(
+    classes
+      .filter((item) => item.status === "ACTIVE")
+      .map((item) => programsById.get(item.programId))
+      .filter((program): program is Program => program !== undefined)
+      .map((program) => [program.id, program]),
+  );
+  const programNameCounts = new Map<string, number>();
+  for (const program of programsUsedByActiveClasses.values()) {
+    const key = program.name.trim().toLocaleLowerCase();
+    programNameCounts.set(key, (programNameCounts.get(key) ?? 0) + 1);
+  }
+
   return classes.map((item) => {
-    if (
-      item.status !== "ACTIVE" ||
-      (activeNameCounts.get(item.name.trim().toLocaleLowerCase()) ?? 0) < 2
-    ) {
-      return item;
-    }
+    if (item.status !== "ACTIVE") return item;
     const program = programsById.get(item.programId);
+    const programNameKey = program?.name.trim().toLocaleLowerCase();
+    const needsProgramCode = programNameKey
+      ? (programNameCounts.get(programNameKey) ?? 0) > 1
+      : true;
     return {
       ...item,
       ...(program?.name ? { programName: program.name } : {}),
-      ...(program?.code ? { programCode: program.code } : {}),
+      ...(program?.code && needsProgramCode ? { programCode: program.code } : {}),
     };
   });
 }

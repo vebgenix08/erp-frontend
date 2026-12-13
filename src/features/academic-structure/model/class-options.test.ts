@@ -24,6 +24,14 @@ const classes: AcademicClass[] = [
     status: "ACTIVE",
   },
   {
+    id: "class-second-puc-commerce",
+    campusId: "campus-1",
+    programId: "program-commerce",
+    code: "2PUC-COM",
+    name: "Second PUC",
+    status: "ACTIVE",
+  },
+  {
     id: "class-old",
     campusId: "campus-1",
     programId: "program-old",
@@ -55,9 +63,18 @@ describe("academic class option labels", () => {
     expect(hasRepeatedActiveClassNames(classes)).toBe(true);
     const options = withProgramContext(classes, programs);
 
-    expect(academicClassOptionLabel(options[0]!)).toBe("Commerce (COM) · First PUC");
-    expect(academicClassOptionLabel(options[1]!)).toBe("Science (SCI) · First PUC");
-    expect(options[2]).toEqual(classes[2]);
+    expect(academicClassOptionLabel(options[0]!)).toBe("Commerce · First PUC");
+    expect(academicClassOptionLabel(options[1]!)).toBe("Science · First PUC");
+    expect(academicClassOptionLabel(options[2]!)).toBe("Commerce · Second PUC");
+    expect(options[3]).toEqual(classes[3]);
+  });
+
+  it("uses program codes only when program names also collide", () => {
+    const sameNamedPrograms = programs.map((program) => ({ ...program, name: "General Studies" }));
+    const options = withProgramContext(classes, sameNamedPrograms);
+
+    expect(academicClassOptionLabel(options[0]!)).toBe("General Studies (COM) · First PUC");
+    expect(academicClassOptionLabel(options[1]!)).toBe("General Studies (SCI) · First PUC");
   });
 
   it("does not add context or require programs when active class names are unique", () => {

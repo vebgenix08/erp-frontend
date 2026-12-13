@@ -145,7 +145,7 @@ describe("ApplicationWorkspace duplicate review", () => {
         id: "class-1",
         name: "First PUC",
         programName: "Commerce",
-        programCode: "COM",
+        programCode: "",
         status: "ACTIVE",
       },
     ]);
@@ -155,7 +155,7 @@ describe("ApplicationWorkspace duplicate review", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Commerce (COM) · First PUC")).toBeInTheDocument();
+    expect(await screen.findByText("Commerce · First PUC")).toBeInTheDocument();
   });
 
   it("renders a read-only admitted-student list with the accountant student route", async () => {
