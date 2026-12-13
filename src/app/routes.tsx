@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { ACADEMIC_WORKSPACE_ROLE_CODES } from "../features/session/model/role-groups";
 import { lazyComponent } from "../shared/lib/lazy-component";
 
 const ProtectedRoutes = lazyComponent(
@@ -558,11 +559,13 @@ export function AppRoutes() {
               <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
             </Route>
           </Route>
-          <Route element={<TeacherWorkspaceLayout />}>
-            <Route path="/workspace" element={<Navigate to="/workspace/dashboard" replace />} />
-            <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
-            <Route path="/teacher" element={<Navigate to="/workspace/dashboard" replace />} />
-            <Route path="/teacher/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
+          <Route element={<ProtectedRoutes allowedRoles={ACADEMIC_WORKSPACE_ROLE_CODES} />}>
+            <Route element={<TeacherWorkspaceLayout />}>
+              <Route path="/workspace" element={<Navigate to="/workspace/dashboard" replace />} />
+              <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
+              <Route path="/teacher" element={<Navigate to="/workspace/dashboard" replace />} />
+              <Route path="/teacher/:pageSlug" element={<TeacherWorkspaceRoutePage />} />
+            </Route>
           </Route>
           <Route element={<RoleLayout />}>
             <Route path="/accountant/dashboard" element={<AccountantDashboardPage />} />

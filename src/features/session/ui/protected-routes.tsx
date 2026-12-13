@@ -56,6 +56,13 @@ export function ProtectedRoutes({
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
+  if (
+    allowedRoles?.length &&
+    !allowedRoles.some((code) => assignedRoleCodes.has(code.trim().toUpperCase()))
+  ) {
+    return <Navigate to={getSessionDashboardPath(session)} replace />;
+  }
+
   if (mobileAccess.status === "checking") {
     return (
       <main
@@ -80,13 +87,6 @@ export function ProtectedRoutes({
 
   if (mobileAccess.status === "blocked") {
     return <MobileAccessBlocked />;
-  }
-
-  if (
-    allowedRoles?.length &&
-    !allowedRoles.some((code) => assignedRoleCodes.has(code.trim().toUpperCase()))
-  ) {
-    return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
 
   if (children) return <>{children}</>;

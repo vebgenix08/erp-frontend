@@ -1,0 +1,9 @@
+export const ACADEMIC_WORKSPACE_ROLE_CODES = [
+  "TEACHER",
+  "CLASS_TEACHER",
+  "ACADEMIC_COORDINATOR",
+  "HOD",
+  "DEAN",
+  "PRINCIPAL",
+  "VICE_PRINCIPAL",
+] as const;

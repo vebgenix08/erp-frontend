@@ -15,6 +15,7 @@ import {
 } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
+import { ACADEMIC_WORKSPACE_ROLE_CODES } from "../../features/session/model/role-groups";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
@@ -26,15 +27,7 @@ import { cn } from "../../shared/ui/utils";
 import { NetworkStatusProvider } from "../../shared/ui/offline-screen";
 
 const serviceRoles = ["HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN"] as const;
-const academicWorkspaceRoles = new Set([
-  "TEACHER",
-  "CLASS_TEACHER",
-  "ACADEMIC_COORDINATOR",
-  "HOD",
-  "DEAN",
-  "PRINCIPAL",
-  "VICE_PRINCIPAL",
-]);
+const academicWorkspaceRoles = new Set(ACADEMIC_WORKSPACE_ROLE_CODES);
 type ServiceRole = (typeof serviceRoles)[number];
 
 const roleLabels: Record<ServiceRole, string> = {

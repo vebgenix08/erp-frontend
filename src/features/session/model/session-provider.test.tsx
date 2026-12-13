@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { SessionPayload } from "./session.types";
 import { SESSION_EXPIRED_EVENT } from "../../../shared/auth/session-expiry";
+import { ACADEMIC_WORKSPACE_ROLE_CODES } from "./role-groups";
 import { ProtectedRoutes } from "../ui/protected-routes";
 
 const { fetchSession, getSessionDashboardPath } = vi.hoisted(() => ({
@@ -189,6 +190,71 @@ describe("session provider recovery", () => {
 
     expect(await screen.findByRole("heading", { name: "Teacher workspace" })).toBeInTheDocument();
     expect(getSessionDashboardPath).toHaveBeenCalledWith(session);
+  });
+
+  it("keeps an Accountant out of academic workspace routes and returns them to Finance", async () => {
+    const session = {
+      user: {
+        id: "accountant-1",
+        role: "ACCOUNTANT",
+        roles: [{ code: "ACCOUNTANT", name: "Accountant" }],
+        permissions: ["finance.dashboard.read"],
+        scopes: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } satisfies SessionPayload;
+    fetchSession.mockResolvedValueOnce(session);
+    getSessionDashboardPath.mockReturnValue("/accountant/dashboard");
+
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={["/workspace/leadership-dashboard"]}>
+          <Routes>
+            <Route element={<ProtectedRoutes allowedRoles={ACADEMIC_WORKSPACE_ROLE_CODES} />}>
+              <Route path="/workspace/:pageSlug" element={<h1>Academic workspace</h1>} />
+            </Route>
+            <Route path="/accountant/dashboard" element={<h1>Finance dashboard</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Finance dashboard" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Academic workspace" })).not.toBeInTheDocument();
+  });
+
+  it("allows scoped academic roles into the shared workspace route", async () => {
+    const session = {
+      user: {
+        id: "hod-1",
+        role: "HOD",
+        roles: [{ code: "HOD", name: "HOD" }],
+        permissions: ["academics.teacher-workload.read"],
+        scopes: [],
+        source: "jwt-claims",
+      },
+      tenant: null,
+      selectedTenant: null,
+      authenticatedAt: new Date().toISOString(),
+    } satisfies SessionPayload;
+    fetchSession.mockResolvedValueOnce(session);
+
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={["/workspace/leadership-dashboard"]}>
+          <Routes>
+            <Route element={<ProtectedRoutes allowedRoles={ACADEMIC_WORKSPACE_ROLE_CODES} />}>
+              <Route path="/workspace/:pageSlug" element={<h1>Academic workspace</h1>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Academic workspace" })).toBeInTheDocument();
   });
 
   it("allows a protected workspace granted through a secondary assigned role", async () => {
