@@ -150,6 +150,7 @@ export interface FinanceReceipt {
   currency: "INR";
   amountMinor: number;
   method: PaymentMethod;
+  gatewayTransactionId?: string;
   reference?: string;
   note?: string;
   allocations: Array<{
@@ -184,6 +185,7 @@ export interface FinanceReceiptTemplateData {
     date: string;
     mode: string;
     reference: string;
+    gatewayTransactionId?: string;
     collectedBy: string;
   };
   student: {
@@ -196,7 +198,14 @@ export interface FinanceReceiptTemplateData {
     academicYear: string;
     campusName: string;
   };
-  payment?: { bankOrUpi?: string; receivedBy?: string; note?: string };
+  payment?: {
+    bankOrUpi?: string;
+    receivedBy?: string;
+    reference?: string;
+    gatewayTransactionId?: string;
+    referenceLabel?: string;
+    note?: string;
+  };
   feeItems: Array<{
     slNo: number;
     feeHead: string;

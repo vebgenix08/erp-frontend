@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { buildReceiptDocument } from "../lib/fee-receipt-template";
 import { DualFeeReceiptView, type FeeReceiptData } from "./fee-receipt-document";
 
 const receipt: FeeReceiptData = {
@@ -71,8 +72,11 @@ describe("fee receipt preview", () => {
     expect(studentDocument).toContain('"academicYear":"2026-27"');
     expect(studentDocument).toContain("function fitInstitutionNames(root)");
     expect(studentDocument).toContain(
-      "element.style.fontSize = `${((14 * availableWidth) / textWidth).toFixed(2)}pt`",
+      "element.style.fontSize = `${((18 * availableWidth) / textWidth).toFixed(2)}pt`",
     );
+    expect(studentDocument).toContain("overflow-wrap: anywhere");
+    expect(studentDocument).toContain("#166534");
+    expect(studentDocument).not.toContain("margin-top: auto");
     expect(studentDocument).not.toContain("Fee Order No.");
 
     fireEvent.click(screen.getByRole("button", { name: "Both Copies · A4 Landscape" }));
@@ -81,5 +85,40 @@ describe("fee receipt preview", () => {
     expect(bothDocument).toContain('renderCopy("Student Copy", "student")');
     expect(bothDocument).toContain('renderCopy("Office Copy", "office")');
     expect(bothDocument).toContain('<div class="cut" aria-hidden="true"></div>');
+  });
+
+  it("prints gateway transaction IDs once and labels them separately from office UTRs", () => {
+    const document = buildReceiptDocument(
+      {
+        ...receipt,
+        receipt: { ...receipt.receipt, reference: "-" },
+        payment: {
+          bankOrUpi: "UPI",
+          receivedBy: "System – Razorpay",
+          reference: "-",
+          gatewayTransactionId: "pay_ABC123",
+          referenceLabel: "Payment Gateway Transaction ID",
+        },
+      },
+      "STUDENT",
+    );
+    expect(document).toContain("System – Razorpay");
+    expect(document).toContain("Payment Gateway Transaction ID");
+    expect(document).toContain('"bankOrUpi":"UPI"');
+    expect(document).toContain("Bank / UPI");
+    expect(document.match(/pay_ABC123/g)).toHaveLength(1);
+    expect(document).not.toContain("Reference / UTR</span>");
+  });
+
+  it("keeps the complete campus address in the receipt data for wrapped display", () => {
+    const address = "No 41, Main Road, Bannigola, Karnataka 583120, India";
+    const document = buildReceiptDocument(
+      { ...receipt, institution: { ...receipt.institution, address } },
+      "STUDENT",
+    );
+
+    expect(document).toContain(address);
+    expect(document).toContain(".brand-address");
+    expect(document).toContain("overflow-wrap: anywhere");
   });
 });

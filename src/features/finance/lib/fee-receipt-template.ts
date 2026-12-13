@@ -18,6 +18,7 @@ export interface FeeReceiptData {
     date: string;
     mode: string;
     reference: string;
+    gatewayTransactionId?: string;
     collectedBy: string;
   };
   student: {
@@ -30,7 +31,14 @@ export interface FeeReceiptData {
     academicYear: string;
     campusName: string;
   };
-  payment?: { bankOrUpi?: string; receivedBy?: string; note?: string };
+  payment?: {
+    bankOrUpi?: string;
+    receivedBy?: string;
+    reference?: string;
+    gatewayTransactionId?: string;
+    referenceLabel?: string;
+    note?: string;
+  };
   feeItems: Array<{
     slNo: number;
     feeHead: string;
@@ -84,6 +92,14 @@ export function buildReceiptDocument(data: FeeReceiptData, mode: CopyMode) {
       bankOrUpi: data.payment?.bankOrUpi || "-",
       paidAmount: data.summary.paidNow,
       receivedBy: data.payment?.receivedBy || data.receipt.collectedBy,
+      reference: data.payment?.reference || data.receipt.reference || "-",
+      gatewayTransactionId:
+        data.payment?.gatewayTransactionId || data.receipt.gatewayTransactionId || "-",
+      referenceLabel:
+        data.payment?.referenceLabel ||
+        (data.payment?.gatewayTransactionId || data.receipt.gatewayTransactionId
+          ? "Payment Gateway Transaction ID"
+          : "Reference / UTR"),
       note: data.payment?.note || "-",
     },
     footerNote:

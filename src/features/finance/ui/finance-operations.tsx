@@ -2448,7 +2448,7 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
         ) : null}
         <div>
           <dt className="text-slate-400 font-medium text-xs">Paid amount</dt>
-          <dd className="font-semibold text-slate-800">{money(receipt.amountMinor)}</dd>
+          <dd className="font-semibold text-green-700">{money(receipt.amountMinor)}</dd>
         </div>
         <div>
           <dt className="text-slate-400 font-medium text-xs">Method</dt>
@@ -2458,14 +2458,21 @@ function ReceiptDocument({ receipt }: { receipt: FinanceReceipt }) {
           <dt className="text-slate-400 font-medium text-xs">Paid on</dt>
           <dd className="font-semibold text-slate-800">{date(receipt.paidAt)}</dd>
         </div>
-        {receipt.reference && (
+        {receipt.gatewayTransactionId ? (
           <div className="col-span-2">
-            <dt className="text-slate-400 font-medium text-xs">Reference</dt>
+            <dt className="text-slate-400 font-medium text-xs">Payment Gateway Transaction ID</dt>
+            <dd className="font-semibold text-slate-850 bg-slate-50 border border-slate-150 rounded px-2.5 py-1 text-xs break-all">
+              {receipt.gatewayTransactionId}
+            </dd>
+          </div>
+        ) : receipt.reference ? (
+          <div className="col-span-2">
+            <dt className="text-slate-400 font-medium text-xs">Reference / UTR</dt>
             <dd className="font-semibold text-slate-850 bg-slate-50 border border-slate-150 rounded px-2.5 py-1 text-xs">
               {receipt.reference}
             </dd>
           </div>
-        )}
+        ) : null}
       </dl>
       <Separator />
       <div className="space-y-2">

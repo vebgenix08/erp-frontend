@@ -113,6 +113,7 @@ export function ReceiptTemplateManagement() {
         date: "{{receipt.date}}",
         mode: "{{payment.method}}",
         reference: "{{payment.reference}}",
+        gatewayTransactionId: "{{payment.gatewayTransactionId}}",
         collectedBy: "{{payment.collectedBy}}",
       },
       student: {
@@ -146,6 +147,9 @@ export function ReceiptTemplateManagement() {
       payment: {
         bankOrUpi: "{{payment.method}}",
         receivedBy: "{{payment.collectedBy}}",
+        reference: "{{payment.reference}}",
+        gatewayTransactionId: "{{payment.gatewayTransactionId}}",
+        referenceLabel: "{{payment.referenceLabel}}",
         note: "{{payment.note}}",
       },
       footerNote: content.footerText,

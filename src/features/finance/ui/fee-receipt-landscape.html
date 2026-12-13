@@ -73,12 +73,13 @@
       /* ---------- the sheet ---------- */
       .sheet {
         width: 297mm;
-        height: 210mm;
+        height: auto;
+        min-height: 0;
         padding: 5mm;
         margin: 0 auto 18px;
         background: #fff;
         display: flex;
-        align-items: stretch;
+        align-items: flex-start;
         gap: 6mm;
         box-shadow: 0 10px 30px rgb(15 23 42 / 18%);
       }
@@ -86,6 +87,7 @@
       /* dashed cut guide between the two copies */
       .cut {
         position: relative;
+        align-self: stretch;
         width: 0;
         border-left: 0.5pt dashed #94a3b8;
       }
@@ -109,6 +111,8 @@
       .copy {
         position: relative;
         flex: 1 1 0;
+        align-self: flex-start;
+        height: fit-content;
         min-width: 0;
         padding: 4mm;
         border: 0.9pt solid var(--line);
@@ -174,15 +178,15 @@
       /* ---------- brand header ---------- */
       .brand {
         display: grid;
-        grid-template-columns: 19mm 1fr 19mm; /* mirrored spacer keeps text optically centred */
+        grid-template-columns: 24.7mm 1fr 24.7mm; /* 70 pt logo with mirrored centring spacer */
         align-items: center;
         gap: 2.5mm;
         padding-bottom: 2.5mm;
         border-bottom: 1pt solid var(--accent);
       }
       .brand-logo {
-        width: 19mm;
-        height: 19mm;
+        width: 24.7mm;
+        height: 24.7mm;
         object-fit: contain;
       }
       .brand-text {
@@ -190,41 +194,56 @@
         min-width: 0;
       }
       .brand-trust {
-        font-size: 6pt;
+        font-size: 12pt;
         font-weight: 700;
         letter-spacing: 0.14em;
         text-transform: uppercase;
         color: var(--ink-soft);
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       .brand-name {
         margin-top: 0.8mm;
-        font-size: 14pt;
+        font-size: 18pt;
         font-weight: 800;
         line-height: 1.05;
         letter-spacing: -0.015em;
         color: var(--ink);
-        white-space: nowrap;
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       .brand-campus {
         margin-top: 0.8mm;
-        font-size: 7pt;
+        font-size: 13pt;
         font-weight: 700;
         color: var(--accent);
       }
       .brand-address {
         margin-top: 0.8mm;
-        font-size: 6.2pt;
+        font-size: 9.5pt;
         color: #475569;
       }
       .brand-contact {
         margin-top: 0.5mm;
-        font-size: 6.2pt;
+        font-size: 9pt;
         color: #475569;
       }
       .brand-contact span + span::before {
         content: "\2022";
         margin: 0 1.4mm;
         color: #94a3b8;
+      }
+      .brand-campus,
+      .brand-address,
+      .brand-contact,
+      .brand-affiliation {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: normal;
+        line-height: 1.2;
+      }
+      .brand-contact span {
+        overflow-wrap: anywhere;
       }
       .brand-affiliation {
         margin-top: 0.8mm;
@@ -249,7 +268,7 @@
         border-top: 0.5pt solid var(--line);
       }
       .doc-title span {
-        font-size: 10pt;
+        font-size: 12pt;
         font-weight: 800;
         letter-spacing: 0.22em;
         text-transform: uppercase;
@@ -365,6 +384,8 @@
       }
       .fees .c-paidnow {
         font-weight: 800;
+        color: #166534;
+        background: #f0fdf4;
       }
       .fees .is-empty td {
         color: #cbd5e1;
@@ -416,13 +437,13 @@
         white-space: nowrap;
       }
       .totals .cell-paidnow dt {
-        background: var(--accent-pale);
+        background: #dcfce7;
         border-bottom: 0.5pt solid var(--line);
-        color: var(--accent);
+        color: #166534;
       }
       .totals .cell-paidnow dd {
-        background: var(--accent-pale);
-        color: var(--accent);
+        background: #f0fdf4;
+        color: #166534;
       }
       .totals .cell-balance dd {
         color: var(--danger);
@@ -476,12 +497,23 @@
       .pay .v.wrap {
         white-space: normal;
         font-weight: 600;
+        overflow-wrap: anywhere;
+        word-break: normal;
+        text-overflow: clip;
+      }
+      .pay .k.wrap {
+        white-space: normal;
+        letter-spacing: 0.03em;
+      }
+      .pay .paid-amount {
+        color: #166534;
+        font-size: 8pt;
       }
 
       /* ---------- footer ---------- */
       .foot {
-        margin-top: auto;
-        padding-top: 4mm;
+        margin-top: 2mm;
+        padding-top: 2mm;
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
@@ -549,10 +581,10 @@
           const text = element.textContent ?? "";
           if (!availableWidth || !text) return;
           const style = getComputedStyle(element);
-          context.font = `${style.fontWeight} 14pt ${style.fontFamily}`;
+          context.font = `${style.fontWeight} 18pt ${style.fontFamily}`;
           const textWidth = context.measureText(text).width;
           if (textWidth > availableWidth) {
-            element.style.fontSize = `${((14 * availableWidth) / textWidth).toFixed(2)}pt`;
+            element.style.fontSize = `${((18 * availableWidth) / textWidth).toFixed(2)}pt`;
           }
         });
       }
@@ -700,14 +732,14 @@
               <tr>
                 <td>
                   <span class="k">Paid Amount</span>
-                  <span class="v">&#8377; ${inr(pay.paidAmount)}</span>
+                  <span class="v paid-amount">&#8377; ${inr(pay.paidAmount)}</span>
                 </td>
                 <td>
                   <span class="k">Received By</span><span class="v">${dash(pay.receivedBy)}</span>
                 </td>
                 <td>
-                  <span class="k">Reference / UTR</span>
-                  <span class="v">${dash(head.reference)}</span>
+                  <span class="k wrap">${dash(pay.referenceLabel)}</span>
+                  <span class="v wrap">${dash(pay.gatewayTransactionId !== "-" ? pay.gatewayTransactionId : pay.reference)}</span>
                 </td>
               </tr>
               <tr>
