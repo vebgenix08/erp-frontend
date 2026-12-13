@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listClasses, listPrograms } from "../../academic-structure/api/academic-structure.api";
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import {
+  createCurriculum,
   createCurriculumSubject,
   createSubjectComponent,
   listCurricula,
@@ -50,7 +51,7 @@ const unit = {
   code: "SCHOOL",
   name: "Aarohan North School",
   type: "SCHOOL",
-  curriculumOrAffiliationId: "curriculum-1",
+  curriculumOrAffiliationId: "CBSE",
   status: "ACTIVE",
   createdAt: "2026-12-10T00:00:00.000Z",
   updatedAt: "2026-12-10T00:00:00.000Z",
@@ -58,9 +59,9 @@ const unit = {
 
 const curriculum = {
   id: "curriculum-1",
-  code: "CBSE",
+  code: "CUR-123ABC",
   name: "CBSE",
-  type: "SCHOOL_BOARD",
+  type: "CBSE",
   authorityName: "CBSE",
   status: "ACTIVE",
 };
@@ -170,6 +171,83 @@ describe("CurriculumSubjectManagement", () => {
       expect(screen.getByRole("button", { name: "Add curriculum subject" })).toBeInTheDocument();
     });
     expect(listCampusAcademicUnits).toHaveBeenCalledTimes(2);
+  });
+
+  it("matches the campus affiliation to its curriculum and hides generated reference codes", async () => {
+    const unrelated = {
+      id: "curriculum-independent",
+      code: "CUR-987XYZ",
+      name: "Independent Curriculum",
+      type: "OTHER",
+      authorityName: "Independent",
+      status: "ACTIVE",
+    };
+    vi.mocked(listCurricula).mockResolvedValue([unrelated, curriculum]);
+
+    render(<CurriculumSubjectManagement />);
+
+    await screen.findByRole("button", { name: "Add curriculum subject" });
+    const curriculumSelect = screen.getByLabelText("Curriculum");
+    expect(curriculumSelect).toHaveValue(curriculum.id);
+    expect(screen.getByRole("option", { name: "CBSE" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: /Independent Curriculum/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /CUR-123ABC/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /CUR-987XYZ/ })).not.toBeInTheDocument();
+    expect(listCurriculumSubjects).toHaveBeenCalledWith({
+      academicUnitId: unit.id,
+      academicLevelId: academicClass.id,
+      curriculumId: curriculum.id,
+      status: "ACTIVE",
+    });
+  });
+
+  it("does not select an unrelated curriculum and offers to create the campus affiliation", async () => {
+    const user = userEvent.setup();
+    const unrelated = {
+      id: "curriculum-independent",
+      code: "CUR-987XYZ",
+      name: "Independent Curriculum",
+      type: "OTHER",
+      authorityName: "Independent",
+      status: "ACTIVE",
+    };
+    const created = {
+      ...curriculum,
+      id: "curriculum-cbse-created",
+      code: "CUR-456DEF",
+    };
+    vi.mocked(listCurricula)
+      .mockResolvedValueOnce([unrelated])
+      .mockResolvedValueOnce([unrelated, created]);
+    vi.mocked(createCurriculum).mockResolvedValue(created);
+
+    render(<CurriculumSubjectManagement />);
+
+    await screen.findByRole("button", { name: "Create CBSE curriculum" });
+    expect(screen.getByLabelText("Curriculum")).toHaveValue("");
+    expect(listCurriculumSubjects).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Create CBSE curriculum" }));
+
+    await waitFor(() =>
+      expect(createCurriculum).toHaveBeenCalledWith({
+        name: "CBSE",
+        type: "CBSE",
+        authorityName: "CBSE",
+      }),
+    );
+    await waitFor(() => expect(screen.getByLabelText("Curriculum")).toHaveValue(created.id));
+    expect(
+      await screen.findByText("CBSE curriculum is ready for Aarohan North School."),
+    ).toBeInTheDocument();
+    expect(listCurriculumSubjects).toHaveBeenCalledWith({
+      academicUnitId: unit.id,
+      academicLevelId: academicClass.id,
+      curriculumId: created.id,
+      status: "ACTIVE",
+    });
   });
 
   it("reloads class subjects when the selected class changes and does not flash a false empty state", async () => {

@@ -689,7 +689,7 @@ export function CampusesManagement() {
                         >
                           <div className="space-y-1.5">
                             <Label htmlFor={`academic-unit-${unit.id}-name`}>
-                              {academicUnitNameLabels[unit.type]} ({unit.code})
+                              {academicUnitNameLabels[unit.type]}
                             </Label>
                             <Input
                               id={`academic-unit-${unit.id}-name`}
@@ -705,7 +705,7 @@ export function CampusesManagement() {
                           </div>
                           <div className="space-y-1.5">
                             <Label htmlFor={`academic-unit-${unit.id}-affiliation`}>
-                              {affiliationLabel} ({unit.code})
+                              {affiliationLabel}
                             </Label>
                             <Select
                               value={affiliation}
@@ -742,8 +742,7 @@ export function CampusesManagement() {
                             </Select>
                           </div>
                           <p className="text-xs text-slate-500 sm:col-span-2">
-                            Unit type and reference stay fixed; the name and affiliation are updated
-                            in place.
+                            Unit type stays fixed; the name and affiliation are updated in place.
                           </p>
                         </div>
                       );

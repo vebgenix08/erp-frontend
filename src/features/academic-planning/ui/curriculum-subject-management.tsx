@@ -32,6 +32,72 @@ import type { CampusAcademicUnit } from "../../tenant-settings/model/settings.ty
 
 type Curriculum = Awaited<ReturnType<typeof listCurricula>>[number];
 
+const affiliationLabels: Record<string, string> = {
+  CBSE: "CBSE",
+  STATE_BOARD: "State Board",
+  ICSE: "ICSE",
+  KARNATAKA_PUE: "Karnataka Pre-University Education",
+  BENGALURU_UNIVERSITY: "Bengaluru University",
+  AUTONOMOUS: "Autonomous",
+  STATE_TECHNICAL_BOARD: "State Technical Board",
+  INDEPENDENT: "Independent",
+  OTHER: "Other affiliation",
+  UNSPECIFIED: "Unspecified",
+};
+
+const curriculumTypeByAffiliation: Record<string, string> = {
+  CBSE: "CBSE",
+  STATE_BOARD: "STATE_BOARD",
+  ICSE: "ICSE",
+  KARNATAKA_PUE: "PU_BOARD",
+  BENGALURU_UNIVERSITY: "UNIVERSITY",
+  AUTONOMOUS: "AUTONOMOUS",
+  STATE_TECHNICAL_BOARD: "OTHER",
+  INDEPENDENT: "OTHER",
+  OTHER: "OTHER",
+  UNSPECIFIED: "OTHER",
+};
+
+function normalizeCurriculumLabel(value: string) {
+  return value
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function curriculaForUnit(unit: CampusAcademicUnit | undefined, rows: Curriculum[]) {
+  if (!unit) return [];
+  const affiliationId = unit.curriculumOrAffiliationId;
+  const affiliationLabel = affiliationLabels[affiliationId] ?? affiliationId.replaceAll("_", " ");
+  const normalizedLabels = new Set([
+    normalizeCurriculumLabel(affiliationId),
+    normalizeCurriculumLabel(affiliationLabel),
+  ]);
+  const directId = rows.filter((row) => row.id === affiliationId);
+  if (directId.length) return directId;
+
+  const exactMatches = rows.filter((row) =>
+    [row.name, row.authorityName ?? ""].some((value) =>
+      normalizedLabels.has(normalizeCurriculumLabel(value)),
+    ),
+  );
+  if (exactMatches.length) return exactMatches;
+
+  const expectedType = curriculumTypeByAffiliation[affiliationId];
+  return expectedType ? rows.filter((row) => row.type === expectedType) : [];
+}
+
+function defaultCurriculumId(
+  unit: CampusAcademicUnit | undefined,
+  rows: Curriculum[],
+  previousId: string,
+) {
+  const available = curriculaForUnit(unit, rows);
+  if (available.some((row) => row.id === previousId)) return previousId;
+  return available.length === 1 ? (available[0]?.id ?? "") : "";
+}
+
 export function CurriculumSubjectManagement() {
   const { selectedCampus, loading: campusLoading, error: campusError } = useSelectedCampus();
   const campusId = selectedCampus?.id ?? "";
@@ -48,7 +114,6 @@ export function CurriculumSubjectManagement() {
   const [programId, setProgramId] = useState("");
   const [classId, setClassId] = useState("");
   const [subjectName, setSubjectName] = useState("");
-  const [curriculumName, setCurriculumName] = useState("");
   const [category, setCategory] = useState<CurriculumSubject["subjectCategory"]>("CORE");
   const [componentType, setComponentType] = useState("THEORY");
   const [periods, setPeriods] = useState("5");
@@ -66,7 +131,8 @@ export function CurriculumSubjectManagement() {
   selection.current = { unitId, curriculumId, programId, classId };
 
   const selectedUnit = units.find((item) => item.id === unitId);
-  const selectedCurriculum = curricula.find((item) => item.id === curriculumId);
+  const availableCurricula = curriculaForUnit(selectedUnit, curricula);
+  const selectedCurriculum = availableCurricula.find((item) => item.id === curriculumId);
   const programRows = programs.filter((item) => item.academicUnitId === unitId);
   const classRows = classes.filter((item) => item.programId === programId);
   const subjectRows = useMemo(
@@ -108,14 +174,12 @@ export function CurriculumSubjectManagement() {
         listClasses(campusId),
         nextUnitId ? listPrograms(campusId, nextUnitId) : Promise.resolve([]),
       ]);
-      const matchingCurriculum = activeUnits.find(
-        (item) => item.id === nextUnitId,
-      )?.curriculumOrAffiliationId;
-      const nextCurriculumId = activeCurricula.some((item) => item.id === previous.curriculumId)
-        ? previous.curriculumId
-        : matchingCurriculum && activeCurricula.some((item) => item.id === matchingCurriculum)
-          ? matchingCurriculum
-          : (activeCurricula[0]?.id ?? "");
+      const nextUnit = activeUnits.find((item) => item.id === nextUnitId);
+      const nextCurriculumId = defaultCurriculumId(
+        nextUnit,
+        activeCurricula,
+        previous.curriculumId,
+      );
       const nextProgramId = programRows.some((item) => item.id === previous.programId)
         ? previous.programId
         : (programRows[0]?.id ?? "");
@@ -197,16 +261,14 @@ export function CurriculumSubjectManagement() {
     setClassId("");
     setError(null);
     setLoadError(null);
+    const nextUnit = units.find((item) => item.id === nextId);
+    setCurriculumId(defaultCurriculumId(nextUnit, curricula, curriculumId));
     try {
       const rows = await listPrograms(campusId, nextId);
       setPrograms(rows);
       const nextProgram = rows[0]?.id ?? "";
       setProgramId(nextProgram);
       setClassId(classes.find((item) => item.programId === nextProgram)?.id ?? "");
-      const unit = units.find((item) => item.id === nextId);
-      if (unit && curricula.some((item) => item.id === unit.curriculumOrAffiliationId)) {
-        setCurriculumId(unit.curriculumOrAffiliationId);
-      }
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load programs");
     }
@@ -265,24 +327,26 @@ export function CurriculumSubjectManagement() {
     }
   }
 
-  async function submitCurriculum(event: FormEvent) {
-    event.preventDefault();
-    if (!curriculumName.trim()) return;
+  async function createUnitCurriculum() {
+    if (!selectedUnit) return;
+    const affiliation = selectedUnit.curriculumOrAffiliationId;
+    const name = affiliationLabels[affiliation] ?? affiliation.replaceAll("_", " ");
     setSaving(true);
     setError(null);
     setNotice("");
     try {
       const created = await createCurriculum({
-        name: curriculumName.trim(),
-        type: "OTHER",
-        authorityName: "Unspecified",
+        name,
+        type: curriculumTypeByAffiliation[affiliation] ?? "OTHER",
+        authorityName: name,
       });
-      setCurriculumName("");
       await load();
       setCurriculumId(created.id);
-      setNotice(`${created.name} is ready. You can now add class subjects.`);
+      setNotice(`${created.name} curriculum is ready for ${selectedUnit.name}.`);
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to create curriculum");
+      setError(
+        value instanceof Error ? value.message : "Unable to create the affiliated curriculum",
+      );
     } finally {
       setSaving(false);
     }
@@ -375,30 +439,6 @@ export function CurriculumSubjectManagement() {
         />
       ) : (
         <>
-          {!curricula.length ? (
-            <form
-              onSubmit={(event) => void submitCurriculum(event)}
-              className="flex flex-wrap items-end gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4"
-            >
-              <div className="min-w-64 flex-1 space-y-1.5">
-                <Label htmlFor="curriculum-name">Curriculum name</Label>
-                <Input
-                  id="curriculum-name"
-                  required
-                  value={curriculumName}
-                  onChange={(event) => setCurriculumName(event.target.value)}
-                  placeholder="e.g. Independent Curriculum"
-                />
-                <p className="text-xs text-slate-600">
-                  Use this when the campus has no specific board or university affiliation.
-                </p>
-              </div>
-              <Button type="submit" disabled={saving || !curriculumName.trim()}>
-                <Plus size={14} />
-                {saving ? "Creating…" : "Create curriculum"}
-              </Button>
-            </form>
-          ) : null}
           {!programRows.length || !classRows.length ? (
             <EmptyState
               title="Add a program and class first"
@@ -424,9 +464,12 @@ export function CurriculumSubjectManagement() {
                     setError(null);
                     setLoadError(null);
                   }}
-                  options={curricula.map((item) => ({
+                  options={availableCurricula.map((item) => ({
                     id: item.id,
-                    name: `${item.name} (${item.code})`,
+                    name:
+                      item.authorityName && item.authorityName !== item.name
+                        ? `${item.name} · ${item.authorityName}`
+                        : item.name,
                   }))}
                 />
                 <SelectField
@@ -499,6 +542,31 @@ export function CurriculumSubjectManagement() {
                     onChange={(event) => setPeriods(event.target.value)}
                   />
                 </div>
+                {selectedUnit && availableCurricula.length === 0 ? (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 md:col-span-2 xl:col-span-4"
+                  >
+                    <p className="text-xs text-amber-900">
+                      No saved curriculum matches{" "}
+                      {affiliationLabels[selectedUnit.curriculumOrAffiliationId] ??
+                        selectedUnit.curriculumOrAffiliationId.replaceAll("_", " ")}{" "}
+                      for this academic unit.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={saving}
+                      onClick={() => void createUnitCurriculum()}
+                    >
+                      <Plus size={14} />
+                      Create{" "}
+                      {affiliationLabels[selectedUnit.curriculumOrAffiliationId] ??
+                        selectedUnit.curriculumOrAffiliationId.replaceAll("_", " ")}{" "}
+                      curriculum
+                    </Button>
+                  </div>
+                ) : null}
                 <div className="md:col-span-2 xl:col-span-4 flex justify-end">
                   <Button
                     type="submit"

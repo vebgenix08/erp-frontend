@@ -155,9 +155,10 @@ describe("CampusesManagement", () => {
     await user.type(editDialog.getByLabelText("Address"), "Bengaluru");
     await user.clear(editDialog.getByLabelText("Contact email"));
     await user.type(editDialog.getByLabelText("Contact email"), "office@learning.example");
-    await user.clear(editDialog.getByLabelText("School name (SCHOOL)"));
-    await user.type(editDialog.getByLabelText("School name (SCHOOL)"), "Main School");
-    await user.click(editDialog.getByRole("combobox", { name: "Board / curriculum (SCHOOL)" }));
+    await user.clear(editDialog.getByLabelText("School name"));
+    await user.type(editDialog.getByLabelText("School name"), "Main School");
+    expect(editDialog.queryByText("SCHOOL")).not.toBeInTheDocument();
+    await user.click(editDialog.getByRole("combobox", { name: "Board / curriculum" }));
     await user.click(await screen.findByRole("option", { name: "State Board" }));
     await user.click(editDialog.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
@@ -243,15 +244,15 @@ describe("CampusesManagement", () => {
 
     await user.click(await screen.findByRole("button", { name: "Edit Main Campus" }));
     const dialog = within(screen.getByRole("dialog", { name: "Edit campus" }));
-    await user.clear(dialog.getByLabelText("School name (SCHOOL)"));
-    await user.type(dialog.getByLabelText("School name (SCHOOL)"), "Updated School Name");
-    await user.click(dialog.getByRole("combobox", { name: "Board / curriculum (SCHOOL)" }));
+    await user.clear(dialog.getByLabelText("School name"));
+    await user.type(dialog.getByLabelText("School name"), "Updated School Name");
+    await user.click(dialog.getByRole("combobox", { name: "Board / curriculum" }));
     await user.click(await screen.findByRole("option", { name: "State Board" }));
     await user.click(dialog.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Affiliation already exists");
     expect(screen.getByRole("dialog", { name: "Edit campus" })).toBeInTheDocument();
-    expect(dialog.getByLabelText("School name (SCHOOL)")).toHaveValue("Updated School Name");
+    expect(dialog.getByLabelText("School name")).toHaveValue("Updated School Name");
   });
 
   it("keeps the deactivation confirmation open and shows the server error when deactivation fails", async () => {
