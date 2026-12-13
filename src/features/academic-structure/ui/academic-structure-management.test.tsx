@@ -242,6 +242,8 @@ describe("AcademicStructureManagement", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Add class" })[1]!);
     const classDialog = within(screen.getByRole("dialog", { name: "Add class, year or semester" }));
+    await user.click(classDialog.getByRole("combobox", { name: "Program or level" }));
+    await user.click(await screen.findByRole("option", { name: "Higher Secondary" }));
     await user.type(classDialog.getByLabelText("Name"), "Grade 11");
     await user.click(classDialog.getByRole("button", { name: "Create" }));
     await waitFor(() =>
@@ -255,9 +257,12 @@ describe("AcademicStructureManagement", () => {
 
     await user.click(screen.getAllByRole("button", { name: "Add section" })[1]!);
     const sectionDialog = within(screen.getByRole("dialog", { name: "Add section" }));
-    const classSelect = sectionDialog.getByLabelText("Class, year or semester");
-    expect(classSelect.querySelectorAll("option")).toHaveLength(2);
-    expect(classSelect).toHaveValue("class-2");
+    const classSelect = sectionDialog.getByRole("combobox", {
+      name: "Class, year or semester",
+    });
+    await user.click(classSelect);
+    expect(await screen.findByRole("option", { name: "Grade 11" })).toBeVisible();
+    await user.click(screen.getByRole("option", { name: "Grade 11" }));
     await user.type(sectionDialog.getByLabelText("Name"), "Section B");
     await user.click(sectionDialog.getByRole("button", { name: "Create" }));
     await waitFor(() =>

@@ -7,6 +7,13 @@ import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { Modal } from "../../../shared/ui/modal";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../../shared/ui/select";
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import type { CampusAcademicUnit } from "../../tenant-settings/model/settings.types";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -274,18 +281,18 @@ export function AcademicStructureManagement() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Academic unit"
-            value={selectedAcademicUnit?.id ?? ""}
-            onChange={(event) => setAcademicUnitId(event.target.value)}
-            className="h-9 rounded-md border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800"
-          >
-            {academicUnits.map((unit) => (
-              <option key={unit.id} value={unit.id}>
-                {unit.name}
-              </option>
-            ))}
-          </select>
+          <Select value={selectedAcademicUnit?.id ?? ""} onValueChange={setAcademicUnitId}>
+            <SelectTrigger aria-label="Academic unit" className="h-9 w-[220px] rounded-md text-xs">
+              <SelectValue placeholder="Select an academic unit" />
+            </SelectTrigger>
+            <SelectContent align="start">
+              {academicUnits.map((unit) => (
+                <SelectItem key={unit.id} value={unit.id}>
+                  {unit.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <AcademicStructurePlanner
             campusId={campusId}
             campusName={selectedCampus.name}
@@ -600,20 +607,18 @@ function FieldSelect({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        required
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-xs"
-      >
-        <option value="">Select {label.toLowerCase()}</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name}
-          </option>
-        ))}
-      </select>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="h-9 w-full rounded-md text-xs">
+          <SelectValue placeholder={`Select ${label.toLowerCase()}`} />
+        </SelectTrigger>
+        <SelectContent align="start">
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
