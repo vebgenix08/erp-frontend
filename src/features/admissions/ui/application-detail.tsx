@@ -31,6 +31,7 @@ import type {
   Section,
 } from "../../academic-structure/model/academic-structure.types";
 import { getStudentByAdmissionApplicationId } from "../../students/api/students.api";
+import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import type { TenantTemplate } from "../../tenant-settings/model/settings.types";
 import { readApplicationTemplateValue } from "../lib/application-template-values";
@@ -86,6 +87,8 @@ export function ApplicationDetail({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openingStudent, setOpeningStudent] = useState(false);
+  const [openingDocumentId, setOpeningDocumentId] = useState("");
+  const [documentError, setDocumentError] = useState<string | null>(null);
   const [duplicateCheck, setDuplicateCheck] = useState<ApplicationDuplicateCheck | null>(null);
   const [duplicateReviewAcknowledged, setDuplicateReviewAcknowledged] = useState(false);
 
@@ -199,6 +202,21 @@ export function ApplicationDetail({
       setError(val instanceof Error ? val.message : "Failed to reject application");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleDownloadDocument = async (fileId: string) => {
+    setOpeningDocumentId(fileId);
+    setDocumentError(null);
+    try {
+      const downloadUrl = await getFileDownloadUrl(fileId);
+      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+    } catch (value) {
+      setDocumentError(
+        value instanceof Error ? value.message : "Unable to open the application document",
+      );
+    } finally {
+      setOpeningDocumentId("");
     }
   };
 
@@ -590,6 +608,12 @@ export function ApplicationDetail({
               </Badge>
             </h3>
 
+            {documentError && (
+              <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {documentError}
+              </p>
+            )}
+
             {record.documents.length ? (
               <div className="space-y-2">
                 {record.documents.map((doc) => (
@@ -607,11 +631,22 @@ export function ApplicationDetail({
                       </div>
                     </div>
                     <Button
+                      type="button"
                       size="sm"
                       variant="outline"
+                      aria-label={`Open ${doc.fileName}`}
+                      title={
+                        openingDocumentId === doc.fileId ? "Opening document…" : "Open document"
+                      }
+                      disabled={openingDocumentId === doc.fileId}
+                      onClick={() => void handleDownloadDocument(doc.fileId)}
                       className="h-7 px-2 text-[11px] font-semibold text-blue-600 border-blue-200"
                     >
-                      <Download className="h-3 w-3" />
+                      {openingDocumentId === doc.fileId ? (
+                        <span className="px-1">Opening…</span>
+                      ) : (
+                        <Download className="h-3 w-3" />
+                      )}
                     </Button>
                   </div>
                 ))}

@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   listSections: vi.fn(),
   getStudentByAdmissionApplicationId: vi.fn(),
   listTenantTemplates: vi.fn(),
+  getFileDownloadUrl: vi.fn(),
 }));
 
 vi.mock("../api/applications.api", () => ({
@@ -34,6 +35,9 @@ vi.mock("../../students/api/students.api", () => ({
 }));
 vi.mock("../../tenant-settings/api/settings.api", () => ({
   listTenantTemplates: api.listTenantTemplates,
+}));
+vi.mock("../../storage/api/files.api", () => ({
+  getFileDownloadUrl: api.getFileDownloadUrl,
 }));
 
 describe("ApplicationDetail status", () => {
@@ -192,5 +196,58 @@ describe("ApplicationDetail status", () => {
     await waitFor(() =>
       expect(api.confirmApplication).toHaveBeenCalledWith("application-1", false),
     );
+  });
+
+  it("opens an attached application document using its secure download URL", async () => {
+    const user = userEvent.setup();
+    api.getApplication.mockResolvedValue({
+      id: "application-1",
+      applicationNumber: "APP/2026-27/000001",
+      campusId: "campus-1",
+      academicYearId: "year-1",
+      academicTargetId: "class-1",
+      status: "SUBMITTED",
+      studentName: "Maya Rao",
+      phone: "9000000000",
+      parentName: "Kiran Rao",
+      templateId: "template-1",
+      templateVersion: 1,
+      documents: [
+        {
+          fileId: "file-1",
+          fileName: "Maya Rao - Photograph - 20261213.jpg",
+          documentType: "Photograph",
+        },
+      ],
+      reviews: [],
+      stageHistory: [],
+      createdAt: "2026-12-10T08:00:00.000Z",
+      updatedAt: "2026-12-10T08:00:00.000Z",
+    });
+    api.getFileDownloadUrl.mockResolvedValue("https://files.example.invalid/signed-file");
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+
+    render(
+      <MemoryRouter initialEntries={["/admin/admissions/applications/application-1"]}>
+        <Routes>
+          <Route
+            path="/admin/admissions/applications/:applicationId"
+            element={<ApplicationDetail />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: "Open Maya Rao - Photograph - 20261213.jpg" }),
+    );
+
+    await waitFor(() => expect(api.getFileDownloadUrl).toHaveBeenCalledWith("file-1"));
+    expect(open).toHaveBeenCalledWith(
+      "https://files.example.invalid/signed-file",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    open.mockRestore();
   });
 });
