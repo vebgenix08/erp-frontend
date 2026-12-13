@@ -87,6 +87,8 @@ export function ApplicationDetail({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [openingStudent, setOpeningStudent] = useState(false);
+  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
   const [openingDocumentId, setOpeningDocumentId] = useState("");
   const [documentError, setDocumentError] = useState<string | null>(null);
   const [duplicateCheck, setDuplicateCheck] = useState<ApplicationDuplicateCheck | null>(null);
@@ -194,9 +196,13 @@ export function ApplicationDetail({
 
   const handleReject = async () => {
     if (!record) return;
+    const reason = rejectionReason.trim();
+    if (!reason) return;
     setBusy(true);
     try {
-      await rejectApplication(record.id, "Application rejected");
+      await rejectApplication(record.id, reason);
+      setRejectDialogOpen(false);
+      setRejectionReason("");
       await load();
     } catch (val) {
       setError(val instanceof Error ? val.message : "Failed to reject application");
@@ -406,7 +412,10 @@ export function ApplicationDetail({
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={handleReject}
+              onClick={() => {
+                setRejectionReason("");
+                setRejectDialogOpen(true);
+              }}
               className="h-8 text-xs font-semibold text-rose-600 border-rose-200 hover:bg-rose-50"
             >
               <XCircle className="h-3.5 w-3.5 mr-1.5" /> Reject
@@ -687,6 +696,53 @@ export function ApplicationDetail({
           </div>
         </div>
       </div>
+      {rejectDialogOpen && (
+        <Modal
+          open
+          title="Reject application"
+          description={`Record the reason for rejecting ${record.studentName}'s application.`}
+          onClose={() => {
+            if (busy) return;
+            setRejectDialogOpen(false);
+            setRejectionReason("");
+          }}
+        >
+          <div className="space-y-3">
+            <label htmlFor="application-rejection-reason" className="text-xs font-semibold">
+              Reason for rejection
+            </label>
+            <textarea
+              id="application-rejection-reason"
+              aria-label="Reason for rejection"
+              autoFocus
+              required
+              rows={4}
+              value={rejectionReason}
+              onChange={(event) => setRejectionReason(event.target.value)}
+              placeholder="Enter the reason to keep in the application history"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-600/30"
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setRejectDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={busy || !rejectionReason.trim()}
+                onClick={() => void handleReject()}
+              >
+                {busy ? "Rejecting…" : "Reject application"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
       {duplicateCheck && (
         <Modal
           open

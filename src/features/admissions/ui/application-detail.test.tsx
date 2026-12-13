@@ -250,4 +250,37 @@ describe("ApplicationDetail status", () => {
     );
     open.mockRestore();
   });
+
+  it("requires and records a reason before rejecting an application", async () => {
+    const user = userEvent.setup();
+    api.rejectApplication.mockResolvedValue({});
+
+    render(
+      <MemoryRouter initialEntries={["/admin/admissions/applications/application-1"]}>
+        <Routes>
+          <Route
+            path="/admin/admissions/applications/:applicationId"
+            element={<ApplicationDetail />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Reject" }));
+    const dialog = await screen.findByRole("dialog");
+    const rejectButton = within(dialog).getByRole("button", { name: "Reject application" });
+    expect(rejectButton).toBeDisabled();
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Reason for rejection" }),
+      "Required documents are missing",
+    );
+    await user.click(rejectButton);
+
+    await waitFor(() =>
+      expect(api.rejectApplication).toHaveBeenCalledWith(
+        "application-1",
+        "Required documents are missing",
+      ),
+    );
+  });
 });
