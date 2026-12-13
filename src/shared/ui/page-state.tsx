@@ -2,6 +2,7 @@ import { AlertCircle, Inbox } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Spinner } from "./spinner";
 import { Button } from "./button";
+import { friendlyApiMessage } from "../api/api-error";
 
 export function LoadingState({ label = "Loading data" }: { label?: string }) {
   const [slow, setSlow] = useState(false);
@@ -33,7 +34,7 @@ export function ErrorState({ message, retry }: { message: string; retry?: () => 
         <AlertCircle size={24} />
       </span>
       <strong className="text-sm font-semibold text-slate-800">Unable to load this view</strong>
-      <p className="max-w-sm text-center text-sm text-slate-500">{message}</p>
+      <p className="max-w-sm text-center text-sm text-slate-500">{friendlyApiMessage(message)}</p>
       {retry ? (
         <Button variant="outline" size="sm" onClick={retry}>
           Try again

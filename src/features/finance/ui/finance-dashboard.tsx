@@ -58,6 +58,7 @@ export function FinanceDashboard({
   const [todayPaymentTotal, setTodayPaymentTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -110,7 +111,7 @@ export function FinanceDashboard({
     return () => {
       active = false;
     };
-  }, [selectedAcademicYear, selectedCampus]);
+  }, [selectedAcademicYear, selectedCampus, retryKey]);
 
   if (!selectedCampus || !selectedAcademicYear)
     return (
@@ -119,7 +120,7 @@ export function FinanceDashboard({
         description="Finance metrics follow the operating campus context."
       />
     );
-  if (error) return <ErrorState message={error} />;
+  if (error) return <ErrorState message={error} retry={() => setRetryKey((value) => value + 1)} />;
   if (loading || !data) return <LoadingState label="Loading finance dashboard" />;
 
   const totalFeeOrdersVal = data.totalAssignedMinor;

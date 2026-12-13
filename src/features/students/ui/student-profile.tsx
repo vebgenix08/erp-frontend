@@ -975,16 +975,16 @@ export function StudentProfile() {
           {/* Main Left Content Column */}
           <div className="space-y-5">
             {/* Top 4 Overview Cards Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
               <div className="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center gap-3 shadow-2xs">
                 <div className="h-10 w-10 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
                   <Calendar size={18} />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="text-[10.5px] font-bold text-slate-400 block uppercase">
                     Admission Date
                   </span>
-                  <strong className="text-xs font-extrabold text-slate-900 block">
+                  <strong className="block break-words text-xs font-extrabold text-slate-900">
                     {dateStr(student.createdAt)}
                   </strong>
                 </div>
@@ -994,11 +994,11 @@ export function StudentProfile() {
                 <div className="h-10 w-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                   <BookOpen size={18} />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="text-[10.5px] font-bold text-slate-400 block uppercase">
                     Current Class
                   </span>
-                  <strong className="text-xs font-extrabold text-slate-900 block">
+                  <strong className="block break-words text-xs font-extrabold text-slate-900">
                     {labels.academicClass}
                   </strong>
                 </div>
@@ -1008,11 +1008,11 @@ export function StudentProfile() {
                 <div className="h-10 w-10 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                   <Building2 size={18} />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="text-[10.5px] font-bold text-slate-400 block uppercase">
                     Campus
                   </span>
-                  <strong className="text-xs font-extrabold text-slate-900 block">
+                  <strong className="block break-words text-xs font-extrabold text-slate-900">
                     {currentCampusName}
                   </strong>
                 </div>
@@ -1022,11 +1022,11 @@ export function StudentProfile() {
                 <div className="h-10 w-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                   <CheckCircle2 size={18} />
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="text-[10.5px] font-bold text-slate-400 block uppercase">
                     Status
                   </span>
-                  <strong className="text-xs font-extrabold text-slate-900 block">
+                  <strong className="block break-words text-xs font-extrabold text-slate-900">
                     {student.status}
                   </strong>
                 </div>

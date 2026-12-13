@@ -24,9 +24,16 @@ export class ApiError extends Error implements ApiErrorShape {
 
 export const isApiError = (value: unknown): value is ApiError => value instanceof ApiError;
 
+const INTERNAL_SERVICE_DETAIL =
+  /software\.amazon\.awssdk|com\.amazonaws|TooManyRequestsException|Rate Exceeded|SDK Attempt Count|Request ID:/i;
+
 export const friendlyApiMessage = (error: unknown): string => {
   if (isApiError(error) && error.code === "SERVICE_BUSY") {
     return "This view is temporarily busy. Your data is safe. Please wait a moment and try again.";
   }
-  return error instanceof Error ? error.message : "The request could not be completed.";
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (INTERNAL_SERVICE_DETAIL.test(message)) {
+    return "The system is temporarily busy. Please try again in a moment.";
+  }
+  return message || "The request could not be completed.";
 };
