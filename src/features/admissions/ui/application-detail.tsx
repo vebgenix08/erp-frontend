@@ -399,7 +399,7 @@ export function ApplicationDetail({
           {record.status === "APPROVED" && (
             <Button
               size="sm"
-              disabled={busy || !record.academicTargetId.trim()}
+              disabled={busy || !record.academicTargetId.trim() || !record.sectionId?.trim()}
               onClick={handleConfirm}
               className="h-8 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
             >
@@ -498,6 +498,11 @@ export function ApplicationDetail({
                 {canEditPlacement && (
                   <p className="mt-2 text-[11px] text-slate-500">
                     Class and section changes save automatically.
+                  </p>
+                )}
+                {record.status === "APPROVED" && !record.sectionId?.trim() && (
+                  <p className="mt-2 text-[11px] font-medium text-amber-700">
+                    Choose an active section before confirming admission.
                   </p>
                 )}
               </div>

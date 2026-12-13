@@ -1,5 +1,5 @@
 import { ArrowRight, FolderTree, GraduationCap, Layers3, Pencil, Plus, School } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
@@ -60,6 +60,8 @@ export function AcademicStructureManagement() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
+  const academicUnitsLoadSequence = useRef(0);
+  const structureLoadSequence = useRef(0);
 
   const canCreateProgram = hasSessionPermission(session, "academics.programs.create");
   const canCreateClass = hasSessionPermission(session, "academics.classes.create");
@@ -79,6 +81,7 @@ export function AcademicStructureManagement() {
     academicUnits.find((unit) => unit.id === academicUnitId) ?? academicUnits[0];
 
   const loadAcademicUnits = useCallback(async () => {
+    const sequence = ++academicUnitsLoadSequence.current;
     if (!campusId) {
       setAcademicUnits([]);
       setAcademicUnitId("");
@@ -95,15 +98,17 @@ export function AcademicStructureManagement() {
     setSections([]);
     try {
       const records = await listCampusAcademicUnits(campusId);
+      if (sequence !== academicUnitsLoadSequence.current) return;
       const active = records.filter((record) => record.status === "ACTIVE");
       setAcademicUnits(active);
       setAcademicUnitId(active[0]?.id ?? "");
     } catch (value) {
+      if (sequence !== academicUnitsLoadSequence.current) return;
       setAcademicUnitsError(
         value instanceof Error ? value.message : "Unable to load academic units",
       );
     } finally {
-      setAcademicUnitsLoading(false);
+      if (sequence === academicUnitsLoadSequence.current) setAcademicUnitsLoading(false);
     }
   }, [campusId]);
 
@@ -112,6 +117,7 @@ export function AcademicStructureManagement() {
   }, [loadAcademicUnits]);
 
   const load = useCallback(async () => {
+    const sequence = ++structureLoadSequence.current;
     if (!campusId || !selectedAcademicUnit?.id) {
       setPrograms([]);
       setClasses([]);
@@ -127,6 +133,7 @@ export function AcademicStructureManagement() {
         listClasses(campusId),
         listSections(campusId),
       ]);
+      if (sequence !== structureLoadSequence.current) return;
       const programIds = new Set(programRows.map((program) => program.id));
       const filteredClasses = classRows.filter((academicClass) =>
         programIds.has(academicClass.programId),
@@ -136,9 +143,10 @@ export function AcademicStructureManagement() {
       setClasses(filteredClasses);
       setSections(sectionRows.filter((section) => classIds.has(section.classId)));
     } catch (value) {
+      if (sequence !== structureLoadSequence.current) return;
       setError(value instanceof Error ? value.message : "Unable to load academic structure");
     } finally {
-      setLoading(false);
+      if (sequence === structureLoadSequence.current) setLoading(false);
     }
   }, [campusId, selectedAcademicUnit?.id]);
 

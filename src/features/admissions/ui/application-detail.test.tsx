@@ -101,6 +101,7 @@ describe("ApplicationDetail status", () => {
       campusId: "campus-1",
       academicYearId: "year-1",
       academicTargetId: "class-1",
+      sectionId: "section-1",
       status: "APPROVED",
       studentName: "Maya Rao",
       phone: "9000000000",
@@ -164,6 +165,7 @@ describe("ApplicationDetail status", () => {
       campusId: "campus-1",
       academicYearId: "year-1",
       academicTargetId: "class-1",
+      sectionId: "section-1",
       status: "APPROVED",
       studentName: "Maya Rao",
       phone: "9000000000",
@@ -196,6 +198,43 @@ describe("ApplicationDetail status", () => {
     await waitFor(() =>
       expect(api.confirmApplication).toHaveBeenCalledWith("application-1", false),
     );
+  });
+
+  it("requires a section before the approved application can be confirmed", async () => {
+    api.getApplication.mockResolvedValue({
+      id: "application-1",
+      applicationNumber: "APP/2026-27/000001",
+      campusId: "campus-1",
+      academicYearId: "year-1",
+      academicTargetId: "class-1",
+      status: "APPROVED",
+      studentName: "Maya Rao",
+      phone: "9000000000",
+      templateId: "template-1",
+      templateVersion: 1,
+      documents: [],
+      reviews: [],
+      stageHistory: [],
+      createdAt: "2026-12-10T08:00:00.000Z",
+      updatedAt: "2026-12-10T08:00:00.000Z",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/admin/admissions/applications/application-1"]}>
+        <Routes>
+          <Route
+            path="/admin/admissions/applications/:applicationId"
+            element={<ApplicationDetail />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const confirmButton = await screen.findByRole("button", { name: "Confirm Admission" });
+    expect(confirmButton).toBeDisabled();
+    expect(
+      screen.getByText("Choose an active section before confirming admission."),
+    ).toBeInTheDocument();
   });
 
   it("opens an attached application document using its secure download URL", async () => {

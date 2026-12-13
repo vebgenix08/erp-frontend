@@ -29,4 +29,13 @@ describe("friendlyApiMessage", () => {
       "Select a campus before continuing.",
     );
   });
+
+  it("replaces low-level abort diagnostics with a retryable message", () => {
+    expect(friendlyApiMessage(new Error("signal is aborted without reason"))).toBe(
+      "This view was interrupted while loading. Please try again.",
+    );
+    expect(friendlyApiMessage(new DOMException("Aborted", "AbortError"))).toBe(
+      "This view was interrupted while loading. Please try again.",
+    );
+  });
 });

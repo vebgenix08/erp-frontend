@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,9 @@ import type { AcademicClass, Program, Section } from "../model/academic-structur
 import { AcademicStructureManagement } from "./academic-structure-management";
 
 const sessionState = vi.hoisted(() => ({ permissions: ["*"] as string[] }));
+const campusState = vi.hoisted(() => ({
+  selectedCampus: { id: "campus-1", name: "Taralabalu Main Campus" },
+}));
 
 vi.mock("../../tenant-settings/api/settings.api", () => ({
   listCampusAcademicUnits: vi.fn(),
@@ -35,7 +38,7 @@ vi.mock("../api/academic-structure.api", () => ({
 }));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({
-    selectedCampus: { id: "campus-1", name: "Taralabalu Main Campus" },
+    selectedCampus: campusState.selectedCampus,
     loading: false,
     error: null,
   }),
@@ -90,6 +93,7 @@ describe("AcademicStructureManagement", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionState.permissions = ["*"];
+    campusState.selectedCampus = { id: "campus-1", name: "Taralabalu Main Campus" };
     vi.mocked(listCampusAcademicUnits).mockResolvedValue([academicUnit]);
     vi.mocked(listPrograms).mockResolvedValue([program]);
     vi.mocked(listClasses).mockResolvedValue([academicClass]);
@@ -100,6 +104,53 @@ describe("AcademicStructureManagement", () => {
   });
 
   afterEach(cleanup);
+
+  it("ignores academic-unit responses from the previous campus after a campus switch", async () => {
+    const nextUnit = {
+      ...academicUnit,
+      id: "unit-2",
+      campusId: "campus-2",
+      name: "Campus 2 School",
+    };
+    const nextProgram = {
+      ...program,
+      id: "program-2",
+      campusId: "campus-2",
+      academicUnitId: "unit-2",
+      name: "Campus 2 Program",
+    };
+    let resolvePreviousCampus!: (rows: (typeof academicUnit)[]) => void;
+    vi.mocked(listCampusAcademicUnits).mockImplementation((campusId) =>
+      campusId === "campus-1"
+        ? new Promise((resolve) => {
+            resolvePreviousCampus = resolve;
+          })
+        : Promise.resolve([nextUnit]),
+    );
+    vi.mocked(listPrograms).mockImplementation(async (campusId, unitId) =>
+      campusId === "campus-2" && unitId === "unit-2" ? [nextProgram] : [],
+    );
+
+    const view = render(
+      <MemoryRouter>
+        <AcademicStructureManagement />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(listCampusAcademicUnits).toHaveBeenCalledWith("campus-1"));
+    campusState.selectedCampus = { id: "campus-2", name: "Campus Two" };
+    view.rerender(
+      <MemoryRouter>
+        <AcademicStructureManagement />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Campus 2 Program")).toBeInTheDocument();
+    await act(async () => resolvePreviousCampus([academicUnit]));
+
+    expect(screen.getByText("Campus 2 Program")).toBeInTheDocument();
+    expect(screen.queryByText("Primary School")).not.toBeInTheDocument();
+  });
 
   it("edits a program and submits an empty description to clear it", async () => {
     const user = userEvent.setup();

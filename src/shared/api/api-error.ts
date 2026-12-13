@@ -31,7 +31,26 @@ export const friendlyApiMessage = (error: unknown): string => {
   if (isApiError(error) && error.code === "SERVICE_BUSY") {
     return "This view is temporarily busy. Your data is safe. Please wait a moment and try again.";
   }
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  const errorName =
+    error instanceof Error
+      ? error.name
+      : error && typeof error === "object" && "name" in error && typeof error.name === "string"
+        ? error.name
+        : "";
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : error &&
+            typeof error === "object" &&
+            "message" in error &&
+            typeof error.message === "string"
+          ? error.message
+          : "";
+  if (errorName === "AbortError" || /signal is aborted without reason/i.test(message)) {
+    return "This view was interrupted while loading. Please try again.";
+  }
   if (INTERNAL_SERVICE_DETAIL.test(message)) {
     return "The system is temporarily busy. Please try again in a moment.";
   }
