@@ -167,7 +167,8 @@ describe("CreateEmployeeForm configuration loading", () => {
     expect(screen.queryByLabelText("Date of birth (optional)")).not.toBeInTheDocument();
     expect(screen.getAllByLabelText("Date of Birth")).toHaveLength(1);
 
-    fireEvent.change(input, { target: { value: "02/01/2000" } });
+    fireEvent.input(input, { target: { value: "02/01/2000" } });
+    expect(input).toHaveValue("02/01/2000");
     fireEvent.blur(input);
     expect(input).toHaveValue("02/01/2000");
   });

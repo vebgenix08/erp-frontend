@@ -35,6 +35,15 @@ import { Button } from "../../../shared/ui/button";
 import { Badge } from "../../../shared/ui/badge";
 import { Separator } from "../../../shared/ui/separator";
 import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../shared/ui/dialog";
+import {
   listClasses,
   listPrograms,
   listSections,
@@ -106,6 +115,10 @@ export function EmployeeProfile() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [pendingStatusChange, setPendingStatusChange] = useState<
+    "DEACTIVATE" | "REACTIVATE" | null
+  >(null);
   const [tab, setTab] = useState<ProfileTab>("SUMMARY");
   const [assignments, setAssignments] = useState<
     Array<{
@@ -351,25 +364,34 @@ export function EmployeeProfile() {
   };
 
   const changeActiveState = async () => {
-    const reactivating = employee.status === "INACTIVE";
-    if (
-      !window.confirm(
-        reactivating
-          ? "Reactivate this employee and login access?"
-          : "Deactivate this employee and disable login access?",
-      )
-    )
-      return;
+    if (!employee || !pendingStatusChange) return;
+    const reactivating = pendingStatusChange === "REACTIVATE";
+    const expectedStatus = reactivating ? "ACTIVE" : "INACTIVE";
     setBusy(true);
     setError(null);
+    setStatusMessage(null);
     try {
-      setEmployee(
-        reactivating
-          ? await reactivateEmployee(employee.id)
-          : await deactivateEmployee(employee.id),
+      if (reactivating) await reactivateEmployee(employee.id);
+      else await deactivateEmployee(employee.id);
+      const refreshed = await getEmployee(employee.id);
+      setEmployee(refreshed);
+      if (refreshed.status !== expectedStatus) {
+        throw new Error(
+          `The employee status did not change. The record is still ${label(refreshed.status)}. Refresh and try again.`,
+        );
+      }
+      setStatusMessage(
+        reactivating ? "Employee reactivated successfully." : "Employee deactivated successfully.",
       );
+      setPendingStatusChange(null);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to change employee status");
+      setPendingStatusChange(null);
+      try {
+        setEmployee(await getEmployee(employee.id));
+      } catch {
+        // Keep the original error visible when the refresh also fails.
+      }
     } finally {
       setBusy(false);
     }
@@ -488,18 +510,25 @@ export function EmployeeProfile() {
                   <RefreshCw className="h-3.5 w-3.5 mr-1" /> Resend Invite
                 </Button>
               )}
-            {canDisableEmployeeLogin && employee.status !== "ENDED" && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => void changeActiveState()}
-                className="h-9 px-3 text-xs font-semibold"
-              >
-                <UserCheck className="h-3.5 w-3.5 mr-1" />{" "}
-                {employee.status === "INACTIVE" ? "Reactivate" : "Deactivate"}
-              </Button>
-            )}
+            {canUpdateEmployee &&
+              employee.status !== "ENDED" &&
+              (employee.loginStatus === "NONE" || !employee.email || canDisableEmployeeLogin) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setError(null);
+                    setPendingStatusChange(
+                      employee.status === "INACTIVE" ? "REACTIVATE" : "DEACTIVATE",
+                    );
+                  }}
+                  className="h-9 px-3 text-xs font-semibold"
+                >
+                  <UserCheck className="h-3.5 w-3.5 mr-1" />{" "}
+                  {employee.status === "INACTIVE" ? "Reactivate" : "Deactivate"}
+                </Button>
+              )}
           </div>
         </div>
       </div>
@@ -518,6 +547,66 @@ export function EmployeeProfile() {
           {error}
         </div>
       )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-medium text-emerald-800 shadow-xs"
+        >
+          {statusMessage}
+        </div>
+      )}
+
+      <Dialog
+        open={pendingStatusChange !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setPendingStatusChange(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showClose={!busy}>
+          <DialogHeader>
+            <DialogTitle>
+              {pendingStatusChange === "REACTIVATE"
+                ? "Reactivate employee?"
+                : "Deactivate employee?"}
+            </DialogTitle>
+            <DialogDescription>
+              {pendingStatusChange === "REACTIVATE"
+                ? `Restore ${employee.fullName} to active employment status.`
+                : `Set ${employee.fullName} to inactive. The employee record and history will be retained.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            {employee.loginStatus === "NONE" || !employee.email ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                This employee has no application login. Only the employment status will change.
+              </div>
+            ) : (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                {pendingStatusChange === "REACTIVATE"
+                  ? "This will restore the employee’s application login as well as their active status."
+                  : "This will also disable the employee’s application login."}
+              </div>
+            )}
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" disabled={busy} onClick={() => setPendingStatusChange(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={pendingStatusChange === "REACTIVATE" ? "default" : "destructive"}
+              disabled={busy}
+              onClick={() => void changeActiveState()}
+            >
+              {busy
+                ? "Saving…"
+                : pendingStatusChange === "REACTIVATE"
+                  ? "Reactivate employee"
+                  : "Deactivate employee"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modern Horizontal Sub-Tabs Bar (Matching Student Profile) */}
       <nav className="flex max-w-full gap-1 overflow-x-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
