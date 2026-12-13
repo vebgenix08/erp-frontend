@@ -24,7 +24,14 @@ import { useSelectedCampus } from "../model/selected-campus-provider";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
-import { ModernSelect } from "../../../shared/ui/select";
+import {
+  ModernSelect,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../../shared/ui/select";
 import { Badge } from "../../../shared/ui/badge";
 import {
   Table,
@@ -544,10 +551,9 @@ export function CampusesManagement() {
             }
           : {})}
         onClose={() => {
-          if (!busy) {
-            setDeactivationTarget(null);
-            setError(null);
-          }
+          if (busy) return;
+          setDeactivationTarget(null);
+          setError(null);
         }}
       >
         {deactivationTarget && error && (
@@ -591,7 +597,9 @@ export function CampusesManagement() {
             ? "Update the campus profile without changing its generated reference."
             : "The campus reference is assigned automatically and cannot be edited."
         }
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          if (!busy) setOpen(false);
+        }}
       >
         <form onSubmit={(e) => void submit(e)} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -648,6 +656,7 @@ export function CampusesManagement() {
                         type="button"
                         size="sm"
                         variant="outline"
+                        disabled={busy}
                         onClick={() =>
                           setUnitDrafts((current) => [...current, { ...unitDefaults[type] }])
                         }
@@ -698,34 +707,39 @@ export function CampusesManagement() {
                             <Label htmlFor={`academic-unit-${unit.id}-affiliation`}>
                               {affiliationLabel} ({unit.code})
                             </Label>
-                            <select
-                              id={`academic-unit-${unit.id}-affiliation`}
-                              aria-label={`${affiliationLabel} for ${unit.name}`}
+                            <Select
                               value={affiliation}
-                              onChange={(event) =>
+                              onValueChange={(value) =>
                                 setUnitEdits((current) => ({
                                   ...current,
                                   [unit.id]: {
                                     ...draft,
-                                    curriculumOrAffiliationId: event.target.value,
+                                    curriculumOrAffiliationId: value,
                                   },
                                 }))
                               }
-                              className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                             >
-                              {!options.some((option) => option.value === affiliation) && (
-                                <option value={affiliation}>
-                                  {affiliation === "UNSPECIFIED"
-                                    ? "Unspecified"
-                                    : affiliation.replaceAll("_", " ")}
-                                </option>
-                              )}
-                              {options.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </select>
+                              <SelectTrigger
+                                id={`academic-unit-${unit.id}-affiliation`}
+                                className="h-9 rounded-md text-sm"
+                              >
+                                <SelectValue placeholder="Select an affiliation" />
+                              </SelectTrigger>
+                              <SelectContent align="start">
+                                {!options.some((option) => option.value === affiliation) && (
+                                  <SelectItem value={affiliation}>
+                                    {affiliation === "UNSPECIFIED"
+                                      ? "Unspecified"
+                                      : affiliation.replaceAll("_", " ")}
+                                  </SelectItem>
+                                )}
+                                {options.map((option) => (
+                                  <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
                           </div>
                           <p className="text-xs text-slate-500 sm:col-span-2">
                             Unit type and reference stay fixed; the name and affiliation are updated
@@ -749,8 +763,11 @@ export function CampusesManagement() {
                   className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto]"
                 >
                   <div className="space-y-1.5">
-                    <Label>{academicUnitNameLabels[unit.type]}</Label>
+                    <Label htmlFor={`academic-unit-draft-${index}-name`}>
+                      {academicUnitNameLabels[unit.type]}
+                    </Label>
                     <Input
+                      id={`academic-unit-draft-${index}-name`}
                       value={unit.name}
                       onChange={(event) =>
                         setUnitDrafts((current) =>
@@ -763,36 +780,44 @@ export function CampusesManagement() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>
+                    <Label htmlFor={`academic-unit-draft-${index}-affiliation`}>
                       {["DEGREE", "DIPLOMA"].includes(unit.type)
                         ? "University / affiliation"
                         : "Board / curriculum"}
                     </Label>
-                    <select
+                    <Select
                       value={unit.curriculumOrAffiliationId}
-                      onChange={(event) =>
+                      onValueChange={(value) =>
                         setUnitDrafts((current) =>
                           current.map((item, itemIndex) =>
                             itemIndex === index
-                              ? { ...item, curriculumOrAffiliationId: event.target.value }
+                              ? { ...item, curriculumOrAffiliationId: value }
                               : item,
                           ),
                         )
                       }
-                      className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
                     >
-                      {affiliationOptions[unit.type].map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
+                      <SelectTrigger
+                        id={`academic-unit-draft-${index}-affiliation`}
+                        className="h-9 rounded-md text-sm"
+                      >
+                        <SelectValue placeholder="Select an affiliation" />
+                      </SelectTrigger>
+                      <SelectContent align="start">
+                        {affiliationOptions[unit.type].map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
                     className="self-end"
+                    disabled={busy}
                     aria-label={`Remove ${unit.name}`}
                     onClick={() =>
                       setUnitDrafts((current) =>
@@ -825,7 +850,13 @@ export function CampusesManagement() {
           )}
           <Separator />
           <div className="flex items-center justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={busy}>

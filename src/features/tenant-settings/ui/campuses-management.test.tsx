@@ -79,9 +79,18 @@ describe("CampusesManagement", () => {
       id: "unit-2",
       campusId: createdCampus.id,
     };
+    const createdDegreeUnit: CampusAcademicUnit = {
+      ...academicUnit,
+      id: "unit-3",
+      campusId: createdCampus.id,
+      code: "DEGREE",
+      name: "Degree College",
+      type: "DEGREE",
+      curriculumOrAffiliationId: "AUTONOMOUS",
+    };
     vi.mocked(createCampusSetup).mockResolvedValue({
       campus: createdCampus,
-      academicUnits: [createdUnit],
+      academicUnits: [createdUnit, createdDegreeUnit],
     });
     vi.mocked(updateCampus).mockResolvedValue({
       ...campus,
@@ -111,6 +120,10 @@ describe("CampusesManagement", () => {
     await user.type(createDialog.getByLabelText("Address"), "Mysuru Road, Bengaluru");
     await user.type(createDialog.getByLabelText("Contact phone"), "9876501234");
     await user.type(createDialog.getByLabelText("Contact email"), "office@learning.example");
+    await user.click(createDialog.getByRole("button", { name: "Add degree unit" }));
+    expect(createDialog.getByLabelText("Degree unit name")).toHaveValue("Degree College");
+    await user.click(createDialog.getByRole("combobox", { name: "University / affiliation" }));
+    await user.click(await screen.findByRole("option", { name: "Autonomous" }));
     await user.click(createDialog.getByRole("button", { name: "Create campus" }));
 
     await waitFor(() =>
@@ -119,7 +132,14 @@ describe("CampusesManagement", () => {
         address: "Mysuru Road, Bengaluru",
         contactPhone: "9876501234",
         contactEmail: "office@learning.example",
-        academicUnits: [{ type: "SCHOOL", name: "School", curriculumOrAffiliationId: "CBSE" }],
+        academicUnits: [
+          { type: "SCHOOL", name: "School", curriculumOrAffiliationId: "CBSE" },
+          {
+            type: "DEGREE",
+            name: "Degree College",
+            curriculumOrAffiliationId: "AUTONOMOUS",
+          },
+        ],
       }),
     );
     expect(await screen.findByText("Learning Campus")).toBeInTheDocument();
@@ -137,10 +157,8 @@ describe("CampusesManagement", () => {
     await user.type(editDialog.getByLabelText("Contact email"), "office@learning.example");
     await user.clear(editDialog.getByLabelText("School name (SCHOOL)"));
     await user.type(editDialog.getByLabelText("School name (SCHOOL)"), "Main School");
-    await user.selectOptions(
-      editDialog.getByLabelText("Board / curriculum (SCHOOL)"),
-      "STATE_BOARD",
-    );
+    await user.click(editDialog.getByRole("combobox", { name: "Board / curriculum (SCHOOL)" }));
+    await user.click(await screen.findByRole("option", { name: "State Board" }));
     await user.click(editDialog.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(updateCampus).toHaveBeenCalledWith("campus-1", {
@@ -227,7 +245,8 @@ describe("CampusesManagement", () => {
     const dialog = within(screen.getByRole("dialog", { name: "Edit campus" }));
     await user.clear(dialog.getByLabelText("School name (SCHOOL)"));
     await user.type(dialog.getByLabelText("School name (SCHOOL)"), "Updated School Name");
-    await user.selectOptions(dialog.getByLabelText("Board / curriculum (SCHOOL)"), "STATE_BOARD");
+    await user.click(dialog.getByRole("combobox", { name: "Board / curriculum (SCHOOL)" }));
+    await user.click(await screen.findByRole("option", { name: "State Board" }));
     await user.click(dialog.getByRole("button", { name: "Save changes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Affiliation already exists");
