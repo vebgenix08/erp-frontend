@@ -332,7 +332,7 @@ describe("AccessManagement permission editor", () => {
     expect(saveIdentityRolePermissions).not.toHaveBeenCalled();
   });
 
-  it("marks unconfigured roles and links admins to the Permission Matrix", async () => {
+  it("marks legacy Administrator as non-assignable and explains portal roles", async () => {
     vi.mocked(listIdentityRolePage).mockResolvedValue({
       items: [accountant, administrator, tenantAdmin, studentRole, parentRole],
       page: 1,
@@ -346,9 +346,17 @@ describe("AccessManagement permission editor", () => {
       </MemoryRouter>,
     );
 
+    expect(await screen.findByText("Legacy System Role")).toBeInTheDocument();
+    expect(screen.getByText("NOT ASSIGNABLE")).toBeInTheDocument();
     expect(
-      await screen.findByRole("link", { name: /Access not configured · Set up permissions/ }),
-    ).toHaveAttribute("href", "/admin/access/permissions");
+      screen.getByText(
+        "Legacy compatibility role. Assign Tenant Admin for tenant-wide administration.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Not assignable · use Tenant Admin")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /Access not configured · Set up permissions/ }),
+    ).not.toBeInTheDocument();
     expect(screen.getAllByText("Portal managed")).toHaveLength(2);
   });
 

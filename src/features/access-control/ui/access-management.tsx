@@ -501,6 +501,7 @@ export function AccessManagement({ view }: { view: AccessView }) {
     const role = roleOptions.find((item) => item.id === roleId);
     if (role && !hasWorkspaceRoute(role)) return "Coming soon · workspace not ready";
     if (role?.code === "TENANT_ADMIN") return "System-managed · Full access";
+    if (role?.code.trim().toUpperCase() === "ADMIN") return "Not assignable · use Tenant Admin";
     if (role?.code === "STUDENT") return "Student portal access";
     if (role?.code === "PARENT") return "Parent portal access";
     const summary = summarizeRoleAccess(access?.permissions ?? [], rolePermissionSet(roleId));
@@ -826,6 +827,21 @@ export function AccessManagement({ view }: { view: AccessView }) {
               const accessConfigured = hasConfiguredRoleAccess(role, access);
               const portalManaged = isPortalManagedRole(role);
               const workspaceAvailable = hasWorkspaceRoute(role);
+              const legacyAdminRole = role.code.trim().toUpperCase() === "ADMIN";
+              const statusLabel = legacyAdminRole
+                ? "NOT ASSIGNABLE"
+                : !workspaceAvailable && role.isActive
+                  ? "COMING SOON"
+                  : role.isActive
+                    ? "ACTIVE"
+                    : "INACTIVE";
+              const statusVariant = legacyAdminRole
+                ? "secondary"
+                : !workspaceAvailable && role.isActive
+                  ? "warning"
+                  : role.isActive
+                    ? "success"
+                    : "secondary";
               return (
                 <Card
                   key={role.id}
@@ -842,31 +858,27 @@ export function AccessManagement({ view }: { view: AccessView }) {
                             {role.name}
                           </CardTitle>
                           <CardDescription className="text-[10px] text-slate-400 font-semibold mt-0.5">
-                            {role.isSystemRole ? "Controlled System Role" : "Tenant-Defined Role"}
+                            {legacyAdminRole
+                              ? "Legacy System Role"
+                              : role.isSystemRole
+                                ? "Controlled System Role"
+                                : "Tenant-Defined Role"}
                           </CardDescription>
                         </div>
                       </div>
                       <Badge
-                        variant={
-                          !workspaceAvailable && role.isActive
-                            ? "warning"
-                            : role.isActive
-                              ? "success"
-                              : "secondary"
-                        }
+                        variant={statusVariant}
                         className="text-[9px] px-1.5 py-0 font-bold shrink-0"
                       >
-                        {!workspaceAvailable && role.isActive
-                          ? "COMING SOON"
-                          : role.isActive
-                            ? "ACTIVE"
-                            : "INACTIVE"}
+                        {statusLabel}
                       </Badge>
                     </div>
                   </CardHeader>
                   <CardContent className="p-4 pt-3 flex-1 flex flex-col justify-between space-y-3">
                     <p className="text-xs text-slate-500 font-medium">
-                      {role.description || "No description provided for this role definition."}
+                      {legacyAdminRole
+                        ? "Legacy compatibility role. Assign Tenant Admin for tenant-wide administration."
+                        : role.description || "No description provided for this role definition."}
                     </p>
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                       <div className="flex min-w-0 flex-col gap-1">
@@ -876,6 +888,10 @@ export function AccessManagement({ view }: { view: AccessView }) {
                         {portalManaged ? (
                           <span className="text-[10px] font-semibold text-sky-700">
                             Portal managed
+                          </span>
+                        ) : legacyAdminRole ? (
+                          <span className="text-[10px] font-semibold text-slate-500">
+                            Not assignable · use Tenant Admin
                           </span>
                         ) : !workspaceAvailable ? (
                           <span className="text-[10px] font-semibold text-amber-800">
