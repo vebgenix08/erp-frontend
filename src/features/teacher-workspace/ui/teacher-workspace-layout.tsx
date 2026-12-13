@@ -123,6 +123,13 @@ function TeacherWorkspaceShell() {
 
   const page = findTeacherPage(resolvedPageSlug);
   const activeNavigationGroup = findTeacherNavigationGroup(page);
+  const routeState = location.state as { scopeId?: unknown } | null;
+  const navigateToTeacherPage = (
+    targetPage: (typeof visibleNavigation)[number]["pages"][number],
+  ) => {
+    const scopeId = typeof routeState?.scopeId === "string" ? routeState.scopeId : undefined;
+    navigate(teacherPagePath(targetPage), scopeId ? { state: { scopeId } } : undefined);
+  };
 
   const academicsEnabled = isTenantCapabilityEnabled(session, "ACADEMICS");
 
@@ -376,7 +383,7 @@ function TeacherWorkspaceShell() {
                   <button
                     key={targetPage.id}
                     onClick={() => {
-                      navigate(teacherPagePath(targetPage));
+                      navigateToTeacherPage(targetPage);
                       setSearchOpen(false);
                       setSearch("");
                     }}
@@ -462,7 +469,7 @@ function TeacherWorkspaceShell() {
                     <button
                       title={collapsed ? item.label : undefined}
                       key={item.id}
-                      onClick={() => navigate(teacherPagePath(item))}
+                      onClick={() => navigateToTeacherPage(item)}
                       className={cn(
                         "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[14px] font-medium leading-5 transition-colors",
                         active

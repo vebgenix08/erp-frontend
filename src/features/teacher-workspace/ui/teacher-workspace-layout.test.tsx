@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
 import { TeacherWorkspaceLayout } from "./teacher-workspace-layout";
@@ -145,6 +145,12 @@ const workspace = {
   issues: [],
 } as unknown as TeacherWorkloadWorkspace;
 
+function RouteScopeProbe() {
+  const location = useLocation();
+  const state = location.state as { scopeId?: string } | null;
+  return <div data-testid="route-scope">{state?.scopeId ?? "no-scope"}</div>;
+}
+
 describe("TeacherWorkspaceLayout campus selection", () => {
   afterEach(cleanup);
 
@@ -229,5 +235,58 @@ describe("TeacherWorkspaceLayout campus selection", () => {
     expect(
       screen.queryByRole("option", { name: "Aarohan Central Learning Campus QA" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("preserves the selected HOD responsibility when navigating between workspace pages", async () => {
+    mocks.activeRole = "HOD";
+    mocks.selectedCampus = { id: "campus-home", name: "Taralabalu Vidyanagara Campus" };
+    mocks.getTeacherWorkloadWorkspace.mockResolvedValue({
+      ...workspace,
+      responsibilities: [
+        {
+          id: "hod-responsibility-home",
+          responsibilityType: "HOD",
+          campusId: "campus-home",
+          campusName: "Taralabalu Vidyanagara Campus",
+          programId: "program-primary",
+          programName: "Primary School",
+          effectiveFrom: "2026-06-01",
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/workspace/department-overview",
+            state: { scopeId: "hod-responsibility-home" },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceLayout />}>
+            <Route
+              index
+              element={
+                <>
+                  <div>Workspace page</div>
+                  <RouteScopeProbe />
+                </>
+              }
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Workspace page");
+    expect(screen.getByTestId("route-scope")).toHaveTextContent("hod-responsibility-home");
+
+    fireEvent.click(screen.getByRole("button", { name: "Academic Reports" }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("route-scope")).toHaveTextContent("hod-responsibility-home"),
+    );
   });
 });
