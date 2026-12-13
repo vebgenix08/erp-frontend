@@ -194,11 +194,31 @@ function TeacherWorkspaceShell() {
     };
   }, []);
 
-  // SelectedCampusProvider has already filtered these to the current role's
-  // authorized active-campus scope. Employee home-campus IDs are not the role
-  // scope: leadership responsibilities and tenant-wide assignments can span
-  // campuses where the employee is not the primary campus member.
-  const scopedCampuses = campuses.map((campus) => ({ id: campus.id, name: campus.name }));
+  // SelectedCampusProvider enforces the role assignment's campus scope. An HOD
+  // assignment can be tenant-wide for identity purposes, while academic access
+  // is narrower: limit this workspace selector to campuses where the employee
+  // has an HOD responsibility or a teaching assignment.
+  const hasInstitutionWideLeadershipRole = [
+    "ADMIN",
+    "SUPER_ADMIN",
+    "TENANT_ADMIN",
+    "PRINCIPAL",
+    "VICE_PRINCIPAL",
+    "DEAN",
+  ].some((roleCode) => roleCodes.has(roleCode));
+  const hasScopedHodWorkspace = roleCodes.has("HOD") && !hasInstitutionWideLeadershipRole;
+  const hodWorkspaceCampusIds = new Set([
+    ...(workspace?.responsibilities
+      .filter((item) => item.responsibilityType === "HOD")
+      .map((item) => item.campusId) ?? []),
+    ...(workspace?.assignments.map((item) => item.campusId) ?? []),
+  ]);
+  const scopedCampuses = campuses
+    .filter(
+      (campus) =>
+        !hasScopedHodWorkspace || (workspace !== null && hodWorkspaceCampusIds.has(campus.id)),
+    )
+    .map((campus) => ({ id: campus.id, name: campus.name }));
 
   const selectedWorkspaceCampus =
     scopedCampuses.find((campus) => campus.id === workspaceCampusId) ??
@@ -207,10 +227,14 @@ function TeacherWorkspaceShell() {
     null;
 
   useEffect(() => {
-    if (selectedWorkspaceCampus && selectedWorkspaceCampus.id !== workspaceCampusId) {
+    if (!selectedWorkspaceCampus) return;
+    if (selectedWorkspaceCampus.id !== workspaceCampusId) {
       setWorkspaceCampusId(selectedWorkspaceCampus.id);
     }
-  }, [selectedWorkspaceCampus, workspaceCampusId]);
+    if (selectedCampus?.id !== selectedWorkspaceCampus.id) {
+      selectCampus(selectedWorkspaceCampus.id);
+    }
+  }, [selectCampus, selectedCampus?.id, selectedWorkspaceCampus, workspaceCampusId]);
 
   if (!academicsEnabled) return <Navigate to="/workspace-unavailable" replace />;
   if (!workspaceLoading && workspace && !canAccessTeacherPage(page, capabilities)) {

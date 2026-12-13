@@ -1,15 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
 import { TeacherWorkspaceLayout } from "./teacher-workspace-layout";
 
 const mocks = vi.hoisted(() => ({
   getTeacherWorkloadWorkspace: vi.fn(),
+  activeRole: "PRINCIPAL",
   selectedCampus: { id: "campus-home", name: "Taralabalu Vidyanagara Campus" },
   campuses: [
     { id: "campus-home", name: "Taralabalu Vidyanagara Campus", status: "ACTIVE" },
     { id: "campus-responsibility", name: "Aarohan North Learning Campus", status: "ACTIVE" },
+    { id: "campus-unassigned", name: "Aarohan Central Learning Campus QA", status: "ACTIVE" },
   ],
   selectCampus: vi.fn(),
 }));
@@ -19,14 +21,14 @@ vi.mock("../../session/model/session-provider", () => ({
     session: {
       user: {
         id: "user-principal",
-        role: "PRINCIPAL",
-        roles: [{ code: "PRINCIPAL", name: "Principal" }],
+        role: mocks.activeRole,
+        roles: [{ code: mocks.activeRole, name: mocks.activeRole }],
         permissions: ["academics.teacher-workload.read", "academics.faculty-planning.read"],
         scopes: [
           {
             assignmentId: "principal-assignment",
             roleId: "principal-role",
-            roleCode: "PRINCIPAL",
+            roleCode: mocks.activeRole,
             scope: { scopeType: "TENANT" },
           },
         ],
@@ -144,7 +146,11 @@ const workspace = {
 } as unknown as TeacherWorkloadWorkspace;
 
 describe("TeacherWorkspaceLayout campus selection", () => {
+  afterEach(cleanup);
+
   it("offers every active campus in the authenticated role scope, not only the employee home campus", async () => {
+    mocks.activeRole = "PRINCIPAL";
+    mocks.selectedCampus = { id: "campus-home", name: "Taralabalu Vidyanagara Campus" };
     mocks.getTeacherWorkloadWorkspace.mockResolvedValue(workspace);
 
     render(
@@ -166,5 +172,62 @@ describe("TeacherWorkspaceLayout campus selection", () => {
       await screen.findByRole("option", { name: "Aarohan North Learning Campus" }),
     ).toBeVisible();
     expect(screen.getByRole("option", { name: "Taralabalu Vidyanagara Campus" })).toBeVisible();
+    expect(
+      screen.getByRole("option", { name: "Aarohan Central Learning Campus QA" }),
+    ).toBeVisible();
+  });
+
+  it("limits an HOD selector to campuses with an HOD responsibility and repairs an out-of-scope selection", async () => {
+    mocks.activeRole = "HOD";
+    mocks.selectedCampus = {
+      id: "campus-unassigned",
+      name: "Aarohan Central Learning Campus QA",
+    };
+    mocks.selectCampus.mockImplementation((campusId: string) => {
+      const campus = mocks.campuses.find((item) => item.id === campusId);
+      if (campus) mocks.selectedCampus = { id: campus.id, name: campus.name };
+    });
+    mocks.getTeacherWorkloadWorkspace.mockResolvedValue({
+      ...workspace,
+      responsibilities: [
+        {
+          id: "hod-responsibility-home",
+          responsibilityType: "HOD",
+          campusId: "campus-home",
+          campusName: "Taralabalu Vidyanagara Campus",
+          effectiveFrom: "2026-06-01",
+        },
+        {
+          id: "hod-responsibility-north",
+          responsibilityType: "HOD",
+          campusId: "campus-responsibility",
+          campusName: "Aarohan North Learning Campus",
+          effectiveFrom: "2026-06-01",
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/workspace/department-overview"]}>
+        <Routes>
+          <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceLayout />}>
+            <Route index element={<div>Workspace page</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Workspace page");
+    await waitFor(() => expect(mocks.selectCampus).toHaveBeenCalledWith("campus-home"));
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Operating campus" }));
+
+    expect(
+      await screen.findByRole("option", { name: "Taralabalu Vidyanagara Campus" }),
+    ).toBeVisible();
+    expect(screen.getByRole("option", { name: "Aarohan North Learning Campus" })).toBeVisible();
+    expect(
+      screen.queryByRole("option", { name: "Aarohan Central Learning Campus QA" }),
+    ).not.toBeInTheDocument();
   });
 });
