@@ -304,6 +304,10 @@ const AccountantAdmissionsApplicationsPage = lazyComponent(
   () => import("../pages/accountant/admissions-applications-page"),
   "AccountantAdmissionsApplicationsPage",
 );
+const AccountantAdmittedStudentsPage = lazyComponent(
+  () => import("../pages/accountant/admitted-students-page"),
+  "AccountantAdmittedStudentsPage",
+);
 const AccountantAdmissionApplicationDetailPage = lazyComponent(
   () => import("../pages/accountant/admission-application-detail-page"),
   "AccountantAdmissionApplicationDetailPage",
@@ -580,6 +584,10 @@ export function AppRoutes() {
             <Route
               path="/accountant/admissions/applications/:applicationId"
               element={<AccountantAdmissionApplicationDetailPage />}
+            />
+            <Route
+              path="/accountant/admissions/admitted-students"
+              element={<AccountantAdmittedStudentsPage />}
             />
             <Route path="/accountant/academics/setup" element={<AdminAcademicStructurePage />} />
             <Route path="/accountant/academics/classes" element={<AdminClassSetupPage />} />

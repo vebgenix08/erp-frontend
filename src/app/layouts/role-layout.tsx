@@ -93,6 +93,7 @@ const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> =
 const accountantAdmissionsLinks = [
   ["/accountant/admissions/enquiries", "Admission Enquiries", FileSearch],
   ["/accountant/admissions/applications", "Student Applications", ClipboardCheck],
+  ["/accountant/admissions/admitted-students", "Admitted Students", GraduationCap],
 ] as const;
 
 const accountantAcademicLinks = [

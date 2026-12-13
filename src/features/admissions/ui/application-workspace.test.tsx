@@ -136,4 +136,40 @@ describe("ApplicationWorkspace duplicate review", () => {
     await user.click(confirmButton);
     await waitFor(() => expect(api.confirmApplication).toHaveBeenCalledWith("application-1", true));
   });
+
+  it("renders a read-only admitted-student list with the accountant student route", async () => {
+    api.listApplicationPage.mockResolvedValue({
+      items: [
+        {
+          ...approvedApplication,
+          id: "confirmed-application-1",
+          status: "CONFIRMED",
+          admissionNumber: "ADM/2026-27/000001",
+          sectionId: "section-a",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      totalPages: 1,
+    });
+    api.listSections.mockResolvedValue([{ id: "section-a", name: "A", classId: "class-1" }]);
+    render(
+      <MemoryRouter initialEntries={["/accountant/admissions/admitted-students"]}>
+        <ApplicationWorkspace
+          confirmedOnly
+          applicationBasePath="/accountant/admissions/applications"
+          studentBasePath="/accountant/students"
+        />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Admitted Students" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "View Student" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New Application" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm Admission" })).not.toBeInTheDocument();
+    expect(api.listApplicationPage).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "CONFIRMED" }),
+    );
+  });
 });

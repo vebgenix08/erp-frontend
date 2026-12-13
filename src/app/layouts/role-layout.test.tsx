@@ -64,6 +64,10 @@ function renderAccountant(path = "/accountant/dashboard") {
           <Route path="/accountant/collections" element={<div>Collections workspace</div>} />
           <Route path="/accountant/students" element={<div>Student directory workspace</div>} />
           <Route path="/accountant/admissions/enquiries" element={<div>Enquiry workspace</div>} />
+          <Route
+            path="/accountant/admissions/admitted-students"
+            element={<div>Admitted students workspace</div>}
+          />
           <Route path="/accountant/academics/setup" element={<div>Academic setup</div>} />
         </Route>
       </Routes>
@@ -170,6 +174,16 @@ describe("accountant role layout", () => {
 
     expect(screen.getByRole("link", { name: "Admission Enquiries" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Student Applications" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Admitted Students" })).not.toBeInTheDocument();
+  });
+
+  it("shows Admitted Students to an accountant with application read access", () => {
+    currentSession = accountantSession(["finance.dashboard.read", "admissions.application.read"]);
+    renderAccountant("/accountant/admissions/admitted-students");
+
+    expect(screen.getByRole("link", { name: "Admitted Students" })).toBeInTheDocument();
+    expect(screen.getByText("Admitted students workspace")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create Application" })).not.toBeInTheDocument();
   });
 
   it("keeps fee collections visible when the accountant has fee-order read access only", () => {
