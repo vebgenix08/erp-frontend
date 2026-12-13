@@ -12,6 +12,7 @@ import type {
   Subject,
   SubjectInput,
 } from "../model/academic-structure.types";
+import { hasRepeatedActiveClassNames, withProgramContext } from "../model/class-options";
 const programFields = "id campusId academicUnitId code name description status";
 const classFields = "id campusId programId code name description status";
 const sectionFields = "id campusId programId classId code name description status";
@@ -35,6 +36,11 @@ export async function listClasses(campusId: string) {
       { cacheKey: `academic-classes:${campusId}`, cacheTimeMs: 60_000 },
     )
   ).academicClasses;
+}
+export async function listClassesWithProgramContext(campusId: string) {
+  const classes = await listClasses(campusId);
+  if (!hasRepeatedActiveClassNames(classes)) return classes;
+  return withProgramContext(classes, await listPrograms(campusId));
 }
 export async function listSections(campusId: string) {
   return (

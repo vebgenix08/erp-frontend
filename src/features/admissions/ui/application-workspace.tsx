@@ -11,11 +11,16 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
-import type {
-  AcademicClass,
-  Section,
-} from "../../academic-structure/model/academic-structure.types";
+import {
+  listClassesWithProgramContext,
+  listSections,
+} from "../../academic-structure/api/academic-structure.api";
+import type { Section } from "../../academic-structure/model/academic-structure.types";
+import {
+  academicClassLabelForId,
+  academicClassOptionLabel,
+  type AcademicClassOption,
+} from "../../academic-structure/model/class-options";
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -145,7 +150,7 @@ export function ApplicationWorkspace({
   const [enquirySearchBusy, setEnquirySearchBusy] = useState(false);
   const selectedCampusId = selectedCampus?.id;
   const selectedAcademicYearId = selectedAcademicYear?.id;
-  const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [classes, setClasses] = useState<AcademicClassOption[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [template, setTemplate] = useState<TenantTemplate | null>(null);
   const [form, setForm] = useState(empty);
@@ -264,7 +269,7 @@ export function ApplicationWorkspace({
           page,
           pageSize,
         }),
-        listClasses(selectedCampus.id),
+        listClassesWithProgramContext(selectedCampus.id),
         listSections(selectedCampus.id),
       ]);
       if (sequence !== loadSequence.current) return;
@@ -770,10 +775,10 @@ export function ApplicationWorkspace({
           value={academicTargetId}
           onValueChange={(val) => updateQuery({ classId: val, sectionId: undefined })}
           placeholder="All Classes"
-          className="w-[140px]"
+          className="w-[220px]"
           options={[
             { label: "All Classes", value: "" },
-            ...classes.map((item) => ({ label: item.name, value: item.id })),
+            ...classes.map((item) => ({ label: academicClassOptionLabel(item), value: item.id })),
           ]}
         />
 
@@ -785,12 +790,15 @@ export function ApplicationWorkspace({
           className="w-[140px]"
           options={[
             { label: "All Sections", value: "" },
-            ...availableSections.map((item) => ({
-              label: academicTargetId
-                ? item.name
-                : `${classes.find((row) => row.id === item.classId)?.name ?? "Class"} - ${item.name}`,
-              value: item.id,
-            })),
+            ...availableSections.map((item) => {
+              const academicClass = classes.find((row) => row.id === item.classId);
+              return {
+                label: academicTargetId
+                  ? item.name
+                  : `${academicClass ? academicClassOptionLabel(academicClass) : "Class"} - ${item.name}`,
+                value: item.id,
+              };
+            }),
           ]}
         />
         <DateInput
@@ -891,7 +899,7 @@ export function ApplicationWorkspace({
 
                   <TableCell className="py-3 text-xs">
                     <Badge variant="secondary" className="font-semibold">
-                      {classes.find((row) => row.id === item.academicTargetId)?.name ?? "—"}
+                      {academicClassLabelForId(classes, item.academicTargetId, "—")}
                     </Badge>
                     {item.sectionId && (
                       <p className="mt-1 text-[11px] text-slate-500">
@@ -1092,7 +1100,7 @@ export function ApplicationWorkspace({
                         <option value="">Select target class</option>
                         {classes.map((item) => (
                           <option key={item.id} value={item.id}>
-                            {item.name}
+                            {academicClassOptionLabel(item)}
                           </option>
                         ))}
                       </select>

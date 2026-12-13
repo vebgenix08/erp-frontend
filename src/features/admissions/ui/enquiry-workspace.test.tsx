@@ -6,7 +6,7 @@ import { EnquiryWorkspace } from "./enquiry-workspace";
 
 const api = vi.hoisted(() => ({
   listEnquiryPage: vi.fn(),
-  listClasses: vi.fn(),
+  listClassesWithProgramContext: vi.fn(),
   listTenantTemplates: vi.fn(),
   createApplication: vi.fn(),
   submitApplication: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("../api/applications.api", () => ({
   submitApplication: api.submitApplication,
 }));
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
-  listClasses: api.listClasses,
+  listClassesWithProgramContext: api.listClassesWithProgramContext,
 }));
 vi.mock("../../tenant-settings/api/settings.api", () => ({
   listTenantTemplates: api.listTenantTemplates,
@@ -97,7 +97,9 @@ describe("EnquiryWorkspace conversion retry", () => {
 
   beforeEach(() => {
     api.listEnquiryPage.mockResolvedValue({ items: [enquiry], total: 1, limit: 25, offset: 0 });
-    api.listClasses.mockResolvedValue([{ id: "class-1", name: "Grade 1", status: "ACTIVE" }]);
+    api.listClassesWithProgramContext.mockResolvedValue([
+      { id: "class-1", name: "Grade 1", status: "ACTIVE" },
+    ]);
     api.listTenantTemplates.mockResolvedValue([
       {
         id: "enquiry-template",
@@ -219,5 +221,20 @@ describe("EnquiryWorkspace conversion retry", () => {
       status: "CONVERTED",
       source: "Walk-in",
     });
+  });
+
+  it("shows program context beside a duplicated class name", async () => {
+    api.listClassesWithProgramContext.mockResolvedValue([
+      {
+        id: "class-1",
+        name: "First PUC",
+        programName: "Commerce",
+        programCode: "COM",
+        status: "ACTIVE",
+      },
+    ]);
+    renderWorkspace();
+
+    expect(await screen.findByText("Commerce (COM) · First PUC")).toBeInTheDocument();
   });
 });

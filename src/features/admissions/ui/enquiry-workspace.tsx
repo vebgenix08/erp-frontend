@@ -11,8 +11,12 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { listClasses } from "../../academic-structure/api/academic-structure.api";
-import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
+import { listClassesWithProgramContext } from "../../academic-structure/api/academic-structure.api";
+import {
+  academicClassLabelForId,
+  academicClassOptionLabel,
+  type AcademicClassOption,
+} from "../../academic-structure/model/class-options";
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
@@ -112,7 +116,7 @@ export function EnquiryWorkspace({
     `${selectedCampus?.id ?? ""}:${selectedAcademicYear?.id ?? ""}`,
   );
   const [items, setItems] = useState<Enquiry[]>([]);
-  const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [classes, setClasses] = useState<AcademicClassOption[]>([]);
   const [template, setTemplate] = useState<TenantTemplate | null>(null);
   const [customFields, setCustomFields] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
@@ -161,7 +165,7 @@ export function EnquiryWorkspace({
           limit: pageSize,
           offset: (page - 1) * pageSize,
         }),
-        listClasses(selectedCampus.id),
+        listClassesWithProgramContext(selectedCampus.id),
       ]);
       if (sequence !== loadSequence.current) return;
       setItems(enquiries.items);
@@ -593,10 +597,10 @@ export function EnquiryWorkspace({
           value={academicTargetId}
           onValueChange={(val) => updateQuery({ classId: val })}
           placeholder="All Classes"
-          className="w-[140px]"
+          className="w-[220px]"
           options={[
             { label: "All Classes", value: "" },
-            ...classes.map((item) => ({ label: item.name, value: item.id })),
+            ...classes.map((item) => ({ label: academicClassOptionLabel(item), value: item.id })),
           ]}
         />
 
@@ -694,7 +698,11 @@ export function EnquiryWorkspace({
 
                   <TableCell className="py-3 text-xs font-semibold text-slate-700">
                     <Badge variant="secondary" className="font-semibold">
-                      {item.interestedClass || "Not selected"}
+                      {academicClassLabelForId(
+                        classes,
+                        item.academicTargetId,
+                        item.interestedClass || "Not selected",
+                      )}
                     </Badge>
                   </TableCell>
 
@@ -823,7 +831,7 @@ export function EnquiryWorkspace({
                       <option value="">Select target class</option>
                       {classes.map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.name}
+                          {academicClassOptionLabel(item)}
                         </option>
                       ))}
                     </select>

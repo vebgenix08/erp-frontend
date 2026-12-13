@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
   listApplicationPage: vi.fn(),
   checkApplicationDuplicates: vi.fn(),
   confirmApplication: vi.fn(),
-  listClasses: vi.fn(),
+  listClassesWithProgramContext: vi.fn(),
   listSections: vi.fn(),
   listEnquiryPage: vi.fn(),
   listTenantTemplates: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("../api/applications.api", () => ({
 }));
 vi.mock("../api/enquiries.api", () => ({ listEnquiryPage: api.listEnquiryPage }));
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
-  listClasses: api.listClasses,
+  listClassesWithProgramContext: api.listClassesWithProgramContext,
   listSections: api.listSections,
 }));
 vi.mock("../../tenant-settings/api/settings.api", () => ({
@@ -88,7 +88,9 @@ describe("ApplicationWorkspace duplicate review", () => {
       pageSize: 25,
       totalPages: 1,
     });
-    api.listClasses.mockResolvedValue([{ id: "class-1", name: "Grade 1", status: "ACTIVE" }]);
+    api.listClassesWithProgramContext.mockResolvedValue([
+      { id: "class-1", name: "Grade 1", status: "ACTIVE" },
+    ]);
     api.listSections.mockResolvedValue([]);
     api.listEnquiryPage.mockResolvedValue({ items: [], total: 0, limit: 20, offset: 0 });
     api.confirmApplication.mockResolvedValue({
@@ -135,6 +137,25 @@ describe("ApplicationWorkspace duplicate review", () => {
     );
     await user.click(confirmButton);
     await waitFor(() => expect(api.confirmApplication).toHaveBeenCalledWith("application-1", true));
+  });
+
+  it("shows program context beside a duplicated class name", async () => {
+    api.listClassesWithProgramContext.mockResolvedValue([
+      {
+        id: "class-1",
+        name: "First PUC",
+        programName: "Commerce",
+        programCode: "COM",
+        status: "ACTIVE",
+      },
+    ]);
+    render(
+      <MemoryRouter initialEntries={["/admin/admissions/applications"]}>
+        <ApplicationWorkspace />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Commerce (COM) · First PUC")).toBeInTheDocument();
   });
 
   it("renders a read-only admitted-student list with the accountant student route", async () => {
