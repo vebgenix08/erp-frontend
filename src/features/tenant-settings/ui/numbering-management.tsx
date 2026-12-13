@@ -188,7 +188,7 @@ export function NumberingManagement() {
               />
               <p className="text-xs text-slate-500">
                 Tokens: {"{SEQUENCE}"}, {"{YEAR}"}, {"{MONTH}"}, {"{ACADEMIC_YEAR}"},{" "}
-                {"{CAMPUS_CODE}"}, {"{CLASS_CODE}"}
+                {"{ACADEMIC_YEAR_SHORT}"}, {"{CAMPUS_CODE}"}, {"{CLASS_CODE}"}
               </p>
             </div>
 
@@ -295,7 +295,8 @@ export function NumberingManagement() {
                     )
                     .replaceAll("{YEAR}", "2026")
                     .replaceAll("{MONTH}", "07")
-                    .replaceAll("{ACADEMIC_YEAR}", "26-27")
+                    .replaceAll("{ACADEMIC_YEAR}", "2026-27")
+                    .replaceAll("{ACADEMIC_YEAR_SHORT}", "26-27")
                     .replaceAll("{CAMPUS_CODE}", "MAIN")
                     .replaceAll("{CLASS_CODE}", "C10")}
                 </strong>
