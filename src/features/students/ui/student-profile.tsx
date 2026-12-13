@@ -822,7 +822,7 @@ export function StudentProfile() {
         </div>
       </div>
 
-      {location.pathname.startsWith("/operations/") && !canUpdateStudent ? (
+      {!canUpdateStudent ? (
         <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">
           View-only access: you can review this student profile but cannot change it.
         </div>
