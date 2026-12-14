@@ -1,11 +1,13 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { findTeacherPage } from "../../teacher-workspace/model/teacher-workspace.config";
 import type { TeacherDepartmentWorkspace } from "../model/teacher-department.types";
 import { ScopedAcademicReports } from "./scoped-academic-reports";
 
 const page = findTeacherPage("department-reports");
+
+afterEach(() => cleanup());
 
 function workspace(campusId: string, campusName: string, sectionName: string) {
   const scope = {
@@ -66,15 +68,24 @@ function workspace(campusId: string, campusName: string, sectionName: string) {
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{location.pathname + location.search}</output>;
+  const state = location.state as { scopeId?: string } | null;
+  return (
+    <output data-testid="location" data-scope-id={state?.scopeId ?? ""}>
+      {location.pathname + location.search}
+    </output>
+  );
 }
 
-function pageTree(data: TeacherDepartmentWorkspace) {
+function pageTree(data: TeacherDepartmentWorkspace, state?: { scopeId?: string }) {
   if (!page) throw new Error("Department reports page definition is missing");
   return (
     <MemoryRouter
       initialEntries={[
-        "/workspace/department-reports?filter=attention&table_filterClass=Class%201&table_filterSection=B",
+        {
+          pathname: "/workspace/department-reports",
+          search: "?report=SECTION_READINESS",
+          state,
+        },
       ]}
     >
       <Routes>
@@ -93,6 +104,23 @@ function pageTree(data: TeacherDepartmentWorkspace) {
 }
 
 describe("ScopedAcademicReports", () => {
+  it("preserves leadership campus scope while class and section filters update the URL", async () => {
+    const scopeId = "leadership:campus-a";
+    render(pageTree(workspace("campus-a", "Campus A", "B"), { scopeId }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Generate report" }));
+    const classFilter = await screen.findByRole("combobox", { name: "Filter by Class" });
+    fireEvent.change(classFilter, { target: { value: "Class 1" } });
+    const sectionFilter = screen.getByRole("combobox", { name: "Filter by Section" });
+    fireEvent.change(sectionFilter, { target: { value: "B" } });
+
+    expect(screen.getByTestId("location")).toHaveAttribute("data-scope-id", scopeId);
+    expect(screen.getByTestId("location")).toHaveTextContent("table_filterClass=Class+1");
+    expect(screen.getByTestId("location")).toHaveTextContent("table_filterSection=B");
+    expect(screen.getByText("Primary School · Campus A")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Class 1 · B/ })).toBeInTheDocument();
+  });
+
   it("clears filters and invalidates the preview when the campus scope changes", async () => {
     const firstCampus = workspace("campus-a", "Campus A", "B");
     const secondCampus = workspace("campus-b", "Campus B", "Section B");

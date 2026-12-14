@@ -301,9 +301,9 @@ export function ScopedAcademicReports({
         }
         return next;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
-  }, [reportScopeKey, setSearchParams]);
+  }, [location.state, reportScopeKey, setSearchParams]);
 
   const generateReport = async () => {
     setGenerating(true);
@@ -724,41 +724,47 @@ export function ScopedAcademicReports({
   const updateReportType = (nextType: ScopedReportType) => {
     setGeneratedAt(null);
     setReportType(nextType);
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("report", nextType);
-      next.delete("filter");
-      next.delete("section");
-      for (const key of [...next.keys()]) {
-        if (key.startsWith("table_")) next.delete(key);
-      }
-      if (["ATTENDANCE_HISTORY", "PERIOD_COMPARISON"].includes(nextType) && !next.get("from")) {
-        next.set("period", "MONTH");
-        next.set("from", `${data.date.slice(0, 7)}-01`);
-        next.set("to", data.date);
-      }
-      return next;
-    });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("report", nextType);
+        next.delete("filter");
+        next.delete("section");
+        for (const key of [...next.keys()]) {
+          if (key.startsWith("table_")) next.delete(key);
+        }
+        if (["ATTENDANCE_HISTORY", "PERIOD_COMPARISON"].includes(nextType) && !next.get("from")) {
+          next.set("period", "MONTH");
+          next.set("from", `${data.date.slice(0, 7)}-01`);
+          next.set("to", data.date);
+        }
+        return next;
+      },
+      { state: location.state },
+    );
   };
   const updatePeriod = (preset: string) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("period", preset);
-      if (preset === "TODAY") {
-        next.set("from", data.date);
-        next.set("to", data.date);
-      } else if (preset === "WEEK") {
-        next.set("from", shiftDate(data.date, -6));
-        next.set("to", data.date);
-      } else if (preset === "MONTH") {
-        next.set("from", `${data.date.slice(0, 7)}-01`);
-        next.set("to", data.date);
-      } else {
-        if (!next.get("from")) next.set("from", data.date);
-        if (!next.get("to")) next.set("to", data.date);
-      }
-      return next;
-    });
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("period", preset);
+        if (preset === "TODAY") {
+          next.set("from", data.date);
+          next.set("to", data.date);
+        } else if (preset === "WEEK") {
+          next.set("from", shiftDate(data.date, -6));
+          next.set("to", data.date);
+        } else if (preset === "MONTH") {
+          next.set("from", `${data.date.slice(0, 7)}-01`);
+          next.set("to", data.date);
+        } else {
+          if (!next.get("from")) next.set("from", data.date);
+          if (!next.get("to")) next.set("to", data.date);
+        }
+        return next;
+      },
+      { state: location.state },
+    );
   };
   const initialTableFilters = useMemo(() => {
     const initial: Record<string, string> = {};
@@ -811,7 +817,7 @@ export function ScopedAcademicReports({
         }
         return next;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
   };
 
@@ -896,12 +902,15 @@ export function ScopedAcademicReports({
                 value={periodFrom}
                 max={periodTo}
                 onChange={(event) =>
-                  setSearchParams((current) => {
-                    const next = new URLSearchParams(current);
-                    next.set("period", "CUSTOM");
-                    next.set("from", event.target.value);
-                    return next;
-                  })
+                  setSearchParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      next.set("period", "CUSTOM");
+                      next.set("from", event.target.value);
+                      return next;
+                    },
+                    { state: location.state },
+                  )
                 }
                 className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
               />
@@ -917,12 +926,15 @@ export function ScopedAcademicReports({
                 min={periodFrom}
                 max={data.date}
                 onChange={(event) =>
-                  setSearchParams((current) => {
-                    const next = new URLSearchParams(current);
-                    next.set("period", "CUSTOM");
-                    next.set("to", event.target.value);
-                    return next;
-                  })
+                  setSearchParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      next.set("period", "CUSTOM");
+                      next.set("to", event.target.value);
+                      return next;
+                    },
+                    { state: location.state },
+                  )
                 }
                 className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
               />
