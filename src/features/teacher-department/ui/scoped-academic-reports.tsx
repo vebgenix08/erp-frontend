@@ -8,7 +8,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import type { TeacherPageDefinition } from "../../teacher-workspace/model/teacher-workspace.types";
 import {
@@ -251,10 +251,22 @@ export function ScopedAcademicReports({
   const pendingMarks = data.completion.reduce((total, item) => total + item.marksPending, 0);
   const periodFrom = searchParams.get("from") ?? data.date;
   const periodTo = searchParams.get("to") ?? data.date;
+  const reportScopeKey = [
+    data.scope.responsibilityId,
+    data.scope.campusId,
+    data.scope.academicUnitId ?? "",
+    data.scope.programId ?? "",
+    data.academicYear.id,
+    data.date,
+  ].join("|");
+  const reportContextKey = [reportScopeKey, reportType, periodFrom, periodTo].join("|");
   const [comparisonData, setComparisonData] = useState<TeacherDepartmentWorkspace | null>(null);
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
+  const [generatedContextKey, setGeneratedContextKey] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const previousReportScopeKey = useRef(reportScopeKey);
+  const currentGeneratedAt = generatedContextKey === reportContextKey ? generatedAt : null;
 
   useEffect(() => {
     const requested = searchParams.get("report") as ScopedReportType | null;
@@ -269,15 +281,39 @@ export function ScopedAcademicReports({
 
   useEffect(() => {
     setGeneratedAt(null);
+    setGeneratedContextKey(null);
     setGenerationError(null);
   }, [periodFrom, periodTo, reportType]);
+
+  useEffect(() => {
+    if (previousReportScopeKey.current === reportScopeKey) return;
+    previousReportScopeKey.current = reportScopeKey;
+    setGeneratedAt(null);
+    setGeneratedContextKey(null);
+    setComparisonData(null);
+    setGenerationError(null);
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("section");
+        for (const key of [...next.keys()]) {
+          if (key.startsWith("table_")) next.delete(key);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }, [reportScopeKey, setSearchParams]);
 
   const generateReport = async () => {
     setGenerating(true);
     setGenerationError(null);
     setComparisonData(null);
+    setGeneratedAt(null);
+    setGeneratedContextKey(null);
     if (reportType !== "PERIOD_COMPARISON") {
       setGeneratedAt(new Date());
+      setGeneratedContextKey(reportContextKey);
       setGenerating(false);
       return;
     }
@@ -302,6 +338,7 @@ export function ScopedAcademicReports({
       });
       setComparisonData(result);
       setGeneratedAt(new Date());
+      setGeneratedContextKey(reportContextKey);
     } catch (value) {
       setGenerationError(
         value instanceof Error ? value.message : "Unable to generate the comparison report",
@@ -899,7 +936,7 @@ export function ScopedAcademicReports({
         </WorkspaceSurface>
       ) : null}
 
-      {generatedAt ? (
+      {currentGeneratedAt ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <WorkspaceKpi
             label="Faculty"
@@ -944,12 +981,12 @@ export function ScopedAcademicReports({
           <div>
             <h2 className="text-sm font-extrabold text-slate-950">{selectedReport.label}</h2>
             <p className="mt-1 text-xs font-medium text-slate-500">
-              {generatedAt
-                ? `${selectedReport.description} Generated ${formatAppDateTime(generatedAt)}.`
+              {currentGeneratedAt
+                ? `${selectedReport.description} Generated ${formatAppDateTime(currentGeneratedAt)}.`
                 : "Choose the report type and filters, then select Generate report to create the preview."}
             </p>
           </div>
-          {generatedAt ? (
+          {currentGeneratedAt ? (
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               {reportType === "DAILY_ATTENDANCE" || reportType === "ATTENDANCE_HISTORY" ? (
                 <CalendarCheck size={14} aria-hidden="true" />
@@ -970,7 +1007,7 @@ export function ScopedAcademicReports({
           <div className="p-8 text-center text-sm font-semibold text-slate-500" role="status">
             Generating report...
           </div>
-        ) : !generatedAt ? (
+        ) : !currentGeneratedAt ? (
           <div className="p-8 text-center">
             <strong className="block text-sm text-slate-900">Report not generated</strong>
             <p className="mt-1 text-xs font-medium text-slate-500">
