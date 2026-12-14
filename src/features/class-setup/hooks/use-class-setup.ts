@@ -8,7 +8,6 @@ import type {
 import {
   activateSubjectPlan,
   addAcademicResponsibility,
-  addTeacherEligibility,
   addTimetableEntry,
   assignEmployeeCampus,
   assignOfferingTeacher,
@@ -22,7 +21,6 @@ import {
   listSubjectCatalogue,
   listSubjectComponents,
   listSubjectPlans,
-  listTeacherEligibility,
   generateClassTimetable,
   publishTimetable,
   removeClassSetupSubject,
@@ -39,7 +37,6 @@ import type {
   SubjectCatalogueItem,
   SubjectComponent,
   SubjectPlan,
-  TeacherEligibility,
 } from "../../academic-planning/model/academic-planning.types";
 import { listEmployees } from "../../staff/api/staff.api";
 import type { Employee } from "../../staff/model/staff.types";
@@ -115,7 +112,6 @@ export function useClassSetup() {
   const [catalogue, setCatalogue] = useState<SubjectCatalogueItem[]>([]);
   const [components, setComponents] = useState<SubjectComponent[]>([]);
   const [plans, setPlans] = useState<SubjectPlan[]>([]);
-  const [eligibility, setEligibility] = useState<TeacherEligibility[]>([]);
   const [campusAssignments, setCampusAssignments] = useState<EmployeeCampusAssignment[]>([]);
   const [classId, setClassIdState] = useState("");
   const [sectionId, setSectionIdState] = useState("");
@@ -178,7 +174,6 @@ export function useClassSetup() {
           nextCatalogue,
           nextComponents,
           nextPlans,
-          nextEligibility,
           nextCampusAssignments,
         ] = await Promise.all([
           withRequestLabel(
@@ -222,7 +217,6 @@ export function useClassSetup() {
               academicLevelId: nextClassId,
             }),
           ),
-          withRequestLabel("Teacher qualifications", listTeacherEligibility({ status: "ACTIVE" })),
           withRequestLabel(
             "Staff campus assignments",
             listEmployeeCampusAssignments({ campusId: selectedCampus.id, status: "ACTIVE" }),
@@ -238,7 +232,6 @@ export function useClassSetup() {
         setCatalogue(nextCatalogue);
         setComponents(nextComponents);
         setPlans(nextPlans);
-        setEligibility(nextEligibility);
         setCampusAssignments(nextCampusAssignments);
         const validSection =
           findByAcademicRouteKey(nextWorkspace.sections, requestedSectionId)?.id ??
@@ -364,38 +357,11 @@ export function useClassSetup() {
     [classId, execute, refresh, selectedAcademicYear, selectedCampus],
   );
 
-  const curriculumMap = useMemo(
-    () => new Map(curriculumSubjects.map((item) => [item.id, item])),
-    [curriculumSubjects],
-  );
-
-  const teacherNeedsQualification = useCallback(
-    (offeringId: string, employeeId: string) => {
-      const offering = workspace?.offerings.find((item) => item.id === offeringId);
-      const subjectCatalogueId = offering
-        ? curriculumMap.get(offering.curriculumSubjectId)?.subjectCatalogueId
-        : undefined;
-      if (!subjectCatalogueId) return true;
-      return !eligibility.some(
-        (item) =>
-          item.employeeId === employeeId &&
-          item.subjectCatalogueId === subjectCatalogueId &&
-          item.status === "ACTIVE",
-      );
-    },
-    [curriculumMap, eligibility, workspace],
-  );
-
   const assignSectionSubjectTeacher = useCallback(
-    async (offeringId: string, employeeId: string, qualificationReference?: string) => {
+    async (offeringId: string, employeeId: string) => {
       if (!selectedCampus || !selectedAcademicYear || !employeeId) return;
       const offering = workspace?.offerings.find((item) => item.id === offeringId);
-      const curriculum = offering ? curriculumMap.get(offering.curriculumSubjectId) : undefined;
-      if (!offering || !curriculum)
-        throw new Error("The selected section subject is not available.");
-      const needsQualification = teacherNeedsQualification(offeringId, employeeId);
-      if (needsQualification && !qualificationReference?.trim())
-        throw new Error("A qualification reference is required for this subject teacher.");
+      if (!offering) throw new Error("The selected section subject is not available.");
       await execute(async () => {
         const hasCampusAccess = campusAssignments.some(
           (item) =>
@@ -413,17 +379,6 @@ export function useClassSetup() {
             effectiveFrom: academicYearStart(selectedAcademicYear.startDate),
           });
         }
-        if (needsQualification) {
-          await addTeacherEligibility({
-            employeeId,
-            subjectCatalogueId: curriculum.subjectCatalogueId,
-            curriculumId: curriculum.curriculumId,
-            programId: curriculum.programId,
-            academicLevelIds: [curriculum.academicLevelId],
-            qualificationReference: qualificationReference!.trim(),
-            effectiveFrom: academicYearStart(selectedAcademicYear.startDate),
-          });
-        }
         await assignOfferingTeacher({
           subjectOfferingId: offeringId,
           employeeId,
@@ -435,16 +390,7 @@ export function useClassSetup() {
         await refresh();
       }, "Section subject teacher assignment saved.");
     },
-    [
-      campusAssignments,
-      curriculumMap,
-      execute,
-      refresh,
-      selectedAcademicYear,
-      selectedCampus,
-      teacherNeedsQualification,
-      workspace,
-    ],
+    [campusAssignments, execute, refresh, selectedAcademicYear, selectedCampus, workspace],
   );
 
   const availableCurriculumSubjects = useMemo(() => {
@@ -748,7 +694,6 @@ export function useClassSetup() {
     assignSectionResponsibility,
     assignClassRepresentative,
     assignSectionSubjectTeacher,
-    teacherNeedsQualification,
     addClassSubject,
     prepareMissingSectionSubjects,
     updateClassSubject,

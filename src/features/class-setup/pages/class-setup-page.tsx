@@ -1091,7 +1091,6 @@ export function ClassSetupPage() {
             employees={setup.teachingEmployees}
             employeeNames={setup.employeeNames}
             busy={setup.busy}
-            needsQualification={setup.teacherNeedsQualification}
             onAssign={setup.assignSectionSubjectTeacher}
             onPrepareMissingSubjects={setup.prepareMissingSectionSubjects}
             onUpdateSubject={setup.updateClassSubject}

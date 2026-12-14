@@ -9,7 +9,6 @@ import {
   listSubjectCatalogue,
   listSubjectComponents,
   listSubjectPlans,
-  listTeacherEligibility,
 } from "../../academic-planning/api/academic-planning.api";
 import { listClasses, listPrograms } from "../../academic-structure/api/academic-structure.api";
 import { listEmployees } from "../../staff/api/staff.api";
@@ -29,7 +28,6 @@ vi.mock("../../academic-structure/api/academic-structure.api", () => ({
 vi.mock("../../academic-planning/api/academic-planning.api", () => ({
   activateSubjectPlan: vi.fn(),
   addAcademicResponsibility: vi.fn(),
-  addTeacherEligibility: vi.fn(),
   addTimetableEntry: vi.fn(),
   assignEmployeeCampus: vi.fn(),
   assignOfferingTeacher: vi.fn(),
@@ -43,7 +41,6 @@ vi.mock("../../academic-planning/api/academic-planning.api", () => ({
   listSubjectCatalogue: vi.fn(),
   listSubjectComponents: vi.fn(),
   listSubjectPlans: vi.fn(),
-  listTeacherEligibility: vi.fn(),
   generateClassTimetable: vi.fn(),
   publishTimetable: vi.fn(),
   removeClassSetupSubject: vi.fn(),
@@ -96,7 +93,6 @@ describe("useClassSetup route selection", () => {
     vi.mocked(listSubjectCatalogue).mockResolvedValue([]);
     vi.mocked(listSubjectComponents).mockResolvedValue([]);
     vi.mocked(listSubjectPlans).mockResolvedValue([]);
-    vi.mocked(listTeacherEligibility).mockResolvedValue([]);
     vi.mocked(listEmployeeCampusAssignments).mockResolvedValue([]);
   });
 

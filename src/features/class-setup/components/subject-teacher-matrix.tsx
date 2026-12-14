@@ -34,12 +34,7 @@ interface Props {
   employees: Employee[];
   employeeNames: Map<string, string>;
   busy: boolean;
-  needsQualification: (offeringId: string, employeeId: string) => boolean;
-  onAssign: (
-    offeringId: string,
-    employeeId: string,
-    qualificationReference?: string,
-  ) => Promise<void>;
+  onAssign: (offeringId: string, employeeId: string) => Promise<void>;
   onPrepareMissingSubjects: (sectionId: string) => Promise<void>;
   onUpdateSubject: (
     subjectPlanId: string,
@@ -56,19 +51,16 @@ export function SubjectTeacherMatrix({
   employees,
   employeeNames,
   busy,
-  needsQualification,
   onAssign,
   onPrepareMissingSubjects,
   onUpdateSubject,
   onRemoveSubject,
 }: Props) {
   const [pending, setPending] = useState<PendingAssignment | null>(null);
-  const [qualificationReference, setQualificationReference] = useState("");
   const [bulkSubject, setBulkSubject] = useState("");
   const [bulkComponent, setBulkComponent] = useState("");
   const [bulkTeacher, setBulkTeacher] = useState("");
   const [bulkSections, setBulkSections] = useState<string[]>([]);
-  const [bulkReference, setBulkReference] = useState("");
   const [bulkOpen, setBulkOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [periodDrafts, setPeriodDrafts] = useState<Record<string, string>>({});
@@ -194,9 +186,8 @@ export function SubjectTeacherMatrix({
   const confirmAssignment = async () => {
     if (!pending) return;
     try {
-      await onAssign(pending.offeringId, pending.employeeId, qualificationReference || undefined);
+      await onAssign(pending.offeringId, pending.employeeId);
       setPending(null);
-      setQualificationReference("");
     } catch {
       // The Class Setup page displays the operation failure.
     }
@@ -207,14 +198,9 @@ export function SubjectTeacherMatrix({
     const selectedOfferings = bulkSections
       .map((sectionId) => offeringFor(bulkSubject, bulkComponent, sectionId))
       .filter((item): item is NonNullable<typeof item> => Boolean(item));
-    if (
-      selectedOfferings.some((item) => needsQualification(item.id, bulkTeacher)) &&
-      !bulkReference.trim()
-    )
-      return;
     try {
       for (const offering of selectedOfferings) {
-        await onAssign(offering.id, bulkTeacher, bulkReference || undefined);
+        await onAssign(offering.id, bulkTeacher);
       }
     } catch {
       return;
@@ -224,7 +210,6 @@ export function SubjectTeacherMatrix({
     setBulkComponent("");
     setBulkTeacher("");
     setBulkSections([]);
-    setBulkReference("");
   };
 
   return (
@@ -319,15 +304,6 @@ export function SubjectTeacherMatrix({
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="text-xs font-semibold text-slate-700">
-              Qualification reference when required
-              <input
-                className={`${selectClass} mt-1`}
-                value={bulkReference}
-                onChange={(event) => setBulkReference(event.target.value)}
-                placeholder="Certificate, degree or verified record"
-              />
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -433,7 +409,6 @@ export function SubjectTeacherMatrix({
                               employeeId,
                               label: `${subject.subjectName} · ${component.componentType.replaceAll("_", " ")} · ${section.name}`,
                             });
-                            setQualificationReference("");
                           }}
                         >
                           <option value="">Not assigned</option>
@@ -514,34 +489,12 @@ export function SubjectTeacherMatrix({
             <p className="text-sm font-semibold text-slate-900">
               {employees.find((item) => item.id === pending?.employeeId)?.fullName}
             </p>
-            {pending && needsQualification(pending.offeringId, pending.employeeId) && (
-              <label className="mt-4 block text-xs font-semibold text-slate-700">
-                Qualification reference *
-                <input
-                  className={`${selectClass} mt-1`}
-                  value={qualificationReference}
-                  onChange={(event) => setQualificationReference(event.target.value)}
-                  placeholder="Degree, certificate or verified staff record"
-                />
-                <span className="mt-1 block font-normal text-slate-500">
-                  Required once because this employee is not yet verified for the subject.
-                </span>
-              </label>
-            )}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setPending(null)}>
               Cancel
             </Button>
-            <Button
-              disabled={
-                busy ||
-                !pending ||
-                (needsQualification(pending.offeringId, pending.employeeId) &&
-                  !qualificationReference.trim())
-              }
-              onClick={() => void confirmAssignment()}
-            >
+            <Button disabled={busy || !pending} onClick={() => void confirmAssignment()}>
               Confirm assignment
             </Button>
           </DialogFooter>

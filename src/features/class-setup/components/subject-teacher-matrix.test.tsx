@@ -104,7 +104,6 @@ describe("section subject setup recovery", () => {
         employees={[]}
         employeeNames={new Map()}
         busy={false}
-        needsQualification={() => false}
         onAssign={vi.fn()}
         onPrepareMissingSubjects={onPrepareMissingSubjects}
         onUpdateSubject={vi.fn()}
@@ -129,7 +128,6 @@ describe("section subject setup recovery", () => {
         employees={[]}
         employeeNames={new Map()}
         busy={false}
-        needsQualification={() => false}
         onAssign={vi.fn()}
         onPrepareMissingSubjects={vi.fn()}
         onUpdateSubject={vi.fn()}
@@ -284,7 +282,6 @@ describe("section subject setup recovery", () => {
         }))}
         employeeNames={new Map()}
         busy={false}
-        needsQualification={() => false}
         onAssign={onAssign}
         onPrepareMissingSubjects={vi.fn()}
         onUpdateSubject={vi.fn()}
@@ -295,9 +292,10 @@ describe("section subject setup recovery", () => {
     const labTeacher = screen.getByRole("combobox", {
       name: "Physics LAB teacher for Section B",
     });
+    expect(screen.queryByLabelText(/Qualification reference/i)).toBeNull();
     expect(labTeacher).toHaveValue("teacher-lab");
     await user.selectOptions(labTeacher, "teacher-new");
     await user.click(screen.getByRole("button", { name: "Confirm assignment" }));
-    expect(onAssign).toHaveBeenCalledWith("offering-physics-lab", "teacher-new", undefined);
+    expect(onAssign).toHaveBeenCalledWith("offering-physics-lab", "teacher-new");
   });
 });
