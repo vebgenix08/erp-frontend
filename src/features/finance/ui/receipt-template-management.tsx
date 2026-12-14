@@ -5,7 +5,10 @@ import {
   saveFinanceReceiptTemplate,
 } from "../api/finance-operations.api";
 import type { FinanceReceiptTemplate } from "../model/finance-operations.types";
-import { getInstitutionProfile } from "../../tenant-settings/api/settings.api";
+import {
+  getInstitutionProfile,
+  listCampusAcademicUnits,
+} from "../../tenant-settings/api/settings.api";
 import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { DualFeeReceiptView, type FeeReceiptData } from "./fee-receipt-document";
@@ -17,6 +20,35 @@ import { Badge } from "../../../shared/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "../../../shared/ui/card";
 
 const RECEIPT_ACCENT = "#1e293b";
+const affiliationLabels: Record<string, string> = {
+  CBSE: "CBSE",
+  STATE_BOARD: "State Board",
+  ICSE: "ICSE",
+  KARNATAKA_PUE: "Karnataka Pre-University Education",
+  BENGALURU_UNIVERSITY: "Bengaluru University",
+  AUTONOMOUS: "Autonomous",
+  STATE_TECHNICAL_BOARD: "State Technical Board",
+  INDEPENDENT: "Independent",
+  OTHER: "Other affiliation",
+  UNSPECIFIED: "",
+};
+
+function formatAcademicUnitAffiliation(unit: {
+  curriculumOrAffiliationId: string;
+  affiliationName?: string;
+  affiliationNumber?: string;
+}) {
+  const id = unit.curriculumOrAffiliationId.trim().toUpperCase();
+  const name =
+    unit.affiliationName?.trim() ||
+    affiliationLabels[id] ||
+    (id === "UNSPECIFIED" ? "" : id.replaceAll("_", " "));
+  if (!name) return "";
+  return [
+    `Affiliated to ${name}`,
+    ...(unit.affiliationNumber?.trim() ? [`Affiliation No. ${unit.affiliationNumber.trim()}`] : []),
+  ].join(" | ");
+}
 
 export interface ExtendedReceiptContent {
   title: string;
@@ -54,14 +86,21 @@ export function ReceiptTemplateManagement() {
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [previewUnitAffiliation, setPreviewUnitAffiliation] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
-    void Promise.all([getFinanceReceiptTemplate(), getInstitutionProfile()])
-      .then(async ([template, institution]) => {
+    void Promise.all([
+      getFinanceReceiptTemplate(),
+      getInstitutionProfile(),
+      selectedCampus?.id ? listCampusAcademicUnits(selectedCampus.id) : Promise.resolve([]),
+    ])
+      .then(async ([template, institution, academicUnits]) => {
         if (!active) return;
+        const sampleUnit = academicUnits.find((unit) => unit.status === "ACTIVE");
+        setPreviewUnitAffiliation(sampleUnit ? formatAcademicUnitAffiliation(sampleUnit) : null);
         const logoUrl = institution?.logoFileId
           ? await getFileDownloadUrl(institution.logoFileId)
           : (institution?.logoUrl ?? "");
@@ -104,7 +143,7 @@ export function ReceiptTemplateManagement() {
         phone: content.phone,
         email: content.email,
         website: content.website,
-        affiliation: content.affiliation,
+        affiliation: previewUnitAffiliation ?? content.affiliation,
         logoUrl: content.logoUrl,
       },
       receipt: {
@@ -156,7 +195,7 @@ export function ReceiptTemplateManagement() {
       signatureLabel: content.signatureLabel,
       accentColor: content.accentColor,
     }),
-    [content],
+    [content, previewUnitAffiliation],
   );
 
   const patch = (key: keyof ExtendedReceiptContent, val: string) => {
@@ -327,15 +366,18 @@ export function ReceiptTemplateManagement() {
 
               <div className="space-y-1">
                 <Label htmlFor="affiliation" className="text-xs font-bold text-slate-700">
-                  Affiliation & Code Line
+                  Fallback header line
                 </Label>
                 <Input
                   id="affiliation"
                   value={content.affiliation}
                   onChange={(e) => patch("affiliation", e.target.value)}
-                  placeholder="e.g. Affiliated to CBSE | Affiliation No: 830123 | School Code: 45678"
+                  placeholder="Fallback line used when a student's academic unit is unavailable"
                   className="h-8 text-xs font-medium"
                 />
+                <p className="text-[11px] text-slate-500">
+                  Set board, university and number per academic unit in Settings → Campuses.
+                </p>
               </div>
             </CardContent>
           </Card>
@@ -401,6 +443,10 @@ export function ReceiptTemplateManagement() {
                 Student Copy + Office Copy Dual Format
               </Badge>
             </CardHeader>
+            <p className="px-4 pt-3 text-[11px] text-slate-500">
+              Preview uses the first active academic unit at this campus; each receipt uses the
+              student’s assigned unit.
+            </p>
             <CardContent className="p-4 overflow-x-auto bg-slate-100/70">
               <DualFeeReceiptView data={liveReceiptData} />
             </CardContent>

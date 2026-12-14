@@ -34,6 +34,8 @@ export interface CampusAcademicUnit {
   name: string;
   type: AcademicUnitType;
   curriculumOrAffiliationId: string;
+  affiliationName?: string;
+  affiliationNumber?: string;
   status: "ACTIVE" | "INACTIVE";
   createdAt: string;
   updatedAt: string;
@@ -42,9 +44,13 @@ export interface CampusAcademicUnit {
 export type CampusAcademicUnitInput = Pick<
   CampusAcademicUnit,
   "name" | "type" | "curriculumOrAffiliationId"
->;
+> &
+  Pick<Partial<CampusAcademicUnit>, "affiliationName" | "affiliationNumber">;
 export type CampusAcademicUnitUpdateInput = Partial<
-  Pick<CampusAcademicUnit, "name" | "curriculumOrAffiliationId" | "status">
+  Pick<
+    CampusAcademicUnit,
+    "name" | "curriculumOrAffiliationId" | "affiliationName" | "affiliationNumber" | "status"
+  >
 >;
 export interface AcademicYear {
   id: string;

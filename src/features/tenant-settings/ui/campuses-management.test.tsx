@@ -51,6 +51,8 @@ const academicUnit: CampusAcademicUnit = {
   name: "School",
   type: "SCHOOL",
   curriculumOrAffiliationId: "CBSE",
+  affiliationName: "CBSE, New Delhi",
+  affiliationNumber: "830123",
   status: "ACTIVE",
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
@@ -102,6 +104,8 @@ describe("CampusesManagement", () => {
       ...academicUnit,
       name: "Main School",
       curriculumOrAffiliationId: "STATE_BOARD",
+      affiliationName: "Karnataka State Board",
+      affiliationNumber: "KSEAB-2026",
     });
     vi.mocked(deactivateCampus).mockResolvedValue({
       ...campus,
@@ -206,6 +210,41 @@ describe("CampusesManagement", () => {
     expect(await screen.findByText("Main Learning Campus")).toBeInTheDocument();
   });
 
+  it("saves receipt affiliation details on a new academic unit", async () => {
+    const user = userEvent.setup();
+    const createdCampus = { ...campus, id: "campus-2", name: "North Campus" };
+    const createdUnit = { ...academicUnit, id: "unit-2", campusId: createdCampus.id };
+    vi.mocked(createCampusSetup).mockResolvedValue({
+      campus: createdCampus,
+      academicUnits: [createdUnit],
+    });
+    render(<CampusesManagement />);
+
+    await user.click(await screen.findByRole("button", { name: "Add campus" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Add campus" }));
+    await user.type(dialog.getByLabelText("Campus name"), "North Campus");
+    await user.type(dialog.getByLabelText("Affiliation name / authority"), "CBSE, New Delhi");
+    await user.type(dialog.getByLabelText("Affiliation number"), "830123");
+    await user.click(dialog.getByRole("button", { name: "Create campus" }));
+
+    await waitFor(() =>
+      expect(createCampusSetup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "North Campus",
+          academicUnits: [
+            {
+              type: "SCHOOL",
+              name: "School",
+              curriculumOrAffiliationId: "CBSE",
+              affiliationName: "CBSE, New Delhi",
+              affiliationNumber: "830123",
+            },
+          ],
+        }),
+      ),
+    );
+  });
+
   it("shows a read-only campus view with contact and academic-unit details", async () => {
     const user = userEvent.setup();
     render(<CampusesManagement />);
@@ -219,7 +258,8 @@ describe("CampusesManagement", () => {
     expect(dialog.getByText("9876543210")).toBeInTheDocument();
     expect(dialog.getByText("office@example.edu")).toBeInTheDocument();
     expect(dialog.getAllByText("School")).toHaveLength(2);
-    expect(dialog.getByText("CBSE")).toBeInTheDocument();
+    expect(dialog.getByText("CBSE, New Delhi")).toBeInTheDocument();
+    expect(dialog.getByText("Affiliation No. 830123")).toBeInTheDocument();
     expect(dialog.getByText("ACTIVE")).toBeInTheDocument();
   });
 

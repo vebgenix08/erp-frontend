@@ -193,9 +193,15 @@ export function CampusesManagement() {
           const changes: CampusAcademicUnitUpdateInput = {};
           const name = draft.name?.trim();
           const affiliation = draft.curriculumOrAffiliationId?.trim();
+          const affiliationName = draft.affiliationName?.trim() ?? "";
+          const affiliationNumber = draft.affiliationNumber?.trim() ?? "";
           if (name && name !== unit.name) changes.name = name;
           if (affiliation && affiliation !== unit.curriculumOrAffiliationId)
             changes.curriculumOrAffiliationId = affiliation;
+          if (affiliationName !== (unit.affiliationName ?? ""))
+            changes.affiliationName = affiliationName;
+          if (affiliationNumber !== (unit.affiliationNumber ?? ""))
+            changes.affiliationNumber = affiliationNumber;
           if (Object.keys(changes).length === 0) continue;
           const updated = await updateCampusAcademicUnit(unit.id, changes);
           setUnits((current) => current.map((item) => (item.id === updated.id ? updated : item)));
@@ -267,7 +273,12 @@ export function CampusesManagement() {
           .filter((unit) => unit.campusId === item.id && unit.status === "ACTIVE")
           .map((unit) => [
             unit.id,
-            { name: unit.name, curriculumOrAffiliationId: unit.curriculumOrAffiliationId },
+            {
+              name: unit.name,
+              curriculumOrAffiliationId: unit.curriculumOrAffiliationId,
+              affiliationName: unit.affiliationName ?? "",
+              affiliationNumber: unit.affiliationNumber ?? "",
+            },
           ]),
       ),
     );
@@ -518,10 +529,17 @@ export function CampusesManagement() {
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-slate-900">{unit.name}</p>
                           <p className="text-xs text-slate-500">
-                            {affiliationOptions[unit.type].find(
-                              (option) => option.value === unit.curriculumOrAffiliationId,
-                            )?.label ?? unit.curriculumOrAffiliationId.replaceAll("_", " ")}
+                            {unit.affiliationName?.trim() ||
+                              affiliationOptions[unit.type].find(
+                                (option) => option.value === unit.curriculumOrAffiliationId,
+                              )?.label ||
+                              unit.curriculumOrAffiliationId.replaceAll("_", " ")}
                           </p>
+                          {unit.affiliationNumber?.trim() && (
+                            <p className="text-xs text-slate-500">
+                              Affiliation No. {unit.affiliationNumber.trim()}
+                            </p>
+                          )}
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <Badge variant="secondary">{academicUnitTypeNames[unit.type]}</Badge>
@@ -675,6 +693,8 @@ export function CampusesManagement() {
                       const draft = unitEdits[unit.id] ?? {
                         name: unit.name,
                         curriculumOrAffiliationId: unit.curriculumOrAffiliationId,
+                        affiliationName: unit.affiliationName ?? "",
+                        affiliationNumber: unit.affiliationNumber ?? "",
                       };
                       const affiliationLabel = ["DEGREE", "DIPLOMA"].includes(unit.type)
                         ? "University / affiliation"
@@ -741,8 +761,40 @@ export function CampusesManagement() {
                               </SelectContent>
                             </Select>
                           </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`academic-unit-${unit.id}-affiliation-name`}>
+                              Affiliation name / authority
+                            </Label>
+                            <Input
+                              id={`academic-unit-${unit.id}-affiliation-name`}
+                              value={draft.affiliationName ?? ""}
+                              onChange={(event) =>
+                                setUnitEdits((current) => ({
+                                  ...current,
+                                  [unit.id]: { ...draft, affiliationName: event.target.value },
+                                }))
+                              }
+                              placeholder="e.g. CBSE, New Delhi"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor={`academic-unit-${unit.id}-affiliation-number`}>
+                              Affiliation number
+                            </Label>
+                            <Input
+                              id={`academic-unit-${unit.id}-affiliation-number`}
+                              value={draft.affiliationNumber ?? ""}
+                              onChange={(event) =>
+                                setUnitEdits((current) => ({
+                                  ...current,
+                                  [unit.id]: { ...draft, affiliationNumber: event.target.value },
+                                }))
+                              }
+                              placeholder="e.g. 830123"
+                            />
+                          </div>
                           <p className="text-xs text-slate-500 sm:col-span-2">
-                            Unit type stays fixed; the name and affiliation are updated in place.
+                            These details appear on receipts for students in this academic unit.
                           </p>
                         </div>
                       );
@@ -759,7 +811,7 @@ export function CampusesManagement() {
               {unitDrafts.map((unit, index) => (
                 <div
                   key={`${unit.type}-${index}`}
-                  className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto]"
+                  className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]"
                 >
                   <div className="space-y-1.5">
                     <Label htmlFor={`academic-unit-draft-${index}-name`}>
@@ -810,6 +862,44 @@ export function CampusesManagement() {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`academic-unit-draft-${index}-affiliation-name`}>
+                      Affiliation name / authority
+                    </Label>
+                    <Input
+                      id={`academic-unit-draft-${index}-affiliation-name`}
+                      value={unit.affiliationName ?? ""}
+                      onChange={(event) =>
+                        setUnitDrafts((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, affiliationName: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      placeholder="e.g. CBSE, New Delhi"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`academic-unit-draft-${index}-affiliation-number`}>
+                      Affiliation number
+                    </Label>
+                    <Input
+                      id={`academic-unit-draft-${index}-affiliation-number`}
+                      value={unit.affiliationNumber ?? ""}
+                      onChange={(event) =>
+                        setUnitDrafts((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, affiliationNumber: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                      placeholder="e.g. 830123"
+                    />
                   </div>
                   <Button
                     type="button"

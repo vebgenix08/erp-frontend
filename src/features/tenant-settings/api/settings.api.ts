@@ -28,7 +28,7 @@ const institutionFields =
 const campusFields =
   "id tenantId code name status address contactEmail contactPhone createdAt updatedAt deactivatedAt";
 const academicUnitFields =
-  "id tenantId campusId code name type curriculumOrAffiliationId status createdAt updatedAt deactivatedAt";
+  "id tenantId campusId code name type curriculumOrAffiliationId affiliationName affiliationNumber status createdAt updatedAt deactivatedAt";
 const academicYearFields =
   "id tenantId code name startDate endDate status createdAt updatedAt activatedAt closedAt reopenedAt lifecycleReason";
 
