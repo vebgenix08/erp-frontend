@@ -66,18 +66,13 @@ type WorkspaceTab =
   | "TIMETABLE";
 
 export function TeacherClassWorkspacePage() {
-  const { workspace, workspaceLoading, workspaceError } = useTeacherWorkspace();
+  const { workspace, workspaceLoading, workspaceError, operatingContext } = useTeacherWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
   const routeState = location.state as { offeringId?: string } | null;
   const legacyOfferingId = new URLSearchParams(location.search).get("offering");
 
-  const activeOfferingId =
-    routeState?.offeringId ||
-    legacyOfferingId ||
-    workspace?.assignments[0]?.subjectOfferingId ||
-    workspace?.assignments[0]?.id ||
-    "";
+  const activeOfferingId = routeState?.offeringId || legacyOfferingId || "";
 
   const [data, setData] = useState<TeacherClassWorkspace | null>(null);
   const [loading, setLoading] = useState(false);
@@ -100,15 +95,25 @@ export function TeacherClassWorkspacePage() {
     });
   }, [legacyOfferingId, navigate]);
 
-  // Select the active assignment from workspace
+  // Keep the class workspace inside the currently selected campus scope.
+  const campusAssignments = useMemo(
+    () =>
+      (workspace?.assignments ?? []).filter(
+        (assignment) => assignment.campusId === operatingContext.campusId,
+      ),
+    [operatingContext.campusId, workspace?.assignments],
+  );
+
+  // If route state points to an assignment from another campus, use the first
+  // assignment in the selected campus. An unassigned campus resolves to empty.
   const currentAssignment = useMemo(() => {
-    if (!workspace?.assignments.length) return null;
+    if (!campusAssignments.length) return null;
     return (
-      workspace.assignments.find(
+      campusAssignments.find(
         (a) => a.subjectOfferingId === activeOfferingId || a.id === activeOfferingId,
-      ) ?? workspace.assignments[0]
+      ) ?? campusAssignments[0]
     );
-  }, [activeOfferingId, workspace?.assignments]);
+  }, [activeOfferingId, campusAssignments]);
 
   useEffect(() => {
     if (!workspace || !currentAssignment) {
@@ -189,10 +194,19 @@ export function TeacherClassWorkspacePage() {
     };
   }, [currentAssignment, reloadKey, tab, workspace]);
 
+  const currentOfferingId = currentAssignment?.subjectOfferingId || currentAssignment?.id;
+  const visibleData =
+    data &&
+    currentAssignment &&
+    data.assignment.campusId === currentAssignment.campusId &&
+    (data.assignment.subjectOfferingId || data.assignment.id) === currentOfferingId
+      ? data
+      : null;
+
   // Timetable entries for this class
   const classTimetableEntries = useMemo(() => {
     if (!workspace || !currentAssignment) return [];
-    if (data?.timetableEntries?.length) return data.timetableEntries;
+    if (visibleData?.timetableEntries?.length) return visibleData.timetableEntries;
     return (workspace.timetableEntries ?? []).filter(
       (entry) =>
         entry.subjectOfferingId === currentAssignment.subjectOfferingId ||
@@ -200,12 +214,12 @@ export function TeacherClassWorkspacePage() {
           (entry.sectionName === currentAssignment.sectionName ||
             entry.subjectBatchName === currentAssignment.subjectBatchName)),
     );
-  }, [currentAssignment, data?.timetableEntries, workspace]);
+  }, [currentAssignment, visibleData?.timetableEntries, workspace]);
 
   // Students list from backend or empty
   const rawStudents = useMemo(() => {
-    return data?.students ?? [];
-  }, [data?.students]);
+    return visibleData?.students ?? [];
+  }, [visibleData?.students]);
 
   const filteredStudents = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -223,6 +237,15 @@ export function TeacherClassWorkspacePage() {
   if (!workspace)
     return <ErrorState message="The authenticated user is not linked to an active employee." />;
 
+  if (!operatingContext.campusId) {
+    return (
+      <EmptyState
+        title="Select a campus"
+        description="Choose an operating campus to view its assigned classes."
+      />
+    );
+  }
+
   if (!workspace.assignments.length || !currentAssignment) {
     return (
       <EmptyState
@@ -232,9 +255,9 @@ export function TeacherClassWorkspacePage() {
     );
   }
 
-  if (loading && !data) return <LoadingState label="Loading class details" />;
+  if (loading && !visibleData) return <LoadingState label="Loading class details" />;
 
-  if (loadError && !data) {
+  if (loadError && !visibleData) {
     return (
       <div className="mx-auto w-full max-w-[1600px] p-4 sm:p-5 lg:p-6">
         <ErrorState message={loadError} retry={() => setReloadKey((current) => current + 1)} />
@@ -372,15 +395,15 @@ export function TeacherClassWorkspacePage() {
             </span>
           </div>
           <strong className="mt-2 block text-2xl font-black text-slate-900">
-            {data?.attendanceSummary.attendanceRate == null
+            {visibleData?.attendanceSummary.attendanceRate == null
               ? "Not available"
-              : `${data.attendanceSummary.attendanceRate.toFixed(1)}%`}
+              : `${visibleData.attendanceSummary.attendanceRate.toFixed(1)}%`}
           </strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
-            {data?.attendanceSummary.sessionCount
-              ? `${data.attendanceSummary.sessionCount} submitted session${
-                  data.attendanceSummary.sessionCount === 1 ? "" : "s"
-                } · ${data.attendanceSummary.presentCount}/${data.attendanceSummary.recordedCount} present`
+            {visibleData?.attendanceSummary.sessionCount
+              ? `${visibleData.attendanceSummary.sessionCount} submitted session${
+                  visibleData.attendanceSummary.sessionCount === 1 ? "" : "s"
+                } · ${visibleData.attendanceSummary.presentCount}/${visibleData.attendanceSummary.recordedCount} present`
               : "No submitted roll calls for this subject and academic year"}
           </span>
         </div>

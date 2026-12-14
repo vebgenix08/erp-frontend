@@ -13,6 +13,8 @@ import {
 } from "../../teacher-content/api/teacher-content.api";
 import { TeacherClassWorkspacePage } from "./teacher-class-workspace-page";
 
+const contextState = vi.hoisted(() => ({ campusId: "campus-1" }));
+
 vi.mock("../api/teacher-classes.api", () => ({ getTeacherClassWorkspace: vi.fn() }));
 vi.mock("../../teacher-history/api/teacher-history.api", () => ({
   listTeacherAttendanceHistory: vi.fn(),
@@ -49,6 +51,7 @@ vi.mock("../../teacher-workspace/model/teacher-workspace-context", () => {
     useTeacherWorkspace: () => ({
       workspaceLoading: false,
       workspaceError: null,
+      operatingContext: { campusId: contextState.campusId },
       workspace,
     }),
   };
@@ -61,6 +64,7 @@ describe("TeacherClassWorkspacePage", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    contextState.campusId = "campus-1";
     vi.mocked(getTeacherClassWorkspace).mockResolvedValue({
       teacher: { id: "teacher-1", name: "Ananya Rao" },
       academicYear: { id: "year-1", name: "2026–27" },
@@ -185,5 +189,29 @@ describe("TeacherClassWorkspacePage", () => {
       page: 1,
       pageSize: 100,
     });
+  });
+
+  it("clears an open class workspace when the selected campus has no matching assignment", async () => {
+    const initialEntry = "/workspace/class-workspace";
+    const view = render(
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <TeacherClassWorkspacePage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Class Workspace")).toBeInTheDocument();
+    expect(await screen.findByText("90.0%")).toBeInTheDocument();
+
+    contextState.campusId = "campus-2";
+    view.rerender(
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <TeacherClassWorkspacePage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("No assigned class found")).toBeInTheDocument();
+    expect(screen.queryByText("Class Workspace")).not.toBeInTheDocument();
+    expect(screen.queryByText("90.0%")).not.toBeInTheDocument();
+    expect(getTeacherClassWorkspace).toHaveBeenCalledTimes(1);
   });
 });
