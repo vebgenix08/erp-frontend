@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -37,6 +37,7 @@ import {
   getTeacherDepartmentWorkspace,
   getTeacherLeadershipWorkspace,
 } from "../../teacher-department/api/teacher-department.api";
+import type { TeacherDepartmentWorkspace } from "../../teacher-department/model/teacher-department.types";
 import { getTeacherSectionWorkspace } from "../../teacher-section/api/teacher-section.api";
 import { updateEmployee } from "../../staff/api/staff.api";
 import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
@@ -245,7 +246,26 @@ function renderPage(
   path: string,
   workspace: TeacherWorkloadWorkspace | null = null,
   roleCodes: string[] = ["TEACHER"],
-  state: { hasEmployee?: boolean; workspaceError?: string | null; workspaceLoading?: boolean } = {},
+  state: {
+    hasEmployee?: boolean;
+    workspaceError?: string | null;
+    workspaceLoading?: boolean;
+    operatingContext?: Partial<typeof operatingContext>;
+  } = {},
+) {
+  return render(createPageTree(path, workspace, roleCodes, state));
+}
+
+function createPageTree(
+  path: string,
+  workspace: TeacherWorkloadWorkspace | null = null,
+  roleCodes: string[] = ["TEACHER"],
+  state: {
+    hasEmployee?: boolean;
+    workspaceError?: string | null;
+    workspaceLoading?: boolean;
+    operatingContext?: Partial<typeof operatingContext>;
+  } = {},
 ) {
   const pageSlug = new URL(path, "http://school-erp.test").pathname
     .split("/")
@@ -262,7 +282,7 @@ function renderPage(
     roleCodes: new Set(roleCodes),
   };
   const visibleNavigation = getVisibleTeacherNavigation(capabilities);
-  return render(
+  return (
     <MemoryRouter initialEntries={[path]}>
       <TeacherWorkspaceContextProvider
         value={{
@@ -270,7 +290,7 @@ function renderPage(
           visibleNavigation,
           capabilities,
           accessLabel: "Academic Staff",
-          operatingContext,
+          operatingContext: { ...operatingContext, ...state.operatingContext },
           workspace,
           workspaceLoading: state.workspaceLoading ?? false,
           workspaceError: state.workspaceError ?? null,
@@ -288,7 +308,7 @@ function renderPage(
           />
         </Routes>
       </TeacherWorkspaceContextProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
 }
 
@@ -1761,6 +1781,81 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("columnheader", { name: "Scheduled Periods" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
     expect(screen.getByText("Teacher Timetable")).toBeInTheDocument();
+  });
+
+  it("clears the previous campus while loading and ignores an older campus response", async () => {
+    const hodWorkspace: TeacherWorkloadWorkspace = {
+      ...emptyTeacherWorkspace,
+      responsibilities: [
+        {
+          id: "hod-1",
+          responsibilityType: "HOD",
+          campusId: "campus-1",
+          campusName: "Vidyapeetha Campus",
+          programId: "program-1",
+          programName: "High School",
+          effectiveFrom: "2026-06-01T00:00:00.000Z",
+        },
+      ],
+    };
+    const view = renderPage("/workspace/dept-workload", hodWorkspace, ["HOD"]);
+    expect(await screen.findByRole("cell", { name: "Anitha Rao" })).toBeInTheDocument();
+
+    const initialResponse = vi.mocked(getTeacherDepartmentWorkspace).mock.results[0]
+      ?.value as Promise<TeacherDepartmentWorkspace>;
+    const initialData = await initialResponse;
+    let resolveCampusTwo!: (value: TeacherDepartmentWorkspace) => void;
+    let resolveCampusThree!: (value: TeacherDepartmentWorkspace) => void;
+    const campusTwoResponse = new Promise<TeacherDepartmentWorkspace>((resolve) => {
+      resolveCampusTwo = resolve;
+    });
+    const campusThreeResponse = new Promise<TeacherDepartmentWorkspace>((resolve) => {
+      resolveCampusThree = resolve;
+    });
+    vi.mocked(getTeacherDepartmentWorkspace)
+      .mockReturnValueOnce(campusTwoResponse)
+      .mockReturnValueOnce(campusThreeResponse);
+
+    const dataForCampus = (campusId: string, campusName: string, teacherName: string) => ({
+      ...initialData,
+      scope: { ...initialData.scope, campusId, campusName },
+      availableScopes: initialData.availableScopes.map((scope) => ({
+        ...scope,
+        campusId,
+        campusName,
+      })),
+      faculty: initialData.faculty.map((faculty, index) =>
+        index === 0 ? { ...faculty, fullName: teacherName } : faculty,
+      ),
+    });
+
+    view.rerender(
+      createPageTree("/workspace/dept-workload", hodWorkspace, ["HOD"], {
+        operatingContext: { campusId: "campus-2", campusName: "Campus Two" },
+      }),
+    );
+    await waitFor(() => expect(getTeacherDepartmentWorkspace).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("cell", { name: "Anitha Rao" })).not.toBeInTheDocument();
+    expect(screen.getByText("Loading department records")).toBeInTheDocument();
+
+    view.rerender(
+      createPageTree("/workspace/dept-workload", hodWorkspace, ["HOD"], {
+        operatingContext: { campusId: "campus-3", campusName: "Campus Three" },
+      }),
+    );
+    await waitFor(() => expect(getTeacherDepartmentWorkspace).toHaveBeenCalledTimes(3));
+    await act(async () => {
+      resolveCampusThree(dataForCampus("campus-3", "Campus Three", "Campus Three Teacher"));
+      await campusThreeResponse;
+    });
+    expect(await screen.findByRole("cell", { name: "Campus Three Teacher" })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveCampusTwo(dataForCampus("campus-2", "Campus Two", "Campus Two Teacher"));
+      await campusTwoResponse;
+    });
+    expect(screen.getByRole("cell", { name: "Campus Three Teacher" })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "Campus Two Teacher" })).not.toBeInTheDocument();
   });
 
   it("dispatches academic coordination through its separate scoped operation", async () => {

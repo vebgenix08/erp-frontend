@@ -222,17 +222,18 @@ export function ClassSetupPage() {
       );
       if (!entry) continue;
       const offering = offeringMap.get(entry.subjectOfferingId);
-      const assignment =
-        entry.teachingAssignmentIds
-          .map((id) => workspace.assignments.find((item) => item.id === id))
-          .find(Boolean) ?? assignmentMap.get(entry.subjectOfferingId);
+      const assignment = entry.teachingAssignmentIds
+        .map((id) =>
+          workspace.assignments.find((item) => item.id === id && item.status === "ACTIVE"),
+        )
+        .find(Boolean);
       const employee = setup.employees.find((item) => item.id === assignment?.employeeId);
       const subject = offering?.subjectName ?? "Subject";
       schedule[day.key] = {
         entryId: entry.id,
         offeringId: entry.subjectOfferingId,
         subject,
-        teacher: employee?.fullName ?? "Teacher not assigned",
+        teacher: employee?.fullName ?? "Review lesson teacher",
         style: getSubjectStyle(),
       };
     }

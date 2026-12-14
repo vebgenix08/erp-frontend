@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DepartmentTimetableGrid } from "./department-timetable-grid";
 import { DepartmentOverview } from "./department-overview";
 import { ScopedAcademicReports } from "./scoped-academic-reports";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { appDateInput } from "../../../shared/lib/date-format";
 import { formatClockTime } from "../../../shared/lib/time-format";
@@ -106,6 +106,8 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   const dateTo = searchParams.get("to") ?? "";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
+  const loadedContextKey = useRef<string | null>(null);
 
   // Selected Section for Timetable View
   const [selectedSectionId, setSelectedSectionId] = useState<string>("");
@@ -174,11 +176,22 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   );
   const isReportPage = reportPageIds.has(page.id);
   const academicYearId = operatingContext.academicYearId ?? workspace?.academicYear.id;
+  const requestContextKey = [
+    page.id,
+    academicYearId ?? "",
+    responsibilityId || operatingContext.campusId || "",
+  ].join(":");
+  const displayData = loadedContextKey.current === requestContextKey ? data : null;
 
   const load = useCallback(async () => {
     if (!academicYearId) return;
+    const requestId = ++requestSequence.current;
     setLoading(true);
     setError(null);
+    if (loadedContextKey.current !== requestContextKey) {
+      setData(null);
+      setSelectedSectionId("");
+    }
     try {
       const leadership = [
         "leadership_dashboard",
@@ -206,6 +219,8 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
         ...(isReportPage && dateFrom ? { dateFrom } : {}),
         ...(isReportPage && dateTo ? { dateTo } : {}),
       });
+      if (requestId !== requestSequence.current) return;
+      loadedContextKey.current = requestContextKey;
       setData(result);
       setSelectedSectionId((current) =>
         result.timetables.some((item) => item.sectionId === current)
@@ -213,9 +228,11 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
           : (result.timetables[0]?.sectionId ?? ""),
       );
     } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to load department workspace");
+      if (requestId === requestSequence.current) {
+        setError(value instanceof Error ? value.message : "Unable to load department workspace");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }, [
     academicYearId,
@@ -226,28 +243,32 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
     page.id,
     reportDate,
     responsibilityId,
+    requestContextKey,
     operatingContext.campusId,
   ]);
 
   useEffect(() => {
     void load();
+    return () => {
+      requestSequence.current += 1;
+    };
   }, [load]);
 
   // Active section for timetable grid
   const requestedSectionId = searchParams.get("section") ?? selectedSectionId;
   const activeSectionTimetable = useMemo(() => {
-    if (!data?.timetables.length) return null;
+    if (!displayData?.timetables.length) return null;
     const candidates =
       searchParams.get("filter") === "unpublished"
-        ? data.timetables.filter((item) => item.status !== "PUBLISHED")
-        : data.timetables;
+        ? displayData.timetables.filter((item) => item.status !== "PUBLISHED")
+        : displayData.timetables;
     return candidates.find((t) => t.sectionId === requestedSectionId) ?? candidates[0] ?? null;
-  }, [data?.timetables, requestedSectionId, searchParams]);
+  }, [displayData?.timetables, requestedSectionId, searchParams]);
 
   const allRows = useMemo<DepartmentRow[]>(() => {
-    if (!data) return [];
+    if (!displayData) return [];
     if (isFacultyPage) {
-      return data.faculty.map((item) => ({
+      return displayData.faculty.map((item) => ({
         id: item.employeeId,
         facultyId: item.employeeCode,
         facultyName: item.fullName,
@@ -266,7 +287,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
       }));
     }
     if (page.id === "dept_coverage" || page.id === "coord_coverage") {
-      return data.coverage.map((item) => ({
+      return displayData.coverage.map((item) => ({
         id: item.subjectOfferingId,
         record: item.subjectName,
         scope: [item.className, item.sectionName].filter(Boolean).join(" · "),
@@ -283,7 +304,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
       }));
     }
     if (page.id === "dept_workload") {
-      return data.faculty.map((item) => ({
+      return displayData.faculty.map((item) => ({
         id: item.employeeId,
         facultyId: item.employeeCode,
         facultyName: item.fullName,
@@ -313,15 +334,15 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
       }));
     }
     if (academicOverviewPageIds.has(page.id) || completionPageIds.has(page.id)) {
-      return data.completion.map((item) => {
-        const sectionCoverage = data.coverage.filter(
+      return displayData.completion.map((item) => {
+        const sectionCoverage = displayData.coverage.filter(
           (coverage) =>
             coverage.className === item.className && coverage.sectionName === item.sectionName,
         );
         const readyOfferings = sectionCoverage.filter(
           (coverage) => coverage.status === "READY",
         ).length;
-        const timetable = data.timetables.find(
+        const timetable = displayData.timetables.find(
           (candidate) => candidate.sectionId === item.sectionId,
         );
         return {
@@ -339,7 +360,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
         };
       });
     }
-    return data.issues.map((item, index) => ({
+    return displayData.issues.map((item, index) => ({
       id: `${item.code}-${index}`,
       record: item.title,
       scope: item.scope,
@@ -348,7 +369,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
       status: item.severity === "ERROR" ? "Action needed" : "Review",
       action: item.action,
     }));
-  }, [data, isFacultyPage, page.id]);
+  }, [displayData, isFacultyPage, page.id]);
 
   const operationalFilter = searchParams.get("filter") ?? "";
   const rows = useMemo(() => {
@@ -494,31 +515,31 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   }, [isFacultyPage, page.id]);
 
   const selectedFaculty = useMemo(
-    () => data?.faculty.find((faculty) => faculty.employeeId === selectedFacultyId) ?? null,
-    [data?.faculty, selectedFacultyId],
+    () => displayData?.faculty.find((faculty) => faculty.employeeId === selectedFacultyId) ?? null,
+    [displayData?.faculty, selectedFacultyId],
   );
 
   if (workspaceLoading && !workspace) return <LoadingState label="Loading department access" />;
   if (workspaceError) return <ErrorState message={workspaceError} />;
-  if (error && !data) return <ErrorState message={error} />;
+  if (error && !displayData) return <ErrorState message={error} />;
   if (!workspace)
     return (
       <ErrorState message="The authenticated user is not linked to an active teaching employee." />
     );
 
-  const scopeOptions = (data?.availableScopes ?? []).map((item) => ({
+  const scopeOptions = (displayData?.availableScopes ?? []).map((item) => ({
     label: `${item.programName ?? "Academic Unit"} · ${item.campusName}`,
     value: item.responsibilityId,
   }));
 
-  const sectionOptions = (data?.timetables ?? []).map((item) => ({
+  const sectionOptions = (displayData?.timetables ?? []).map((item) => ({
     label: `${item.className} - ${item.sectionName} (${item.entryCount} periods)`,
     value: item.sectionId,
   }));
   const visibleSectionOptions =
     operationalFilter === "unpublished"
       ? sectionOptions.filter((option) =>
-          data?.timetables.some(
+          displayData?.timetables.some(
             (item) => item.sectionId === option.value && item.status !== "PUBLISHED",
           ),
         )
@@ -530,8 +551,8 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
         <FacultyDetailsWorkspace
           key={selectedFaculty.employeeId}
           faculty={selectedFaculty}
-          academicYearId={data?.academicYear.id ?? workspace.academicYear.id}
-          academicYearName={data?.academicYear.name ?? workspace.academicYear.name}
+          academicYearId={displayData?.academicYear.id ?? workspace.academicYear.id}
+          academicYearName={displayData?.academicYear.name ?? workspace.academicYear.name}
           tab={facultyDetailTab}
           onTabChange={(tab) => updateFacultyLocation(selectedFacultyId, tab, true)}
           onClose={() => updateFacultyLocation(null)}
@@ -541,7 +562,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
         hidden={Boolean(selectedFaculty)}
         className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6"
       >
-        {selectedFacultyId && !selectedFaculty && !loading && data ? (
+        {selectedFacultyId && !selectedFaculty && !loading && displayData ? (
           <div
             role="status"
             className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
@@ -565,7 +586,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-slate-600 hidden sm:inline">Scope:</span>
                 <ModernSelect
-                  value={responsibilityId || data?.scope.responsibilityId || ""}
+                  value={responsibilityId || displayData?.scope.responsibilityId || ""}
                   onValueChange={(val) =>
                     setSearchParams((current) => {
                       const next = new URLSearchParams(current);
@@ -592,47 +613,52 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
           </div>
         ) : null}
 
-        {loading && !data ? (
+        {loading && !displayData ? (
           <LoadingState label="Loading department records" />
-        ) : data ? (
+        ) : displayData ? (
           isOverviewPage ? (
-            <DepartmentOverview data={data} pageId={page.id} />
+            <DepartmentOverview data={displayData} pageId={page.id} />
           ) : isReportPage ? (
-            <ScopedAcademicReports data={data} page={page} />
+            <ScopedAcademicReports data={displayData} page={page} />
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-slate-200 py-3 lg:grid-cols-4">
                 {(isFacultyPage
                   ? [
-                      ["Allocated faculty", String(data.summary.faculty)],
+                      ["Allocated faculty", String(displayData.summary.faculty)],
                       [
                         "Class sections",
-                        `${data.summary.sections} across ${data.summary.classes} classes`,
+                        `${displayData.summary.sections} across ${displayData.summary.classes} classes`,
                       ],
                       [
                         "Scheduled periods",
-                        String(data.faculty.reduce((sum, item) => sum + item.scheduledPeriods, 0)),
+                        String(
+                          displayData.faculty.reduce((sum, item) => sum + item.scheduledPeriods, 0),
+                        ),
                       ],
                       [
                         "Allocation attention",
                         String(
-                          data.faculty.filter(
+                          displayData.faculty.filter(
                             (item) => item.scheduledPeriods !== item.requiredPeriods,
                           ).length,
                         ),
                       ],
                     ]
                   : [
-                      ["Faculty", String(data.summary.faculty)],
+                      ["Faculty", String(displayData.summary.faculty)],
                       [
                         "Class sections",
-                        `${data.summary.sections} across ${data.summary.classes} classes`,
+                        `${displayData.summary.sections} across ${displayData.summary.classes} classes`,
                       ],
                       [
                         "Teaching coverage",
-                        `${data.coverage.filter((item) => item.status === "READY").length} / ${data.summary.subjectOfferings} ready`,
+                        `${displayData.coverage.filter((item) => item.status === "READY").length} / ${displayData.summary.subjectOfferings} ready`,
                       ],
-                      ["Published timetables", `${data.summary.publishedTimetables} sections`],
+                      [
+                        "Published timetables",
+                        `${displayData.summary.publishedTimetables} sections`,
+                      ],
                     ]
                 ).map(([label, value]) => (
                   <div key={label}>
