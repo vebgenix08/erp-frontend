@@ -312,10 +312,13 @@ export function TeacherAttendancePage() {
       (attendance[student.studentId] ?? "UNMARKED") !== "UNMARKED",
   );
 
-  const sessionOptions = (workspace?.sessions ?? []).map((session) => ({
-    label: `${session.state === "EXTRA" ? "Extra class · " : ""}${formatClockTime(session.startTime)} - ${formatClockTime(session.endTime)} · ${session.subjectName} (${groupLabel(session)})`,
-    value: session.id,
-  }));
+  const activeOfferingId = selectedClassOfferingId || classOptions[0]?.value || "";
+  const sessionOptions = (workspace?.sessions ?? [])
+    .filter((session) => session.subjectOfferingId === activeOfferingId)
+    .map((session) => ({
+      label: `${session.state === "EXTRA" ? "Extra class · " : ""}${formatClockTime(session.startTime)} - ${formatClockTime(session.endTime)} · ${session.subjectName} (${groupLabel(session)})`,
+      value: session.id,
+    }));
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">

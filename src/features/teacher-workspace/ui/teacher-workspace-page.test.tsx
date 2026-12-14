@@ -931,6 +931,82 @@ describe("teacher workspace pages", () => {
     expect(screen.queryByRole("button", { name: /late/i })).not.toBeInTheDocument();
   });
 
+  it("only offers attendance sessions for the selected class and subject", async () => {
+    const firstAssignment = assignedTeacherWorkspace.assignments[0]!;
+    const secondAssignment = {
+      ...firstAssignment,
+      id: "assignment-2",
+      sectionId: "section-2",
+      sectionName: "Section B",
+      subjectOfferingId: "offering-2",
+      subjectName: "English",
+    };
+    const firstSession = {
+      id: "lesson-1",
+      timetableEntryId: "entry-1",
+      timetableVersionId: "version-1",
+      campusId: "campus-1",
+      campusName: "Vidyapeetha Campus",
+      academicYearId: "year-1",
+      subjectOfferingId: "offering-1",
+      sectionId: "section-1",
+      subjectName: "Mathematics",
+      className: "Grade 8",
+      sectionName: "Section A",
+      startTime: "09:00",
+      endTime: "09:45",
+      state: "PERMANENT" as const,
+    };
+    const otherSession = {
+      ...firstSession,
+      id: "lesson-2",
+      timetableEntryId: "entry-2",
+      subjectOfferingId: "offering-2",
+      sectionId: "section-2",
+      subjectName: "English",
+      sectionName: "Section B",
+      startTime: "10:00",
+      endTime: "10:45",
+    };
+    vi.mocked(getTeacherAttendanceWorkspace).mockResolvedValueOnce({
+      date: "2026-08-15",
+      teacherId: "employee-1",
+      teacherName: "Anitha Rao",
+      academicYear: { id: "year-1", name: "2026 - 2027" },
+      sessions: [firstSession, otherSession],
+      selectedSession: firstSession,
+      students: [
+        {
+          studentId: "student-1",
+          enrollmentId: "enrollment-1",
+          studentName: "Aarav Sharma",
+          rollNumber: "01",
+          status: "UNMARKED",
+        },
+      ],
+      canEdit: true,
+      canCorrect: false,
+    });
+
+    renderPage("/workspace/attendance", {
+      ...assignedTeacherWorkspace,
+      assignments: [firstAssignment, secondAssignment],
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Student Roll Call & Attendance" }),
+    ).toBeInTheDocument();
+
+    const sessionSelector = screen.getAllByRole("combobox")[1]!;
+    fireEvent.click(sessionSelector);
+
+    expect(
+      await screen.findByRole("option", { name: /Mathematics \(Grade 8 - Section A\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("option", { name: /English \(Grade 8 - Section B\)/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("enables submission only after every student is marked", async () => {
     renderPage("/workspace/attendance", assignedTeacherWorkspace);
     const presentButtons = await screen.findAllByRole("button", { name: "Present" });
