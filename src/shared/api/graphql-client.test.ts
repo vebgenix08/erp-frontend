@@ -125,6 +125,31 @@ describe("graphql client reliability", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("hides raw AWS throttling diagnostics and exposes a retryable service message", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
+      return new Response(
+        JSON.stringify({
+          errors: [
+            {
+              message:
+                "software.amazon.awssdk.services.lambda.model.TooManyRequestsException: Rate Exceeded. (Service: Lambda, Status Code: 429, Request ID: abc-123)",
+              errorType: "TooManyRequestsException",
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(graphqlClient("query Throttled { ready }")).rejects.toMatchObject({
+      code: "TooManyRequestsException",
+      message: "The service is temporarily busy.",
+      retryable: true,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps expensive read models warm for their configured cache window", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(

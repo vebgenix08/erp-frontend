@@ -1,6 +1,6 @@
 import { getCognitoIdToken } from "../auth/cognito-token";
 import { env } from "../config/env";
-import { ApiError } from "./api-error";
+import { ApiError, friendlyApiMessage } from "./api-error";
 import { coordinatedRequest } from "./request-coordinator";
 import { createRequestSignal } from "./request-signal";
 import { expireClientSession, isSessionExpiredFailure } from "../auth/session-expiry";
@@ -19,6 +19,8 @@ interface GraphqlResponse<T> {
 
 const REQUEST_TIMEOUT_MS = 35000;
 const DEFAULT_QUERY_CACHE_MS = 30_000;
+const TRANSIENT_SERVICE_ERROR =
+  /too\s*many\s*requests|TooManyRequestsException|Rate Exceeded|throttl|status code:\s*429|\b429\b/i;
 
 export interface GraphqlClientOptions {
   cacheTimeMs?: number;
@@ -71,6 +73,13 @@ export async function graphqlClient<
         const firstError = payload.errors?.[0];
         if (!response.ok || firstError || !payload.data) {
           const code = firstError?.extensions?.code ?? firstError?.errorType;
+          const rawMessage =
+            firstError?.message ?? `GraphQL request failed with status ${response.status}`;
+          const retryableServiceFailure =
+            response.status === 429 ||
+            response.status === 503 ||
+            code === "SERVICE_BUSY" ||
+            TRANSIENT_SERVICE_ERROR.test(`${code ?? ""} ${rawMessage}`);
           if (
             isSessionExpiredFailure({
               status: response.status,
@@ -89,13 +98,10 @@ export async function graphqlClient<
           throw new ApiError({
             code: code ?? (response.status === 429 ? "SERVICE_BUSY" : "GRAPHQL_ERROR"),
             message:
-              code === "SERVICE_BUSY" || response.status === 429
+              code === "SERVICE_BUSY" || response.status === 429 || retryableServiceFailure
                 ? "The service is temporarily busy."
-                : (firstError?.message ?? `GraphQL request failed with status ${response.status}`),
-            retryable:
-              firstError?.extensions?.retryable === true ||
-              response.status === 429 ||
-              response.status === 503,
+                : friendlyApiMessage(rawMessage),
+            retryable: firstError?.extensions?.retryable === true || retryableServiceFailure,
             status: response.status,
             ...(firstError?.extensions?.traceId ? { traceId: firstError.extensions.traceId } : {}),
           });
