@@ -55,6 +55,32 @@ describe("httpClient", () => {
     expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("credentials");
   });
 
+  it("hides raw throttling diagnostics from HTTP errors and marks them retryable", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "TooManyRequestsException",
+              message:
+                "software.amazon.awssdk.services.lambda.model.TooManyRequestsException: Rate Exceeded. (Service: Lambda, Status Code: 429, Request ID: abc-123)",
+              retryable: false,
+            },
+          }),
+          { status: 429, headers: { "content-type": "application/json" } },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(httpClient("/limited")).rejects.toMatchObject({
+      code: "TooManyRequestsException",
+      message: "The service is temporarily busy.",
+      retryable: true,
+      status: 429,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("expires the local session after an unauthorized API response", async () => {
     localStorage.setItem("erp.cognito.idToken", "expired-token");
     const expired = vi.fn();

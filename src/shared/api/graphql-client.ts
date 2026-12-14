@@ -1,6 +1,6 @@
 import { getCognitoIdToken } from "../auth/cognito-token";
 import { env } from "../config/env";
-import { ApiError, friendlyApiMessage } from "./api-error";
+import { ApiError, friendlyApiMessage, isTransientServiceFailure } from "./api-error";
 import { coordinatedRequest } from "./request-coordinator";
 import { createRequestSignal } from "./request-signal";
 import { expireClientSession, isSessionExpiredFailure } from "../auth/session-expiry";
@@ -19,9 +19,6 @@ interface GraphqlResponse<T> {
 
 const REQUEST_TIMEOUT_MS = 35000;
 const DEFAULT_QUERY_CACHE_MS = 30_000;
-const TRANSIENT_SERVICE_ERROR =
-  /too\s*many\s*requests|TooManyRequestsException|Rate Exceeded|throttl|status code:\s*429|\b429\b/i;
-
 export interface GraphqlClientOptions {
   cacheTimeMs?: number;
   cacheKey?: string;
@@ -75,11 +72,11 @@ export async function graphqlClient<
           const code = firstError?.extensions?.code ?? firstError?.errorType;
           const rawMessage =
             firstError?.message ?? `GraphQL request failed with status ${response.status}`;
-          const retryableServiceFailure =
-            response.status === 429 ||
-            response.status === 503 ||
-            code === "SERVICE_BUSY" ||
-            TRANSIENT_SERVICE_ERROR.test(`${code ?? ""} ${rawMessage}`);
+          const retryableServiceFailure = isTransientServiceFailure(
+            code,
+            rawMessage,
+            response.status,
+          );
           if (
             isSessionExpiredFailure({
               status: response.status,

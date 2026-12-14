@@ -1,4 +1,4 @@
-import { ApiError, isApiError } from "./api-error";
+import { ApiError, friendlyApiMessage, isApiError, isTransientServiceFailure } from "./api-error";
 
 const pending = new Map<string, Promise<unknown>>();
 const cache = new Map<string, { expiresAt: number; value: unknown }>();
@@ -142,10 +142,15 @@ export function apiErrorFromPayload(payload: unknown, fallback: ApiError): ApiEr
     string,
     unknown
   >;
+  const code = typeof error.code === "string" ? error.code : fallback.code;
+  const rawMessage = typeof error.message === "string" ? error.message : fallback.message;
+  const transientFailure = isTransientServiceFailure(code, rawMessage, fallback.status);
   return new ApiError({
-    code: typeof error.code === "string" ? error.code : fallback.code,
-    message: typeof error.message === "string" ? error.message : fallback.message,
-    retryable: typeof error.retryable === "boolean" ? error.retryable : fallback.retryable,
+    code,
+    message: transientFailure ? "The service is temporarily busy." : friendlyApiMessage(rawMessage),
+    retryable:
+      transientFailure ||
+      (typeof error.retryable === "boolean" ? error.retryable : fallback.retryable),
     ...(typeof error.traceId === "string" ? { traceId: error.traceId } : {}),
     ...(fallback.status !== undefined ? { status: fallback.status } : {}),
   });

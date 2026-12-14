@@ -26,6 +26,21 @@ export const isApiError = (value: unknown): value is ApiError => value instanceo
 
 const INTERNAL_SERVICE_DETAIL =
   /software\.amazon\.awssdk|com\.amazonaws|TooManyRequestsException|Rate Exceeded|SDK Attempt Count|Request ID:/i;
+const TRANSIENT_SERVICE_DETAIL =
+  /too\s*many\s*requests|TooManyRequestsException|Rate Exceeded|throttl|status code:\s*429|\b429\b/i;
+
+export function isTransientServiceFailure(
+  code: string | undefined,
+  message: string | undefined,
+  status?: number,
+): boolean {
+  return (
+    status === 429 ||
+    status === 503 ||
+    code === "SERVICE_BUSY" ||
+    TRANSIENT_SERVICE_DETAIL.test(`${code ?? ""} ${message ?? ""}`)
+  );
+}
 
 export const friendlyApiMessage = (error: unknown): string => {
   if (isApiError(error) && error.code === "SERVICE_BUSY") {
