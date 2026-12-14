@@ -479,9 +479,9 @@ export function TeacherAttendancePage() {
 
       <WorkspaceSurface>
         {/* Class and Session Selection Controls */}
-        <div className="grid gap-3.5 border-b border-slate-100 p-4 sm:grid-cols-2 xl:grid-cols-5 items-center">
+        <div className="grid items-start gap-3.5 border-b border-slate-100 p-4 sm:grid-cols-2 2xl:grid-cols-12">
           {/* Class Selector */}
-          <div>
+          <div className="min-w-0 2xl:col-span-3">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Select Class & Subject
             </span>
@@ -489,13 +489,15 @@ export function TeacherAttendancePage() {
               value={selectedClassOfferingId || classOptions[0]?.value || ""}
               disabled={!classOptions.length}
               onValueChange={onClassSelect}
+              aria-label="Select class and subject"
               placeholder="Choose assigned class..."
               options={classOptions}
+              className="h-auto min-h-10 w-full min-w-0 whitespace-normal py-2 [&>span]:line-clamp-2 [&>span]:whitespace-normal [&>span]:text-left"
             />
           </div>
 
           {/* Date Picker */}
-          <label>
+          <label className="min-w-0 2xl:col-span-2">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Attendance Date
             </span>
@@ -512,13 +514,14 @@ export function TeacherAttendancePage() {
           </label>
 
           {/* Session / Period Selector */}
-          <div>
+          <div className="min-w-0 2xl:col-span-4">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Class session
             </span>
             <ModernSelect
               value={lessonId}
               disabled={!sessionOptions.length}
+              aria-label="Class session"
               onValueChange={(val) => {
                 setLessonId(val);
                 void load({ lessonId: val, offeringId: selectedClassOfferingId });
@@ -527,6 +530,7 @@ export function TeacherAttendancePage() {
                 sessionOptions.length ? "Select a class session" : "No session scheduled"
               }
               options={sessionOptions}
+              className="h-auto min-h-10 w-full min-w-0 whitespace-normal py-2 [&>span]:line-clamp-2 [&>span]:whitespace-normal [&>span]:text-left"
             />
             <Button
               type="button"
@@ -537,14 +541,14 @@ export function TeacherAttendancePage() {
                   setSelectedClassOfferingId(classOptions[0].value);
                 setExtraSessionOpen(true);
               }}
-              className="h-10 rounded-xl text-xs font-bold"
+              className="mt-1 h-10 rounded-xl text-xs font-bold"
             >
               <Plus className="mr-1.5 h-4 w-4" /> Add extra class
             </Button>
           </div>
 
           {/* Record State */}
-          <div>
+          <div className="min-w-0 2xl:col-span-3">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Record State
             </span>

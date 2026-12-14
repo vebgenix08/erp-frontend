@@ -996,7 +996,10 @@ describe("teacher workspace pages", () => {
       await screen.findByRole("heading", { name: "Student Roll Call & Attendance" }),
     ).toBeInTheDocument();
 
-    const sessionSelector = screen.getAllByRole("combobox")[1]!;
+    const classSelector = screen.getByRole("combobox", { name: "Select class and subject" });
+    const sessionSelector = screen.getByRole("combobox", { name: "Class session" });
+    expect(classSelector).toHaveClass("whitespace-normal", "h-auto");
+    expect(sessionSelector).toHaveClass("whitespace-normal", "h-auto");
     fireEvent.click(sessionSelector);
 
     expect(
