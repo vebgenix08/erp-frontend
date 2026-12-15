@@ -1,7 +1,11 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PwaStatus } from "./pwa-status";
-import { scheduleUpdateReloadFallback, UPDATE_RELOAD_FALLBACK_MS } from "./pwa-update";
+import {
+  PWA_UPDATE_CHECK_INTERVAL_MS,
+  scheduleUpdateReloadFallback,
+  UPDATE_RELOAD_FALLBACK_MS,
+} from "./pwa-update";
 import { registerPwaServiceWorker } from "./register-service-worker";
 
 vi.mock("./register-service-worker", () => ({ registerPwaServiceWorker: vi.fn() }));
@@ -81,6 +85,42 @@ describe("PwaStatus", () => {
     expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
     expect(onUpdateAvailabilityChange).toHaveBeenCalledWith(true);
     expect(registration.update).toHaveBeenCalledOnce();
+  });
+
+  it("checks for updates on focus, restored pages, and the short background interval", async () => {
+    vi.useFakeTimers();
+    originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { controller: {} },
+    });
+    const registration = {
+      waiting: null,
+      update: vi.fn().mockResolvedValue(undefined),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as ServiceWorkerRegistration;
+    render(<PwaStatus />);
+
+    await act(async () => {
+      onRegisteredSW?.("/sw.js", registration);
+      await Promise.resolve();
+    });
+    expect(registration.update).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("pageshow"));
+      await Promise.resolve();
+    });
+    expect(registration.update).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      vi.advanceTimersByTime(PWA_UPDATE_CHECK_INTERVAL_MS);
+      await Promise.resolve();
+    });
+    expect(registration.update).toHaveBeenCalledTimes(4);
+    vi.useRealTimers();
   });
 
   it("keeps a dismissed update hidden during later checks for the same waiting worker", async () => {

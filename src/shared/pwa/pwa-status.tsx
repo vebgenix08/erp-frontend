@@ -1,7 +1,7 @@
 import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
-import { scheduleUpdateReloadFallback } from "./pwa-update";
+import { PWA_UPDATE_CHECK_INTERVAL_MS, scheduleUpdateReloadFallback } from "./pwa-update";
 
 interface PwaStatusProps {
   onUpdateAvailabilityChange?: (available: boolean) => void;
@@ -62,12 +62,16 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           };
           showWaitingUpdate();
           registration.addEventListener("updatefound", onUpdateFound);
-          const interval = window.setInterval(checkForUpdate, 5 * 60 * 1000);
+          const interval = window.setInterval(checkForUpdate, PWA_UPDATE_CHECK_INTERVAL_MS);
           window.addEventListener("online", checkForUpdate);
+          window.addEventListener("focus", checkForUpdate);
+          window.addEventListener("pageshow", checkForUpdate);
           document.addEventListener("visibilitychange", checkForUpdate);
           stopUpdateChecks.current = () => {
             window.clearInterval(interval);
             window.removeEventListener("online", checkForUpdate);
+            window.removeEventListener("focus", checkForUpdate);
+            window.removeEventListener("pageshow", checkForUpdate);
             document.removeEventListener("visibilitychange", checkForUpdate);
             registration.removeEventListener("updatefound", onUpdateFound);
           };
