@@ -23,6 +23,7 @@ export interface AssessmentDefinition {
   campusId: string;
   academicYearId: string;
   classId?: string;
+  subjectOfferingId?: string;
   name: string;
   assessmentKind: AssessmentKind;
   assessmentDate: string;
@@ -52,6 +53,7 @@ export interface SaveAssessmentDefinitionInput {
   campusId: string;
   academicYearId: string;
   classId?: string;
+  subjectOfferingId?: string;
   name: string;
   assessmentKind?: AssessmentKind;
   assessmentDate: string;

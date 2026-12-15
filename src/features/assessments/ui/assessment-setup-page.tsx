@@ -8,8 +8,21 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { listClasses } from "../../academic-structure/api/academic-structure.api";
-import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
+import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
+import type {
+  AcademicClass,
+  Section,
+} from "../../academic-structure/model/academic-structure.types";
+import {
+  listSubjectBatches,
+  listSubjectOfferings,
+  listSubjectPlans,
+} from "../../academic-planning/api/academic-planning.api";
+import type {
+  SubjectBatch,
+  SubjectOffering,
+  SubjectPlan,
+} from "../../academic-planning/model/academic-planning.types";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { Badge } from "../../../shared/ui/badge";
@@ -46,6 +59,7 @@ interface AssessmentForm {
   id?: string;
   expectedVersion?: number;
   classId: string;
+  subjectOfferingId: string;
   name: string;
   assessmentKind: AssessmentKind;
   assessmentDate: string;
@@ -119,6 +133,7 @@ const gradingPresets = {
 
 const emptyForm = (): AssessmentForm => ({
   classId: "",
+  subjectOfferingId: "",
   name: "",
   assessmentKind: "INSTITUTION_TEST",
   assessmentDate: "",
@@ -155,6 +170,12 @@ export function AssessmentSetupPage() {
   const { selectedAcademicYear, loading: yearLoading } = useSelectedAcademicYear();
   const [items, setItems] = useState<AssessmentDefinition[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [subjectOfferings, setSubjectOfferings] = useState<SubjectOffering[]>([]);
+  const [subjectPlans, setSubjectPlans] = useState<SubjectPlan[]>([]);
+  const [subjectBatches, setSubjectBatches] = useState<SubjectBatch[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
+  const [scopeLoading, setScopeLoading] = useState(false);
+  const [scopeError, setScopeError] = useState<string | null>(null);
   const [initialFilters] = useState(storedAssessmentFilters);
   const [status, setStatus] = useState<"ALL" | AssessmentDefinition["status"]>(() =>
     ["DRAFT", "OPEN", "CLOSED"].includes(initialFilters.status ?? "")
@@ -189,6 +210,7 @@ export function AssessmentSetupPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const loadRequest = useRef(0);
+  const scopeRequest = useRef(0);
 
   const load = useCallback(async () => {
     const requestId = ++loadRequest.current;
@@ -252,6 +274,55 @@ export function AssessmentSetupPage() {
   }, [load]);
 
   useEffect(() => {
+    if (
+      !open ||
+      form.assessmentKind !== "INSTITUTION_TEST" ||
+      !selectedCampus ||
+      !selectedAcademicYear
+    )
+      return;
+    const requestId = ++scopeRequest.current;
+    setScopeLoading(true);
+    setScopeError(null);
+    void Promise.all([
+      listSubjectOfferings({
+        campusId: selectedCampus.id,
+        academicYearId: selectedAcademicYear.id,
+        status: "ACTIVE",
+      }),
+      listSubjectPlans({
+        campusId: selectedCampus.id,
+        academicYearId: selectedAcademicYear.id,
+        status: "ACTIVE",
+      }),
+      listSubjectBatches({
+        campusId: selectedCampus.id,
+        academicYearId: selectedAcademicYear.id,
+        status: "ACTIVE",
+      }),
+      listSections(selectedCampus.id),
+    ])
+      .then(([offerings, plans, batches, sectionRows]) => {
+        if (requestId !== scopeRequest.current) return;
+        setSubjectOfferings(offerings.filter((item) => item.status === "ACTIVE"));
+        setSubjectPlans(plans.filter((item) => item.status === "ACTIVE"));
+        setSubjectBatches(batches.filter((item) => item.status === "ACTIVE"));
+        setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
+      })
+      .catch((value: unknown) => {
+        if (requestId === scopeRequest.current) {
+          setScopeError(value instanceof Error ? value.message : "Unable to load class subjects");
+        }
+      })
+      .finally(() => {
+        if (requestId === scopeRequest.current) setScopeLoading(false);
+      });
+    return () => {
+      scopeRequest.current += 1;
+    };
+  }, [form.assessmentKind, open, selectedAcademicYear, selectedCampus]);
+
+  useEffect(() => {
     localStorage.setItem(
       assessmentFilterStorageKey,
       JSON.stringify({
@@ -267,6 +338,51 @@ export function AssessmentSetupPage() {
   }, [classFilter, dateFrom, dateTo, deliveryFilter, kindFilter, search, status]);
 
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
+  const subjectOfferingOptions = useMemo(() => {
+    if (!form.classId) return [];
+    const planById = new Map(subjectPlans.map((item) => [item.id, item]));
+    const sectionById = new Map(sections.map((item) => [item.id, item]));
+    const batchById = new Map(subjectBatches.map((item) => [item.id, item]));
+    const matching = subjectOfferings
+      .filter((offering) => {
+        const plan = planById.get(offering.subjectPlanId);
+        if (!plan || plan.academicLevelId !== form.classId) return false;
+        if (offering.sectionId) {
+          return sectionById.get(offering.sectionId)?.classId === form.classId;
+        }
+        if (offering.subjectBatchId) {
+          return batchById.get(offering.subjectBatchId)?.academicLevelId === form.classId;
+        }
+        return true;
+      })
+      .map((offering) => {
+        const sectionName = offering.sectionId
+          ? sectionById.get(offering.sectionId)?.name
+          : undefined;
+        const batchName = offering.subjectBatchId
+          ? batchById.get(offering.subjectBatchId)?.name
+          : undefined;
+        return {
+          offering,
+          label: [offering.subjectName, sectionName ?? batchName ?? "Course level"]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      })
+      .sort((left, right) => left.label.localeCompare(right.label));
+    const labelCounts = new Map<string, number>();
+    matching.forEach(({ label }) => labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1));
+    const labelIndices = new Map<string, number>();
+    return matching.map(({ offering, label }) => {
+      const duplicate = (labelCounts.get(label) ?? 0) > 1;
+      const index = (labelIndices.get(label) ?? 0) + 1;
+      labelIndices.set(label, index);
+      return {
+        offering,
+        label: duplicate ? `${label} · Offering ${index}` : label,
+      };
+    });
+  }, [form.classId, sections, subjectBatches, subjectOfferings, subjectPlans]);
   const hasFilters = Boolean(
     search ||
       classFilter ||
@@ -292,6 +408,7 @@ export function AssessmentSetupPage() {
       id: item.id,
       expectedVersion: item.version,
       classId: item.classId ?? "",
+      subjectOfferingId: item.subjectOfferingId ?? "",
       name: item.name,
       assessmentKind: item.assessmentKind,
       assessmentDate: item.assessmentDate,
@@ -328,6 +445,14 @@ export function AssessmentSetupPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!selectedCampus || !selectedAcademicYear) return;
+    if (form.assessmentKind === "INSTITUTION_TEST" && !form.classId) {
+      setFormError("Select a class or course level for this institution test.");
+      return;
+    }
+    if (form.assessmentKind === "INSTITUTION_TEST" && !form.subjectOfferingId) {
+      setFormError("Select the subject and section or course group for this institution test.");
+      return;
+    }
     setBusy(true);
     setFormError(null);
     try {
@@ -337,6 +462,7 @@ export function AssessmentSetupPage() {
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
         ...(form.classId ? { classId: form.classId } : {}),
+        ...(form.subjectOfferingId ? { subjectOfferingId: form.subjectOfferingId } : {}),
         name: form.name.trim(),
         assessmentKind: form.assessmentKind,
         assessmentDate: form.assessmentDate,
@@ -812,6 +938,8 @@ export function AssessmentSetupPage() {
                   setForm((current) => ({
                     ...current,
                     assessmentKind: event.target.value as AssessmentKind,
+                    subjectOfferingId:
+                      event.target.value === "EXAMINATION" ? "" : current.subjectOfferingId,
                   }))
                 }
                 className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
@@ -838,16 +966,25 @@ export function AssessmentSetupPage() {
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="assessment-class">Class</Label>
+              <Label htmlFor="assessment-class">Class / course level</Label>
               <select
                 id="assessment-class"
                 value={form.classId}
                 onChange={(event) =>
-                  setForm((current) => ({ ...current, classId: event.target.value }))
+                  setForm((current) => ({
+                    ...current,
+                    classId: event.target.value,
+                    subjectOfferingId: "",
+                  }))
                 }
                 className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                required={form.assessmentKind === "INSTITUTION_TEST"}
               >
-                <option value="">All classes</option>
+                <option value="">
+                  {form.assessmentKind === "INSTITUTION_TEST"
+                    ? "Select a class or course level"
+                    : "All classes"}
+                </option>
                 {classes.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name}
@@ -855,6 +992,56 @@ export function AssessmentSetupPage() {
                 ))}
               </select>
             </div>
+            {form.assessmentKind === "INSTITUTION_TEST" ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="assessment-subject-offering">
+                  Subject and section / course group
+                </Label>
+                <select
+                  id="assessment-subject-offering"
+                  value={form.subjectOfferingId}
+                  required
+                  disabled={!form.classId || scopeLoading || Boolean(scopeError)}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      subjectOfferingId: event.target.value,
+                    }))
+                  }
+                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-50"
+                >
+                  <option value="">
+                    {scopeLoading
+                      ? "Loading subjects…"
+                      : form.classId
+                        ? "Select a subject offering"
+                        : "Select a class or course level first"}
+                  </option>
+                  {subjectOfferingOptions.map(({ offering, label }) => (
+                    <option key={offering.id} value={offering.id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-slate-500">
+                  Marks entry is limited to teachers assigned to this subject offering.
+                </p>
+                {scopeError ? (
+                  <p role="alert" className="text-sm font-medium text-rose-700">
+                    {scopeError}
+                  </p>
+                ) : null}
+                {!scopeLoading &&
+                !scopeError &&
+                form.classId &&
+                subjectOfferingOptions.length === 0 ? (
+                  <p className="text-sm font-medium text-amber-700">
+                    No active subject offerings are configured for this class or course level.
+                    Complete its subject setup first.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             <div className="space-y-1.5">
               <Label htmlFor="assessment-delivery-mode">Delivery mode</Label>
               <select

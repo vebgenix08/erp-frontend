@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listClasses } from "../../academic-structure/api/academic-structure.api";
+import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
+import {
+  listSubjectBatches,
+  listSubjectOfferings,
+  listSubjectPlans,
+} from "../../academic-planning/api/academic-planning.api";
 import {
   deleteAssessmentDefinition,
   listAssessmentDefinitionPage,
@@ -12,6 +17,13 @@ import { AssessmentSetupPage } from "./assessment-setup-page";
 
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
   listClasses: vi.fn(),
+  listSections: vi.fn(),
+}));
+
+vi.mock("../../academic-planning/api/academic-planning.api", () => ({
+  listSubjectBatches: vi.fn(),
+  listSubjectOfferings: vi.fn(),
+  listSubjectPlans: vi.fn(),
 }));
 
 vi.mock("../api/assessments.api", () => ({
@@ -42,6 +54,7 @@ const savedAssessment: AssessmentDefinition = {
   campusId: "campus-1",
   academicYearId: "year-1",
   classId: "class-1",
+  subjectOfferingId: "offering-1",
   name: "Unit Test 3",
   assessmentKind: "INSTITUTION_TEST",
   assessmentDate: "2026-11-15",
@@ -67,8 +80,12 @@ async function completeRequiredFields() {
   fireEvent.change(dialog.getByLabelText("Examination or test name"), {
     target: { value: savedAssessment.name },
   });
-  fireEvent.change(dialog.getByLabelText("Class"), {
+  fireEvent.change(dialog.getByLabelText("Class / course level"), {
     target: { value: "class-1" },
+  });
+  await screen.findByRole("option", { name: "Mathematics · Section A" });
+  fireEvent.change(dialog.getByLabelText("Subject and section / course group"), {
+    target: { value: "offering-1" },
   });
   fireEvent.change(dialog.getByLabelText("Scheduled date"), {
     target: { value: savedAssessment.assessmentDate },
@@ -84,6 +101,36 @@ describe("AssessmentSetupPage", () => {
     localStorage.clear();
     vi.mocked(listClasses).mockResolvedValue([
       { id: "class-1", name: "Class 8", status: "ACTIVE" },
+    ] as never);
+    vi.mocked(listSections).mockResolvedValue([
+      { id: "section-1", classId: "class-1", name: "Section A", status: "ACTIVE" },
+    ] as never);
+    vi.mocked(listSubjectOfferings).mockResolvedValue([
+      {
+        id: "offering-1",
+        subjectPlanId: "plan-1",
+        subjectName: "Mathematics",
+        sectionId: "section-1",
+        status: "ACTIVE",
+      },
+      {
+        id: "offering-batch-1",
+        subjectPlanId: "plan-1",
+        subjectName: "Physics",
+        subjectBatchId: "batch-1",
+        status: "ACTIVE",
+      },
+    ] as never);
+    vi.mocked(listSubjectPlans).mockResolvedValue([
+      { id: "plan-1", academicLevelId: "class-1", status: "ACTIVE" },
+    ] as never);
+    vi.mocked(listSubjectBatches).mockResolvedValue([
+      {
+        id: "batch-1",
+        name: "Semester 1 · Group A",
+        academicLevelId: "class-1",
+        status: "ACTIVE",
+      },
     ] as never);
     vi.mocked(listAssessmentDefinitionPage).mockResolvedValue({
       items: [],
@@ -115,7 +162,11 @@ describe("AssessmentSetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Save draft" }));
 
     expect(vi.mocked(saveAssessmentDefinition)).toHaveBeenCalledWith(
-      expect.objectContaining({ assessmentKind: "INSTITUTION_TEST", deliveryMode: "OFFLINE" }),
+      expect.objectContaining({
+        assessmentKind: "INSTITUTION_TEST",
+        deliveryMode: "OFFLINE",
+        subjectOfferingId: "offering-1",
+      }),
     );
 
     expect(await screen.findByText(/Unit Test 3.*saved as a draft/i)).toBeInTheDocument();
@@ -142,6 +193,19 @@ describe("AssessmentSetupPage", () => {
       ),
     );
     expect(screen.getByRole("heading", { name: "Create examination or test" })).toBeInTheDocument();
+  });
+
+  it("shows course-group subject offerings for higher-education levels", async () => {
+    const user = userEvent.setup();
+    render(<AssessmentSetupPage />);
+    await user.click(await screen.findByRole("button", { name: "Create examination or test" }));
+    fireEvent.change(screen.getByLabelText("Class / course level"), {
+      target: { value: "class-1" },
+    });
+
+    expect(
+      await screen.findByRole("option", { name: "Physics · Semester 1 · Group A" }),
+    ).toBeInTheDocument();
   });
 
   it("requests the next assessment page from the server", async () => {
