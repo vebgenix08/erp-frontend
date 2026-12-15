@@ -1418,6 +1418,42 @@ describe("teacher workspace pages", () => {
     );
   });
 
+  it.each([
+    ["CHANGES_REQUESTED", "Changes requested"],
+    ["APPROVED", "Approved"],
+    ["LOCKED", "Locked"],
+  ] as const)("shows the %s marks lifecycle state in history", async (status, label) => {
+    vi.mocked(listTeacherMarksHistory).mockResolvedValue({
+      items: [
+        {
+          id: "gradebook-1",
+          assessmentId: "assessment-1",
+          assessmentName: "Mathematics Progress Check 1",
+          maximumMarks: 20,
+          subjectOfferingId: "offering-1",
+          subjectName: "Mathematics",
+          className: "Class 1",
+          sectionName: "B",
+          status,
+          studentCount: 2,
+          recordedCount: 1,
+          absentCount: 1,
+          pendingCount: 0,
+          updatedAt: "2026-12-16T10:00:00.000Z",
+          submittedAt: "2026-12-16T09:00:00.000Z",
+        },
+      ],
+      page: 1,
+      pageSize: 10,
+      total: 1,
+      totalPages: 1,
+    });
+
+    renderPage("/workspace/marks-history", assignedTeacherWorkspace);
+
+    expect(await screen.findByText(label)).toBeInTheDocument();
+  });
+
   it("dispatches the HOD overview to the scoped department aggregate", async () => {
     const hodWorkspace: TeacherWorkloadWorkspace = {
       ...emptyTeacherWorkspace,

@@ -31,7 +31,7 @@ export interface TeacherMarksHistoryItem {
   subjectName: string;
   className?: string;
   sectionName?: string;
-  status: "DRAFT" | "SUBMITTED";
+  status: "DRAFT" | "SUBMITTED" | "CHANGES_REQUESTED" | "APPROVED" | "LOCKED";
   studentCount: number;
   recordedCount: number;
   absentCount: number;

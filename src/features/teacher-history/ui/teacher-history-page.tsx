@@ -14,6 +14,7 @@ import type {
   TeacherAttendanceHistoryItem,
   TeacherMarksHistoryItem,
 } from "../model/teacher-history.types";
+import { marksHistoryStatusLabel, marksHistoryStatusTone } from "../model/marks-history-status";
 
 type Mode = "ATTENDANCE" | "MARKS";
 type Row = TeacherAttendanceHistoryItem | TeacherMarksHistoryItem;
@@ -84,7 +85,9 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
   const [classId, setClassId] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [subjectOfferingId, setSubjectOfferingId] = useState("");
-  const [status, setStatus] = useState<"ALL" | "DRAFT" | "SUBMITTED">("ALL");
+  const [status, setStatus] = useState<
+    "ALL" | "DRAFT" | "SUBMITTED" | "CHANGES_REQUESTED" | "APPROVED" | "LOCKED"
+  >("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const list = mode === "ATTENDANCE" ? listTeacherAttendanceHistory : listTeacherMarksHistory;
@@ -186,7 +189,7 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
         description={
           attendance
             ? "Saved and submitted attendance sessions in your assigned teaching scope."
-            : "Draft and submitted marks registers for assessments in your assigned subjects."
+            : "Draft, returned, approved and locked marks registers in your assigned subjects."
         }
         actions={
           <Button variant="outline" disabled={!items.length} onClick={() => download(mode, items)}>
@@ -263,6 +266,13 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
               <option value="ALL">All statuses</option>
               <option value="DRAFT">Draft</option>
               <option value="SUBMITTED">Submitted</option>
+              {!attendance && (
+                <>
+                  <option value="CHANGES_REQUESTED">Changes requested</option>
+                  <option value="APPROVED">Approved</option>
+                  <option value="LOCKED">Locked</option>
+                </>
+              )}
             </select>
           </label>
         </div>
@@ -334,10 +344,8 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
                               {row.pendingCount}
                             </td>
                             <td className="px-4 py-3">
-                              <WorkspaceStatus
-                                tone={row.status === "SUBMITTED" ? "success" : "warning"}
-                              >
-                                {row.status === "SUBMITTED" ? "Submitted" : "Draft"}
+                              <WorkspaceStatus tone={marksHistoryStatusTone(row.status)}>
+                                {marksHistoryStatusLabel(row.status)}
                               </WorkspaceStatus>
                             </td>
                           </tr>
