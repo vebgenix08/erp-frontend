@@ -1733,6 +1733,16 @@ describe("teacher workspace pages", () => {
       within(screen.getByTestId("faculty-details-workspace")).getByText("+91 9876543210"),
     ).toBeInTheDocument();
 
+    vi.mocked(getTeacherWorkloadWorkspace).mockResolvedValue({
+      ...assignedTeacherWorkspace,
+      summary: {
+        ...assignedTeacherWorkspace.summary,
+        actualWeeklyPeriods: 32,
+        maximumWeeklyPeriods: 30,
+        remainingCapacity: 0,
+        overloadPeriods: 2,
+      },
+    });
     fireEvent.click(screen.getByRole("tab", { name: "Workload" }));
     expect(screen.getByTestId("location")).not.toHaveTextContent("tab=");
     expect(screen.getByText("Allocation balanced")).toBeInTheDocument();
@@ -1741,6 +1751,11 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("columnheader", { name: "Monday" })).toBeInTheDocument();
     expect(await screen.findByText("Weekly limit")).toBeInTheDocument();
+    expect(screen.getByText("Actual this week (all campuses)")).toBeInTheDocument();
+    expect(screen.getByText("Remaining capacity (all campuses)")).toBeInTheDocument();
+    expect(
+      screen.getByText("Across all assigned campuses: 32 of 30 weekly periods (2 over the limit)."),
+    ).toBeInTheDocument();
     expect(getTeacherWorkloadWorkspace).toHaveBeenCalledWith({
       teacherId: "employee-1",
       academicYearId: "year-1",

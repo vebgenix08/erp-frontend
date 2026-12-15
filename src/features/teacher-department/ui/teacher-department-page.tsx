@@ -982,8 +982,8 @@ function FacultyDetailsWorkspace({
                     <dl className="grid border-y border-slate-200 sm:grid-cols-2 lg:grid-cols-4">
                       {[
                         ["Weekly limit", workload.summary.maximumWeeklyPeriods],
-                        ["Actual this week", workload.summary.actualWeeklyPeriods],
-                        ["Remaining capacity", workload.summary.remainingCapacity],
+                        ["Actual this week (all campuses)", workload.summary.actualWeeklyPeriods],
+                        ["Remaining capacity (all campuses)", workload.summary.remainingCapacity],
                         ["Substitutions", workload.summary.substitutionPeriods],
                       ].map(([label, value]) => (
                         <div key={label} className="py-3 sm:pr-5">
@@ -999,7 +999,7 @@ function FacultyDetailsWorkspace({
                         <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                         <span>
                           {workload.summary.overloadPeriods > 0
-                            ? `${workload.summary.overloadPeriods} periods above the weekly limit.`
+                            ? `Across all assigned campuses: ${workload.summary.actualWeeklyPeriods} of ${workload.summary.maximumWeeklyPeriods} weekly periods (${workload.summary.overloadPeriods} over the limit).`
                             : workload.issues[0]?.reason}
                         </span>
                       </div>
