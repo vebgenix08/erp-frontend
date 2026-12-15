@@ -20,7 +20,16 @@ const selectedContext = vi.hoisted(() => ({
   campus: { id: "campus-1", name: "Wisdom Wings" },
   academicYear: { id: "year-1", name: "2026-27" },
 }));
-const academicApi = vi.hoisted(() => ({ listClasses: vi.fn(() => Promise.resolve([])) }));
+const academicApi = vi.hoisted(() => {
+  const listClasses = vi.fn((campusId: string) => {
+    void campusId;
+    return Promise.resolve([]);
+  });
+  return {
+    listClasses,
+    listClassesWithProgramContext: vi.fn((campusId: string) => listClasses(campusId)),
+  };
+});
 const exportApi = vi.hoisted(() => ({
   exportRowsToExcel: vi.fn(),
   exportRowsToPdf: vi.fn(),
@@ -108,6 +117,10 @@ describe("fee collection fee-order visibility", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    academicApi.listClasses.mockResolvedValue([]);
+    academicApi.listClassesWithProgramContext.mockImplementation((campusId) =>
+      academicApi.listClasses(campusId),
+    );
     sessionState.session = {
       user: {
         permissions: [
@@ -171,7 +184,20 @@ describe("fee collection fee-order visibility", () => {
 
   it("loads class names and class filter options for outstanding fee orders", async () => {
     academicApi.listClasses.mockResolvedValue([
-      { id: "class-1", name: "Class 1", status: "ACTIVE" },
+      {
+        id: "class-1",
+        name: "Grade 1",
+        programId: "program-primary",
+        programName: "Primary School",
+        status: "ACTIVE",
+      },
+      {
+        id: "class-2",
+        name: "Grade 1",
+        programId: "program-pu",
+        programName: "Pre-University",
+        status: "ACTIVE",
+      },
       { id: "class-inactive", name: "Archived Class", status: "INACTIVE" },
     ] as never);
     financeApi.listFeeOrderPage.mockResolvedValue({
@@ -189,10 +215,13 @@ describe("fee collection fee-order visibility", () => {
 
     const row = (await screen.findByText("Open Student")).closest("tr");
     expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByText("Class 1")).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Class 1" })).toBeTruthy();
+    expect(within(row as HTMLElement).getByText("Primary School · Grade 1")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Primary School · Grade 1" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Pre-University · Grade 1" })).toBeTruthy();
+    expect(within(row as HTMLElement).getByText("Annual fees")).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Archived Class" })).toBeNull();
     expect(academicApi.listClasses).toHaveBeenCalledWith("campus-1");
+    expect(academicApi.listClassesWithProgramContext).toHaveBeenCalledWith("campus-1");
     expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
       expect.objectContaining({
         campusId: "campus-1",
@@ -200,6 +229,41 @@ describe("fee collection fee-order visibility", () => {
         payableOnly: true,
       }),
     );
+  });
+
+  it("migrates saved fee-order columns and adds the fee item column", async () => {
+    window.localStorage.setItem(
+      "vebgenix.finance.outstanding.columns.v2",
+      JSON.stringify(["student", "class", "balance"]),
+    );
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="outstanding" />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("Open Student");
+    const row = screen.getByText("Open Student").closest("tr");
+    expect(row).not.toBeNull();
+    expect(within(row as HTMLElement).getByText("Annual fees")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Student" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Class" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Fee item" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Balance" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Total" })).toBeNull();
+    expect(window.localStorage.getItem("vebgenix.finance.outstanding.columns.v2")).toBeNull();
+    expect(
+      JSON.parse(window.localStorage.getItem("vebgenix.finance.outstanding.columns.v3") ?? "[]"),
+    ).toEqual(["student", "class", "balance", "feeItem"]);
+
+    await user.click(screen.getByTitle("Download Excel"));
+    await waitFor(() => expect(exportApi.exportRowsToExcel).toHaveBeenCalled());
+    const exportedColumns = exportApi.exportRowsToExcel.mock.calls.at(-1)?.[2] as Array<{
+      header: string;
+    }>;
+    expect(exportedColumns.map((column) => column.header)).toContain("Fee item");
   });
 
   it("opens the selected fee order when reached from a student profile", async () => {

@@ -11,9 +11,10 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { listClasses } from "../../academic-structure/api/academic-structure.api";
+import { listClassesWithProgramContext } from "../../academic-structure/api/academic-structure.api";
 import { studentDetailPath } from "../../students/model/student-routes";
-import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
+import type { AcademicClassOption } from "../../academic-structure/model/class-options";
+import { academicClassOptionLabel } from "../../academic-structure/model/class-options";
 import {
   exportRowsToExcel,
   exportRowsToPdf,
@@ -81,7 +82,7 @@ import { useSession } from "../../session/model/session-provider";
 import { hasSessionPermission } from "../../session/api/session.api";
 
 type Mode = "collections" | "outstanding" | "receipts";
-type OrderColumnId = "student" | "class" | "total" | "paid" | "balance" | "status";
+type OrderColumnId = "student" | "class" | "feeItem" | "total" | "paid" | "balance" | "status";
 type ReceiptColumnId =
   | "receipt"
   | "student"
@@ -117,11 +118,44 @@ function paymentDateCell(value: string) {
 const orderColumns: Array<{ id: OrderColumnId; label: string }> = [
   { id: "student", label: "Student" },
   { id: "class", label: "Class" },
+  { id: "feeItem", label: "Fee item" },
   { id: "total", label: "Total" },
   { id: "paid", label: "Paid" },
   { id: "balance", label: "Balance" },
   { id: "status", label: "Status" },
 ];
+const orderColumnIds = orderColumns.map((column) => column.id);
+const legacyOrderColumnIds = orderColumnIds.filter((id) => id !== "feeItem");
+
+function loadOrderColumnPreference(mode: "collections" | "outstanding") {
+  const key = `vebgenix.finance.${mode}.columns.v3`;
+  const legacyKey = `vebgenix.finance.${mode}.columns.v2`;
+  let hasCurrentPreference = false;
+  try {
+    hasCurrentPreference =
+      typeof window !== "undefined" && window.localStorage.getItem(key) !== null;
+  } catch {
+    // Fall back to safe defaults when browser storage is unavailable.
+  }
+  if (hasCurrentPreference) {
+    return loadColumnPreference(key, orderColumnIds, orderColumnIds, ["student", "class"]);
+  }
+
+  const legacy = loadColumnPreference(legacyKey, ["student", "class"], legacyOrderColumnIds, [
+    "student",
+    "class",
+  ]);
+  const migrated = [...legacy, "feeItem" as const];
+  saveColumnPreference(key, migrated);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(legacyKey);
+    } catch {
+      // Keep the finance table usable when browser storage is unavailable.
+    }
+  }
+  return migrated;
+}
 const receiptColumns: Array<{ id: ReceiptColumnId; label: string }> = [
   { id: "receipt", label: "Receipt" },
   { id: "student", label: "Student" },
@@ -262,7 +296,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const selectedAcademicYearId = selectedAcademicYear?.id;
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
-  const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [classes, setClasses] = useState<AcademicClassOption[]>([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [total, setTotal] = useState(0);
@@ -335,15 +369,19 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [exportScope, setExportScope] = useState<"FILTERED" | "SELECTED">("FILTERED");
   const [exporting, setExporting] = useState(false);
   const financeColumns = viewingReceipts ? receiptColumns : orderColumns;
-  const financeColumnPreferenceKey = `vebgenix.finance.${viewingReferences ? "receipts" : mode}.columns.v2`;
+  const financeColumnPreferenceKey = viewingReceipts
+    ? `vebgenix.finance.${viewingReferences ? "receipts" : mode}.columns.v2`
+    : `vebgenix.finance.${mode}.columns.v3`;
   const [columnsOpen, setColumnsOpen] = useState(false);
   const [selectedColumnIds, setSelectedColumnIds] = useState<FinanceColumnId[]>(() =>
-    loadColumnPreference(
-      financeColumnPreferenceKey,
-      financeColumns.map((column) => column.id),
-      financeColumns.map((column) => column.id),
-      viewingReceipts ? ["receipt", "student", "reference"] : ["student", "class"],
-    ),
+    viewingReceipts
+      ? loadColumnPreference(
+          financeColumnPreferenceKey,
+          financeColumns.map((column) => column.id),
+          financeColumns.map((column) => column.id),
+          ["receipt", "student", "reference"],
+        )
+      : loadOrderColumnPreference(mode === "outstanding" ? "outstanding" : "collections"),
   );
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
 
@@ -351,12 +389,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     loadRequestId.current += 1;
     const key = `vebgenix.finance.${tab === "collect" ? "collections" : "receipts"}.columns.v2`;
     setSelectedColumnIds(
-      loadColumnPreference(
-        key,
-        (tab === "collect" ? orderColumns : receiptColumns).map((column) => column.id),
-        (tab === "collect" ? orderColumns : receiptColumns).map((column) => column.id),
-        tab === "collect" ? ["student", "class"] : ["receipt", "student", "reference"],
-      ),
+      tab === "collect"
+        ? loadOrderColumnPreference("collections")
+        : loadColumnPreference(
+            key,
+            receiptColumns.map((column) => column.id),
+            receiptColumns.map((column) => column.id),
+            ["receipt", "student", "reference"],
+          ),
     );
     setCollectionTab(tab);
     setColumnsOpen(false);
@@ -559,7 +599,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       setClasses([]);
       return;
     }
-    void listClasses(selectedCampusId).then((rows) =>
+    void listClassesWithProgramContext(selectedCampusId).then((rows) =>
       setClasses(rows.filter((item) => item.status === "ACTIVE")),
     );
   }, [mode, selectedCampusId]);
@@ -612,7 +652,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [search, searchInput]);
 
   const classNameById = useMemo(
-    () => new Map(classes.map((item) => [item.id, item.name])),
+    () => new Map(classes.map((item) => [item.id, academicClassOptionLabel(item)])),
     [classes],
   );
 
@@ -725,6 +765,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             header: "Class",
             value: (row: FeeOrder) => classNameById.get(row.classId) ?? "—",
             width: 15,
+          },
+          {
+            id: "feeItem",
+            header: "Fee item",
+            value: (row: FeeOrder) => row.structureName || row.note || row.sourceType,
+            width: 30,
           },
           {
             id: "total",
@@ -1206,7 +1252,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 label="Class"
                 ariaLabel="Filter payment classes"
                 allLabel="All classes"
-                options={classes.map((item) => ({ value: item.id, label: item.name }))}
+                options={classes.map((item) => ({
+                  value: item.id,
+                  label: academicClassOptionLabel(item),
+                }))}
                 value={paymentClassIds}
                 onChange={(next) => {
                   setPage(1);
@@ -1333,7 +1382,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <option value="">All classes</option>
               {classes.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name}
+                  {academicClassOptionLabel(item)}
                 </option>
               ))}
             </select>
@@ -2181,6 +2230,7 @@ function OrderTable({
             </TableHead>
             {visibleColumns.has("student") && <TableHead>Student</TableHead>}
             {visibleColumns.has("class") && <TableHead>Class</TableHead>}
+            {visibleColumns.has("feeItem") && <TableHead>Fee item</TableHead>}
             {visibleColumns.has("total") && <TableHead>Total</TableHead>}
             {visibleColumns.has("paid") && <TableHead>Paid</TableHead>}
             {visibleColumns.has("balance") && <TableHead>Balance</TableHead>}
@@ -2224,6 +2274,11 @@ function OrderTable({
                 {visibleColumns.has("class") && (
                   <TableCell className="text-slate-650 text-sm">
                     {classes.get(order.classId) ?? "—"}
+                  </TableCell>
+                )}
+                {visibleColumns.has("feeItem") && (
+                  <TableCell className="max-w-64 whitespace-normal break-words text-sm text-slate-700">
+                    {order.structureName || order.note || "Additional fee"}
                   </TableCell>
                 )}
                 {visibleColumns.has("total") && (
