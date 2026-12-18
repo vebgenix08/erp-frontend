@@ -62,7 +62,7 @@ export async function getMarksModerationQueue(input: {
     { marksModerationQueue: MarksModerationQueue },
     { input: typeof input }
   >(
-    `query MarksModerationQueue($input:MarksModerationQueueInput!){marksModerationQueue(input:$input){academicYear{id name} items{recorded absent passed failed averagePercentage assessment{${assessmentFields}} sheet{${sheetFields}}}}}`,
+    `query MarksModerationQueue($input:MarksModerationQueueInput!){marksModerationQueue(input:$input){academicYear{id name} items{recorded absent passed failed averagePercentage assessment{${assessmentFields}} sheet{${sheetFields} history{version action at actorName note}}}}}`,
     { input },
   );
   return result.marksModerationQueue;

@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApplicationDetail } from "./application-detail";
+vi.mock("../../session/model/session-provider", () => ({
+  useSession: () => ({ session: { user: { role: "TENANT_ADMIN", permissions: [] } } }),
+}));
 
 const api = vi.hoisted(() => ({
   approveApplication: vi.fn(),
@@ -200,7 +203,7 @@ describe("ApplicationDetail status", () => {
     );
   });
 
-  it("requires a section before the approved application can be confirmed", async () => {
+  it("allows confirmation with an assigned class and no section", async () => {
     api.getApplication.mockResolvedValue({
       id: "application-1",
       applicationNumber: "APP/2026-27/000001",
@@ -231,10 +234,7 @@ describe("ApplicationDetail status", () => {
     );
 
     const confirmButton = await screen.findByRole("button", { name: "Confirm Admission" });
-    expect(confirmButton).toBeDisabled();
-    expect(
-      screen.getByText("Choose an active section before confirming admission."),
-    ).toBeInTheDocument();
+    expect(confirmButton).toBeEnabled();
   });
 
   it("opens an attached application document using its secure download URL", async () => {

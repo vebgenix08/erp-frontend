@@ -421,6 +421,8 @@ export function ApplicationWorkspace({
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
+    const saveDraft =
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "draft";
     if (!template || !selectedCampus || !selectedAcademicYear) {
       setError("Publish an admission template and select a campus and academic year first.");
       return;
@@ -537,7 +539,7 @@ export function ApplicationWorkspace({
       createdApplication = savedDraft;
       let saved: AdmissionApplication;
       try {
-        saved = await submitApplication(savedDraft.id);
+        saved = saveDraft ? savedDraft : await submitApplication(savedDraft.id);
       } catch (value) {
         setItems((current) => (page === 1 ? [savedDraft, ...current].slice(0, pageSize) : current));
         setTotal((current) => current + 1);
@@ -1109,7 +1111,6 @@ export function ApplicationWorkspace({
                   if (field.key === "sectionId") {
                     return (
                       <select
-                        required={field.required}
                         value={form.sectionId}
                         onChange={(event) =>
                           setForm((current) => ({ ...current, sectionId: event.target.value }))
@@ -1168,6 +1169,9 @@ export function ApplicationWorkspace({
               className="h-9 text-xs font-semibold"
             >
               Cancel
+            </Button>
+            <Button type="submit" value="draft" variant="outline" size="sm" disabled={busy}>
+              Save draft
             </Button>
             <Button
               type="submit"

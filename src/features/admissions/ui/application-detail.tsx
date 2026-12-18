@@ -39,6 +39,8 @@ import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
+import { Input } from "../../../shared/ui/input";
+import { useSession } from "../../session/model/session-provider";
 import { ApplicationDuplicateReview } from "./application-duplicate-review";
 
 const displayDate = (value?: string) =>
@@ -74,6 +76,12 @@ export function ApplicationDetail({
 }) {
   const { applicationId = "" } = useParams();
   const navigate = useNavigate();
+  const { session } = useSession();
+  const canUpdate =
+    session?.user.role === "TENANT_ADMIN" ||
+    session?.user.permissions.includes("admissions.application.update");
+  const [draftOpen, setDraftOpen] = useState(false);
+  const [draftError, setDraftError] = useState("");
   const [record, setRecord] = useState<AdmissionApplication | null>(null);
   const [academicLabels, setAcademicLabels] = useState({
     academicClass: "Not assigned",
@@ -344,6 +352,49 @@ export function ApplicationDetail({
   return (
     <section className="space-y-6 pb-12 font-sans text-slate-900 leading-normal">
       {/* Top Header & Actions */}
+      <Modal open={draftOpen} title="Edit applicant details" onClose={() => setDraftOpen(false)}>
+        <form
+          className="space-y-4"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (!canUpdate || record.status !== "DRAFT" || busy) return;
+            const form = new FormData(event.currentTarget);
+            setBusy(true);
+            setDraftError("");
+            try {
+              const updated = await updateApplication(record.id, {
+                studentName: String(form.get("studentName")).trim(),
+                phone: String(form.get("phone")).trim(),
+              });
+              setRecord(updated);
+              setDraftOpen(false);
+            } catch (value) {
+              setDraftError(
+                value instanceof Error ? value.message : "Unable to save applicant details.",
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label className="block">
+            Student name
+            <Input name="studentName" defaultValue={record.studentName} required />
+          </label>
+          <label className="block">
+            Contact number
+            <Input type="tel" name="phone" defaultValue={record.phone} />
+          </label>
+          {draftError && (
+            <p role="alert" className="text-red-700">
+              {draftError}
+            </p>
+          )}
+          <Button type="submit" disabled={busy}>
+            Save changes
+          </Button>
+        </form>
+      </Modal>
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3 min-w-0">
           <Button asChild variant="outline" size="sm" className="h-8 text-xs font-semibold">
@@ -365,6 +416,18 @@ export function ApplicationDetail({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {record.status === "DRAFT" && canUpdate && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDraftError("");
+                setDraftOpen(true);
+              }}
+            >
+              Edit applicant details
+            </Button>
+          )}
           {record.status === "CONFIRMED" && studentBasePath && (
             <Button
               size="sm"
@@ -399,7 +462,7 @@ export function ApplicationDetail({
           {record.status === "APPROVED" && (
             <Button
               size="sm"
-              disabled={busy || !record.academicTargetId.trim() || !record.sectionId?.trim()}
+              disabled={busy || !record.academicTargetId.trim()}
               onClick={handleConfirm}
               className="h-8 text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
             >
@@ -498,11 +561,6 @@ export function ApplicationDetail({
                 {canEditPlacement && (
                   <p className="mt-2 text-[11px] text-slate-500">
                     Class and section changes save automatically.
-                  </p>
-                )}
-                {record.status === "APPROVED" && !record.sectionId?.trim() && (
-                  <p className="mt-2 text-[11px] font-medium text-amber-700">
-                    Choose an active section before confirming admission.
                   </p>
                 )}
               </div>

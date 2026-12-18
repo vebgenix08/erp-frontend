@@ -2424,7 +2424,6 @@ export function StudentProfile() {
               <Label htmlFor="student-edit-guardian">Guardian name</Label>
               <Input
                 id="student-edit-guardian"
-                required
                 value={studentDraft.guardianName}
                 onChange={(event) =>
                   setStudentDraft((current) => ({

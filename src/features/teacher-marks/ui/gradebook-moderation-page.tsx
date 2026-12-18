@@ -2,6 +2,7 @@ import { CheckCircle2, LockKeyhole, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ModernSelect } from "../../../shared/ui/select";
+import { formatAppDateTime } from "../../../shared/lib/date-format";
 import {
   WorkspaceAlert,
   WorkspaceButton,
@@ -198,6 +199,35 @@ export function GradebookModerationPage() {
               {selected.sheet.moderationNote ? (
                 <WorkspaceAlert tone="info">{selected.sheet.moderationNote}</WorkspaceAlert>
               ) : null}
+
+              <details className="border-b border-slate-200 px-4 py-3 text-sm">
+                <summary className="cursor-pointer font-semibold">Gradebook history</summary>
+                {selected.sheet.history?.length ? (
+                  <ol className="mt-3 space-y-2">
+                    {selected.sheet.history.map((entry) => (
+                      <li key={entry.version}>
+                        <strong>
+                          {
+                            {
+                              SAVE: "Draft saved",
+                              SUBMIT: "Submitted",
+                              APPROVE: "Approved",
+                              RETURN: "Returned for correction",
+                              LOCK: "Locked",
+                            }[entry.action]
+                          }
+                        </strong>
+                        {" · "}
+                        {formatAppDateTime(entry.at)}
+                        {entry.actorName && ` · ${entry.actorName}`}
+                        {entry.note && <p className="break-words text-slate-600">{entry.note}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-2 text-slate-600">No history recorded for this sheet.</p>
+                )}
+              </details>
 
               <div
                 className="overflow-x-auto"

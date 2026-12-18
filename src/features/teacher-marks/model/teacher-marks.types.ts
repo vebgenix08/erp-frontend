@@ -57,6 +57,13 @@ export interface MarksSheetStudent {
 }
 
 export interface MarksSheet {
+  history?: Array<{
+    version: number;
+    action: "SAVE" | "SUBMIT" | "APPROVE" | "RETURN" | "LOCK";
+    at: string;
+    actorName?: string | null;
+    note?: string | null;
+  }> | null;
   id: string;
   employeeId?: string;
   teacherName?: string;
