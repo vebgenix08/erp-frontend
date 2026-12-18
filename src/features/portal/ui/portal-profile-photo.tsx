@@ -172,6 +172,7 @@ export function PortalProfilePhoto({
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
+            className="min-h-11"
             variant={dark ? "secondary" : "outline"}
             disabled={saving}
             onClick={() => fileInputRef.current?.click()}
@@ -181,7 +182,8 @@ export function PortalProfilePhoto({
           {profilePhotoFileId ? (
             <Button
               size="sm"
-              variant={dark ? "ghost" : "ghost"}
+              className="min-h-11"
+              variant="ghost"
               disabled={saving}
               onClick={() => void removePhoto()}
             >

@@ -65,7 +65,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
         <Button
           type="button"
           variant={open ? "secondary" : "outline"}
-          className="w-full shrink-0 sm:w-auto"
+          className="w-full min-h-11 shrink-0 sm:w-auto"
           aria-expanded={open}
           onClick={() => {
             setOpen((value) => !value);
@@ -96,7 +96,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
       {open ? (
         <form
           onSubmit={(event) => void submit(event)}
-          className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2"
+          className="mt-4 grid gap-3 [&_input]:min-h-11 [&_input]:text-base border-t border-slate-100 pt-4 sm:grid-cols-2"
         >
           <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-700 sm:col-span-2">
             Current password
@@ -121,7 +121,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
               />
               <button
                 type="button"
-                className="absolute inset-y-0 right-0 grid w-10 place-items-center text-slate-500 hover:text-slate-900"
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 hover:text-slate-900"
                 aria-label={showPassword ? "Hide passwords" : "Show passwords"}
                 onClick={() => setShowPassword((value) => !value)}
               >
@@ -144,7 +144,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
             If you forgot your current password, ask your institution administrator to reset it.
           </p>
           <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
-            <Button type="submit" disabled={busy} className="w-full sm:w-auto">
+            <Button type="submit" disabled={busy} className="w-full min-h-11 sm:w-auto">
               {busy ? "Updating password…" : "Update password"}
             </Button>
           </div>

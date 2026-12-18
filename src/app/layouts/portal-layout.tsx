@@ -16,7 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -86,6 +86,7 @@ function PortalWorkspace() {
     availableStudents,
     selectStudent,
     activeRole,
+    displayName,
     profilePhotoFileId,
     loading,
     error,
@@ -99,23 +100,30 @@ function PortalWorkspace() {
 
   const isStudent = activeRole === "STUDENT";
   const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
-  const portalTheme = isStudent
-    ? {
-        roleLabel: "Student Portal",
-        accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        activeNav: "bg-emerald-600 text-white shadow-sm",
-        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
-        avatarBg: "bg-emerald-600 text-white",
-        roleColor: "text-emerald-400",
-      }
-    : {
-        roleLabel: "Parent Portal",
-        accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        activeNav: "bg-emerald-600 text-white shadow-sm",
-        inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
-        avatarBg: "bg-emerald-600 text-white",
-        roleColor: "text-emerald-400",
-      };
+  const portalTheme = {
+    roleLabel: isStudent ? "Student Portal" : "Parent Portal",
+    accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    activeNav: "bg-emerald-600 text-white shadow-sm",
+    inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
+    avatarBg: "bg-emerald-600 text-white",
+    roleColor: "text-emerald-400",
+  };
+  const mainRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [location.pathname, selectedStudent?.studentId]);
+  const initials = (
+    displayName ||
+    session?.user.fullName ||
+    (isStudent ? selectedStudent?.fullName : "") ||
+    (isStudent ? "Student" : "Parent")
+  )
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
 
   const studentLinks = [
     { to: "/student/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -126,7 +134,7 @@ function PortalWorkspace() {
       label: academic?.resultsLabel ?? "Assessments & results",
       icon: GraduationCap,
     },
-    { to: "/student/fees", label: "Fee Ledger", icon: CreditCard },
+    { to: "/student/fees", label: "Fees and receipts", icon: CreditCard },
     {
       to: "/student/learning",
       label: academic?.resourcesLabel ?? "Learning resources",
@@ -144,7 +152,7 @@ function PortalWorkspace() {
       label: academic?.resultsLabel ?? "Academic progress",
       icon: GraduationCap,
     },
-    { to: "/parent/fees", label: "Fee Payments", icon: CreditCard },
+    { to: "/parent/fees", label: "Fees and receipts", icon: CreditCard },
     {
       to: "/parent/notices",
       label:
@@ -172,16 +180,20 @@ function PortalWorkspace() {
       ];
   const navLinks = navigationGroups.flatMap((group) => group.links);
   const currentLink = navLinks.find((l) => location.pathname.startsWith(l.to));
-  const mobileLinks = navLinks.filter((link) =>
-    isStudent
-      ? ["/student/dashboard", "/student/attendance", "/student/results", "/student/fees"].includes(
-          link.to,
-        )
-      : ["/parent/dashboard", "/parent/children", "/parent/attendance", "/parent/fees"].includes(
-          link.to,
-        ),
+  const labels: Record<string, string> = {
+    dashboard: "Home",
+    timetable: "Schedule",
+    attendance: "Attendance",
+    results: "Results",
+    fees: "Fees",
+    children: "Children",
+  };
+  const mobileLinks = navLinks.filter(
+    (link) =>
+      !link.to.endsWith("/profile") &&
+      !link.to.endsWith("/learning") &&
+      !link.to.endsWith("/notices"),
   );
-
   // Role validation: if logged in role doesn't match active portal path
   const userRole = session?.user.role?.trim().toUpperCase();
   if (
@@ -237,7 +249,10 @@ function PortalWorkspace() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 font-sans antialiased">
+    <div
+      data-portal-shell
+      className="flex h-dvh w-full overflow-hidden bg-slate-50 font-sans antialiased"
+    >
       {/* Mobile scrim */}
       {mobileOpen && (
         <button
@@ -250,7 +265,7 @@ function PortalWorkspace() {
       {/* Institutional Dark Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
+          "fixed inset-y-0 left-0 z-50 flex w-64 max-w-[88vw] shrink-0 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -279,7 +294,7 @@ function PortalWorkspace() {
             </div>
           </div>
           <button
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
           >
@@ -355,17 +370,17 @@ function PortalWorkspace() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header Bar */}
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <button
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
+              className="inline-flex shrink-0 min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
               aria-label="Open menu"
               onClick={() => setMobileOpen(true)}
             >
               <Menu size={20} />
             </button>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-slate-900 tracking-tight sm:text-lg">
+                <h1 className="min-w-0 truncate text-base font-bold text-slate-900 tracking-tight sm:text-lg">
                   {currentLink?.label ?? "Portal Overview"}
                 </h1>
                 {selectedStudent.academicYear ? (
@@ -374,7 +389,7 @@ function PortalWorkspace() {
                   </span>
                 ) : null}
               </div>
-              <p className="hidden text-xs text-slate-500 sm:block">
+              <p className="hidden truncate text-xs text-slate-500 sm:block">
                 {[
                   selectedStudent.campusName,
                   academic ? getPortalAcademicPath(selectedStudent) : null,
@@ -386,7 +401,7 @@ function PortalWorkspace() {
           </div>
 
           {/* Right Header Controls */}
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             {/* Parent child selector */}
             {!isStudent && availableStudents.length > 1 && (
               <div className="relative">
@@ -398,14 +413,14 @@ function PortalWorkspace() {
                   className="flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 text-xs font-semibold text-emerald-900 shadow-2xs transition-colors hover:bg-emerald-100/70"
                 >
                   <Users size={14} className="text-emerald-600" />
-                  <span className="max-w-[130px] truncate sm:max-w-[180px]">
+                  <span className="sr-only sm:not-sr-only sm:max-w-[130px] sm:truncate">
                     {selectedStudent.fullName}
                   </span>
                   <ChevronDown size={14} className="text-emerald-500" />
                 </button>
 
                 {childDropdownOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50">
+                  <div className="fixed inset-x-3 top-14 mt-2 max-h-[60dvh] overflow-y-auto sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50">
                     <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Switch Linked Child
                     </p>
@@ -445,7 +460,7 @@ function PortalWorkspace() {
             )}
 
             {/* Profile Avatar Top Right */}
-            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+            <div className="flex items-center gap-2.5 sm:pl-2 sm:border-l border-slate-200">
               <Link
                 to={isStudent ? "/student/profile" : "/parent/profile"}
                 aria-label="Open profile"
@@ -454,8 +469,8 @@ function PortalWorkspace() {
               >
                 <Avatar className="h-9 w-9 ring-2 ring-slate-100 shadow-xs">
                   {memberPhoto ? <AvatarImage src={memberPhoto} /> : null}
-                  <AvatarFallback className="bg-slate-100 text-xs font-bold text-slate-700">
-                    {session?.user.fullName ? session.user.fullName.slice(0, 2).toUpperCase() : "P"}
+                  <AvatarFallback className="bg-emerald-50 text-xs font-bold text-emerald-900">
+                    {initials}
                   </AvatarFallback>
                 </Avatar>
               </Link>
@@ -464,7 +479,10 @@ function PortalWorkspace() {
         </header>
 
         {/* Scrollable Main Surface */}
-        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-28 lg:p-8 lg:pb-28">
+        <main
+          ref={mainRef}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] [overflow-wrap:anywhere] sm:p-6 sm:pb-28 lg:p-8 lg:pb-28"
+        >
           <div className="mx-auto max-w-7xl">
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <Outlet />
@@ -473,7 +491,7 @@ function PortalWorkspace() {
         </main>
         <nav
           aria-label="Quick navigation"
-          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden"
         >
           {mobileLinks.map((link) => {
             const Icon = link.icon;
@@ -483,17 +501,15 @@ function PortalWorkspace() {
                 to={link.to}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[10px] font-semibold",
+                    "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors max-[359px]:text-[10px]",
                     isActive
-                      ? isStudent
-                        ? "text-emerald-700"
-                        : "text-emerald-700"
+                      ? "text-emerald-800 before:absolute before:inset-x-3 before:-top-1 before:h-[3px] before:rounded-full before:bg-emerald-600"
                       : "text-slate-500",
                   )
                 }
               >
-                <Icon size={19} />
-                <span className="max-w-full truncate">{link.label}</span>
+                <Icon size={20} aria-hidden />
+                <span>{labels[link.to.split("/").at(-1) ?? ""] ?? link.label}</span>
               </NavLink>
             );
           })}

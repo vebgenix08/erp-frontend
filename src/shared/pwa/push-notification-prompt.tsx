@@ -179,7 +179,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   return (
     <aside
       aria-live="polite"
-      className="fixed bottom-4 left-1/2 z-[101] w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-2xl sm:left-auto sm:right-4 sm:translate-x-0"
+      className="portal-floating-prompt fixed bottom-4 left-1/2 z-[101] w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-700 bg-slate-950 p-4 text-white shadow-2xl sm:left-auto sm:right-4 sm:translate-x-0"
     >
       <div className="flex items-start gap-3">
         <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300">

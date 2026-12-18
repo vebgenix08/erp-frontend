@@ -24,11 +24,11 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
     <div className="space-y-5">
       <PortalPageHeading
         title={audience === "parent" ? `${selectedStudent.fullName} · attendance` : "My attendance"}
-        description={`${getPortalAcademicPath(selectedStudent)} · Attendance submitted for this ${academic.unitType === "DEGREE" || academic.unitType === "DIPLOMA" ? "course group" : academic.unitType === "PU" ? "PU class" : "class"}. Draft registers are not included.`}
+        description={`${audience === "parent" ? selectedStudent.fullName + " · " : ""}${getPortalAcademicPath(selectedStudent)} · ${attendance.held} recorded classes`}
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white py-4 text-center">
         <PortalMetric
-          label="Attendance rate"
+          label="Rate"
           value={percentage}
           detail="Based on submitted sessions"
           icon={<Clock3 size={19} />}
@@ -59,9 +59,7 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
             {attendance.bySubject.map((subject) => (
               <Card key={subject.subjectName} className="rounded-xl border-slate-200 shadow-none">
                 <CardContent className="p-4">
-                  <p className="truncate text-sm font-semibold text-slate-900">
-                    {subject.subjectName}
-                  </p>
+                  <p className="text-sm font-semibold text-slate-900">{subject.subjectName}</p>
                   <p className="mt-2 text-xl font-bold text-slate-950">{subject.percentage}%</p>
                   <p className="mt-1 text-xs text-slate-500">
                     {subject.attended} present of {subject.held} recorded classes
@@ -78,8 +76,8 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
         )}
       </PortalSection>
 
-      <PortalSection title="Recent sessions">
-        {attendance.recentSessions.length ? (
+      {attendance.recentSessions.length > 0 && (
+        <PortalSection title="Recent sessions">
           <div className="space-y-2">
             {attendance.recentSessions.map((session, index) => (
               <div
@@ -91,9 +89,7 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
                     <CalendarDays size={17} />
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {session.subjectName}
-                    </p>
+                    <p className="text-sm font-semibold text-slate-900">{session.subjectName}</p>
                     <p className="text-xs text-slate-500">{formatAppDate(session.date)}</p>
                   </div>
                 </div>
@@ -105,13 +101,8 @@ export function PortalAttendancePage({ audience }: { audience: "student" | "pare
               </div>
             ))}
           </div>
-        ) : (
-          <PortalEmptyState
-            title="No submitted sessions"
-            message="Attendance records will appear here after the institution submits them."
-          />
-        )}
-      </PortalSection>
+        </PortalSection>
+      )}
     </div>
   );
 }

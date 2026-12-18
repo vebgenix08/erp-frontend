@@ -127,7 +127,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   };
 
   const updateBannerClass =
-    "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-800 bg-slate-900 p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
+    "portal-floating-prompt fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-800 bg-slate-900 p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
   const statusBannerClass =
     "sticky top-0 z-[100] border-b border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-md sm:px-5";
 

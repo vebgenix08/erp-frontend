@@ -6,7 +6,9 @@ import { Card, CardContent } from "../../../shared/ui/card";
 export function PortalPageHeading({ title, description }: { title: string; description: string }) {
   return (
     <div className="space-y-1">
-      <h2 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{title}</h2>
+      <h2 className="sr-only text-xl font-bold tracking-tight text-slate-950 md:not-sr-only md:text-2xl">
+        {title}
+      </h2>
       <p className="max-w-3xl text-sm text-slate-600">{description}</p>
     </div>
   );
@@ -24,21 +26,15 @@ export function PortalMetric({
   icon: ReactNode;
 }) {
   return (
-    <div className="border-t-2 border-slate-200 py-4 transition-colors duration-200 hover:border-emerald-500 sm:py-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-            {label}
-          </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-            {value}
-          </p>
-          <p className="mt-1 text-xs leading-5 text-slate-500">{detail}</p>
-        </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 transition-transform duration-200 group-hover:scale-105">
-          {icon}
-        </span>
+    <div className="min-w-0 px-1 sm:px-3">
+      <div className="flex items-center justify-center gap-1 text-xs font-medium text-slate-600">
+        <span className="hidden sm:block">{icon}</span>
+        {label}
       </div>
+      <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-emerald-950 sm:text-3xl">
+        {value}
+      </p>
+      <p className="mt-1 hidden text-xs leading-5 text-slate-500 sm:block">{detail}</p>
     </div>
   );
 }
@@ -85,13 +81,11 @@ export function PortalAttendanceRing({
           className="transition-[stroke-dashoffset] duration-700 ease-out"
         />
       </svg>
-      <span className="text-center">
-        <span className="block text-2xl font-bold tracking-tight text-white">
-          {percentage === null ? "—" : `${percentage}%`}
-        </span>
-        <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.14em] text-white/65">
-          attendance
-        </span>
+      <span
+        className="font-bold tabular-nums tracking-tight text-white"
+        style={{ fontSize: size * 0.205 }}
+      >
+        {percentage === null ? "—" : `${Math.round(safePercentage)}%`}
       </span>
     </div>
   );
@@ -126,12 +120,12 @@ export function PortalSection({
 
 export function PortalEmptyState({ title, message }: { title: string; message: string }) {
   return (
-    <div className="flex flex-col items-center px-4 py-10 text-center sm:py-14">
+    <div className="flex flex-col items-center px-3 py-5 text-center sm:py-9">
       <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
         <CircleHelp size={20} />
       </span>
       <h3 className="mt-3 text-sm font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">{message}</p>
+      <p className="mt-1 max-w-md text-sm leading-5 text-slate-500">{message}</p>
     </div>
   );
 }

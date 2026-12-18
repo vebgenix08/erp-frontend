@@ -28,7 +28,12 @@ function clock(value: string) {
 
 export function StudentTimetablePage() {
   const { selectedStudent } = usePortalContext();
-  const entries = selectedStudent?.timetable ?? [];
+  const days = Object.keys(dayName);
+  const entries = [...(selectedStudent?.timetable ?? [])].sort(
+    (left, right) =>
+      days.indexOf(left.dayOfWeek) - days.indexOf(right.dayOfWeek) ||
+      left.startTime.padStart(5, "0").localeCompare(right.startTime.padStart(5, "0")),
+  );
   const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
 
   return (
@@ -50,17 +55,25 @@ export function StudentTimetablePage() {
               {entries.map((entry, index) => (
                 <article
                   key={`${entry.dayOfWeek}-${entry.startTime}-${entry.subjectName}-${index}`}
-                  className="grid gap-2 px-4 py-4 sm:grid-cols-[1fr_1.2fr_2fr_1fr] sm:items-center sm:gap-4 sm:px-5"
+                  className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[1fr_1.2fr_2fr_1fr] sm:items-center sm:gap-4 sm:px-5"
                 >
-                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                  <div
+                    className={`col-span-2 mb-2 flex items-center gap-2 text-sm font-semibold text-emerald-800 sm:col-span-1 sm:mb-0 sm:text-slate-900 ${entries[index - 1]?.dayOfWeek === entry.dayOfWeek ? "hidden sm:flex" : ""}`}
+                  >
                     <CalendarDays className="text-slate-400 sm:hidden" size={16} />
                     {dayName[entry.dayOfWeek] ?? entry.dayOfWeek}
                   </div>
-                  <p className="text-xs font-medium tabular-nums text-slate-600 sm:text-sm">
-                    {clock(entry.startTime)} – {clock(entry.endTime)}
+                  <p className="row-span-2 text-xs font-medium tabular-nums text-slate-600 sm:row-span-1 sm:text-sm">
+                    {clock(entry.startTime)}
+                    <span className="hidden sm:inline"> – </span>
+                    <span className="block text-slate-500 sm:inline">{clock(entry.endTime)}</span>
                   </p>
-                  <p className="font-semibold text-slate-900">{entry.subjectName}</p>
-                  <p className="flex items-center gap-1.5 text-xs text-slate-500 sm:text-sm">
+                  <p className="text-sm font-semibold text-slate-900 sm:text-base">
+                    {entry.subjectName}
+                  </p>
+                  <p
+                    className={`items-center gap-1.5 text-xs text-slate-500 sm:flex sm:text-sm ${entry.roomName ? "flex" : "hidden"}`}
+                  >
                     {entry.roomName ? (
                       <>
                         <MapPin size={14} />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Download, ReceiptText, WalletCards } from "lucide-react";
+import { AlertCircle, Download } from "lucide-react";
 import {
   createPortalRazorpayOrder,
   getPortalFeeLedger,
@@ -14,7 +14,7 @@ import { formatAppDate } from "../../../shared/lib/date-format";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
-import { PortalEmptyState, PortalMetric, PortalPageHeading } from "./portal-components";
+import { PortalEmptyState, PortalPageHeading } from "./portal-components";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../../finance/lib/razorpay-checkout";
 
 const amount = (value: number) =>
@@ -208,10 +208,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
   const title = audience === "parent" ? "Fee payments" : "Fees and receipts";
   return (
     <div className="space-y-5">
-      <PortalPageHeading
-        title={title}
-        description={`${selectedStudent?.fullName ?? "Student"} · Fee orders and recorded payments from the institution ledger.`}
-      />
+      <PortalPageHeading title={title} description={selectedStudent?.fullName ?? "Student"} />
       {paymentNotice ? (
         <p
           role="status"
@@ -257,26 +254,25 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
         </section>
       ) : ledger ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <PortalMetric
-              label="Total fees"
-              value={amount(ledger.totalAmount)}
-              detail="Current fee orders"
-              icon={<WalletCards size={19} />}
-            />
-            <PortalMetric
-              label="Paid"
-              value={amount(ledger.paidAmount)}
-              detail="Recorded against fee orders"
-              icon={<ReceiptText size={19} />}
-            />
-            <PortalMetric
-              label="Balance"
-              value={amount(ledger.balance)}
-              detail="Outstanding amount"
-              icon={<WalletCards size={19} />}
-            />
-          </div>
+          <section
+            className="rounded-2xl bg-[#174841] px-5 py-5 text-white"
+            aria-label="Fee summary"
+          >
+            <p className="text-sm font-medium text-emerald-100">Outstanding balance</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
+              {amount(ledger.balance)}
+            </p>
+            <dl className="mt-4 flex flex-wrap justify-between gap-3 border-t border-white/20 pt-3 text-sm tabular-nums">
+              <div>
+                <dt className="text-xs text-emerald-100">Total fees</dt>
+                <dd className="mt-1 font-semibold">{amount(ledger.totalAmount)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-emerald-100">Paid</dt>
+                <dd className="mt-1 font-semibold">{amount(ledger.paidAmount)}</dd>
+              </div>
+            </dl>
+          </section>
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-100 px-4 py-3 sm:px-5">
               <h3 className="text-sm font-semibold text-slate-900">Fee orders</h3>
@@ -298,7 +294,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                       </p>
                     </div>
                     <div className="flex flex-col gap-3 sm:items-end">
-                      <dl className="grid grid-cols-3 gap-3 text-right text-xs sm:min-w-72">
+                      <dl className="grid gap-2 text-right text-xs tabular-nums [&>div]:flex [&>div]:items-center [&>div]:justify-between sm:min-w-72 sm:grid-cols-3 sm:[&>div]:block">
                         <div>
                           <dt className="text-slate-500">Total</dt>
                           <dd className="mt-1 font-semibold text-slate-900">
@@ -340,6 +336,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                                     <Input
                                       id={`portal-payment-amount-${order.feeOrderId}`}
                                       type="number"
+                                      className="min-h-11 text-base"
                                       min={(minimumMinor / 100).toFixed(2)}
                                       max={order.balance.toFixed(2)}
                                       step="0.01"
@@ -364,7 +361,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                                 ) : null}
                                 <Button
                                   type="button"
-                                  className="w-full"
+                                  className="min-h-11 w-full bg-emerald-700 hover:bg-emerald-800"
                                   disabled={paymentBusy || selectedAmountMinor === null}
                                   onClick={() =>
                                     selectedAmountMinor !== null &&
@@ -402,6 +399,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
               <Button
                 size="sm"
                 variant="outline"
+                className="min-h-11"
                 disabled={loading}
                 onClick={() => setReloadVersion((v) => v + 1)}
               >
@@ -436,6 +434,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="min-h-11 w-full border-emerald-200 text-emerald-800 sm:w-auto"
                           disabled={Boolean(receiptBusy)}
                           onClick={() => void downloadStudentReceipt(payment.paymentId)}
                         >

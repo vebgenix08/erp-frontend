@@ -2,6 +2,12 @@
 
 @import "tailwindcss";
 
+@media (width < 48rem) {
+  body:has([data-portal-shell]) .portal-floating-prompt {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 @theme {
   /* Professional Enterprise Brand Palette (Royal Blue & Slate) */
   --color-brand-50: #eff6ff;
