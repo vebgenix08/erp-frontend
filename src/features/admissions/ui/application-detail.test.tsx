@@ -30,7 +30,7 @@ vi.mock("../api/applications.api", () => ({
   updateApplication: api.updateApplication,
 }));
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
-  listClasses: api.listClasses,
+  listClassesWithProgramContext: api.listClasses,
   listSections: api.listSections,
 }));
 vi.mock("../../students/api/students.api", () => ({
@@ -203,6 +203,36 @@ describe("ApplicationDetail status", () => {
     );
   });
 
+  it.each(["9000000000", "9000000002"])(
+    "edits draft contact while preserving a distinct guardian phone %s",
+    async (parentPhone) => {
+      const user = userEvent.setup();
+      const original = { ...(await api.getApplication()), status: "DRAFT", parentPhone };
+      api.getApplication.mockResolvedValue(original);
+      api.updateApplication.mockResolvedValue({ ...original, phone: "9000000001" });
+      render(
+        <MemoryRouter initialEntries={["/admin/admissions/applications/application-1"]}>
+          <Routes>
+            <Route
+              path="/admin/admissions/applications/:applicationId"
+              element={<ApplicationDetail />}
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await user.click(await screen.findByRole("button", { name: "Edit applicant details" }));
+      const field = screen.getByLabelText("Contact number");
+      await user.clear(field);
+      await user.type(field, "9000000001");
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+      expect(api.updateApplication).toHaveBeenCalledWith("application-1", {
+        studentName: "Maya Rao",
+        phone: "9000000001",
+        ...(parentPhone === original.phone ? { parentPhone: "9000000001" } : {}),
+      });
+    },
+  );
+
   it("allows confirmation with an assigned class and no section", async () => {
     api.getApplication.mockResolvedValue({
       id: "application-1",
@@ -254,7 +284,7 @@ describe("ApplicationDetail status", () => {
       documents: [
         {
           fileId: "file-1",
-          fileName: "Maya Rao - Photograph - 20261213.jpg",
+          fileName: "Maya R - Photograph - 20261213.jpg",
           documentType: "Photograph",
         },
       ],

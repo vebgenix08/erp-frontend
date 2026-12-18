@@ -26,6 +26,17 @@ export function studentDocumentUploadName(
   return `${name} - ${label} - ${stamp}${safeFileExtension(originalFileName)}`;
 }
 
+export function applicationDocumentDisplayName(
+  fileName: string,
+  studentName: string,
+  documentLabel: string,
+) {
+  const stamp = fileName.match(/ - \d{8}(?:\.[a-z0-9]{1,10})?$/i)?.[0];
+  if (!stamp) return fileName;
+  const suffix = ` - ${safeNamePart(documentLabel) || "Student document"}${stamp}`;
+  return fileName.endsWith(suffix) ? (safeNamePart(studentName) || "Student") + suffix : fileName;
+}
+
 export function studentDocumentDisplayName(file: StoredFile, studentName: string) {
   const label =
     file.metadata?.documentLabel?.trim() ||

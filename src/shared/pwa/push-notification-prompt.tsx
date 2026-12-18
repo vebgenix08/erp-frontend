@@ -1,5 +1,5 @@
 import { BellRing, Loader2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "../../features/session/model/session-provider";
 import { Button } from "../ui/button";
 import { getPushNotificationStatus } from "./push-notifications.api";
@@ -48,8 +48,15 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   const [checkingStatus, setCheckingStatus] = useState(false);
   const [statusRetry, setStatusRetry] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const setup = useRef<AbortController | null>(null);
 
   const dismissKey = session?.user.id ? `push-prompt-dismissed:${session.user.id}` : null;
+
+  useEffect(() => {
+    setWorking(false);
+    setWorkingStage(null);
+    return () => setup.current?.abort();
+  }, [dismissKey, status]);
 
   useEffect(() => {
     let active = true;
@@ -111,6 +118,8 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   }, [dismissKey, hasSession, isPlatformAdmin, status, statusRetry]);
 
   function dismiss() {
+    setup.current?.abort();
+    setWorking(false);
     if (dismissKey) localStorage.setItem(dismissKey, String(Date.now()));
     setVisible(false);
   }
@@ -121,33 +130,47 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
 
   async function enable() {
     if (!publicKey) return;
+    setup.current?.abort();
+    const controller = new AbortController();
+    setup.current = controller;
+    const { signal } = controller;
     setWorking(true);
     setWorkingStage("Waiting for browser permission…");
     setMessage(null);
     try {
-      const subscription = await enablePushNotifications(publicKey, (stage) => {
-        setWorkingStage(
-          stage === "permission"
-            ? "Waiting for browser permission…"
-            : stage === "browser"
-              ? "Connecting to the browser notification service…"
-              : "Saving this device…",
-        );
-      });
+      const stages = {
+        permission: "Waiting for browser permission…",
+        browser: "Connecting to the browser notification service…",
+        waiting: "Still connecting. This can take up to a minute on a new device.",
+        saving: "Saving this device…",
+      };
+      const subscription = await enablePushNotifications(
+        publicKey,
+        (stage) => {
+          if (!signal.aborted) setWorkingStage(stages[stage]);
+        },
+        signal,
+      );
+      if (signal.aborted) return;
       setWorkingStage("Sending a test alert…");
       const result = await testPushNotifications(subscription);
+      if (signal.aborted) return;
       if (result.delivered !== 1) {
         throw new Error(
           "The browser subscription was saved, but the test alert was not delivered.",
         );
       }
       setMessage("Notifications enabled. A test alert was sent to this device.");
-      window.setTimeout(() => setVisible(false), 4_000);
+      window.setTimeout(() => {
+        if (!signal.aborted) setVisible(false);
+      }, 4_000);
     } catch (error) {
-      setMessage(notificationErrorMessage(error, "enable"));
+      if (!signal.aborted) setMessage(notificationErrorMessage(error, "enable"));
     } finally {
-      setWorking(false);
-      setWorkingStage(null);
+      if (!signal.aborted) {
+        setWorking(false);
+        setWorkingStage(null);
+      }
     }
   }
 
@@ -170,16 +193,16 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
             Receive attendance, timetable, assessment and institutional updates even when the app is
             closed.
           </p>
-          {message && (
+          {(workingStage || message) && (
             <p className="mt-2 text-xs font-medium text-blue-200" role="status">
-              {message}
+              {workingStage || message}
             </p>
           )}
           <div className="mt-3 flex items-center gap-2">
             {publicKey ? (
               <Button size="sm" disabled={working || checkingStatus} onClick={() => void enable()}>
                 {working ? <Loader2 className="animate-spin" /> : <BellRing />}
-                {working ? (workingStage ?? "Setting up…") : "Enable alerts"}
+                {working ? "Setting up…" : "Enable alerts"}
               </Button>
             ) : (
               <Button size="sm" disabled={checkingStatus} onClick={retryStatusCheck}>

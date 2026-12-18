@@ -6,7 +6,7 @@ import {
 
 const BROWSER_PUSH_TIMEOUT_MS = 20_000;
 
-export type PushSetupStage = "permission" | "browser" | "saving";
+export type PushSetupStage = "permission" | "browser" | "waiting" | "saving";
 
 function withTimeout<T>(promise: Promise<T>, message: string, timeoutMs = BROWSER_PUSH_TIMEOUT_MS) {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -40,26 +40,10 @@ export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-async function readyServiceWorker(timeoutMs = 5000) {
-  let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      navigator.serviceWorker.ready,
-      new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(
-          () => reject(new Error("The notification service did not become ready.")),
-          timeoutMs,
-        );
-      }),
-    ]);
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
-  }
-}
-
 export async function currentPushSubscription() {
   if (!supportsWebPush()) return null;
-  const registration = await readyServiceWorker();
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration?.active) return null;
   return registration.pushManager.getSubscription();
 }
 
@@ -80,6 +64,7 @@ function subscriptionPayload(subscription: PushSubscription) {
 export async function enablePushNotifications(
   publicKey: string,
   onStage?: (stage: PushSetupStage) => void,
+  signal?: AbortSignal,
 ) {
   if (!supportsWebPush()) throw new Error("Push notifications are not supported on this device.");
   onStage?.("permission");
@@ -95,9 +80,17 @@ export async function enablePushNotifications(
     );
   }
   onStage?.("browser");
-  const registration = await readyServiceWorker();
+  const registration = await withTimeout(
+    navigator.serviceWorker.ready,
+    "The notification service did not become ready.",
+  );
+  signal?.throwIfAborted();
   let subscription = await registration.pushManager.getSubscription();
   if (!subscription) {
+    // Chrome can take longer on a new device. Keep the original request in flight.
+    const progress = setTimeout(() => {
+      if (!signal?.aborted) onStage?.("waiting");
+    }, 10_000);
     try {
       subscription = await withTimeout(
         registration.pushManager.subscribe({
@@ -105,6 +98,7 @@ export async function enablePushNotifications(
           applicationServerKey: urlBase64ToUint8Array(publicKey),
         }),
         "The browser notification service did not respond. Check your connection and site notification settings, then retry.",
+        60_000,
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -114,8 +108,11 @@ export async function enablePushNotifications(
         );
       }
       throw error;
+    } finally {
+      clearTimeout(progress);
     }
   }
+  signal?.throwIfAborted();
   onStage?.("saving");
   await registerPushSubscription(subscriptionPayload(subscription));
   return subscription;

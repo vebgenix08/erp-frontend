@@ -207,11 +207,18 @@ export function TemplateFields({
   renderField,
   enforceDeclarations = false,
 }: TemplateFieldsProps) {
-  const normalizedFields = template.fields.map((field) =>
-    field.key === "parentName" && /^father(?:\s*\/\s*guardian)?\s+name$/i.test(field.label.trim())
-      ? { ...field, label: "Parent / Guardian Name", required: false }
-      : field,
-  );
+  const normalizedFields = template.fields.map((field) => {
+    if (scope === "APPLICATION" && field.key === "sectionId") {
+      return { ...field, required: false };
+    }
+    if (
+      field.key === "parentName" &&
+      /^father(?:\s*\/\s*guardian)?\s+name$/i.test(field.label.trim())
+    ) {
+      return { ...field, label: "Parent / Guardian Name", required: false };
+    }
+    return field;
+  });
   const fields = normalizedFields.filter(
     (field) =>
       field.visible &&

@@ -25,11 +25,17 @@ import type {
   ApplicationDuplicateCheck,
   ApplicationStatus,
 } from "../model/application.types";
-import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
-import type {
-  AcademicClass,
-  Section,
-} from "../../academic-structure/model/academic-structure.types";
+import {
+  listClassesWithProgramContext,
+  listSections,
+} from "../../academic-structure/api/academic-structure.api";
+import type { Section } from "../../academic-structure/model/academic-structure.types";
+import {
+  academicClassLabelForId,
+  academicClassOptionLabel,
+  type AcademicClassOption,
+} from "../../academic-structure/model/class-options";
+import { applicationDocumentDisplayName } from "../../students/lib/student-document-name";
 import { getStudentByAdmissionApplicationId } from "../../students/api/students.api";
 import { getFileDownloadUrl } from "../../storage/api/files.api";
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
@@ -87,7 +93,7 @@ export function ApplicationDetail({
     academicClass: "Not assigned",
     section: "Not assigned",
   });
-  const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [classes, setClasses] = useState<AcademicClassOption[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [applicationTemplate, setApplicationTemplate] = useState<TenantTemplate | null>(null);
   const [placementClassId, setPlacementClassId] = useState("");
@@ -113,9 +119,11 @@ export function ApplicationDetail({
           : null;
       const effectiveCampusId = admittedStudent?.enrollment.campusId ?? data.campusId;
       const effectiveClassId = admittedStudent?.enrollment.classId ?? data.academicTargetId;
-      const effectiveSectionId = admittedStudent?.enrollment.sectionId ?? data.sectionId;
+      const effectiveSectionId = admittedStudent
+        ? admittedStudent.enrollment.sectionId
+        : data.sectionId;
       const [classRows, sectionRows, templates] = await Promise.all([
-        listClasses(effectiveCampusId),
+        listClassesWithProgramContext(effectiveCampusId),
         listSections(effectiveCampusId),
         listTenantTemplates().catch(() => []),
       ]);
@@ -126,8 +134,7 @@ export function ApplicationDetail({
       setPlacementSectionId(effectiveSectionId ?? "");
       setRecord(data);
       setAcademicLabels({
-        academicClass:
-          classRows.find((item) => item.id === effectiveClassId)?.name ?? "Not assigned",
+        academicClass: academicClassLabelForId(classRows, effectiveClassId, "Not assigned"),
         section: sectionRows.find((item) => item.id === effectiveSectionId)?.name ?? "Not assigned",
       });
     } catch (value) {
@@ -278,7 +285,12 @@ export function ApplicationDetail({
   if (error) return <ErrorState message={error} retry={load} />;
   if (!record) return <LoadingState label="Loading admission application details..." />;
 
-  const canEditPlacement = !["CONFIRMED", "REJECTED", "CANCELLED"].includes(record.status);
+  const canEditPlacement =
+    canUpdate && !["CONFIRMED", "REJECTED", "CANCELLED"].includes(record.status);
+  const documents = record.documents.map((doc) => ({
+    ...doc,
+    fileName: applicationDocumentDisplayName(doc.fileName, record.studentName, doc.documentType),
+  }));
   const availableSections = sections.filter(
     (section) => section.classId === placementClassId && section.status === "ACTIVE",
   );
@@ -362,9 +374,11 @@ export function ApplicationDetail({
             setBusy(true);
             setDraftError("");
             try {
+              const phone = String(form.get("phone")).trim();
               const updated = await updateApplication(record.id, {
                 studentName: String(form.get("studentName")).trim(),
-                phone: String(form.get("phone")).trim(),
+                phone,
+                ...(record.parentPhone === record.phone ? { parentPhone: phone } : {}),
               });
               setRecord(updated);
               setDraftOpen(false);
@@ -523,7 +537,7 @@ export function ApplicationDetail({
                       .filter((item) => item.status === "ACTIVE")
                       .map((item) => (
                         <option key={item.id} value={item.id}>
-                          {item.name}
+                          {academicClassOptionLabel(item)}
                         </option>
                       ))}
                   </select>
@@ -614,7 +628,13 @@ export function ApplicationDetail({
                   Primary Contact Phone
                 </dt>
                 <dd className="mt-1 font-extrabold text-slate-800">
-                  {typeof contactValue === "string" ? contactValue : "Not provided"}
+                  {typeof contactValue === "string" && contactValue ? contactValue : "Not provided"}
+                  {record.phone &&
+                    typeof contactValue === "string" &&
+                    contactValue &&
+                    record.phone !== contactValue && (
+                      <div className="mt-1 font-normal">Student phone · {record.phone}</div>
+                    )}
                 </dd>
               </div>
 
@@ -688,7 +708,7 @@ export function ApplicationDetail({
 
             {record.documents.length ? (
               <div className="space-y-2">
-                {record.documents.map((doc) => (
+                {documents.map((doc) => (
                   <div
                     key={doc.fileId}
                     className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs"

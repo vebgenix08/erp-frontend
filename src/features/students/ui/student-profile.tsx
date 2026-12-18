@@ -72,6 +72,10 @@ import type {
   Section,
   Program,
 } from "../../academic-structure/model/academic-structure.types";
+import {
+  academicClassOptionLabel,
+  withProgramContext,
+} from "../../academic-structure/model/class-options";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -2629,11 +2633,11 @@ export function StudentProfile() {
                 className="flex h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800"
               >
                 <option value="">Select class</option>
-                {targetClasses
+                {withProgramContext(targetClasses, targetPrograms)
                   .filter((item) => item.status === "ACTIVE")
                   .map((item) => (
                     <option key={item.id} value={item.id}>
-                      {item.name}
+                      {academicClassOptionLabel(item)}
                     </option>
                   ))}
               </select>
