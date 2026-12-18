@@ -1,7 +1,7 @@
 import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
-import { PWA_UPDATE_CHECK_INTERVAL_MS, scheduleUpdateReloadFallback } from "./pwa-update";
+import { PWA_UPDATE_CHECK_INTERVAL_MS, watchRequestedUpdate } from "./pwa-update";
 
 interface PwaStatusProps {
   onUpdateAvailabilityChange?: (available: boolean) => void;
@@ -15,7 +15,8 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const [updateFailed, setUpdateFailed] = useState(false);
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
   const stopUpdateChecks = useRef<(() => void) | null>(null);
-  const clearUpdateFallback = useRef<(() => void) | null>(null);
+  const requestedUpdate = useRef<ReturnType<typeof watchRequestedUpdate> | null>(null);
+  const activatedInAnotherTab = useRef(false);
   const dismissedUpdate = useRef(false);
 
   useEffect(() => {
@@ -27,6 +28,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
     if (import.meta.env.PROD) {
       updateServiceWorker.current = registerPwaServiceWorker({
         immediate: true,
+        onNeedReload: () => requestedUpdate.current?.controllerChanged(),
         onOfflineReady: () => setOfflineReady(true),
         onNeedRefresh: () => {
           if (!dismissedUpdate.current) setNeedsRefresh(true);
@@ -46,6 +48,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
             const worker = registration.installing;
             if (!worker) return;
             dismissedUpdate.current = false;
+            activatedInAnotherTab.current = false;
             worker.addEventListener("statechange", () => {
               if (worker.state === "installed" && navigator.serviceWorker.controller)
                 setNeedsRefresh(true);
@@ -61,6 +64,11 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
             }
           };
           showWaitingUpdate();
+          const rememberActivation = () => {
+            if (!requestedUpdate.current && !registration.waiting)
+              activatedInAnotherTab.current = true;
+          };
+          navigator.serviceWorker.addEventListener?.("controllerchange", rememberActivation);
           registration.addEventListener("updatefound", onUpdateFound);
           const interval = window.setInterval(checkForUpdate, PWA_UPDATE_CHECK_INTERVAL_MS);
           window.addEventListener("online", checkForUpdate);
@@ -69,6 +77,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           document.addEventListener("visibilitychange", checkForUpdate);
           stopUpdateChecks.current = () => {
             window.clearInterval(interval);
+            navigator.serviceWorker.removeEventListener?.("controllerchange", rememberActivation);
             window.removeEventListener("online", checkForUpdate);
             window.removeEventListener("focus", checkForUpdate);
             window.removeEventListener("pageshow", checkForUpdate);
@@ -81,8 +90,8 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
     }
 
     return () => {
-      clearUpdateFallback.current?.();
-      clearUpdateFallback.current = null;
+      requestedUpdate.current?.cancel();
+      requestedUpdate.current = null;
       stopUpdateChecks.current?.();
       stopUpdateChecks.current = null;
       window.removeEventListener("online", markOnline);
@@ -105,22 +114,32 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const updateApplication = () => {
     const activateUpdate = updateServiceWorker.current;
     if (!activateUpdate || isUpdating) return;
+    if (activatedInAnotherTab.current) {
+      window.location.reload();
+      return;
+    }
 
     setIsUpdating(true);
     setUpdateFailed(false);
-    clearUpdateFallback.current?.();
-    clearUpdateFallback.current = scheduleUpdateReloadFallback(() => {
-      clearUpdateFallback.current = null;
-      if (navigator.onLine) {
-        window.location.reload();
-      } else {
+    requestedUpdate.current?.cancel();
+    const request = watchRequestedUpdate(
+      navigator.serviceWorker,
+      () => window.location.reload(),
+      () => {
+        requestedUpdate.current = null;
+        if (navigator.onLine) {
+          window.location.reload();
+          return;
+        }
         setIsUpdating(false);
         setUpdateFailed(true);
-      }
-    });
+      },
+    );
+    requestedUpdate.current = request;
     void Promise.resolve(activateUpdate(true)).catch(() => {
-      clearUpdateFallback.current?.();
-      clearUpdateFallback.current = null;
+      if (requestedUpdate.current !== request) return;
+      request.cancel();
+      requestedUpdate.current = null;
       setIsUpdating(false);
       setUpdateFailed(true);
     });
@@ -177,7 +196,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           {needsRefresh && online && (
             <button
               type="button"
-              className="mt-2 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg bg-white px-3 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 md:ml-0 md:mt-3"
+              className="mt-2 inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-white px-3 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 sm:h-9 md:ml-0 md:mt-3"
               onClick={updateApplication}
               disabled={isUpdating}
               aria-busy={isUpdating}
@@ -191,7 +210,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           <button
             type="button"
             aria-label="Dismiss application status"
-            className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${needsRefresh ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-md sm:h-9 sm:w-9 ${needsRefresh ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}
             onClick={dismiss}
           >
             <X aria-hidden="true" size={16} />

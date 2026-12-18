@@ -5,6 +5,7 @@ import {
   PWA_UPDATE_CHECK_INTERVAL_MS,
   scheduleUpdateReloadFallback,
   UPDATE_RELOAD_FALLBACK_MS,
+  watchRequestedUpdate,
 } from "./pwa-update";
 import { registerPwaServiceWorker } from "./register-service-worker";
 
@@ -163,6 +164,39 @@ describe("PwaStatus", () => {
     expect(
       screen.getByText("The update could not start. Check your connection and try again."),
     ).toBeInTheDocument();
+  });
+
+  it("reloads once when controllerchange and Workbox both report an accepted update", () => {
+    vi.useFakeTimers();
+    try {
+      const workers = new EventTarget() as ServiceWorkerContainer;
+      const reload = vi.fn();
+      const fallback = vi.fn();
+      const update = watchRequestedUpdate(workers, reload, fallback);
+      workers.dispatchEvent(new Event("controllerchange"));
+      expect(reload).toHaveBeenCalledOnce();
+      update.controllerChanged();
+      vi.advanceTimersByTime(UPDATE_RELOAD_FALLBACK_MS);
+      expect(reload).toHaveBeenCalledOnce();
+      expect(fallback).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores controller changes after aborting an update", () => {
+    vi.useFakeTimers();
+    try {
+      const workers = new EventTarget() as ServiceWorkerContainer;
+      const reload = vi.fn();
+      const update = watchRequestedUpdate(workers, reload, reload);
+      update.cancel();
+      workers.dispatchEvent(new Event("controllerchange"));
+      vi.advanceTimersByTime(UPDATE_RELOAD_FALLBACK_MS);
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("runs the reload fallback if service-worker activation never reloads the page", () => {

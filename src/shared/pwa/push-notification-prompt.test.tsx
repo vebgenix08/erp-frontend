@@ -51,6 +51,19 @@ describe("PushNotificationPrompt", () => {
     vi.clearAllMocks();
   });
 
+  it.each(["unsupported", "blocked"])("skips notification setup on %s devices", (state) => {
+    if (state === "unsupported") {
+      vi.mocked(supportsWebPush).mockReturnValue(false);
+      vi.stubGlobal("Notification", undefined);
+    } else {
+      vi.stubGlobal("Notification", { permission: "denied" });
+    }
+    render(<PushNotificationPrompt />);
+    expect(getPushNotificationStatus).not.toHaveBeenCalled();
+    expect(currentPushSubscription).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Enable alerts" })).toBeNull();
+  });
+
   it("hides the prompt when switching to an account already subscribed on this device", async () => {
     vi.mocked(getPushNotificationStatus)
       .mockResolvedValueOnce({
