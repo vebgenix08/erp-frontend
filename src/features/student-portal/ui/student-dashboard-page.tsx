@@ -46,7 +46,7 @@ export function StudentDashboardPage() {
             </div>
             <Link
               to="/student/timetable"
-              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
             >
               Full timetable <MoveRight size={15} />
             </Link>
@@ -56,7 +56,7 @@ export function StudentDashboardPage() {
               {todayEntries.map((entry, index) => (
                 <li
                   key={`${entry.startTime}-${entry.subjectName}-${index}`}
-                  className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 py-4 sm:grid-cols-[5rem_1fr_auto] sm:gap-5"
+                  className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 py-4 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-5"
                 >
                   <span className="text-xs font-semibold tabular-nums text-slate-500">
                     {clock(entry.startTime)}
@@ -65,7 +65,7 @@ export function StudentDashboardPage() {
                     <p className="text-sm font-semibold text-slate-950 [overflow-wrap:anywhere]">
                       {entry.subjectName}
                     </p>
-                    <p className="mt-1 truncate text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500">
                       Until {clock(entry.endTime)}
                       {entry.roomName ? ` · ${entry.roomName}` : ""}
                     </p>
@@ -102,7 +102,7 @@ export function StudentDashboardPage() {
             </div>
             <Link
               to="/student/attendance"
-              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
             >
               View all <MoveRight size={15} />
             </Link>
@@ -119,9 +119,7 @@ export function StudentDashboardPage() {
                       <CalendarDays size={16} />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-950">
-                        {item.subjectName}
-                      </p>
+                      <p className="text-sm font-semibold text-slate-950">{item.subjectName}</p>
                       <p className="mt-0.5 text-xs text-slate-500">{formatAppDate(item.date)}</p>
                     </div>
                   </div>

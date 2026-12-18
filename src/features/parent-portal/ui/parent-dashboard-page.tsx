@@ -37,7 +37,7 @@ export function ParentDashboardPage() {
             </div>
             <Link
               to="/parent/children"
-              className="inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
             >
               All profiles <ChevronRight size={15} />
             </Link>
@@ -59,7 +59,7 @@ export function ParentDashboardPage() {
                     {student.fullName.slice(0, 1).toUpperCase()}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-slate-950">
+                    <span className="block text-sm font-semibold text-slate-950">
                       {student.fullName}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-slate-500">
@@ -85,7 +85,7 @@ export function ParentDashboardPage() {
               <Link
                 to="/parent/attendance"
                 aria-label={`View ${selectedStudent.fullName}'s attendance`}
-                className="grid h-10 w-10 place-items-center rounded-full text-emerald-800 transition-colors hover:bg-emerald-50"
+                className="grid h-11 w-11 place-items-center rounded-full text-emerald-800 transition-colors hover:bg-emerald-50"
               >
                 <ArrowUpRight size={18} />
               </Link>
@@ -102,9 +102,7 @@ export function ParentDashboardPage() {
                         <CalendarDays size={16} />
                       </span>
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-950">
-                          {item.subjectName}
-                        </p>
+                        <p className="text-sm font-semibold text-slate-950">{item.subjectName}</p>
                         <p className="mt-0.5 text-xs text-slate-500">{formatAppDate(item.date)}</p>
                       </div>
                     </div>
@@ -152,7 +150,7 @@ export function ParentDashboardPage() {
                 </p>
                 <Link
                   to="/parent/notices"
-                  className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+                  className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
                 >
                   All updates <ArrowUpRight size={15} />
                 </Link>

@@ -47,7 +47,7 @@ export function StudentLearningPage() {
                       href={resource.externalUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                      className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
                     >
                       Open resource <ExternalLink size={15} />
                     </a>

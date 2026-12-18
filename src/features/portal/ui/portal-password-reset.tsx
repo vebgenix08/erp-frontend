@@ -96,7 +96,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
       {open ? (
         <form
           onSubmit={(event) => void submit(event)}
-          className="mt-4 grid gap-3 [&_input]:min-h-11 [&_input]:text-base border-t border-slate-100 pt-4 sm:grid-cols-2"
+          className="mt-4 grid gap-3 [&_input]:min-h-11 border-t border-slate-100 pt-4 sm:grid-cols-2"
         >
           <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-700 sm:col-span-2">
             Current password

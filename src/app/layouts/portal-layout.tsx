@@ -16,7 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -102,13 +102,26 @@ function PortalWorkspace() {
   const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
   const portalTheme = {
     roleLabel: isStudent ? "Student Portal" : "Parent Portal",
-    accentBadge: "bg-emerald-50 text-emerald-700 border-emerald-200",
     activeNav: "bg-emerald-600 text-white shadow-sm",
     inactiveNav: "text-slate-300 hover:bg-slate-800 hover:text-white",
-    avatarBg: "bg-emerald-600 text-white",
     roleColor: "text-emerald-400",
   };
   const mainRef = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!mobileOpen && !childDropdownOpen) return;
+    if (mobileOpen) closeButton.current?.focus();
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (mobileOpen) menuButton.current?.focus();
+      setMobileOpen(false);
+      setChildDropdownOpen(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileOpen, childDropdownOpen]);
+
   useLayoutEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [location.pathname, selectedStudent?.studentId]);
@@ -264,9 +277,10 @@ function PortalWorkspace() {
 
       {/* Institutional Dark Sidebar */}
       <aside
+        id="portal-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 max-w-[88vw] shrink-0 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-50 flex w-80 max-w-[88vw] md:w-64 shrink-0 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
+          mobileOpen ? "translate-x-0" : "invisible -translate-x-full md:visible",
         )}
       >
         {/* Brand Header */}
@@ -283,7 +297,7 @@ function PortalWorkspace() {
             )}
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-sm font-bold tracking-tight text-white">
+            <h2 className="text-sm font-bold tracking-tight text-white [overflow-wrap:anywhere]">
               {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
             </h2>
             <div className="flex items-center gap-1.5 mt-0.5">
@@ -295,6 +309,7 @@ function PortalWorkspace() {
           </div>
           <button
             className="grid h-11 w-11 shrink-0 place-items-center rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+            ref={closeButton}
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
           >
@@ -316,10 +331,10 @@ function PortalWorkspace() {
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-white">
+              <p className="text-xs font-semibold text-white [overflow-wrap:anywhere]">
                 {selectedStudent.fullName}
               </p>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-400 [overflow-wrap:anywhere]">
                 {academic ? getPortalAcademicPath(selectedStudent) : "Academic placement pending"}
               </p>
             </div>
@@ -356,7 +371,7 @@ function PortalWorkspace() {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 bg-slate-950/60 p-3">
+        <div className="border-t border-slate-800 bg-slate-950/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <a
             href="/logout"
             className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
@@ -373,8 +388,14 @@ function PortalWorkspace() {
           <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <button
               className="inline-flex shrink-0 min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
+              ref={menuButton}
               aria-label="Open menu"
-              onClick={() => setMobileOpen(true)}
+              aria-expanded={mobileOpen}
+              aria-controls="portal-sidebar"
+              onClick={() => {
+                setChildDropdownOpen(false);
+                setMobileOpen(true);
+              }}
             >
               <Menu size={20} />
             </button>
