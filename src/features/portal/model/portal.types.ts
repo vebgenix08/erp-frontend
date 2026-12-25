@@ -55,6 +55,10 @@ export interface PortalResultComponent {
 }
 
 export interface PortalSubjectResult {
+  classesHeld?: number | null;
+  classesAttended?: number | null;
+  credits?: number | null;
+  gradePoint?: number | null;
   subjectName: string;
   percentage?: number | null;
   grade?: string | null;
@@ -63,6 +67,10 @@ export interface PortalSubjectResult {
 }
 
 export interface PortalPublishedResult {
+  attendanceFrom?: string | null;
+  attendanceTo?: string | null;
+  resultVersion?: number | null;
+  gradePointAverage?: number | null;
   examinationName: string;
   publishedAt: string;
   percentage?: number | null;
@@ -114,6 +122,22 @@ export interface PortalStudentSummary {
   timetable: PortalTimetableEntry[];
   examinations: PortalExamination[];
   results: PortalPublishedResult[];
+  practice?: Array<{
+    id: string;
+    version: number;
+    submission?: {
+      status: "SUBMITTED" | "REVIEWED" | "RETURNED";
+      version: number;
+      submittedAt: string;
+      feedback?: string | null;
+      responseText?: string | null;
+    } | null;
+    title: string;
+    instructions: string;
+    subjectName: string;
+    assignedDate: string;
+    submissionDate?: string | null;
+  }> | null;
   learningResources: PortalLearningResource[];
   notices: PortalNotice[];
 }

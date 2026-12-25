@@ -22,10 +22,11 @@ const MY_PORTAL_CONTEXT_QUERY = `
           name mode status startDate endDate
           papers { subjectName date startTime durationMinutes maximumMarks }
         }
+        practice { id version title instructions subjectName assignedDate submissionDate submission { status submittedAt version feedback responseText } }
         results {
-          examinationName publishedAt percentage grade status
+          examinationName publishedAt percentage grade status resultVersion gradePointAverage attendanceFrom attendanceTo
           subjects {
-            subjectName percentage grade status
+            subjectName percentage grade status credits gradePoint classesHeld classesAttended
             components { name score maximumMarks status }
           }
         }
@@ -48,13 +49,13 @@ export function PortalContextProvider({
   const [context, setContext] = useState<MyPortalContext | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
   const [requestVersion, setRequestVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setError(null);
+    setFailure(null);
     void graphqlClient<{ myPortalContext: MyPortalContext }>(
       MY_PORTAL_CONTEXT_QUERY,
       undefined,
@@ -75,7 +76,7 @@ export function PortalContextProvider({
       .catch((reason: unknown) => {
         if (controller.signal.aborted) return;
         setContext(null);
-        setError(reason instanceof Error ? reason.message : "Unable to load portal details.");
+        setFailure(reason instanceof Error ? reason : new Error("Unable to load portal details."));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -110,10 +111,20 @@ export function PortalContextProvider({
       profilePhotoFileId: context?.profilePhotoFileId,
       setProfilePhotoFileId,
       loading,
-      error,
+      failure,
+      error: failure?.message ?? null,
       retry,
     }),
-    [context, error, loading, retry, role, selectStudent, selectedStudentId, setProfilePhotoFileId],
+    [
+      context,
+      failure,
+      loading,
+      retry,
+      role,
+      selectStudent,
+      selectedStudentId,
+      setProfilePhotoFileId,
+    ],
   );
 
   return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>;

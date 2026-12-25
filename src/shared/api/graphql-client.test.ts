@@ -51,6 +51,43 @@ describe("graphql client reliability", () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    [429, "SERVICE_BUSY"],
+    [504, "GRAPHQL_ERROR"],
+  ] as const)("keeps status %i even when the gateway returns HTML", async (status, code) => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response("<html>Unavailable</html>", { status, headers: { "Retry-After": "10" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(graphqlClient("query PortalUnavailable { ready }")).rejects.toMatchObject({
+      status,
+      code,
+      retryAt: expect.any(Number),
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+  it("does not immediately retry scheduled maintenance, even with a retryable flag", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            errors: [
+              {
+                message: "Updating",
+                extensions: { code: "MAINTENANCE_MODE", retryable: true, retryAfterSeconds: 5 },
+              },
+            ],
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(graphqlClient("query PortalMaintenance { ready }")).rejects.toMatchObject({
+      code: "MAINTENANCE_MODE",
+      retryAt: expect.any(Number),
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
   it("does not cache or retry writes and invalidates read results after a write", async () => {
     let value = 0;
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {

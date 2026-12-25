@@ -15,13 +15,15 @@ import {
   subscribeToCognitoSessionChanges,
 } from "../../../shared/auth/cognito-token";
 import type { CognitoSessionTokens } from "../../../shared/auth/cognito-client";
-import type { SessionPayload, SessionStatus } from "./session.types";
+import { OFFLINE_SESSION_MESSAGE, type SessionPayload, type SessionStatus } from "./session.types";
 import { isSessionExpiredError, SESSION_EXPIRED_EVENT } from "../../../shared/auth/session-expiry";
 
 interface SessionContextValue {
   status: SessionStatus;
   session: SessionPayload | null;
   error: string | null;
+  failure: Error | null;
+  expired: boolean;
   refreshSession: () => Promise<void>;
   establishSession: (tokens: CognitoSessionTokens) => Promise<void>;
   clearSession: () => void;
@@ -32,14 +34,17 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionPayload | null>(null);
   const [status, setStatus] = useState<SessionStatus>("loading");
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<Error | null>(null);
+  const [expired, setExpired] = useState(false);
   const sessionRevision = useRef(0);
 
   const refreshSession = useCallback(async () => {
     const revision = ++sessionRevision.current;
     setStatus("loading");
-    setError(null);
+    setExpired(false);
+    setFailure(null);
     try {
+      if (navigator.onLine === false) throw new Error(OFFLINE_SESSION_MESSAGE);
       const nextSession = await fetchSession();
       if (revision !== sessionRevision.current) return;
       setSession(nextSession);
@@ -52,11 +57,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         clearCognitoIdToken();
         setSession(null);
         setStatus("anonymous");
-        setError(null);
+        setExpired(!/no active cognito session/i.test(message));
+        setFailure(null);
       } else {
         setSession(null);
         setStatus("error");
-        setError(message);
+        setFailure(err instanceof Error ? err : new Error(message));
       }
     }
   }, []);
@@ -74,7 +80,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     clearCognitoIdToken();
     setSession(null);
     setStatus("anonymous");
-    setError(null);
+    setExpired(false);
+    setFailure(null);
   }, []);
 
   useEffect(() => {
@@ -82,8 +89,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refreshSession]);
 
   useEffect(() => {
-    window.addEventListener(SESSION_EXPIRED_EVENT, clearSession);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, clearSession);
+    const endSession = () => {
+      clearSession();
+      setExpired(true);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, endSession);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, endSession);
   }, [clearSession]);
 
   useEffect(
@@ -99,12 +110,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       session,
-      error,
+      error: failure?.message ?? null,
+      failure,
+      expired,
       refreshSession,
       establishSession,
       clearSession,
     }),
-    [clearSession, error, establishSession, refreshSession, session, status],
+    [clearSession, expired, failure, establishSession, refreshSession, session, status],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

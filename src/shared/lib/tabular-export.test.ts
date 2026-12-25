@@ -108,6 +108,31 @@ describe("tabular exports", () => {
     expect(sheet?.autoFilter).toBe("A1:A2");
   }, 30_000);
 
+  it("preserves repeated labels, numeric zero, titles and filters in scoped reports", async () => {
+    await exportRowsToExcel(
+      "class",
+      "Class / Section",
+      [
+        { header: "Marks", value: () => 0 },
+        { header: "Marks", value: () => 27 },
+      ],
+      [{}],
+      { title: "First Internal Assessment", scope: "Class 1 · Section B", generatedAt: new Date() },
+    );
+    const { default: ExcelJS } = await import("exceljs");
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await readBlobAsArrayBuffer(createdBlob!));
+    const sheet = book.worksheets[0]!;
+    expect(sheet.getCell("A1").value).toBe("First Internal Assessment");
+    expect(sheet.getCell("A2").value).toContain("Class 1 · Section B");
+    expect(sheet.autoFilter).toBe("A3:B4");
+    expect(sheet.getRow(4).values).toEqual([undefined, 0, 27]);
+  });
+  it("keeps formula-like text literal and negative numbers numeric in CSV", async () => {
+    exportRowsToCsv("activity", columns, [{ name: "=1+1", amount: -50 }]);
+    const text = new TextDecoder().decode(await readBlobAsArrayBuffer(createdBlob!));
+    expect(text).toContain('"\'=1+1","-50"');
+  });
   it("downloads a valid PDF report", async () => {
     await exportRowsToPdf("exam-results", "Examination results", columns, rows);
 

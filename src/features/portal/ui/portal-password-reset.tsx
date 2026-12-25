@@ -1,5 +1,7 @@
+import { friendlyApiMessage } from "../../../shared/api/api-error";
+import { useOnline } from "../../../shared/ui/offline-screen";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { changeCognitoPassword } from "../../../shared/auth/cognito-client";
 import { getCognitoAccessToken } from "../../../shared/auth/cognito-token";
 import { validateNewPassword } from "../../../shared/auth/password-recovery";
@@ -7,17 +9,18 @@ import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 
 export function PortalPasswordReset({ loginId }: { loginId: string }) {
+  const online = useOnline();
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!online || busy) return;
     const passwordError = validateNewPassword(password);
     if (passwordError) {
       setError(passwordError);
@@ -49,26 +52,31 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="border-t border-slate-100 bg-slate-50/75 p-4 sm:px-6">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700">
+          <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-emerald-800 sm:grid">
             <KeyRound size={18} />
           </span>
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-slate-950">Password and security</h3>
             <p className="mt-1 break-words text-xs leading-5 text-slate-600 [overflow-wrap:anywhere]">
-              Change the password for <span className="font-medium">{loginId}</span>.
+              <span className="font-medium">{loginId}</span>
             </p>
           </div>
         </div>
         <Button
           type="button"
           variant={open ? "secondary" : "outline"}
-          className="w-full min-h-11 shrink-0 sm:w-auto"
+          className="min-h-11 shrink-0 text-emerald-800 max-[389px]:w-full"
+          disabled={busy}
           aria-expanded={open}
           onClick={() => {
             setOpen((value) => !value);
+            setNotice(null);
+            setCurrentPassword("");
+            setPassword("");
+            setConfirmation("");
             setError(null);
           }}
         >
@@ -89,7 +97,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
           role="alert"
           className="mt-4 break-words rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800 [overflow-wrap:anywhere]"
         >
-          {error}
+          {friendlyApiMessage(error)}
         </p>
       ) : null}
 
@@ -98,58 +106,78 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
           onSubmit={(event) => void submit(event)}
           className="mt-4 grid gap-3 [&_input]:min-h-11 border-t border-slate-100 pt-4 sm:grid-cols-2"
         >
-          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-700 sm:col-span-2">
-            Current password
-            <Input
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              required
-            />
-          </label>
-          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-700">
-            New password
-            <span className="relative block min-w-0">
-              <Input
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="pr-11"
-                required
-              />
-              <button
-                type="button"
-                className="absolute inset-y-0 right-0 grid w-11 place-items-center text-slate-500 hover:text-slate-900"
-                aria-label={showPassword ? "Hide passwords" : "Show passwords"}
-                onClick={() => setShowPassword((value) => !value)}
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </span>
-          </label>
-          <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-700">
-            Confirm new password
-            <Input
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-              required
-            />
-          </label>
+          <PasswordField
+            label="Current password"
+            current
+            value={currentPassword}
+            onChange={setCurrentPassword}
+          />
+          <PasswordField label="New password" value={password} onChange={setPassword} />
+          <PasswordField
+            label="Confirm new password"
+            visibilityLabel="password confirmation"
+            value={confirmation}
+            onChange={setConfirmation}
+          />
           <p className="text-xs leading-5 text-slate-500 sm:col-span-2">
             Use at least 12 characters with uppercase, lowercase, a number and a special character.
             If you forgot your current password, ask your institution administrator to reset it.
           </p>
           <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
-            <Button type="submit" disabled={busy} className="w-full min-h-11 sm:w-auto">
+            <Button
+              type="submit"
+              disabled={!online || busy}
+              className="w-full min-h-11 bg-emerald-700 hover:bg-emerald-800 sm:w-auto"
+            >
               {busy ? "Updating password…" : "Update password"}
             </Button>
           </div>
         </form>
       ) : null}
     </section>
+  );
+}
+
+function PasswordField({
+  label,
+  visibilityLabel = label.toLowerCase(),
+  current = false,
+  value,
+  onChange,
+}: {
+  label: string;
+  visibilityLabel?: string;
+  current?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className={current ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+      <label htmlFor={id} className="block text-xs font-medium text-slate-700">
+        {label}
+      </label>
+      <div className="relative mt-1.5">
+        <Input
+          id={id}
+          type={visible ? "text" : "password"}
+          autoComplete={current ? "current-password" : "new-password"}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="pr-11"
+          required
+        />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-slate-500 hover:text-slate-900"
+          aria-label={`${visible ? "Hide" : "Show"} ${visibilityLabel}`}
+          aria-controls={id}
+          onClick={() => setVisible((v) => !v)}
+        >
+          {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div>
+    </div>
   );
 }

@@ -1,0 +1,135 @@
+.academic-statement {
+  overflow-wrap: anywhere;
+}
+.statement-grid :is(th, td) {
+  padding: 0.8rem 0.65rem;
+  text-align: center;
+  min-width: 5rem;
+}
+.statement-grid th:first-child {
+  text-align: left;
+  min-width: 9.5rem;
+  position: sticky;
+  left: 0;
+  background: inherit;
+}
+.statement-grid thead tr {
+  background: #172c48;
+  color: white;
+}
+.statement-grid tbody tr {
+  background: white;
+  border-top: 1px solid #e2e8f0;
+}
+.statement-grid tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+.statement-grid tbody tr:hover {
+  background: #f0fdfa;
+}
+@media print {
+  .statement-body .academic-statement + .academic-statement {
+    break-before: page;
+    margin: 0 !important;
+  }
+  body:has(.statement-dialog) > :not(.statement-dialog) {
+    display: none !important;
+  }
+  html:has(.statement-dialog),
+  body:has(.statement-dialog),
+  body .statement-dialog,
+  .statement-dialog .statement-body,
+  .statement-grid {
+    display: block !important;
+    position: static !important;
+    max-height: none !important;
+    height: auto !important;
+    max-width: none !important;
+    width: 100% !important;
+    overflow: visible !important;
+    transform: none !important;
+    translate: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  .statement-dialog > :not(.statement-body) {
+    display: none !important;
+  }
+  .academic-statement {
+    print-color-adjust: exact;
+    padding: 0.2in 0.04in;
+    border: 0;
+    border-top: 3px solid #0d9488;
+  }
+  .statement-grid table {
+    table-layout: fixed;
+    font-size: 8pt;
+  }
+  .statement-grid :is(th, td),
+  .statement-grid th:first-child {
+    min-width: 0;
+    position: static;
+    padding: 5pt 2pt;
+    border: 0.5pt solid #b6c3cf;
+  }
+  .statement-grid th:first-child {
+    width: 18%;
+  }
+  .statement-grid tr,
+  .academic-statement footer {
+    break-inside: avoid;
+  }
+  .statement-grid thead {
+    display: table-header-group;
+  }
+}
+
+@media screen and (max-width: 639px) {
+  .statement-grid {
+    border: 0;
+    overflow: visible;
+  }
+  .statement-grid :is(table, tbody) {
+    display: block;
+  }
+  .statement-grid thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  .statement-grid tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    margin-block: 0.65rem;
+  }
+  .statement-grid tbody th:first-child {
+    position: static;
+    grid-column: 1/-1;
+    background: #172c48;
+    color: white;
+    min-width: 0;
+  }
+  .statement-grid tbody td {
+    text-align: left;
+    font-size: 0.875rem;
+    font-weight: 600;
+    min-width: 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .statement-grid td::before {
+    content: attr(data-title);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: #475569;
+    margin-bottom: 0.25rem;
+  }
+}

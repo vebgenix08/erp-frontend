@@ -2,7 +2,16 @@
 
 @import "tailwindcss";
 
+body:has([data-recovery-screen], [data-portal-shell]) [data-offline-notice],
+body:has([data-recovery-screen]) .portal-floating-prompt {
+  display: none;
+}
 @media (width < 48rem) {
+  /* Some phone simulators and embedded browsers report a zero safe area. */
+  body:has([data-portal-shell]) {
+    --portal-bottom-inset: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+
   [data-portal-shell] main input:not([type="file"]) {
     font-size: 16px;
   }
@@ -12,7 +21,63 @@
   }
 
   body:has([data-portal-shell]) .portal-floating-prompt {
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    bottom: calc(4.5rem + var(--portal-bottom-inset));
+    z-index: 35;
+  }
+
+  body:has([data-portal-shell] header [aria-expanded="true"]) .portal-floating-prompt {
+    visibility: hidden;
+  }
+
+  body:has([data-portal-shell]) [data-notification-setup] {
+    left: 50%;
+    right: auto;
+    translate: -50% 0;
+    max-height: 38dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem;
+  }
+
+  body:has([data-portal-shell]) [data-notification-setup] button {
+    min-height: 44px;
+  }
+
+  /* Tabs take up layout space. Only the floating prompt covers the scroll area. */
+  body:has([data-app-update]):not(:has([data-recovery-screen])) [data-portal-shell] main {
+    margin-bottom: 5.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  body:has([data-notification-setup]):not(:has([data-recovery-screen])) [data-portal-shell] main {
+    margin-bottom: calc(var(--portal-alert-height, 9rem) + 1.25rem);
+    padding-bottom: 0.75rem;
+  }
+
+  @media (height <= 500px) {
+    body:has([data-portal-shell]) [data-notification-setup] {
+      width: min(36rem, calc(100vw - 2rem));
+      padding-block: 0.5rem;
+    }
+
+    body:has([data-portal-shell]) .portal-alert-description {
+      display: none;
+    }
+
+    body:has([data-portal-shell]) .portal-alert-content {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    body:has([data-portal-shell]) .portal-alert-content strong {
+      flex: 1 0 10rem;
+    }
+
+    body:has([data-portal-shell]) .portal-alert-actions {
+      margin-top: 0;
+    }
   }
 }
 

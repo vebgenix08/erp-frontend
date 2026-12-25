@@ -1,198 +1,201 @@
-import { BookOpenCheck, CalendarDays, Trophy } from "lucide-react";
+import { ResultStatement } from "../../examinations/ui/result-statement";
+import { PracticeList } from "./practice-list";
+import { BookOpenCheck, CalendarDays, ChevronDown, GraduationCap } from "lucide-react";
+import { useState } from "react";
 import { usePortalContext } from "../model/use-portal-context";
-import { getPortalAcademicPresentation } from "../model/portal-academic-context";
+import {
+  getPortalAcademicPresentation,
+  getPortalAcademicPath,
+} from "../model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
-import { PortalEmptyState, PortalPageHeading } from "./portal-components";
+import { PortalEmptyState, PortalHeading, PortalSwitch } from "./portal-components";
+import { readableStatus, portalTime } from "../model/portal-format";
 
-function time(value: string) {
-  const match = value.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return value;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour > 23 || minute > 59) return value;
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
+function Status({ value }: { value: string }) {
+  return (
+    <span
+      className={
+        "rounded-lg px-2 py-1 text-xs font-semibold " +
+        (value === "PASS" || value === "RESULTS_PUBLISHED"
+          ? "bg-emerald-50 text-emerald-800"
+          : value === "FAIL"
+            ? "bg-rose-50 text-rose-800"
+            : "bg-slate-100 text-slate-600")
+      }
+    >
+      {readableStatus(value)}
+    </span>
+  );
 }
 
-const badge = (status: string) =>
-  status === "PASS" || status === "RESULTS_PUBLISHED"
-    ? "bg-emerald-50 text-emerald-700"
-    : status === "FAIL"
-      ? "bg-rose-50 text-rose-700"
-      : "bg-slate-100 text-slate-700";
-
-export function PortalResultsPage({ audience }: { audience: "student" | "parent" }) {
-  const { selectedStudent } = usePortalContext();
-  const examinations = selectedStudent?.examinations ?? [];
-  const results = selectedStudent?.results ?? [];
-  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
-  const title =
-    audience === "parent"
-      ? academic?.unitType === "SCHOOL"
-        ? "Results & progress"
-        : "Academic progress"
-      : (academic?.resultsLabel ?? "Assessments & results");
-
+export function PortalResultsPage({ audience }: { audience: "parent" | "student" }) {
+  const { selectedStudent: student } = usePortalContext();
+  const [tab, setTab] = useState(
+    student?.results.length || !student?.examinations.length ? "Results" : "Schedule",
+  );
+  if (!student) return null;
+  const { results, examinations } = student;
+  const academic = getPortalAcademicPresentation(student);
   return (
-    <div className="space-y-5">
-      <PortalPageHeading
-        title={title}
-        description={`${selectedStudent?.programName ? `${selectedStudent.programName} · ` : ""}${selectedStudent?.className ?? "Current level"} · Published schedules and officially released results.`}
+    <div className="portal-page">
+      <PortalHeading
+        icon={GraduationCap}
+        title={
+          audience === "parent"
+            ? student.fullName
+            : academic.unitType === "SCHOOL"
+              ? "Academic progress"
+              : "Academic record"
+        }
+        detail={getPortalAcademicPath(student)}
       />
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
-          <CalendarDays className="text-slate-500" size={17} />
-          <h3 className="text-sm font-semibold text-slate-900">
-            Published {academic?.unitType === "SCHOOL" ? "exam" : "assessment"} schedule
-          </h3>
-        </div>
-        {examinations.length ? (
-          <div className="divide-y divide-slate-100">
-            {examinations.map((exam, index) => (
-              <article
-                key={`${exam.name}-${exam.startDate}-${index}`}
-                className="px-4 py-4 sm:px-5"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h4 className="font-semibold text-slate-900">{exam.name}</h4>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {formatAppDate(exam.startDate)}
-                      {exam.endDate !== exam.startDate
-                        ? ` – ${formatAppDate(exam.endDate)}`
-                        : ""} · {exam.mode.replaceAll("_", " ")}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge(exam.status)}`}
-                  >
-                    {exam.status.replaceAll("_", " ")}
-                  </span>
+      <PracticeList
+        key={student.studentId}
+        studentId={student.studentId}
+        audience={audience}
+        items={student.practice}
+      />
+      <PortalSwitch
+        label="Examinations"
+        options={["Results", "Schedule"]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === "Results" ? (
+        results.length ? (
+          results.map((result, index) => (
+            <section className="portal-paper overflow-hidden" key={index}>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-900/10 bg-[#e8f5ef] p-5">
+                <div>
+                  <p className="portal-kicker">
+                    Published {formatAppDate(result.publishedAt.slice(0, 10))}
+                  </p>
+                  <h3 className="mt-1 text-lg font-bold tracking-tight">
+                    {result.examinationName}
+                  </h3>
+                  {student && (
+                    <ResultStatement
+                      result={result}
+                      name={student.fullName}
+                      registration={student.registrationNumber}
+                      roll={student.rollNumber}
+                      exam={result.examinationName}
+                      issued={result.publishedAt}
+                      campus={student.campusName}
+                      group={[student.programName, student.className, student.sectionName]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      year={student.academicYear}
+                    />
+                  )}
                 </div>
-                {exam.papers.length ? (
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                    {exam.papers.map((paper, paperIndex) => (
-                      <div
-                        key={`${paper.subjectName}-${paper.date}-${paperIndex}`}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
-                      >
-                        <p className="text-sm font-semibold text-slate-900">{paper.subjectName}</p>
-                        <p className="mt-1 text-xs text-slate-600">
-                          {formatAppDate(paper.date)} · {time(paper.startTime)} ·{" "}
-                          {paper.durationMinutes} min
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          Maximum {paper.maximumMarks} marks
-                        </p>
+                <div className="flex flex-wrap items-center gap-3 font-bold text-emerald-900">
+                  {result.percentage != null && (
+                    <span className="text-2xl tabular-nums">{result.percentage.toFixed(2)}%</span>
+                  )}
+                  {result.grade && <span className="text-lg">{result.grade}</span>}
+                  <Status value={result.status} />
+                </div>
+              </div>
+              <div className="divide-y divide-slate-100 px-4 sm:px-5">
+                {result.subjects.map((subject, i) => {
+                  const row = (
+                    <>
+                      <span className="min-w-24 flex-1">
+                        <span className="block text-sm font-semibold">{subject.subjectName}</span>
+                        {subject.percentage != null && (
+                          <span className="mt-1 block text-xs text-slate-600">
+                            {subject.percentage.toFixed(2)}%
+                          </span>
+                        )}
+                      </span>
+                      {subject.grade && <strong className="text-base">{subject.grade}</strong>}
+                      <Status value={subject.status} />
+                    </>
+                  );
+                  if (!subject.components.length)
+                    return (
+                      <div className="flex flex-wrap items-center gap-3 py-4" key={i}>
+                        {row}
                       </div>
-                    ))}
-                  </div>
-                ) : null}
-              </article>
-            ))}
-          </div>
+                    );
+                  return (
+                    <details className="group" key={i}>
+                      <summary className="flex flex-wrap items-center gap-3 py-4">
+                        {row}
+                        <ChevronDown
+                          size={17}
+                          className="text-slate-500 transition-transform group-open:rotate-180"
+                        />
+                      </summary>
+                      <div className="mb-4 rounded-xl bg-slate-50 px-3">
+                        <dl className="divide-y divide-slate-200/75">
+                          {subject.components.map((part, j) => (
+                            <div key={j} className="flex justify-between gap-4 py-3 text-sm">
+                              <dt>{part.name}</dt>
+                              <dd className="shrink-0 font-semibold tabular-nums">
+                                {part.score == null
+                                  ? readableStatus(part.status)
+                                  : `${part.score} / ${part.maximumMarks}`}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+            </section>
+          ))
         ) : (
-          <PortalEmptyState
-            title="No published examination schedule"
-            message="Examinations appear here after the institution publishes their schedule for your class or programme."
-          />
-        )}
-      </section>
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
-          <Trophy className="text-slate-500" size={17} />
-          <h3 className="text-sm font-semibold text-slate-900">
-            Published {academic?.unitType === "SCHOOL" ? "results" : "grades and results"}
-          </h3>
-        </div>
-        {results.length ? (
-          <div className="divide-y divide-slate-100">
-            {results.map((result, index) => (
-              <article
-                key={`${result.examinationName}-${result.publishedAt}-${index}`}
-                className="px-4 py-4 sm:px-5"
+          <div className="portal-paper">
+            <PortalEmptyState
+              icon={BookOpenCheck}
+              title="No results published"
+              message="Marks and grades will appear here once your institution releases them."
+            />
+          </div>
+        )
+      ) : examinations.length ? (
+        examinations.map((exam, i) => (
+          <section key={i} className="portal-paper p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="portal-heading">{exam.name}</h3>
+              <Status value={exam.status} />
+            </div>
+            <p className="mt-1 text-[13px] text-slate-600">
+              {formatAppDate(exam.startDate)}
+              {exam.endDate !== exam.startDate ? " – " + formatAppDate(exam.endDate) : ""} ·{" "}
+              {readableStatus(exam.mode)}
+            </p>
+            {exam.papers.map((paper, j) => (
+              <div
+                key={j}
+                className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h4 className="font-semibold text-slate-900">{result.examinationName}</h4>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Published {formatAppDate(result.publishedAt.slice(0, 10))}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {result.percentage !== null && result.percentage !== undefined ? (
-                      <span className="text-lg font-bold tabular-nums text-slate-950">
-                        {result.percentage.toFixed(2)}%
-                      </span>
-                    ) : null}
-                    {result.grade ? (
-                      <span className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-sm font-bold text-blue-800">
-                        {result.grade}
-                      </span>
-                    ) : null}
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge(result.status)}`}
-                    >
-                      {result.status}
-                    </span>
-                  </div>
+                <div>
+                  <h4 className="text-sm font-semibold">{paper.subjectName}</h4>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {paper.durationMinutes} min · {paper.maximumMarks} marks
+                  </p>
                 </div>
-                <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="w-full min-w-[34rem] text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500">
-                      <tr>
-                        <th className="px-3 py-2 font-semibold">Subject</th>
-                        <th className="px-3 py-2 font-semibold">Components</th>
-                        <th className="px-3 py-2 font-semibold">Grade</th>
-                        <th className="px-3 py-2 font-semibold">Outcome</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {result.subjects.map((subject, subjectIndex) => (
-                        <tr key={`${subject.subjectName}-${subjectIndex}`}>
-                          <td className="px-3 py-3 font-semibold text-slate-900">
-                            {subject.subjectName}
-                          </td>
-                          <td className="px-3 py-3 text-slate-600">
-                            {subject.components.length
-                              ? subject.components.map((component, componentIndex) => (
-                                  <span
-                                    key={`${component.name}-${componentIndex}`}
-                                    className="mr-2 inline-flex items-center gap-1"
-                                  >
-                                    <BookOpenCheck size={12} /> {component.name}:{" "}
-                                    {component.score === null || component.score === undefined
-                                      ? component.status
-                                      : `${component.score}/${component.maximumMarks}`}
-                                  </span>
-                                ))
-                              : subject.percentage !== null && subject.percentage !== undefined
-                                ? `${subject.percentage.toFixed(2)}%`
-                                : "—"}
-                          </td>
-                          <td className="px-3 py-3 text-slate-700">{subject.grade ?? "—"}</td>
-                          <td className="px-3 py-3">
-                            <span
-                              className={`rounded-full px-2 py-1 font-semibold ${badge(subject.status)}`}
-                            >
-                              {subject.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </article>
+                <p className="font-medium tabular-nums text-emerald-800">
+                  {formatAppDate(paper.date)} · {portalTime(paper.startTime)}
+                </p>
+              </div>
             ))}
-          </div>
-        ) : (
+          </section>
+        ))
+      ) : (
+        <div className="portal-paper">
           <PortalEmptyState
-            title="No results published"
-            message="Results stay hidden until the institution completes its review and publishes the official result version."
+            icon={CalendarDays}
+            title="No schedule published"
+            message="Exam dates and timings will appear here once published."
           />
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 }

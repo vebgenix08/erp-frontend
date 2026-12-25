@@ -1,5 +1,5 @@
 import { env } from "../config/env";
-import { ApiError } from "./api-error";
+import { ApiError, retryDeadline } from "./api-error";
 import { apiErrorFromPayload, coordinatedRequest } from "./request-coordinator";
 import { createRequestSignal } from "./request-signal";
 import { expireClientSession, isSessionExpiredError } from "../auth/session-expiry";
@@ -80,6 +80,7 @@ export async function httpClient<T = unknown>(
                   : `Request failed with status ${response.status}`,
               retryable: response.status === 429 || response.status === 503,
               status: response.status,
+              retryAt: retryDeadline(response.headers.get("Retry-After")),
               ...(traceId ? { traceId } : {}),
             }),
           );

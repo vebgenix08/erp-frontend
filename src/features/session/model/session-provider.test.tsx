@@ -1,4 +1,4 @@
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -69,6 +69,31 @@ describe("session provider recovery", () => {
 
     expect(result.current.status).toBe("anonymous");
     expect(result.current.session).toBeNull();
+  });
+
+  it.each([
+    ["Cognito session has expired", true],
+    ["No active Cognito session", false],
+  ] as const)("handles %s on a protected portal route", async (message, expired) => {
+    fetchSession.mockRejectedValueOnce(new Error(message));
+    render(
+      <SessionProvider>
+        <MemoryRouter initialEntries={["/student/attendance"]}>
+          <Routes>
+            <Route element={<ProtectedRoutes />}>
+              <Route path="/student/attendance" element={<h1>My attendance</h1>} />
+            </Route>
+            <Route path="/login" element={<h1>Portal sign-in</h1>} />
+          </Routes>
+        </MemoryRouter>
+      </SessionProvider>,
+    );
+    if (expired) {
+      const button = await screen.findByRole("button", { name: "Sign in again" });
+      expect(screen.queryByText("My attendance")).not.toBeInTheDocument();
+      fireEvent.click(button);
+    }
+    expect(await screen.findByRole("heading", { name: "Portal sign-in" })).toBeInTheDocument();
   });
 
   it("refreshes session state when another tab signs in", async () => {

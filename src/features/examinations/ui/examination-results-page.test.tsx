@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { getExaminationEvent, getExaminationResults } from "../api/examinations.api";
@@ -22,6 +22,14 @@ vi.mock("../../session/model/session-provider", () => ({
   }),
 }));
 
+vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({ campuses: [{ id: "campus-1", name: "North Campus" }] }),
+}));
+vi.mock("../../tenant-settings/model/selected-academic-year-provider", () => ({
+  useSelectedAcademicYear: () => ({
+    academicYears: [{ id: "year-1", name: "Academic Year 2026–27" }],
+  }),
+}));
 const event = {
   id: "event-1",
   campusId: "campus-1",
@@ -166,6 +174,52 @@ describe("ExaminationResultsPage", () => {
   });
 
   afterEach(() => cleanup());
+  it("reloads published marksheets from the first page, independent of the displayed page size", async () => {
+    const records = Array.from({ length: 101 }, (_, i) => ({
+      ...workspace.results.items[0]!,
+      id: "r" + i,
+      candidateId: "c" + i,
+      studentName: "Student " + (i + 1),
+    }));
+    const makePage = (page: number, size: number) => ({
+      ...workspace,
+      results: {
+        ...workspace.results,
+        page,
+        pageSize: size,
+        total: records.length,
+        totalPages: Math.ceil(records.length / size),
+        items: records.slice((page - 1) * size, page * size),
+      },
+    });
+    vi.mocked(getExaminationResults).mockImplementation(async (args) =>
+      makePage(args.page ?? 1, args.pageSize ?? 50),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Print marksheets" }));
+    expect(
+      await screen.findByText("Published marksheets (101)", {}, { timeout: 8000 }),
+    ).toBeTruthy();
+    expect(getExaminationResults).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 100 }),
+      true,
+    );
+    expect(getExaminationResults).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 2, pageSize: 100 }),
+      true,
+    );
+  }, 15000);
+  it("refuses a stale published batch", async () => {
+    renderPage();
+    const btn = await screen.findByRole("button", { name: "Print marksheets" });
+    vi.mocked(getExaminationResults).mockResolvedValueOnce({
+      ...workspace,
+      run: { ...workspace.run!, resultVersion: 2 },
+    });
+    fireEvent.click(btn);
+    expect(await screen.findByText(/result version changed during export/i)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 
   it("describes approval as history after the result version is published", async () => {
     renderPage();

@@ -1,3 +1,4 @@
+import { useReportColumns } from "../../../shared/ui/report-columns";
 import { ChevronRight, FileDown, FileSpreadsheet, Play } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -40,11 +41,7 @@ import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-p
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
 import type { SessionPayload } from "../../session/model/session.types";
-import {
-  exportRowsToExcel,
-  exportRowsToPdf,
-  type ExportColumn,
-} from "../../../shared/lib/tabular-export";
+import { exportRowsToExcel, exportRowsToPdf } from "../../../shared/lib/tabular-export";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { EmptyState } from "../../../shared/ui/page-state";
@@ -1432,11 +1429,7 @@ export function AdminReportsPage() {
     }
   };
 
-  const exportColumns: ExportColumn<ReportRow>[] =
-    generated?.columns.map((column) => ({
-      header: column.label,
-      value: (row) => row[column.key] ?? "",
-    })) ?? [];
+  const [exporting, setExporting] = useState<"Excel" | "PDF" | null>(null);
   const selectableFilters = useMemo(
     () =>
       generated?.columns
@@ -1517,6 +1510,45 @@ export function AdminReportsPage() {
     resultSearch,
     sectionScopeFilter,
   ]);
+  const {
+    selected: shownColumns,
+    exportColumns,
+    picker,
+  } = useReportColumns(generated?.definition.id ?? "", generated?.columns ?? [], filteredRows);
+  const download = async (format: "Excel" | "PDF") => {
+    if (!generated || !filteredRows.length || !exportColumns.length || exporting) return;
+    setError(null);
+    setExporting(format);
+    try {
+      const context = {
+        title: generated.definition.label,
+        generatedAt: generated.generatedAt,
+        scope: [
+          selectedCampus?.name,
+          selectedAcademicYear?.name,
+          classScopeFilter,
+          sectionScopeFilter,
+          resultDateFrom ? "From " + formatAppDate(resultDateFrom) : "",
+          resultDateTo ? "To " + formatAppDate(resultDateTo) : "",
+          ...Object.values(resultFilters),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      };
+      const write = format === "Excel" ? exportRowsToExcel : exportRowsToPdf;
+      await write(
+        generated.definition.id,
+        generated.definition.label,
+        exportColumns,
+        filteredRows,
+        context,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to export this report.");
+    } finally {
+      setExporting(null);
+    }
+  };
   const resultPageSize = 25;
   const resultTotalPages = Math.max(1, Math.ceil(filteredRows.length / resultPageSize));
   const currentResultPage = Math.min(resultPage, resultTotalPages);
@@ -1691,37 +1723,20 @@ export function AdminReportsPage() {
                 {generated.rows.length} records
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  void exportRowsToExcel(
-                    generated.definition.id,
-                    generated.definition.label,
-                    exportColumns,
-                    filteredRows,
-                  )
-                }
-              >
-                <FileSpreadsheet />
-                Excel
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  void exportRowsToPdf(
-                    generated.definition.id,
-                    generated.definition.label,
-                    exportColumns,
-                    filteredRows,
-                  )
-                }
-              >
-                <FileDown />
-                PDF
-              </Button>
+            <div className="flex flex-wrap gap-2">
+              {picker}
+              {(["Excel", "PDF"] as const).map((format) => (
+                <Button
+                  key={format}
+                  variant="outline"
+                  size="sm"
+                  disabled={!!exporting || !exportColumns.length || !filteredRows.length}
+                  onClick={() => void download(format)}
+                >
+                  {format === "Excel" ? <FileSpreadsheet /> : <FileDown />}
+                  {exporting === format ? "Preparing " + format + "…" : format}
+                </Button>
+              ))}
             </div>
           </div>
           {generated.rows.length ? (
@@ -1871,12 +1886,16 @@ export function AdminReportsPage() {
                   </Button>
                 </div>
               </div>
-              {filteredRows.length ? (
+              {filteredRows.length && !shownColumns.length ? (
+                <p role="status" className="p-4 text-sm text-slate-600">
+                  No selected fields have data. Choose other columns or clear the filters.
+                </p>
+              ) : filteredRows.length ? (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        {generated.columns.map((column) => (
+                        {shownColumns.map((column) => (
                           <TableHead key={column.key}>{column.label}</TableHead>
                         ))}
                       </TableRow>
@@ -1884,7 +1903,7 @@ export function AdminReportsPage() {
                     <TableBody>
                       {visibleRows.map((row, index) => (
                         <TableRow key={`${currentResultPage}-${index}`}>
-                          {generated.columns.map((column) => (
+                          {shownColumns.map((column) => (
                             <TableCell key={column.key}>{row[column.key]}</TableCell>
                           ))}
                         </TableRow>

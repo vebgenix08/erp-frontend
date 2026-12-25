@@ -1,3 +1,4 @@
+import { formatExamDate } from "./date-format";
 const institutionTimeZone = "Asia/Kolkata";
 
 function institutionDate(value: Date) {
@@ -18,10 +19,10 @@ export function getExaminationStartAvailability(
 ) {
   const today = institutionDate(now);
   if (today < startDate) {
-    return { available: false, message: `Starts on ${startDate}.` };
+    return { available: false, message: `Starts on ${formatExamDate(startDate)}.` };
   }
   if (today > endDate) {
-    return { available: false, message: `This examination ended on ${endDate}.` };
+    return { available: false, message: `This examination ended on ${formatExamDate(endDate)}.` };
   }
   return { available: true, message: "" };
 }

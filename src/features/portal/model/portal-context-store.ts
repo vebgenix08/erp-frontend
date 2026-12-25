@@ -13,6 +13,7 @@ interface PortalContextValue {
   setProfilePhotoFileId: (fileId: string | null) => void;
   loading: boolean;
   error: string | null;
+  failure: Error | null;
   retry: () => void;
 }
 

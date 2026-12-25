@@ -40,7 +40,7 @@ export async function generateExaminationOperationsReport(eventId: string) {
 }
 
 const eventFields =
-  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate papers{id subjectOfferingId classId sectionId subjectName className sectionName schemeComponentId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
+  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate attendanceFrom attendanceTo papers{id subjectOfferingId classId sectionId subjectName className sectionName schemeComponentId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
 
 export async function listExaminationEvents(input: {
   campusId: string;
@@ -300,19 +300,24 @@ const resultRunFields =
 const correctionFields =
   "id eventId campusId candidateId studentId studentName paperId markId markSheetId requestedBy requestedAt reason status appliedMarkStatus appliedScore applicationReason decidedBy decidedAt decisionReason appliedBy appliedAt markVersionBefore markVersionAfter markSheetVersionBefore markSheetVersionAfter history{action actorId occurredAt reason} version createdAt updatedAt";
 
-export async function getExaminationResults(input: {
-  eventId: string;
-  page: number;
-  pageSize: number;
-  search?: string;
-  status?: "PASS" | "FAIL" | "WITHHELD";
-}) {
+export async function getExaminationResults(
+  input: {
+    eventId: string;
+    page: number;
+    pageSize: number;
+    search?: string;
+    status?: "PASS" | "FAIL" | "WITHHELD";
+  },
+  bypassCache = false,
+) {
   const result = await graphqlClient<
     { examinationResultsWorkspace: ExaminationResultsWorkspace },
     { input: typeof input }
   >(
-    `query ExaminationResultsWorkspace($input:ExaminationResultsWorkspaceInput!){examinationResultsWorkspace(input:$input){eventId eventStatus run{${resultRunFields}} approvals{id eventId runId resultVersion sequence role status actorId actedAt reason version createdAt updatedAt} results{items{id eventId runId resultVersion candidateId studentId studentName registrationNumber rollNumber subjects{subjectOfferingId subjectName credits percentage grade gradePoint status components{componentId componentCode componentName status score maximumMarks percentage passed}} percentage grade gradePointAverage status calculatedAt} page pageSize total totalPages} corrections{${correctionFields}} canCalculate canApprove canPublish canRequestCorrection}}`,
+    `query ExaminationResultsWorkspace($input:ExaminationResultsWorkspaceInput!){examinationResultsWorkspace(input:$input){eventId eventStatus run{${resultRunFields}} approvals{id eventId runId resultVersion sequence role status actorId actedAt reason version createdAt updatedAt} results{items{id eventId runId resultVersion candidateId studentId studentName registrationNumber rollNumber attendanceFrom attendanceTo subjects{subjectOfferingId subjectName classesHeld classesAttended credits percentage grade gradePoint status components{componentId componentCode componentName status score maximumMarks percentage passed}} percentage grade gradePointAverage status calculatedAt} page pageSize total totalPages} corrections{${correctionFields}} canCalculate canApprove canPublish canRequestCorrection}}`,
     { input },
+    undefined,
+    { bypassCache },
   );
   return result.examinationResultsWorkspace;
 }

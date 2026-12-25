@@ -1,41 +1,82 @@
-import type { ReactNode } from "react";
-import { ArrowRight, CircleHelp } from "lucide-react";
-import { Link } from "react-router-dom";
-import { Card, CardContent } from "../../../shared/ui/card";
+import { type ReactNode } from "react";
+import { type LucideIcon, Inbox, Search } from "lucide-react";
 
-export function PortalPageHeading({ title, description }: { title: string; description: string }) {
+export function PortalHeading({
+  icon: Icon,
+  title,
+  detail,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  detail?: string | undefined;
+  action?: ReactNode;
+}) {
   return (
-    <div className="space-y-1">
-      <h2 className="sr-only text-xl font-bold tracking-tight text-slate-950 md:not-sr-only md:text-2xl">
-        {title}
-      </h2>
-      <p className="max-w-3xl text-sm text-slate-600">{description}</p>
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="portal-icon">
+        <Icon size={21} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">
+          {title}
+        </h2>
+        {detail && <p className="mt-1 text-[13px] leading-5 text-slate-600">{detail}</p>}
+      </div>
+      {action}
     </div>
   );
 }
 
-export function PortalMetric({
-  label,
+export function PortalSwitch({
+  options,
   value,
-  detail,
-  icon,
+  onChange,
+  label,
 }: {
-  label: string;
+  options: string[];
   value: string;
-  detail: string;
-  icon: ReactNode;
+  onChange: (value: string) => void;
+  label: string;
 }) {
   return (
-    <div className="min-w-0 px-1 sm:px-3">
-      <div className="flex items-center justify-center gap-1 text-xs font-medium text-slate-600">
-        <span className="hidden sm:block">{icon}</span>
-        {label}
-      </div>
-      <p className="mt-1 text-xl font-bold tabular-nums tracking-tight text-emerald-950 sm:text-3xl">
-        {value}
-      </p>
-      <p className="mt-1 hidden text-xs leading-5 text-slate-500 sm:block">{detail}</p>
+    <div role="group" aria-label={label} className="flex rounded-2xl bg-slate-200/70 p-1 sm:w-fit">
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          className="portal-switch"
+        >
+          {option}
+        </button>
+      ))}
     </div>
+  );
+}
+
+export function PortalSearch({
+  label,
+  query,
+  onChange,
+}: {
+  label: string;
+  query: string;
+  onChange: (query: string) => void;
+}) {
+  return (
+    <label className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 text-slate-500 focus-within:border-emerald-700 focus-within:ring-2 focus-within:ring-emerald-100">
+      <Search size={18} aria-hidden />
+      <input
+        type="search"
+        className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none"
+        aria-label={label}
+        placeholder={label}
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
   );
 }
 
@@ -91,62 +132,27 @@ export function PortalAttendanceRing({
   );
 }
 
-export function PortalSection({
+export function PortalEmptyState({
   title,
-  href,
-  children,
+  message,
+  icon: Icon = Inbox,
+  action,
 }: {
   title: string;
-  href?: string;
-  children: ReactNode;
+  message: string;
+  icon?: LucideIcon;
+  action?: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        {href ? (
-          <Link
-            to={href}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
-          >
-            View all <ArrowRight size={14} />
-          </Link>
-        ) : null}
+    <div className="flex flex-col items-center px-3 py-7 text-center sm:py-10">
+      <div className="portal-empty-art">
+        <Icon size={26} strokeWidth={1.65} aria-hidden />
       </div>
-      <div className="p-4 sm:p-5">{children}</div>
-    </section>
-  );
-}
-
-export function PortalEmptyState({ title, message }: { title: string; message: string }) {
-  return (
-    <div className="flex flex-col items-center px-3 py-5 text-center sm:py-9">
-      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-500">
-        <CircleHelp size={20} />
-      </span>
-      <h3 className="mt-3 text-sm font-semibold text-slate-900">{title}</h3>
-      <p className="mt-1 max-w-md text-sm leading-5 text-slate-500">{message}</p>
-    </div>
-  );
-}
-
-export function PortalFeaturePage({
-  title,
-  description,
-  detail,
-}: {
-  title: string;
-  description: string;
-  detail: string;
-}) {
-  return (
-    <div className="space-y-5">
-      <PortalPageHeading title={title} description={description} />
-      <Card className="rounded-2xl border-slate-200 shadow-sm">
-        <CardContent className="p-0">
-          <PortalEmptyState title="Not available yet" message={detail} />
-        </CardContent>
-      </Card>
+      <h3 className="mt-5 text-base font-semibold leading-snug tracking-tight text-slate-900">
+        {title}
+      </h3>
+      <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-slate-600">{message}</p>
+      {action}
     </div>
   );
 }

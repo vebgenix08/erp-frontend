@@ -1,3 +1,6 @@
+import { friendlyApiMessage } from "../../../shared/api/api-error";
+import { portalInitials } from "../model/portal-format";
+import { useOnline } from "../../../shared/ui/offline-screen";
 import { useRef, useState } from "react";
 import { Camera, LoaderCircle, Trash2, Upload } from "lucide-react";
 import { setMyPortalProfilePhoto } from "../api/portal-profile.api";
@@ -22,6 +25,7 @@ export function PortalProfilePhoto({
   displayName: string;
   dark?: boolean;
 }) {
+  const online = useOnline();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadController = useRef<AbortController | null>(null);
   const { profilePhotoFileId, setProfilePhotoFileId } = usePortalContext();
@@ -50,6 +54,7 @@ export function PortalProfilePhoto({
   }
 
   async function savePhoto(file: File) {
+    if (!online || !navigator.onLine) return;
     const previousFileId = profilePhotoFileId ?? undefined;
     const controller = new AbortController();
     uploadController.current = controller;
@@ -105,7 +110,7 @@ export function PortalProfilePhoto({
   }
 
   async function removePhoto() {
-    if (!profilePhotoFileId || saving) return;
+    if (!profilePhotoFileId || saving || !online) return;
     setSaving(true);
     setMessage(undefined);
     try {
@@ -124,21 +129,14 @@ export function PortalProfilePhoto({
     }
   }
 
-  const initials = displayName
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = portalInitials(displayName);
 
   return (
-    <div className="flex min-w-0 items-center gap-4">
+    <div className="flex min-w-0 items-center gap-3">
       <div
         className={cn(
-          "relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl text-lg font-bold",
-          dark ? "bg-white/15 text-white" : "bg-slate-100 text-slate-700",
+          "relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full text-lg font-bold",
+          dark ? "bg-white/15 text-white" : "bg-emerald-50 text-emerald-800",
         )}
       >
         {photoUrl ? (
@@ -158,7 +156,7 @@ export function PortalProfilePhoto({
       </div>
       <div className="min-w-0 space-y-2">
         <p className={cn("text-xs", dark ? "text-slate-300" : "text-slate-500")}>
-          Profile photo · JPG, PNG or WEBP · up to 5 MB
+          JPG, PNG or WebP · Up to 5&nbsp;MB
         </p>
         <input
           ref={fileInputRef}
@@ -166,15 +164,15 @@ export function PortalProfilePhoto({
           accept="image/jpeg,image/png,image/webp"
           aria-label="Choose profile photo"
           className="sr-only"
-          disabled={saving}
+          disabled={saving || !online}
           onChange={(event) => selectPhoto(event.target.files?.[0])}
         />
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            className="min-h-11"
+            className="min-h-11 text-emerald-800"
             variant={dark ? "secondary" : "outline"}
-            disabled={saving}
+            disabled={saving || !online}
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload size={15} /> {profilePhotoFileId ? "Change photo" : "Upload photo"}
@@ -184,7 +182,7 @@ export function PortalProfilePhoto({
               size="sm"
               className="min-h-11"
               variant="ghost"
-              disabled={saving}
+              disabled={saving || !online}
               onClick={() => void removePhoto()}
             >
               <Trash2 size={15} /> Remove
@@ -192,7 +190,7 @@ export function PortalProfilePhoto({
           ) : null}
         </div>
         {saving ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <progress
               aria-label="Profile photo upload progress"
               value={progress}
@@ -224,13 +222,14 @@ export function PortalProfilePhoto({
               message.error ? "text-rose-600" : dark ? "text-emerald-200" : "text-emerald-700",
             )}
           >
-            {message.text}
+            {message.error ? friendlyApiMessage(message.text) : message.text}
           </p>
         ) : null}
       </div>
       <ImageEditorDialog
         file={selectedPhoto}
         title="Adjust profile photo"
+        {...(!online && { confirmationBlocked: "Reconnect to upload. Your crop will stay here." })}
         onCancel={() => {
           setSelectedPhoto(null);
           if (fileInputRef.current) fileInputRef.current.value = "";

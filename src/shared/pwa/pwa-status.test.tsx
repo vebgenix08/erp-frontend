@@ -66,6 +66,20 @@ describe("PwaStatus", () => {
     expect(screen.getByRole("button", { name: "Updating…" })).toHaveAttribute("aria-busy", "true");
   });
 
+  it("keeps a single update and dismiss action across compact and desktop layouts", () => {
+    render(<PwaStatus />);
+    act(() => onNeedRefresh?.());
+    const compactTitle = screen.getByText("Update available");
+    expect(compactTitle).toHaveClass("md:hidden");
+    expect(screen.getByText("Save your work first.")).toHaveClass("md:hidden");
+    expect(screen.getByText("Application update available")).toHaveClass("hidden", "md:block");
+    expect(screen.getByRole("button", { name: "Dismiss application status" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    expect(screen.getByText("Updating app")).toHaveClass("md:hidden");
+    expect(screen.getByRole("button", { name: "Updating…" })).toBeDisabled();
+    expect(updateServiceWorker).toHaveBeenCalledOnce();
+  });
+
   it("shows the update prompt when registration already has a waiting worker", () => {
     originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
     Object.defineProperty(navigator, "serviceWorker", {
@@ -161,6 +175,8 @@ describe("PwaStatus", () => {
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));
 
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByText("Update failed")).toHaveClass("md:hidden");
+    expect(screen.getByText("Check your connection.")).toHaveClass("md:hidden");
     expect(
       screen.getByText("The update could not start. Check your connection and try again."),
     ).toBeInTheDocument();

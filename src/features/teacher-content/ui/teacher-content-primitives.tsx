@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import type { ReactNode } from "react";
 import { Button } from "../../../shared/ui/button";
 import { assignmentLabel, type TeacherAssignmentOption } from "../model/teacher-content.utils";
@@ -19,37 +20,34 @@ export function ContentFilters({
 }) {
   return (
     <div className="grid gap-3 border-b border-slate-200 bg-slate-50/60 p-4 md:grid-cols-2">
-      <label>
+      <div className="min-w-0">
         <span className="mb-1.5 block text-xs font-bold text-slate-600">
           Assigned class and subject
         </span>
-        <select
+        <ChoiceSelect
+          compact
+          aria-label="Class and subject"
           value={assignmentId}
-          onChange={(event) => onAssignment(event.target.value)}
-          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-        >
-          <option value="">All assigned classes and subjects</option>
-          {assignments.map((item) => (
-            <option key={item.id} value={item.subjectOfferingId}>
-              {assignmentLabel(item)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
+          onValueChange={onAssignment}
+          options={[
+            { value: "", label: "All assigned classes and subjects" },
+            ...assignments.map((item) => ({
+              value: item.subjectOfferingId,
+              label: assignmentLabel(item),
+            })),
+          ]}
+        />
+      </div>
+      <div className="min-w-0">
         <span className="mb-1.5 block text-xs font-bold text-slate-600">Status</span>
-        <select
+        <ChoiceSelect
+          compact
+          aria-label="Status"
           value={status}
-          onChange={(event) => onStatus(event.target.value)}
-          className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-        >
-          {statuses.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={onStatus}
+          options={statuses}
+        />
+      </div>
     </div>
   );
 }

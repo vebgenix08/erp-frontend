@@ -10,7 +10,7 @@ import type {
 const scope =
   "id academicYearId campusId subjectOfferingId sectionId subjectBatchId subjectName className sectionName version createdBy createdAt updatedBy updatedAt";
 const courseworkFields = `${scope} employeeId title instructions assignedDate submissionDate resourceIds status publishedAt closedAt archivedAt`;
-const submissionFields = `${scope} courseworkId teacherEmployeeId studentId studentName rollNumber responseText fileIds status submittedAt feedback reviewedBy reviewedAt`;
+const submissionFields = `${scope} courseworkId courseworkTitle teacherEmployeeId studentId studentName rollNumber responseText fileIds status submittedAt feedback reviewedBy reviewedAt`;
 const doubtFields = `${scope} teacherEmployeeId studentId studentName title question fileIds status replies{id authorType authorId message fileIds createdAt} answeredAt closedAt`;
 async function list<T>(operation: string, fields: string, input: EngagementFilter) {
   const result = await graphqlClient<
@@ -82,5 +82,43 @@ export const closeTeacherAcademicDoubt = (input: { id: string; expectedVersion: 
     "closeTeacherAcademicDoubt",
     "TeacherEngagementTransitionInput",
     doubtFields,
+    input,
+  );
+
+export type PracticeQuestion = {
+  id: string;
+  topic: string;
+  prompt: string;
+  difficulty: "FOUNDATION" | "STANDARD" | "CHALLENGE";
+  status: "ACTIVE" | "ARCHIVED";
+  version: number;
+};
+const questionFields = "id topic prompt difficulty status version";
+export const listPracticeQuestions = (input: EngagementFilter) =>
+  list<PracticeQuestion>("teacherPracticeQuestions", questionFields, input);
+export const savePracticeQuestion = (
+  input: Pick<PracticeQuestion, "topic" | "prompt" | "difficulty" | "status"> & {
+    academicYearId: string;
+    subjectOfferingId: string;
+    id?: string;
+    expectedVersion?: number;
+  },
+) =>
+  mutate<PracticeQuestion, typeof input>(
+    "saveTeacherPracticeQuestion",
+    "SavePracticeQuestionInput",
+    questionFields,
+    input,
+  );
+export const schedulePractice = (input: {
+  coursework: SaveCourseworkInput;
+  frequency: string;
+  count: number;
+  requestId: string;
+}) =>
+  mutate<Coursework[], typeof input>(
+    "scheduleTeacherPractice",
+    "PracticeSeriesInput",
+    courseworkFields,
     input,
   );

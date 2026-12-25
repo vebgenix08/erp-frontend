@@ -18,7 +18,7 @@ const SelectTrigger = forwardRef<
       "placeholder:text-slate-400 hover:border-slate-300",
       "focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500",
       "disabled:cursor-not-allowed disabled:opacity-50",
-      "[&>span]:line-clamp-1",
+      "min-w-0 text-left [&>span:not([aria-hidden])]:min-w-0 [&>span:not([aria-hidden])]:flex-1 [&>span:not([aria-hidden])]:truncate aria-invalid:border-rose-500 motion-reduce:transition-none",
       className,
     )}
     {...props}
@@ -67,7 +67,7 @@ const SelectContent = forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-96 min-w-[8.5rem] overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md text-slate-900 shadow-2xl p-1.5",
+        "relative z-50 max-w-[calc(100vw-1.25rem)] max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[8.5rem] overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md text-slate-900 shadow-2xl p-1.5",
         "data-[state=open]:animate-in data-[state=closed]:animate-out",
         "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
@@ -77,6 +77,7 @@ const SelectContent = forwardRef<
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className,
       )}
+      collisionPadding={10}
       position={position}
       {...props}
     >
@@ -85,7 +86,7 @@ const SelectContent = forwardRef<
         className={cn(
           "p-0.5 space-y-0.5",
           position === "popper" &&
-            "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
+            "h-[var(--radix-select-trigger-height)] w-full min-w-[min(var(--radix-select-trigger-width),calc(100vw-2.5rem))]",
         )}
       >
         {children}
@@ -119,7 +120,7 @@ const SelectItem = forwardRef<
     ref={ref}
     className={cn(
       "relative flex w-full cursor-pointer select-none items-center rounded-xl py-2 pl-3 pr-8 text-xs font-semibold text-slate-700 outline-none transition-colors",
-      "hover:bg-slate-100/80 focus:bg-brand-50 focus:text-brand-700",
+      "whitespace-normal [overflow-wrap:anywhere] hover:bg-slate-100 focus:bg-brand-50 focus:text-brand-800 data-[state=checked]:bg-brand-50 data-[state=checked]:text-brand-800 data-[highlighted]:ring-1 data-[highlighted]:ring-inset data-[highlighted]:ring-brand-300",
       "data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className,
     )}

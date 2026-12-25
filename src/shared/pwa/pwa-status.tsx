@@ -1,4 +1,5 @@
-import { Download, LoaderCircle, RefreshCw, WifiOff, X } from "lucide-react";
+import { LoaderCircle, RefreshCw, X } from "lucide-react";
+import { ConnectionNotice, useOnline } from "../ui/offline-screen";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
 import { PWA_UPDATE_CHECK_INTERVAL_MS, watchRequestedUpdate } from "./pwa-update";
@@ -8,8 +9,7 @@ interface PwaStatusProps {
 }
 
 export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
-  const [online, setOnline] = useState(() => navigator.onLine);
-  const [offlineReady, setOfflineReady] = useState(false);
+  const online = useOnline();
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateFailed, setUpdateFailed] = useState(false);
@@ -20,16 +20,10 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const dismissedUpdate = useRef(false);
 
   useEffect(() => {
-    const markOnline = () => setOnline(true);
-    const markOffline = () => setOnline(false);
-    window.addEventListener("online", markOnline);
-    window.addEventListener("offline", markOffline);
-
     if (import.meta.env.PROD) {
       updateServiceWorker.current = registerPwaServiceWorker({
         immediate: true,
         onNeedReload: () => requestedUpdate.current?.controllerChanged(),
-        onOfflineReady: () => setOfflineReady(true),
         onNeedRefresh: () => {
           if (!dismissedUpdate.current) setNeedsRefresh(true);
         },
@@ -94,8 +88,6 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
       requestedUpdate.current = null;
       stopUpdateChecks.current?.();
       stopUpdateChecks.current = null;
-      window.removeEventListener("online", markOnline);
-      window.removeEventListener("offline", markOffline);
     };
   }, []);
 
@@ -103,11 +95,19 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
     onUpdateAvailabilityChange?.(needsRefresh);
   }, [needsRefresh, onUpdateAvailabilityChange]);
 
-  if (online && !offlineReady && !needsRefresh) return null;
+  if (!online)
+    return (
+      <aside
+        data-offline-notice
+        className="fixed bottom-4 left-1/2 z-[100] w-[min(92vw,27rem)] -translate-x-1/2 overflow-hidden rounded-xl border border-amber-200 shadow-md"
+      >
+        <ConnectionNotice />
+      </aside>
+    );
+  if (!needsRefresh) return null;
 
   const dismiss = () => {
     if (needsRefresh) dismissedUpdate.current = true;
-    setOfflineReady(false);
     setNeedsRefresh(false);
   };
 
@@ -146,76 +146,53 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   };
 
   const updateBannerClass =
-    "portal-floating-prompt fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[100] mx-auto w-[calc(100%-1.5rem)] rounded-xl border border-slate-800 bg-slate-900 p-3 text-sm text-white shadow-2xl sm:inset-x-4 sm:w-[calc(100%-2rem)] md:inset-x-auto md:right-4 md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
-  const statusBannerClass =
-    "sticky top-0 z-[100] border-b border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-md sm:px-5";
-
+    "portal-floating-prompt fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[26rem] rounded-xl border border-slate-800 bg-slate-900 py-2.5 pr-1 pl-3.5 text-sm text-white shadow-lg min-[375px]:inset-x-4 md:inset-x-auto md:right-4 md:z-[100] md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4 md:shadow-2xl";
   return (
-    <aside aria-live="polite" className={needsRefresh ? updateBannerClass : statusBannerClass}>
-      <div
-        className={`mx-auto flex w-full gap-3 ${needsRefresh ? "items-center md:mx-0 md:items-start" : "max-w-screen-2xl items-center"}`}
-      >
-        <div
-          className={`shrink-0 rounded-lg ${needsRefresh ? "bg-white/10 text-white" : "bg-blue-50 text-blue-700"} p-2 ${
-            needsRefresh ? "hidden md:mt-0.5 md:block" : "hidden sm:block"
-          }`}
-        >
-          {!online ? (
-            <WifiOff aria-hidden="true" size={18} />
-          ) : needsRefresh ? (
-            isUpdating ? (
-              <LoaderCircle aria-hidden="true" className="animate-spin" size={18} />
-            ) : (
-              <RefreshCw aria-hidden="true" size={18} />
-            )
-          ) : (
-            <Download aria-hidden="true" size={18} />
-          )}
+    <aside data-app-update aria-live="polite" className={updateBannerClass}>
+      <div className="flex items-center gap-1 md:items-start md:gap-3">
+        <div className="hidden rounded-lg bg-white/10 p-2 md:block">
+          <RefreshCw size={18} aria-hidden />
         </div>
-        <div className="min-w-0 flex-1">
-          <strong className="block truncate font-semibold">
-            {!online
-              ? "You are offline"
-              : needsRefresh
-                ? "Application update available"
-                : "Application ready for offline launch"}
-          </strong>
-          <p
-            className={`mt-0.5 text-xs leading-5 ${needsRefresh ? "text-blue-100" : "text-slate-600"} ${isUpdating ? "block" : "hidden sm:block"}`}
-          >
-            {!online
-              ? "Saved screens can open, but live ERP data and changes require an internet connection."
-              : needsRefresh
-                ? isUpdating
-                  ? "Installing the latest version. This page will reload automatically."
-                  : updateFailed
-                    ? "The update could not start. Check your connection and try again."
-                    : "Finish any unsaved work, then update to load the latest version."
-                : "The application shell is stored on this device. Live records still require a connection."}
-          </p>
-          {needsRefresh && online && (
-            <button
-              type="button"
-              className="mt-2 inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-white px-3 text-xs font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-wait disabled:opacity-75 sm:ml-2 sm:mt-0 sm:h-9 md:ml-0 md:mt-3"
-              onClick={updateApplication}
-              disabled={isUpdating}
-              aria-busy={isUpdating}
-            >
-              {isUpdating && <LoaderCircle aria-hidden="true" className="animate-spin" size={14} />}
-              {isUpdating ? "Updating…" : updateFailed ? "Try again" : "Update now"}
-            </button>
-          )}
-        </div>
-        {online && (
+        <div className="min-w-0 flex-1 max-md:flex max-md:items-center max-md:gap-2">
+          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <strong className="hidden font-semibold md:block">Application update available</strong>
+            <strong className="block text-[13px] leading-[18px] font-semibold md:hidden">
+              {isUpdating ? "Updating app" : updateFailed ? "Update failed" : "Update available"}
+            </strong>
+            <p className="mt-1 hidden text-xs leading-5 text-blue-100 md:block">
+              {isUpdating
+                ? "Updating the app. This page will reload automatically."
+                : updateFailed
+                  ? "The update could not start. Check your connection and try again."
+                  : "Save your work before updating."}
+            </p>
+            <p className="mt-0.5 text-xs leading-4 text-blue-100 md:hidden">
+              {isUpdating
+                ? "This page will reload."
+                : updateFailed
+                  ? "Check your connection."
+                  : "Save your work first."}
+            </p>
+          </div>
           <button
             type="button"
-            aria-label="Dismiss application status"
-            className={`grid h-11 w-11 shrink-0 place-items-center rounded-md sm:h-9 sm:w-9 ${needsRefresh ? "text-white/80 hover:bg-white/10 hover:text-white" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}
-            onClick={dismiss}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-75 md:mt-2 md:gap-2 md:px-4"
+            onClick={updateApplication}
+            disabled={isUpdating}
+            aria-busy={isUpdating}
           >
-            <X aria-hidden="true" size={16} />
+            {isUpdating && <LoaderCircle aria-hidden className="animate-spin" size={14} />}
+            {isUpdating ? "Updating…" : updateFailed ? "Try again" : "Update now"}
           </button>
-        )}
+        </div>
+        <button
+          type="button"
+          aria-label="Dismiss application status"
+          className="grid size-11 shrink-0 place-items-center rounded-md text-white/80 hover:bg-white/10 hover:text-white"
+          onClick={dismiss}
+        >
+          <X aria-hidden size={16} />
+        </button>
       </div>
     </aside>
   );

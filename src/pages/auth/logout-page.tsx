@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { logoutSession } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
-import { LoadingState } from "../../shared/ui/page-state";
+import { LoadingScreen } from "../../shared/ui/offline-screen";
 import { detachCurrentPushSubscription } from "../../shared/pwa/push-notifications";
 
 export function LogoutPage() {
@@ -23,5 +23,5 @@ export function LogoutPage() {
       active = false;
     };
   }, [clearSession, navigate]);
-  return <LoadingState label="Signing out" />;
+  return <LoadingScreen label="Signing out…" />;
 }

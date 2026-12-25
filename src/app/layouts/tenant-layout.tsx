@@ -57,17 +57,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { SidebarSection } from "../../shared/ui/sidebar-section";
 
-import { NetworkStatusProvider } from "../../shared/ui/offline-screen";
-
 export function TenantLayout() {
   return (
-    <NetworkStatusProvider>
-      <SelectedCampusProvider>
-        <SelectedAcademicYearProvider>
-          <TenantWorkspace />
-        </SelectedAcademicYearProvider>
-      </SelectedCampusProvider>
-    </NetworkStatusProvider>
+    <SelectedCampusProvider>
+      <SelectedAcademicYearProvider>
+        <TenantWorkspace />
+      </SelectedAcademicYearProvider>
+    </SelectedCampusProvider>
   );
 }
 

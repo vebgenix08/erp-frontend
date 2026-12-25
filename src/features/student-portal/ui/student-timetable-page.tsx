@@ -1,99 +1,124 @@
 import { CalendarDays, MapPin } from "lucide-react";
-import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import {
-  getPortalAcademicPresentation,
-  getPortalAcademicPath,
-} from "../../../features/portal/model/portal-academic-context";
-import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
+import { useState } from "react";
+import { usePortalContext } from "../../portal/model/use-portal-context";
+import { getPortalAcademicPath } from "../../portal/model/portal-academic-context";
+import { PortalEmptyState, PortalHeading, PortalSwitch } from "../../portal/ui/portal-components";
+import { portalTime } from "../../portal/model/portal-format";
 
-const dayName: Record<string, string> = {
-  MONDAY: "Monday",
-  TUESDAY: "Tuesday",
-  WEDNESDAY: "Wednesday",
-  THURSDAY: "Thursday",
-  FRIDAY: "Friday",
-  SATURDAY: "Saturday",
-  SUNDAY: "Sunday",
-};
-
-function clock(value: string) {
-  const match = value.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return value || "—";
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour > 23 || minute > 59) return value;
-  const period = hour >= 12 ? "PM" : "AM";
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${period}`;
-}
-
+const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export function StudentTimetablePage() {
   const { selectedStudent } = usePortalContext();
-  const days = Object.keys(dayName);
-  const entries = [...(selectedStudent?.timetable ?? [])].sort(
-    (left, right) =>
-      days.indexOf(left.dayOfWeek) - days.indexOf(right.dayOfWeek) ||
-      left.startTime.padStart(5, "0").localeCompare(right.startTime.padStart(5, "0")),
+  const today = (new Date().getDay() + 6) % 7;
+  const [selected, setSelected] = useState(today);
+  const [view, setView] = useState("Week");
+  if (!selectedStudent) return null;
+  const entries = [...selectedStudent.timetable].sort((a, b) =>
+    a.startTime.padStart(5, "0").localeCompare(b.startTime.padStart(5, "0")),
   );
-  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
-
+  const week = weekdays.map((day) =>
+    entries.filter((entry) => entry.dayOfWeek.toUpperCase() === day.toUpperCase()),
+  );
   return (
-    <div className="space-y-5">
-      <PortalPageHeading
-        title={academic?.timetableLabel ?? "Timetable"}
-        description={`${selectedStudent ? getPortalAcademicPath(selectedStudent) : "Current academic group"} · Published schedule`}
+    <div className="portal-page">
+      <PortalHeading
+        icon={CalendarDays}
+        title="Weekly schedule"
+        detail={getPortalAcademicPath(selectedStudent)}
       />
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {entries.length ? (
-          <>
-            <div className="hidden grid-cols-[1fr_1.2fr_2fr_1fr] gap-4 border-b border-slate-100 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:grid">
-              <span>Day</span>
-              <span>Time</span>
-              <span>Subject</span>
-              <span>Room</span>
-            </div>
-            <div className="divide-y divide-slate-100">
-              {entries.map((entry, index) => (
-                <article
-                  key={`${entry.dayOfWeek}-${entry.startTime}-${entry.subjectName}-${index}`}
-                  className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[1fr_1.2fr_2fr_1fr] sm:items-center sm:gap-4 sm:px-5"
+      {entries.length ? (
+        <>
+          <PortalSwitch
+            label="Timetable view"
+            options={["Week", "Day"]}
+            value={view}
+            onChange={setView}
+          />
+          {view === "Day" && (
+            <div
+              className="grid grid-cols-7 min-[360px]:gap-0.5 sm:gap-2"
+              role="group"
+              aria-label="Day of week"
+            >
+              {weekdays.map((day, i) => (
+                <button
+                  type="button"
+                  key={day}
+                  aria-label={day}
+                  aria-pressed={i === selected}
+                  onClick={() => setSelected(i)}
+                  className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-xl text-slate-600 aria-pressed:bg-emerald-800 aria-pressed:text-white"
                 >
-                  <div
-                    className={`col-span-2 mb-2 flex items-center gap-2 text-sm font-semibold text-emerald-800 sm:col-span-1 sm:mb-0 sm:text-slate-900 ${entries[index - 1]?.dayOfWeek === entry.dayOfWeek ? "hidden sm:flex" : ""}`}
-                  >
-                    <CalendarDays className="text-slate-400 sm:hidden" size={16} />
-                    {dayName[entry.dayOfWeek] ?? entry.dayOfWeek}
-                  </div>
-                  <p className="row-span-2 text-xs font-medium tabular-nums text-slate-600 sm:row-span-1 sm:text-sm">
-                    {clock(entry.startTime)}
-                    <span className="hidden sm:inline"> – </span>
-                    <span className="block text-slate-500 sm:inline">{clock(entry.endTime)}</span>
-                  </p>
-                  <p className="text-sm font-semibold text-slate-900 sm:text-base">
-                    {entry.subjectName}
-                  </p>
-                  <p
-                    className={`items-center gap-1.5 text-xs text-slate-500 sm:flex sm:text-sm ${entry.roomName ? "flex" : "hidden"}`}
-                  >
-                    {entry.roomName ? (
-                      <>
-                        <MapPin size={14} />
-                        {entry.roomName}
-                      </>
-                    ) : (
-                      "Room not set"
-                    )}
-                  </p>
-                </article>
+                  <span className="text-xs font-semibold">{day.slice(0, 3)}</span>
+                  <span
+                    className={week[i]?.length ? "size-1.5 rounded-full bg-current" : "size-1.5"}
+                  />
+                </button>
               ))}
             </div>
-          </>
-        ) : (
+          )}
+          <div className={view === "Week" ? "grid items-start gap-5 xl:grid-cols-2" : "grid gap-5"}>
+            {weekdays.map((day, i) => {
+              const rows = week[i] ?? [];
+              if (view === "Day" ? selected !== i : !rows.length) return null;
+              return (
+                <section key={day} className="portal-paper">
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+                    <h3 className="portal-heading">
+                      {day}
+                      {i === today && (
+                        <span className="ml-2 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-800">
+                          Today
+                        </span>
+                      )}
+                    </h3>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {rows.length} {rows.length === 1 ? "class" : "classes"}
+                    </span>
+                  </div>
+                  {rows.length ? (
+                    <ol className="divide-y divide-slate-100 px-4 sm:px-5">
+                      {rows.map((row, j) => (
+                        <li
+                          className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-2 py-4"
+                          key={j}
+                        >
+                          <div className="text-xs leading-5 tabular-nums">
+                            <p className="font-semibold">{portalTime(row.startTime)}</p>
+                            <p className="text-slate-500">{portalTime(row.endTime)}</p>
+                          </div>
+                          <div className="border-l-2 border-emerald-400 pl-3">
+                            <p className="text-[15px] font-semibold">{row.subjectName}</p>
+                            {row.roomName && (
+                              <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">
+                                <MapPin size={13} />
+                                {row.roomName}
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <PortalEmptyState
+                      icon={CalendarDays}
+                      title="No classes scheduled"
+                      message="Select another day or view the full week."
+                    />
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </>
+      ) : (
+        <div className="portal-paper">
           <PortalEmptyState
-            title="No published timetable"
-            message={`The institution has not published a timetable for this ${academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA" ? "programme and term" : academic?.unitType === "PU" ? "PU year and class group" : "class and academic year"} yet. Draft schedules are not shown here.`}
+            icon={CalendarDays}
+            title="No timetable yet"
+            message="Your weekly classes will appear once the timetable is published."
           />
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 }

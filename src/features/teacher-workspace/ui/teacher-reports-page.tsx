@@ -809,6 +809,13 @@ export function TeacherReportsPage() {
           />
         ) : reportType === "DAILY_ATTENDANCE" ? (
           <WorkspaceDataTable
+            reportContext={{
+              title: selectedReport.label,
+              scope: [operatingContext.campusName, operatingContext.academicYearName]
+                .filter(Boolean)
+                .join(" · "),
+              generatedAt: generatedAt ?? new Date(),
+            }}
             rows={dailyRows}
             columns={attendanceColumns}
             downloadName="daily-attendance-register"
@@ -821,6 +828,13 @@ export function TeacherReportsPage() {
           />
         ) : reportType === "MONTHLY_ATTENDANCE" ? (
           <WorkspaceDataTable
+            reportContext={{
+              title: selectedReport.label,
+              scope: [operatingContext.campusName, operatingContext.academicYearName]
+                .filter(Boolean)
+                .join(" · "),
+              generatedAt: generatedAt ?? new Date(),
+            }}
             rows={monthlyRows}
             columns={monthlyColumns}
             downloadName="monthly-attendance-summary"
@@ -833,6 +847,13 @@ export function TeacherReportsPage() {
           />
         ) : reportType === "SUBMISSION_STATUS" ? (
           <WorkspaceDataTable
+            reportContext={{
+              title: selectedReport.label,
+              scope: [operatingContext.campusName, operatingContext.academicYearName]
+                .filter(Boolean)
+                .join(" · "),
+              generatedAt: generatedAt ?? new Date(),
+            }}
             rows={submissionRows}
             columns={submissionColumns}
             downloadName="assessment-submission-status"
@@ -846,6 +867,13 @@ export function TeacherReportsPage() {
           />
         ) : (
           <WorkspaceDataTable
+            reportContext={{
+              title: selectedReport.label,
+              scope: [operatingContext.campusName, operatingContext.academicYearName]
+                .filter(Boolean)
+                .join(" · "),
+              generatedAt: generatedAt ?? new Date(),
+            }}
             rows={testRows}
             columns={testColumns}
             downloadName={

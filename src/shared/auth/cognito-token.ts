@@ -125,7 +125,7 @@ async function refreshStoredSession(
         storeCognitoSessionTokens({ ...tokens, refreshToken: tokens.refreshToken ?? refreshToken });
         return tokens;
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         const currentExpiry = tokenExpiresAt(currentToken);
         if (currentExpiry !== null && currentExpiry > Date.now()) {
           return {
@@ -133,6 +133,18 @@ async function refreshStoredSession(
             accessToken: readStoredValue(ACCESS_TOKEN_STORAGE_KEY) ?? "",
           };
         }
+        // A connectivity or service failure doesn't invalidate a refresh token.
+        // Propagate it without returning the expired ID token so the page can retry.
+        if (
+          !(
+            error instanceof Error &&
+            "code" in error &&
+            (error.code === "NotAuthorizedException" ||
+              error.code === "UserNotFoundException" ||
+              error.code === "PasswordResetRequiredException")
+          )
+        )
+          throw error;
         clearCognitoIdToken();
         return null;
       })
@@ -146,6 +158,10 @@ async function refreshStoredSession(
 export function setCognitoIdTokenProvider(nextProvider: TokenProvider): void {
   resetRequestSession();
   provider = nextProvider;
+}
+
+export function hasStoredCognitoSession(): boolean {
+  return provider === readStoredToken && Boolean(readStoredToken());
 }
 
 export async function getCognitoIdToken(): Promise<string | null> {

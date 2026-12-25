@@ -1,0 +1,696 @@
+@font-face {
+  font-family: "Vebgenix Recovery";
+  src: url("/portal-recovery/dm-400Regular.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Vebgenix Recovery";
+  src: url("/portal-recovery/dm-700Bold.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+.portal-recovery {
+  --ink: #142941;
+  --body: #536679;
+  --accent: #106453;
+  position: relative;
+  isolation: isolate;
+  color-scheme: light;
+  color: var(--ink);
+  font:
+    1rem/1.5 "Vebgenix Recovery",
+    system-ui,
+    sans-serif;
+  background-color: #f9fdfd;
+  background-image: linear-gradient(180deg, #f1fbf8 0%, #ffffff00 28%, #ffffff00 72%, #d2f6ef35),
+    url("/portal-recovery/campus.webp");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  overflow: clip;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding-bottom: max(clamp(20px, 4.3svh, 50px), env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+.portal-recovery::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  aspect-ratio: 400/230;
+  opacity: 0.82;
+  top: 19%;
+  right: 0;
+  width: clamp(120px, 17vw, 300px);
+  background: url("/portal-recovery/plane-right.svg") center/contain no-repeat;
+  z-index: -1;
+}
+@media (max-width: 899px) {
+  .portal-recovery::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    top: 27%;
+    left: -14%;
+    width: 30vw;
+    aspect-ratio: 400/230;
+    background: url("/portal-recovery/plane-left.svg") center/contain no-repeat;
+  }
+}
+.portal-recovery :is(a, button, summary) {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.portal-recovery button:disabled {
+  cursor: wait;
+}
+.portal-recovery :is(a, button, summary):focus-visible {
+  outline: 3px solid #218c7c;
+  outline-offset: 4px;
+}
+.portal-recovery svg {
+  flex: none;
+}
+.portal-recovery header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(clamp(20px, 3.9svh, 50px), env(safe-area-inset-top)) clamp(20px, 5vw, 90px) 0;
+  gap: 14px;
+}
+.recovery-brand,
+.recovery-help,
+.recovery-actions,
+.recovery-button,
+.recovery-audience {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.recovery-brand {
+  font-size: clamp(1.4rem, 2.25vw, 1.7rem);
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+}
+.recovery-brand img {
+  width: 1.62em;
+  height: 1.62em;
+  object-fit: contain;
+}
+.recovery-brand > div {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.recovery-audience {
+  border-left: 1px solid #bfcfda;
+  padding: 5px 0 5px 21px;
+  color: #476177;
+  font-size: 0.925rem;
+  letter-spacing: -0.012em;
+  gap: 7px;
+}
+.recovery-help {
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid #d3e4e3;
+  border-radius: 999px;
+  color: #23473f;
+  font-size: 0.925rem;
+  letter-spacing: -0.013em;
+  gap: 7px;
+  background: #ffffffc9;
+}
+.recovery-help svg {
+  color: var(--accent);
+  width: 18px;
+}
+.recovery-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  outline: none;
+  padding: clamp(30px, 4svh, 72px) 24px clamp(52px, 6.5svh, 100px);
+}
+.recovery-message {
+  min-width: 0;
+}
+.recovery-art {
+  width: clamp(282px, 45.5svh, 458px);
+  max-width: min(70vw, 100%);
+  aspect-ratio: 627/418;
+  position: relative;
+  mix-blend-mode: multiply;
+  margin-bottom: clamp(20px, 2.8svh, 34px);
+  display: grid;
+  place-items: center;
+}
+.recovery-art > svg {
+  height: 70%;
+  width: auto;
+  max-width: 70%;
+  aspect-ratio: 1;
+  color: var(--accent);
+  padding: 20px;
+  background: #dcf5ec;
+  border: 8px solid #f2fdf9;
+  border-radius: 50%;
+}
+.recovery-art div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, transparent, #000 1.7%, #000 96%, transparent 100%);
+}
+.recovery-art img {
+  display: block;
+  position: absolute;
+  width: 200%;
+  max-width: none;
+  height: auto;
+  top: 0;
+  left: 0;
+}
+.recovery-art[data-state="offline"] div {
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 85%, #000a 92%, transparent 99.3%),
+    linear-gradient(0deg, transparent, #000 3.3%, #000 97.5%, transparent);
+  mask-composite: intersect;
+}
+.recovery-art:is([data-state="busy"], [data-state="maintenance"], [data-state="expired"]) img {
+  left: -100%;
+}
+.recovery-art:is([data-state="maintenance"], [data-state="timeout"]) img {
+  top: -99.7%;
+}
+.recovery-art:is([data-state="maintenance"], [data-state="timeout"]) div {
+  mask-image: linear-gradient(180deg, transparent, #000 1.8%, #000 93.4%, transparent 97%);
+}
+.recovery-art:is([data-state="missing"], [data-state="expired"]) div {
+  bottom: -3.7%;
+}
+.recovery-art:is([data-state="missing"], [data-state="expired"]) img {
+  top: -189.33%;
+}
+.recovery-body :is(h1, h2) {
+  font-size: clamp(2.6rem, 5.8svh, 3.65rem);
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+  text-wrap: balance;
+  color: #112940;
+}
+.recovery-copy {
+  font-size: clamp(1.055rem, 2.1svh, 1.1875rem);
+  line-height: 1.55;
+  letter-spacing: -0.012em;
+  color: var(--body);
+  margin-top: clamp(12px, 1.75svh, 19px);
+  text-wrap: balance;
+  max-width: 29rem;
+  margin-inline: auto;
+}
+.recovery-actions {
+  position: relative;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: clamp(25px, 3.6svh, 39px);
+}
+.recovery-button {
+  font-size: 1rem;
+  letter-spacing: -0.014em;
+  line-height: 1.25;
+  min-height: 54px;
+  padding: 13px 25px;
+  border-radius: 14px;
+  text-decoration: none;
+  background: #ffffffed;
+  border: 1px solid #d4dfef;
+  color: #243858;
+  box-shadow:
+    0 2px 4px #13366206,
+    0 4px 13px #25447606;
+}
+.recovery-button.primary {
+  color: #fff;
+  background: linear-gradient(178deg, #16725e, #0e6050);
+  box-shadow:
+    0 5px 11px #105b481c,
+    0 11px 28px -7px #19796244,
+    inset 0 1px 0 #ffffff42;
+  min-width: 152px;
+  border-color: #094b4230;
+}
+.recovery-button:disabled {
+  opacity: 0.8;
+}
+.recovery-feedback {
+  position: absolute;
+  top: calc(100% + 13px);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  font-weight: 400;
+  color: #405370;
+  text-wrap: balance;
+  width: 100%;
+  left: 0;
+}
+.recovery-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  border: 1px solid #fff;
+  padding: clamp(19px, 5vw, 30px);
+  border-radius: 26px;
+  width: min(445px, calc(100% - 32px));
+  max-height: 90dvh;
+  color: var(--ink);
+  box-shadow:
+    0 30px 100px -18px #0e255557,
+    0 2px 6px #23436c10;
+  background: #fff;
+  overscroll-behavior: contain;
+  text-align: left;
+}
+.recovery-dialog::backdrop {
+  background: #0e214f40;
+  backdrop-filter: blur(6px);
+}
+.recovery-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.recovery-dialog-head button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e4eaf4;
+  border-radius: 50%;
+  color: #405370;
+}
+.recovery-dialog-head > svg {
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 15px;
+  color: var(--accent);
+  background: #e5f7ef;
+}
+.recovery-dialog h2 {
+  font-weight: 700;
+  font-size: 1.725rem;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+  margin-bottom: 12px;
+}
+.recovery-dialog p {
+  margin: 10px 0 16px;
+  color: var(--body);
+}
+.recovery-dialog ol {
+  list-style: decimal;
+  padding-left: 21px;
+  display: grid;
+  gap: 10px;
+  color: var(--body);
+}
+.recovery-dialog li::marker {
+  color: var(--accent);
+}
+.recovery-dialog details {
+  border-top: 1px solid #e7eef8;
+}
+.recovery-dialog summary {
+  font-weight: 700;
+  color: #203559;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+  list-style: none;
+  min-height: 52px;
+  line-height: 1.35;
+  padding: 14px 0;
+  letter-spacing: -0.015em;
+}
+.recovery-dialog summary::-webkit-details-marker {
+  display: none;
+}
+.recovery-dialog summary svg {
+  color: #6b819e;
+}
+.recovery-dialog details[open] svg {
+  transform: rotate(180deg);
+}
+.recovery-dialog details p {
+  margin-top: 0;
+}
+.recovery-dialog .recovery-button {
+  width: 100%;
+  margin: 20px 0 0;
+  min-height: 49px;
+}
+@media (hover: hover) {
+  .recovery-help:hover {
+    color: #116250;
+  }
+  .recovery-button:hover:not(:disabled) {
+    border-color: #a9d2c8;
+    color: #15594c;
+    background: #f4fcf9;
+  }
+  .recovery-button.primary:hover:not(:disabled) {
+    color: white;
+    background: #0c5245;
+  }
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  .portal-recovery:not(.is-contained) .recovery-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.14fr);
+    gap: clamp(28px, 5vw, 78px);
+    width: min(88vw, 1140px);
+    margin-inline: auto;
+    padding: 20px 0 clamp(60px, 11svh, 150px);
+    text-align: left;
+  }
+  .portal-recovery:not(.is-contained) .recovery-art {
+    width: 100%;
+    margin: 0;
+  }
+  .recovery-body h1 {
+    font-size: clamp(2.5rem, 4vw, 3.55rem);
+    line-height: 1.08;
+  }
+  .portal-recovery:not(.is-contained) .recovery-copy {
+    margin-left: 0;
+    text-wrap: pretty;
+  }
+  .portal-recovery:not(.is-contained) .recovery-actions {
+    justify-content: start;
+  }
+}
+@media (max-width: 899px) {
+  .portal-recovery {
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    background-image: linear-gradient(
+        180deg,
+        transparent,
+        #ffffff60 18%,
+        white 47%,
+        #ffffffee 67%,
+        transparent 83%
+      ),
+      url("/portal-recovery/campus.webp"), linear-gradient(125deg, #e2f8f1, #fff 50%, #eaf6ff);
+    background-size:
+      cover,
+      100% min(92vw, 51svh),
+      cover;
+    background-position: bottom;
+  }
+  .portal-recovery::before {
+    width: 29vw;
+    top: 22%;
+    right: -7%;
+  }
+  .portal-recovery header {
+    padding: max(19px, env(safe-area-inset-top)) 5vw 0;
+  }
+  .recovery-brand {
+    gap: 7px;
+  }
+  .recovery-brand img {
+    width: 1.7em;
+    height: 1.7em;
+  }
+  .recovery-brand > div {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+  }
+  .recovery-audience {
+    padding: 0;
+    border: 0;
+    font-size: 0.795rem;
+    line-height: 1.2;
+    font-weight: 400;
+  }
+  .recovery-audience svg {
+    display: none;
+  }
+  .recovery-help {
+    font-size: 0.875rem;
+    gap: 6px;
+    padding: 8px 13px;
+  }
+  .recovery-body {
+    padding: 32px 20px 52px;
+  }
+  .recovery-art {
+    width: min(35svh, 70vw);
+    margin-bottom: 22px;
+  }
+  .recovery-body :is(h1, h2) {
+    font-size: clamp(2rem, 8.4vw, 2.48rem);
+    letter-spacing: -0.047em;
+  }
+  .recovery-copy {
+    max-width: 365px;
+    font-size: 1rem;
+    line-height: 1.5;
+    margin-top: 13px;
+  }
+  .recovery-actions {
+    gap: 11px;
+    margin-top: 26px;
+  }
+  .recovery-button {
+    font-size: 0.94rem;
+    min-height: 50px;
+    padding: 12px 15px;
+    gap: 8px;
+    border-radius: 14px;
+  }
+  .recovery-button.primary {
+    min-width: 123px;
+  }
+  .recovery-button svg {
+    width: 18px;
+    height: 18px;
+  }
+  .recovery-message {
+    width: min(100%, 365px);
+  }
+  .portal-recovery:not(.is-contained) .recovery-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .portal-recovery:not(.is-contained) .recovery-button {
+    width: min(100%, 310px);
+  }
+  .recovery-actions .recovery-button:not(.primary) {
+    background: transparent;
+    box-shadow: none;
+    border-color: transparent;
+    color: var(--accent);
+    min-height: 44px;
+    padding-block: 8px;
+  }
+}
+@media (max-width: 380px) {
+  .portal-recovery header {
+    gap: 12px 4px;
+    padding-inline: 12px;
+  }
+  .recovery-button {
+    font-size: 0.875rem;
+    padding: 10px;
+    gap: 6px;
+  }
+  .recovery-button.primary {
+    min-width: 112px;
+  }
+  .recovery-brand {
+    font-size: 1.3rem;
+  }
+  .recovery-actions {
+    gap: 8px;
+  }
+  .recovery-body {
+    padding-inline: 12px;
+  }
+  .recovery-art {
+    max-width: 63vw;
+  }
+}
+@media (max-height: 725px) {
+  .recovery-art {
+    margin-bottom: 15px;
+    width: min(36svh, 315px);
+  }
+  .recovery-actions {
+    margin-top: 20px;
+  }
+  .recovery-copy {
+    margin-top: 10px;
+  }
+  .portal-recovery header {
+    gap: 6px;
+    padding-top: max(10px, env(safe-area-inset-top));
+  }
+  .recovery-body {
+    padding-block: 16px 42px;
+  }
+}
+@media (max-height: 620px) {
+  .recovery-art {
+    width: 27svh;
+    margin-bottom: 12px;
+  }
+  .recovery-actions {
+    margin-top: 13px;
+    gap: 4px;
+  }
+  .recovery-button {
+    min-height: 46px;
+  }
+  .recovery-body :is(h1, h2) {
+    font-size: 1.85rem;
+  }
+  .recovery-copy {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 340px) {
+  .recovery-actions .recovery-button:not(.primary) svg {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .portal-recovery {
+    padding-bottom: 0;
+  }
+  .portal-recovery header {
+    padding: 5px 4vw 0;
+  }
+  .portal-recovery:not(.is-contained) .recovery-actions {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .portal-recovery:not(.is-contained) .recovery-button {
+    width: auto;
+  }
+  .recovery-message {
+    width: 100%;
+  }
+  .recovery-brand {
+    font-size: 1.12rem;
+  }
+  .recovery-help,
+  .recovery-audience {
+    font-size: 0.82rem;
+  }
+  .recovery-body {
+    padding-block: 5px 46px;
+  }
+  .recovery-art {
+    width: 23svh;
+  }
+  .recovery-copy {
+    font-size: 0.92rem;
+    max-width: 29rem;
+  }
+  .recovery-button {
+    min-height: 44px;
+    padding-block: 9px;
+  }
+  .portal-recovery::after,
+  .portal-recovery::before {
+    display: none;
+  }
+}
+.portal-recovery.is-contained {
+  min-height: 0;
+  border-radius: 18px;
+  padding: 0;
+  background-size:
+    cover,
+    100% 100%,
+    cover;
+  overflow: clip;
+}
+.portal-recovery.is-contained::after,
+.portal-recovery.is-contained::before {
+  display: none;
+}
+.is-contained .recovery-message {
+  width: 100%;
+}
+.is-contained .recovery-art {
+  width: min(14rem, 59vw);
+}
+.is-contained .recovery-body {
+  padding: 25px 10px 55px;
+}
+.is-contained .recovery-body h2 {
+  font-size: 1.65rem;
+}
+.is-contained .recovery-button {
+  font-size: 0.9rem;
+  min-height: 46px;
+  padding: 10px 12px;
+}
+.is-contained .recovery-copy {
+  font-size: 0.96rem;
+}
+@media (max-width: 389px) {
+  .is-contained .recovery-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  .is-contained .recovery-button {
+    width: 100%;
+  }
+}
+@media (min-width: 761px) {
+  .is-contained.portal-recovery {
+    background-size: 100% 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recovery-button {
+    transition:
+      transform 0.18s,
+      box-shadow 0.18s;
+  }
+  .recovery-button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .recovery-dialog[open],
+  .recovery-body {
+    animation: recovery-arrive 0.22s ease-out both;
+  }
+  @keyframes recovery-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

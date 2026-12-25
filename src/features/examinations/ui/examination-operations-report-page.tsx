@@ -1,3 +1,9 @@
+import {
+  exportRowsToCsv,
+  exportRowsToPdf,
+  exportRowsToExcel,
+} from "../../../shared/lib/tabular-export";
+import { useReportColumns } from "../../../shared/ui/report-columns";
 import { ArrowLeft, Download, FileBarChart2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -17,7 +23,6 @@ const statusLabel = (value: string) =>
     .replaceAll("_", " ")
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-const csvCell = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
 
 export function ExaminationOperationsReportPage() {
   const { eventId = "" } = useParams();
@@ -42,60 +47,96 @@ export function ExaminationOperationsReportPage() {
     }
   };
 
-  const download = () => {
-    if (!report) return;
-    const rows = [
-      ["Examination", report.event.name],
-      ["Status", statusLabel(report.event.status)],
-      ["Generated at", report.generatedAt],
-      ["Roster candidates", report.roster.candidateCount],
-      ["Attendance", `${report.summary.attendanceRecorded}/${report.summary.attendanceExpected}`],
-      ["Marks", `${report.summary.marksRecorded}/${report.summary.marksExpected}`],
-      ["Result version", report.summary.resultVersion],
-      ["Result status", statusLabel(report.summary.resultStatus)],
-      [],
-      [
-        "Subject",
-        "Exam date",
-        "Candidates",
-        "Attendance recorded",
-        "Attendance missing",
-        "Marks recorded",
-        "Marks missing",
-        "Mark sheet",
-        "Rooms",
-        "Room capacity",
-        "Seats assigned",
-        "Seating current",
-        "Invigilators",
-        "Evaluators",
-      ],
-      ...report.papers.map((paper) => [
-        paper.subjectName,
-        paper.examDate,
-        paper.candidateCount,
-        paper.attendanceRecorded,
-        paper.attendanceMissing,
-        paper.marksRecorded,
-        paper.marksMissing,
-        statusLabel(paper.markSheetStatus),
-        paper.assignedRooms,
-        paper.roomCapacity,
-        paper.seatingAssigned,
-        paper.seatingCurrent ? "Yes" : "No",
-        paper.invigilators,
-        paper.evaluators,
-      ]),
-    ];
-    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${report.event.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-operations-report.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  const [exporting, setExporting] = useState("");
+  const rows =
+    report?.papers.map((paper) => ({
+      subject: paper.subjectName,
+      date: formatExamDate(paper.examDate),
+      time: formatClockTime(paper.startTime),
+      candidates: paper.candidateCount,
+      attendance: paper.attendanceRecorded,
+      missingAttendance: paper.attendanceMissing,
+      marks: paper.marksRecorded,
+      missingMarks: paper.marksMissing,
+      markSheet: statusLabel(paper.markSheetStatus),
+      rooms: paper.assignedRooms,
+      capacity: paper.roomCapacity,
+      seated: paper.seatingAssigned,
+      current: paper.seatingCurrent ? "Yes" : "No",
+      invigilators: paper.invigilators,
+      evaluators: paper.evaluators,
+    })) ?? [];
+  const labels = {
+    subject: "Subject",
+    date: "Exam date",
+    time: "Start time",
+    candidates: "Candidates",
+    attendance: "Attendance recorded",
+    missingAttendance: "Attendance missing",
+    marks: "Marks recorded",
+    missingMarks: "Marks missing",
+    markSheet: "Mark sheet",
+    rooms: "Rooms",
+    capacity: "Room capacity",
+    seated: "Seats assigned",
+    current: "Seating current",
+    invigilators: "Invigilators",
+    evaluators: "Evaluators",
   };
-
+  const fields = Object.entries(labels)
+    .filter(
+      ([key]) =>
+        report?.event.mode === "ON_CAMPUS" ||
+        !["rooms", "capacity", "seated", "current"].includes(key),
+    )
+    .map(([key, label]) => ({ key, label }));
+  const { exportColumns, picker } = useReportColumns(eventId, fields, rows, true);
+  const download = async (format: "CSV" | "Excel" | "PDF") => {
+    if (!report || exporting) return;
+    setExporting(format);
+    setError(null);
+    try {
+      const name = report.event.name.replace(/[\\/:?*"<>|]/g, "-") + "-operations";
+      const context = {
+        title: report.event.name + " · Examination operations",
+        generatedAt: new Date(report.generatedAt),
+        scope: [
+          statusLabel(report.event.status),
+          statusLabel(report.event.mode),
+          formatExamDateRange(report.event.startDate, report.event.endDate),
+          "Candidates " + report.roster.candidateCount,
+          "Attendance " +
+            report.summary.attendanceRecorded +
+            "/" +
+            report.summary.attendanceExpected,
+          "Marks " + report.summary.marksRecorded + "/" + report.summary.marksExpected,
+          "Results " +
+            statusLabel(report.summary.resultStatus) +
+            " · version " +
+            report.summary.resultVersion,
+        ].join(" · "),
+      };
+      if (format === "PDF")
+        await exportRowsToPdf(name, context.title, exportColumns, rows, context);
+      else if (format === "Excel")
+        await exportRowsToExcel(name, "Examination operations", exportColumns, rows, context);
+      else
+        exportRowsToCsv(
+          name,
+          [
+            { header: "Examination", value: () => report.event.name },
+            { header: "Summary", value: () => context.scope },
+            { header: "Generated", value: () => formatExamDateTime(report.generatedAt) },
+            ...exportColumns,
+          ],
+          rows,
+        );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not export this report.");
+    } finally {
+      setExporting("");
+    }
+  };
   if (!canRead)
     return (
       <EmptyState
@@ -127,12 +168,24 @@ export function ExaminationOperationsReportPage() {
             workflow.
           </p>
         </div>
-        <div className="flex gap-2">
-          {report ? (
-            <Button variant="outline" onClick={download}>
-              <Download /> Download CSV
-            </Button>
-          ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {report && (
+            <>
+              {picker}
+              {(["Excel", "PDF", "CSV"] as const).map((format) => (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  key={format}
+                  disabled={!!exporting || loading || !rows.length || !exportColumns.length}
+                  onClick={() => void download(format)}
+                >
+                  <Download />
+                  {exporting === format ? "Preparing…" : "Download " + format}
+                </Button>
+              ))}
+            </>
+          )}
           <Button onClick={() => void generate()} disabled={loading}>
             {loading ? <RefreshCw className="animate-spin" /> : <FileBarChart2 />}
             {report ? "Regenerate report" : "Generate report"}

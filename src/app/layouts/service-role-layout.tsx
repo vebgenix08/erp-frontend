@@ -24,7 +24,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { cn } from "../../shared/ui/utils";
-import { NetworkStatusProvider } from "../../shared/ui/offline-screen";
 
 const serviceRoles = ["HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "HOSTEL_WARDEN"] as const;
 const academicWorkspaceRoles = new Set(ACADEMIC_WORKSPACE_ROLE_CODES);
@@ -48,13 +47,11 @@ function getServiceRoles(session: ReturnType<typeof useSession>["session"]): Ser
 
 export function ServiceRoleLayout() {
   return (
-    <NetworkStatusProvider>
-      <SelectedCampusProvider scopedRoleCodes={serviceRoles}>
-        <SelectedAcademicYearProvider>
-          <ServiceRoleWorkspace />
-        </SelectedAcademicYearProvider>
-      </SelectedCampusProvider>
-    </NetworkStatusProvider>
+    <SelectedCampusProvider scopedRoleCodes={serviceRoles}>
+      <SelectedAcademicYearProvider>
+        <ServiceRoleWorkspace />
+      </SelectedAcademicYearProvider>
+    </SelectedCampusProvider>
   );
 }
 

@@ -13,6 +13,7 @@ import {
 } from "../model/portal-academic-context";
 import type { PortalStudentSummary } from "../model/portal.types";
 import { PortalAttendanceRing } from "./portal-components";
+import { formatPortalYear } from "../model/portal-format";
 
 export function PortalOverview({
   student,
@@ -24,9 +25,7 @@ export function PortalOverview({
   const { attendance } = student;
   const parent = audience === "parent";
   const academic = getPortalAcademicPresentation(student);
-  const year = student.academicYear
-    ?.replace(/^academic year\s*/i, "")
-    .replace(/(\d{4})\s*[-–]\s*\d{2}(\d{2})/, "$1–$2");
+  const year = formatPortalYear(student.academicYear);
   const shortcuts = [
     parent
       ? { path: "notices", title: "Updates", icon: Newspaper }
@@ -41,7 +40,7 @@ export function PortalOverview({
       aria-label={parent ? "Student overview" : "My overview"}
       className="overflow-hidden rounded-[1.35rem] border border-emerald-950/10 bg-white shadow-[0_4px_16px_-10px_rgba(11,49,46,.25)]"
     >
-      <div className="bg-[#174841] px-5 pb-3 pt-5 text-white sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:px-7 sm:py-5">
+      <div className="portal-summary !rounded-none !px-5 !pb-3 !pt-5 text-white sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:!px-7 sm:!py-5">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-medium text-emerald-100 sm:justify-start sm:gap-4">
             <span>{academic.unitLabel}</span>

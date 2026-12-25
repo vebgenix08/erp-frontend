@@ -17,6 +17,22 @@ describe("frontend asset recovery", () => {
     expect(isAssetLoadFailure(new Error("Validation failed"))).toBe(false);
   });
 
+  it("does not reload offline or use up the automatic retry", () => {
+    const storage = memoryStorage(),
+      reload = vi.fn();
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      const reason = new Error("ChunkLoadError");
+      expect(recoverFromAssetLoadFailure(reason, { storage, reload })).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+      online.mockReturnValue(true);
+      expect(recoverFromAssetLoadFailure(reason, { storage, reload })).toBe(true);
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it("reloads once and blocks a reload loop for the same path", () => {
     const storage = memoryStorage();
     const reload = vi.fn();

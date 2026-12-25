@@ -1,3 +1,10 @@
+import { asReportDate } from "../../../shared/ui/report-columns";
+import {
+  exportRowsToCsv,
+  exportRowsToExcel,
+  exportRowsToPdf,
+  type ReportContext,
+} from "../../../shared/lib/tabular-export";
 import {
   CheckCircle2,
   ArrowUpDown,
@@ -219,14 +226,11 @@ function readVisibleColumns(storageKey: string, columnKeys: string[]) {
   }
 }
 
-function csvCell(value: unknown) {
-  return `"${String(value ?? "").replaceAll('"', '""')}"`;
-}
-
 export function WorkspaceDataTable<Row extends { id: string }>({
   rows,
   columns,
   downloadName,
+  reportContext,
   onOpen,
   filters = [],
   initialFilters = {},
@@ -235,6 +239,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   rows: Row[];
   columns: WorkspaceTableColumn<Row>[];
   downloadName: string;
+  reportContext?: ReportContext;
   onOpen?: (row: Row) => void;
   filters?: WorkspaceTableFilter<Row>[];
   initialFilters?: Record<string, string>;
@@ -328,21 +333,46 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   const selectedRows = filtered.filter((row) => selected.includes(row.id));
   const exportRows = selectedRows.length ? selectedRows : filtered;
 
-  const downloadCsv = () => {
-    const content = [
-      displayedColumns.map((column) => csvCell(column.label)).join(","),
-      ...exportRows.map((row) =>
-        displayedColumns.map((column) => csvCell(row[column.key])).join(","),
-      ),
-    ].join("\n");
-    const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${downloadName}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+  const [exportError, setExportError] = useState("");
+  const [exporting, setExporting] = useState("");
+  const downloadTable = async (format: "Excel" | "CSV" | "PDF") => {
+    if (exporting || !exportRows.length) return;
+    setExporting(format);
+    setExportError("");
+    try {
+      const cols = displayedColumns
+        .map((c) => ({
+          header: c.label,
+          value: (row: Row) => {
+            const value = row[c.key];
+            if (typeof value === "number") return value;
+            const string = String(value ?? "");
+            return reportContext && /date/i.test(c.key + " " + c.label)
+              ? (asReportDate(string) ?? string)
+              : string;
+          },
+        }))
+        .filter((col) =>
+          exportRows.some((row) => !["", "—", "-"].includes(String(col.value(row)).trim())),
+        );
+      if (format === "CSV") exportRowsToCsv(downloadName, cols, exportRows);
+      else if (reportContext) {
+        const context = {
+          ...reportContext,
+          scope: [reportContext.scope, ...Object.values(activeFilters)].filter(Boolean).join(" · "),
+        };
+        if (format === "PDF")
+          await exportRowsToPdf(downloadName, context.title, cols, exportRows, context);
+        else await exportRowsToExcel(downloadName, context.title, cols, exportRows, context);
+      }
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : "Could not download report. Please try again.",
+      );
+    } finally {
+      setExporting("");
+    }
   };
-
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 p-3">
@@ -447,12 +477,43 @@ export function WorkspaceDataTable<Row extends { id: string }>({
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        <WorkspaceButton icon={Download} onClick={downloadCsv}>
-          {selectedRows.length ? `Download Selected (${selectedRows.length})` : "Download CSV"}
-        </WorkspaceButton>
-        <WorkspaceButton icon={Printer} onClick={() => window.print()}>
-          Print / PDF
-        </WorkspaceButton>
+        {reportContext ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedRows.length > 0 && (
+              <span className="text-xs font-semibold">{selectedRows.length} selected</span>
+            )}
+            {(["Excel", "PDF", "CSV"] as const).map((format) => (
+              <WorkspaceButton
+                key={format}
+                icon={Download}
+                disabled={!!exporting || !exportRows.length}
+                onClick={() => void downloadTable(format)}
+              >
+                {exporting === format ? "Preparing…" : format}
+              </WorkspaceButton>
+            ))}
+          </div>
+        ) : (
+          <>
+            <WorkspaceButton
+              icon={Download}
+              disabled={!exportRows.length}
+              onClick={() => void downloadTable("CSV")}
+            >
+              {selectedRows.length
+                ? "Download Selected (" + selectedRows.length + ")"
+                : "Download CSV"}
+            </WorkspaceButton>
+            <WorkspaceButton icon={Printer} onClick={() => window.print()}>
+              Print / PDF
+            </WorkspaceButton>
+          </>
+        )}
+        {exportError && (
+          <p role="alert" className="w-full text-sm text-rose-700">
+            {exportError}
+          </p>
+        )}
         {query || Object.values(activeFilters).some(Boolean) ? (
           <WorkspaceButton
             icon={FilterX}

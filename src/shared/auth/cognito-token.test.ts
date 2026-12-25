@@ -60,6 +60,26 @@ describe("Cognito token persistence", () => {
     expect(localStorage.getItem("erp.cognito.refreshToken")).toBe("refresh-token");
   });
 
+  it("keeps the session recoverable across a temporary refresh failure without returning expired credentials", async () => {
+    storeCognitoSessionTokens({ idToken: tokenExpiresAt(1), refreshToken: "refresh-token" });
+    refreshCognitoSession
+      .mockRejectedValueOnce(new TypeError("Fetch failed"))
+      .mockResolvedValueOnce({ idToken: "fresh" });
+    await expect(getCognitoIdToken()).rejects.toThrow("Fetch failed");
+    await expect(getCognitoIdToken()).resolves.toBe("fresh");
+    expect(refreshCognitoSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("removes a rejected session instead of repeatedly refreshing it", async () => {
+    storeCognitoSessionTokens({ idToken: tokenExpiresAt(1), refreshToken: "refresh-token" });
+    refreshCognitoSession.mockRejectedValueOnce(
+      Object.assign(new Error("Expired"), { code: "NotAuthorizedException" }),
+    );
+    await expect(getCognitoIdToken()).resolves.toBeNull();
+    await expect(getCognitoIdToken()).resolves.toBeNull();
+    expect(refreshCognitoSession).toHaveBeenCalledOnce();
+  });
+
   it("clears both shared tokens on logout", () => {
     storeCognitoSessionTokens({
       idToken: "id-token",

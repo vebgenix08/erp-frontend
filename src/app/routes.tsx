@@ -1,3 +1,4 @@
+import { LoadingScreen } from "../shared/ui/offline-screen";
 import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ACADEMIC_WORKSPACE_ROLE_CODES } from "../features/session/model/role-groups";
@@ -393,13 +394,7 @@ const ParentProfilePage = lazyComponent(
 
 export function AppRoutes() {
   return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-screen place-items-center bg-slate-50 text-sm font-medium text-slate-600">
-          Loading workspace...
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingScreen label="Opening your workspace…" />}>
       <Routes>
         <Route element={<AuthLayout />}>
           <Route path="/" element={<Navigate to="/login" replace />} />

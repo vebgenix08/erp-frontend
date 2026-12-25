@@ -408,6 +408,10 @@ type PortalResultComponent {
   status: String!
 }
 type PortalSubjectResult {
+  credits: Float
+  gradePoint: Float
+  classesHeld: Int
+  classesAttended: Int
   subjectName: String!
   percentage: Float
   grade: String
@@ -415,12 +419,40 @@ type PortalSubjectResult {
   components: [PortalResultComponent!]!
 }
 type PortalPublishedResult {
+  attendanceFrom: AWSDate
+  attendanceTo: AWSDate
+  gradePointAverage: Float
+  resultVersion: Int
   examinationName: String!
   publishedAt: AWSDateTime!
   percentage: Float
   grade: String
   status: String!
   subjects: [PortalSubjectResult!]!
+}
+input PortalPracticeAnswerInput {
+  studentId: ID!
+  courseworkId: ID!
+  courseworkVersion: Int!
+  expectedVersion: Int!
+  responseText: String!
+}
+type PortalPracticeAnswer {
+  status: String!
+  version: Int!
+  submittedAt: AWSDateTime!
+  responseText: String
+  feedback: String
+}
+type PortalPractice {
+  id: ID!
+  version: Int!
+  submission: PortalPracticeAnswer
+  title: String!
+  instructions: String!
+  assignedDate: AWSDate!
+  submissionDate: AWSDate
+  subjectName: String!
 }
 type PortalLearningResource {
   title: String!
@@ -462,6 +494,7 @@ type PortalStudentContext {
   timetable: [PortalTimetableEntry!]!
   examinations: [PortalExamination!]!
   results: [PortalPublishedResult!]!
+  practice: [PortalPractice!]
   learningResources: [PortalLearningResource!]!
   notices: [PortalNotice!]!
 }
@@ -3358,6 +3391,8 @@ input ExaminationPaperInput {
   passingMarks: Float!
 }
 input SaveExaminationEventInput {
+  attendanceFrom: AWSDate
+  attendanceTo: AWSDate
   id: ID
   campusId: ID!
   academicYearId: ID!
@@ -3422,6 +3457,8 @@ type ExaminationEventHistoryEntry {
   occurredAt: AWSDateTime!
 }
 type ExaminationEvent {
+  attendanceFrom: AWSDate
+  attendanceTo: AWSDate
   id: ID!
   campusId: ID!
   academicYearId: ID!
@@ -4196,6 +4233,8 @@ type ExaminationResultComponent {
   passed: Boolean
 }
 type ExaminationSubjectResult {
+  classesHeld: Int
+  classesAttended: Int
   subjectOfferingId: ID!
   subjectName: String!
   credits: Float
@@ -4250,6 +4289,8 @@ type ExaminationResultRunHistoryPage {
   totalPages: Int!
 }
 type ExaminationResult {
+  attendanceFrom: AWSDate
+  attendanceTo: AWSDate
   id: ID!
   eventId: ID!
   runId: ID!
@@ -4733,6 +4774,51 @@ input TeacherEngagementPageInput {
   page: Int
   pageSize: Int
 }
+enum PracticeDifficulty {
+  FOUNDATION
+  STANDARD
+  CHALLENGE
+}
+enum PracticeQuestionStatus {
+  ACTIVE
+  ARCHIVED
+}
+enum PracticeFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+input PracticeSeriesInput {
+  coursework: SaveCourseworkInput!
+  count: Int!
+  frequency: PracticeFrequency!
+  requestId: ID!
+}
+input SavePracticeQuestionInput {
+  id: ID
+  expectedVersion: Int
+  academicYearId: ID!
+  subjectOfferingId: ID!
+  topic: String!
+  prompt: String!
+  difficulty: PracticeDifficulty!
+  status: PracticeQuestionStatus!
+}
+type PracticeQuestion {
+  id: ID!
+  topic: String!
+  prompt: String!
+  difficulty: PracticeDifficulty!
+  status: PracticeQuestionStatus!
+  version: Int!
+}
+type PracticeQuestionPage {
+  items: [PracticeQuestion!]!
+  page: Int!
+  pageSize: Int!
+  total: Int!
+  totalPages: Int!
+}
 input SaveCourseworkInput {
   id: ID
   expectedVersion: Int
@@ -4795,6 +4881,7 @@ type CourseworkPage {
   totalPages: Int!
 }
 type CourseworkSubmission {
+  courseworkTitle: String
   id: ID!
   courseworkId: ID!
   teacherEmployeeId: ID!
@@ -6789,6 +6876,7 @@ type Query {
   teacherLessonPlans(input: TeacherContentPageInput!): LessonPlanPage!
   teacherDiaryEntries(input: TeacherContentPageInput!): TeachingDiaryPage!
   teacherResources(input: TeacherContentPageInput!): TeachingResourcePage!
+  teacherPracticeQuestions(input: TeacherEngagementPageInput!): PracticeQuestionPage!
   teacherCoursework(input: TeacherEngagementPageInput!): CourseworkPage!
   teacherCourseworkSubmissions(input: TeacherEngagementPageInput!): CourseworkSubmissionPage!
   teacherAcademicDoubts(input: TeacherEngagementPageInput!): AcademicDoubtPage!
@@ -6994,6 +7082,8 @@ type Mutation {
   setTeacherDiaryStatus(input: TeacherContentTransitionInput!): TeachingDiaryEntry!
   saveTeacherResource(input: SaveTeachingResourceInput!): TeachingResource!
   archiveTeacherResource(input: TeacherContentTransitionInput!): TeachingResource!
+  saveTeacherPracticeQuestion(input: SavePracticeQuestionInput!): PracticeQuestion!
+  scheduleTeacherPractice(input: PracticeSeriesInput!): [Coursework!]!
   saveTeacherCoursework(input: SaveCourseworkInput!): Coursework!
   setTeacherCourseworkStatus(input: TeacherEngagementTransitionInput!): Coursework!
   reviewTeacherCourseworkSubmission(input: ReviewCourseworkSubmissionInput!): CourseworkSubmission!
@@ -7055,6 +7145,7 @@ type Mutation {
   configureInstitutionAccess(input: ConfigureInstitutionAccessInput!): InstitutionAccessSettings!
   provisionPortalAccount(input: ProvisionPortalAccountInput!): ProvisionPortalAccountPayload!
   resetPortalPassword(id: ID!): ResetPortalPasswordPayload!
+  submitMyPractice(input: PortalPracticeAnswerInput!): PortalPracticeAnswer!
   setMyPortalProfilePhoto(fileId: ID): ID
   createMyPortalRazorpayOrder(input: CreateRazorpayOrderInput!): RazorpayCheckoutOrder!
   verifyMyPortalRazorpayPayment(input: VerifyRazorpayPaymentInput!): FinancePayment!

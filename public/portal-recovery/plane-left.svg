@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 230" fill="none">
+    <defs>
+     <linearGradient id="wing" x1="0" y1="1" x2=".72" y2="0"><stop stop-color="#95d4ff"/><stop offset="1" stop-color="#438afe"/></linearGradient>
+     <linearGradient id="fold" x1="0" y1=".9" x2="1" y2="0"><stop stop-color="#3073ef"/><stop offset="1" stop-color="#8fcaff"/></linearGradient>
+    </defs>
+    <path d="M-12 202C69 213 179 197 186 136C192 87 142 95 148 134C155 179 226 184 289 92" stroke="#7eb6ff" stroke-dasharray="6 8" stroke-linecap="round" stroke-width="1.8"/>
+    <g class="paper">
+     <path d="M254 44 357 14 288 67Z" fill="url(#wing)"/>
+     <path d="M288 67 357 14 301 73 295 94Z" fill="#2862c7"/>
+     <path d="M295 94 301 73 317 77Z" fill="#1f56bd"/>
+     <path d="M297 69 357 14 337 96Z" fill="url(#fold)"/>
+     <path d="m254 44 34 22 69-52-69 54z" fill="#d5edff"/>
+    </g>
+   </svg>

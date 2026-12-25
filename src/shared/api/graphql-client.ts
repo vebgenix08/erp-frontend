@@ -1,6 +1,11 @@
 import { getCognitoIdToken } from "../auth/cognito-token";
 import { env } from "../config/env";
-import { ApiError, friendlyApiMessage, isTransientServiceFailure } from "./api-error";
+import {
+  ApiError,
+  friendlyApiMessage,
+  isTransientServiceFailure,
+  retryDeadline,
+} from "./api-error";
 import { coordinatedRequest } from "./request-coordinator";
 import { createRequestSignal } from "./request-signal";
 import { expireClientSession, isSessionExpiredFailure } from "../auth/session-expiry";
@@ -9,7 +14,7 @@ import { graphqlOperationName, recordRequestPerformance } from "./request-perfor
 interface GraphqlError {
   message?: string;
   errorType?: string;
-  extensions?: { code?: string; retryable?: boolean; traceId?: string };
+  extensions?: { code?: string; retryable?: boolean; traceId?: string; retryAfterSeconds?: number };
 }
 
 interface GraphqlResponse<T> {
@@ -66,9 +71,12 @@ export async function graphqlClient<
           body: JSON.stringify({ query, variables: variables ?? {} }),
           signal: requestSignal.signal,
         });
-        const payload = (await response.json()) as GraphqlResponse<TData>;
-        const firstError = payload.errors?.[0];
-        if (!response.ok || firstError || !payload.data) {
+        // Gateways can return an empty or HTML body for a 429 or 504. Preserve the HTTP status.
+        const payload = (
+          response.ok ? await response.json() : await response.json().catch(() => null)
+        ) as GraphqlResponse<TData> | null;
+        const firstError = payload?.errors?.[0];
+        if (!response.ok || firstError || !payload?.data) {
           const code = firstError?.extensions?.code ?? firstError?.errorType;
           const rawMessage =
             firstError?.message ?? `GraphQL request failed with status ${response.status}`;
@@ -100,6 +108,10 @@ export async function graphqlClient<
                 : friendlyApiMessage(rawMessage),
             retryable: firstError?.extensions?.retryable === true || retryableServiceFailure,
             status: response.status,
+            retryAt: retryDeadline(
+              response.headers.get("Retry-After"),
+              firstError?.extensions?.retryAfterSeconds,
+            ),
             ...(firstError?.extensions?.traceId ? { traceId: firstError.extensions.traceId } : {}),
           });
         }

@@ -1,3 +1,4 @@
+import { useOnline } from "../shared/ui/offline-screen";
 import { createBrowserRouter, RouterProvider, useLocation } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { AppProviders } from "./providers";
@@ -17,13 +18,14 @@ function RouteErrorBoundary({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const online = useOnline();
   const [applicationUpdateAvailable, setApplicationUpdateAvailable] = useState(false);
 
   return (
     <AppProviders>
       <PwaStatus onUpdateAvailabilityChange={setApplicationUpdateAvailable} />
       <RouterProvider router={router} />
-      <PushNotificationPrompt suppressed={applicationUpdateAvailable} />
+      <PushNotificationPrompt suppressed={!online || applicationUpdateAvailable} />
     </AppProviders>
   );
 }

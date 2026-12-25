@@ -31,6 +31,7 @@ export interface Coursework extends Scope {
 }
 export interface CourseworkSubmission extends Scope {
   courseworkId: string;
+  courseworkTitle?: string | null;
   teacherEmployeeId: string;
   studentId: string;
   studentName: string;

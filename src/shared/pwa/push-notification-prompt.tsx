@@ -1,5 +1,5 @@
 import { BellRing, Loader2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "../../features/session/model/session-provider";
 import { Button } from "../ui/button";
 import { getPushNotificationStatus } from "./push-notifications.api";
@@ -47,6 +47,24 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
   const [statusRetry, setStatusRetry] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const setup = useRef<AbortController | null>(null);
+  const promptRef = useRef<HTMLElement>(null);
+
+  // Mobile portals reserve space for the prompt, including wrapped status messages.
+  useLayoutEffect(() => {
+    const prompt = promptRef.current;
+    if (!prompt || typeof ResizeObserver === "undefined") return;
+    const root = prompt.parentElement;
+    if (!root) return;
+    const measure = () =>
+      root.style.setProperty("--portal-alert-height", `${prompt.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(prompt);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--portal-alert-height");
+    };
+  }, [visible, suppressed]);
 
   const dismissKey = session?.user.id ? `push-prompt-dismissed:${session.user.id}` : null;
 
@@ -173,6 +191,8 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
 
   return (
     <aside
+      ref={promptRef}
+      data-notification-setup
       aria-live="polite"
       className="portal-floating-prompt fixed bottom-4 left-1/2 z-[101] w-[min(25rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-700 bg-slate-900 p-3 text-white shadow-2xl sm:left-auto sm:right-4 sm:translate-x-0 sm:p-4"
     >
@@ -180,11 +200,11 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
         <span className="mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300 sm:flex">
           <BellRing aria-hidden="true" size={18} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="portal-alert-content min-w-0 flex-1">
           <strong className="block text-sm font-semibold">
             Enable notifications on this device
           </strong>
-          <p className="mt-1 text-xs leading-5 text-slate-300">
+          <p className="portal-alert-description mt-1 text-xs leading-5 text-slate-300">
             Get attendance, timetable and campus updates when the app is closed.
           </p>
           {(workingStage || message) && (
@@ -192,7 +212,7 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
               {workingStage || message}
             </p>
           )}
-          <div className="mt-2 flex flex-wrap items-center gap-1 max-sm:[&>button]:min-h-11">
+          <div className="portal-alert-actions mt-2 flex flex-wrap items-center gap-1 max-sm:[&>button]:min-h-11">
             {publicKey ? (
               <Button size="sm" disabled={working || checkingStatus} onClick={() => void enable()}>
                 {working ? <Loader2 className="animate-spin" /> : <BellRing />}

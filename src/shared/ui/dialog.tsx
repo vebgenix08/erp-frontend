@@ -50,7 +50,7 @@ const DialogContent = forwardRef<
         <DialogPrimitive.Close
           className={cn(
             "absolute right-2 top-2 grid min-h-11 min-w-11 place-items-center rounded opacity-70 text-slate-500 transition-opacity",
-            "hover:opacity-100 hover:bg-slate-200 focus:outline-none",
+            "hover:opacity-100 hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-brand-600",
             "disabled:pointer-events-none",
           )}
         >
@@ -66,7 +66,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-0.5 px-4 py-3 border-b border-slate-200 bg-slate-50/70 shrink-0",
+      "flex flex-col space-y-0.5 pl-4 pr-14 py-3 [overflow-wrap:anywhere] border-b border-slate-200 bg-slate-50/70 shrink-0",
       className,
     )}
     {...props}

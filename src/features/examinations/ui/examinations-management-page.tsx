@@ -106,6 +106,8 @@ interface EventForm {
   mode: ExaminationMode;
   startDate: string;
   endDate: string;
+  attendanceFrom: string;
+  attendanceTo: string;
   examinationSchemeId: string;
   programIds: string[];
   classIds: string[];
@@ -128,6 +130,8 @@ const emptyForm = (): EventForm => ({
   mode: "ON_CAMPUS",
   startDate: "",
   endDate: "",
+  attendanceFrom: "",
+  attendanceTo: "",
   examinationSchemeId: "",
   programIds: [],
   classIds: [],
@@ -222,6 +226,8 @@ export function ExaminationsManagementPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const eventRequestId = useRef(0);
   const eventDetailRequestId = useRef(0);
+  const [referencesFailed, setReferencesFailed] = useState(false);
+  const [referencesLoading, setReferencesLoading] = useState(false);
   const referenceRequestId = useRef(0);
   const rosterRequestId = useRef(0);
 
@@ -248,6 +254,7 @@ export function ExaminationsManagementPage() {
       return offeringClassId ? form.classIds.includes(offeringClassId) : false;
     });
   }, [form.classIds, offerings, sectionMap]);
+  const [showFilters, setShowFilters] = useState(false);
   const hasActiveFilters = Boolean(
     search ||
       statusFilter !== "ALL" ||
@@ -322,31 +329,50 @@ export function ExaminationsManagementPage() {
     statusFilter,
   ]);
 
-  const loadEventById = useCallback(async (id: string) => {
-    const requestId = ++eventDetailRequestId.current;
-    setSelected(null);
-    setOpeningEvent(true);
-    setError(null);
-    setRosterWorkspace(null);
-    setRosterError(null);
-    setRosterLoading(false);
-    setIssues([]);
-    try {
-      const workspace = await getExaminationEvent(id);
-      if (requestId !== eventDetailRequestId.current) return;
-      setSelected(workspace.event);
-      setIssues(workspace.issues);
-    } catch (value) {
-      if (requestId === eventDetailRequestId.current)
-        setError(value instanceof Error ? value.message : "Could not load examination details");
-    } finally {
-      if (requestId === eventDetailRequestId.current) setOpeningEvent(false);
-    }
-  }, []);
+  const loadEventById = useCallback(
+    async (id: string) => {
+      const requestId = ++eventDetailRequestId.current;
+      setSelected(null);
+      setOpeningEvent(true);
+      setError(null);
+      setRosterWorkspace(null);
+      setRosterError(null);
+      setRosterLoading(false);
+      setIssues([]);
+      try {
+        const workspace = await getExaminationEvent(id);
+        if (requestId !== eventDetailRequestId.current) return;
+        if (
+          workspace.event.campusId !== selectedCampus?.id ||
+          workspace.event.academicYearId !== selectedAcademicYear?.id
+        ) {
+          setError(
+            "This examination belongs to another campus or academic year. Switch back or return to the examination list.",
+          );
+          return;
+        }
+        setSelected(workspace.event);
+        setIssues(workspace.issues);
+      } catch (value) {
+        if (requestId === eventDetailRequestId.current)
+          setError(value instanceof Error ? value.message : "Could not load examination details");
+      } finally {
+        if (requestId === eventDetailRequestId.current) setOpeningEvent(false);
+      }
+    },
+    [selectedAcademicYear?.id, selectedCampus?.id],
+  );
 
   const loadReferences = useCallback(async () => {
     const requestId = ++referenceRequestId.current;
+    setReferencesFailed(false);
+    setPrograms([]);
+    setClasses([]);
+    setSections([]);
+    setSchemes([]);
+    setOfferings([]);
     if (!selectedCampus || !selectedAcademicYear) return;
+    setReferencesLoading(true);
     try {
       const [programRows, classRows, sectionRows, offeringRows, schemePage] = await Promise.all([
         listPrograms(selectedCampus.id),
@@ -371,11 +397,10 @@ export function ExaminationsManagementPage() {
       setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
       setOfferings(offeringRows.filter((item) => item.status === "ACTIVE") as OfferingOption[]);
       setSchemes(schemePage.items);
-    } catch (value) {
-      if (requestId === referenceRequestId.current)
-        setError(
-          value instanceof Error ? value.message : "Could not load programme and subject setup",
-        );
+    } catch {
+      if (requestId === referenceRequestId.current) setReferencesFailed(true);
+    } finally {
+      if (requestId === referenceRequestId.current) setReferencesLoading(false);
     }
   }, [selectedAcademicYear, selectedCampus]);
 
@@ -424,6 +449,10 @@ export function ExaminationsManagementPage() {
   }, [selected?.id, selected?.status]);
   useEffect(() => {
     setSelected(null);
+    setFormOpen(false);
+    setFormError(null);
+    setClassFilter("");
+    setSectionFilter("");
     setIssues([]);
     setRosterWorkspace(null);
     setRosterError(null);
@@ -444,7 +473,7 @@ export function ExaminationsManagementPage() {
     selectedAcademicYear?.id,
   ]);
   useEffect(() => {
-    if (routeEventId) {
+    if (routeEventId && selectedCampus?.id && selectedAcademicYear?.id) {
       setRosterPage(1);
       setRosterSearch("");
       setRosterStatus("ACTIVE");
@@ -457,7 +486,7 @@ export function ExaminationsManagementPage() {
     setRosterWorkspace(null);
     setRosterError(null);
     setOpeningEvent(false);
-  }, [loadEventById, routeEventId]);
+  }, [loadEventById, routeEventId, selectedCampus?.id, selectedAcademicYear?.id]);
 
   const openEvent = (event: ExaminationEvent) => {
     navigate("/admin/examinations/" + event.id);
@@ -480,6 +509,8 @@ export function ExaminationsManagementPage() {
       mode: selected.mode,
       startDate: selected.startDate,
       endDate: selected.endDate,
+      attendanceFrom: selected.attendanceFrom ?? "",
+      attendanceTo: selected.attendanceTo ?? "",
       examinationSchemeId: selected.examinationSchemeId ?? "",
       programIds: selected.programIds,
       classIds: selected.classIds,
@@ -501,6 +532,43 @@ export function ExaminationsManagementPage() {
   const submitForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCampus || !selectedAcademicYear) return;
+    if (
+      Boolean(form.attendanceFrom) !== Boolean(form.attendanceTo) ||
+      form.attendanceFrom > form.attendanceTo
+    ) {
+      setFormError(
+        "Choose the start and end of the teaching period in order, or leave both blank.",
+      );
+      return;
+    }
+    if (
+      form.papers.some(
+        (paper) =>
+          paper.subjectOfferingId &&
+          !usableOfferings.some((item) => item.id === paper.subjectOfferingId),
+      )
+    ) {
+      setFormError("Select a subject from the chosen classes for every paper.");
+      return;
+    }
+    if (
+      form.papers.some(
+        (paper, index) =>
+          paper.subjectOfferingId &&
+          form.papers
+            .slice(0, index)
+            .some(
+              (other) =>
+                paper.subjectOfferingId === other.subjectOfferingId &&
+                paper.schemeComponentId === other.schemeComponentId,
+            ),
+      )
+    ) {
+      setFormError(
+        "This subject and component are already scheduled for that class. Choose a different component or remove the duplicate paper.",
+      );
+      return;
+    }
     if (!form.papers.length) {
       setFormError("Add at least one subject paper to this examination.");
       return;
@@ -531,6 +599,9 @@ export function ExaminationsManagementPage() {
       ...(form.examinationSchemeId ? { examinationSchemeId: form.examinationSchemeId } : {}),
       startDate: form.startDate,
       endDate: form.endDate,
+      ...(form.attendanceFrom && form.attendanceTo
+        ? { attendanceFrom: form.attendanceFrom, attendanceTo: form.attendanceTo }
+        : {}),
       papers: form.papers.map((paper) => ({
         id: paper.id,
         subjectOfferingId: paper.subjectOfferingId,
@@ -705,6 +776,13 @@ export function ExaminationsManagementPage() {
       return {
         ...current,
         programIds: nextPrograms,
+        ...(selectedFormScheme?.programId &&
+        (nextPrograms.length !== 1 || nextPrograms[0] !== selectedFormScheme.programId)
+          ? {
+              examinationSchemeId: "",
+              papers: current.papers.map((p) => ({ ...p, schemeComponentId: "" })),
+            }
+          : {}),
         classIds: current.classIds.filter((id) => allowedClassIds.has(id)),
       };
     });
@@ -719,11 +797,49 @@ export function ExaminationsManagementPage() {
     }));
   };
 
+  const marksFor = (component?: { maximumMarks: number; passingMarks: number }) =>
+    component
+      ? {
+          maximumMarks: String(component.maximumMarks),
+          passingMarks: String(component.passingMarks),
+        }
+      : {};
+  const requiredPapers = usableOfferings.flatMap((offering) =>
+    form.papers.some((p) => p.subjectOfferingId === offering.id)
+      ? (selectedFormScheme?.components ?? [])
+          .filter(
+            (c) =>
+              c.mandatory &&
+              !form.papers.some(
+                (p) => p.subjectOfferingId === offering.id && p.schemeComponentId === c.id,
+              ),
+          )
+          .map((component) => ({ offering, component }))
+      : [],
+  );
+  const offeringLabel = (o: OfferingOption) =>
+    [
+      o.subjectName,
+      classMap.get(
+        (o.sectionId ? sectionMap.get(o.sectionId)?.classId : undefined) ?? o.classId ?? "",
+      )?.name,
+      o.sectionId ? sectionMap.get(o.sectionId)?.name : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   const updatePaper = (index: number, field: keyof PaperForm, value: string) => {
     setForm((current) => ({
       ...current,
       papers: current.papers.map((paper, paperIndex) =>
-        paperIndex === index ? { ...paper, [field]: value } : paper,
+        paperIndex === index
+          ? {
+              ...paper,
+              [field]: value,
+              ...(field === "schemeComponentId"
+                ? marksFor(selectedFormScheme?.components.find((c) => c.id === value))
+                : {}),
+            }
+          : paper,
       ),
     }));
   };
@@ -748,20 +864,22 @@ export function ExaminationsManagementPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Examination management</h1>
             <p className="mt-1 text-sm text-slate-500">
-              Formal on-campus, online, board and university examinations for {selectedCampus.name}{" "}
-              · {selectedAcademicYear.name}. Teacher class tests and assignments stay in the teacher
-              assessment workflow.
+              {selectedCampus.name} · {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:col-span-2 max-sm:[&>button]:row-start-1 max-sm:[&>a]:px-2">
             <Button asChild variant="outline">
-              <Link to="/admin/examinations/reports">Examination reports</Link>
+              <Link to="/admin/examinations/reports" className="max-sm:capitalize">
+                <span className="max-sm:hidden">Examination </span>reports
+              </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link to="/admin/examinations/schemes">Examination schemes</Link>
+              <Link to="/admin/examinations/schemes" className="max-sm:capitalize">
+                <span className="max-sm:hidden">Examination </span>schemes
+              </Link>
             </Button>
             {canManage ? (
-              <Button onClick={startCreate}>
+              <Button onClick={startCreate} disabled={referencesLoading || referencesFailed}>
                 <Plus /> New examination
               </Button>
             ) : null}
@@ -776,6 +894,17 @@ export function ExaminationsManagementPage() {
         </Link>
       )}
 
+      {referencesFailed && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"
+          role="alert"
+        >
+          <span>Could not load class and subject setup. Retry before editing a schedule.</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => void loadReferences()}>
+            Retry setup
+          </Button>
+        </div>
+      )}
       {error ? (
         <div
           role="alert"
@@ -795,8 +924,8 @@ export function ExaminationsManagementPage() {
 
       {!routeEventId ? (
         <>
-          <div className="grid min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-2 xl:grid-cols-4">
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600 sm:col-span-2">
+          <div className="grid min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-3 grid-cols-2 sm:grid-cols-2 xl:grid-cols-4">
+            <label className="col-span-2 grid min-w-0 gap-1.5 text-xs font-medium text-slate-600 sm:col-span-1">
               Search
               <Input
                 className="h-10 min-w-0"
@@ -806,124 +935,143 @@ export function ExaminationsManagementPage() {
                 onChange={(event) => setSearch(event.target.value)}
               />
             </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              Status
-              <ExaminationSelect
-                aria-label="Examination status"
-                className="w-full min-w-0"
-                compact
-                icon={<Filter size={15} />}
-                menuLabel="Examination status"
-                value={statusFilter}
-                onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
-                options={[
-                  { value: "ALL", label: "All statuses" },
-                  ...(
-                    [
-                      "DRAFT",
-                      "PLANNED",
-                      "VALIDATED",
-                      "PUBLISHED",
-                      "IN_PROGRESS",
-                      "EVALUATION_PENDING",
-                      "RESULTS_APPROVED",
-                      "RESULTS_PUBLISHED",
-                      "CLOSED",
-                      "ARCHIVED",
-                      "CANCELLED",
-                    ] as ExaminationEventStatus[]
-                  ).map((status) => ({ value: status, label: statusLabel(status) })),
-                ]}
-              />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              Examination type
-              <ExaminationSelect
-                aria-label="Examination type"
-                className="w-full min-w-0"
-                compact
-                value={eventTypeFilter}
-                onValueChange={(value) => setEventTypeFilter(value as typeof eventTypeFilter)}
-                options={[
-                  { value: "ALL", label: "All types" },
-                  ...eventTypes.map(([value, label]) => ({ value, label })),
-                ]}
-              />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              Mode
-              <ExaminationSelect
-                aria-label="Examination mode"
-                className="w-full min-w-0"
-                compact
-                value={modeFilter}
-                onValueChange={(value) => setModeFilter(value as typeof modeFilter)}
-                options={[
-                  { value: "ALL", label: "All modes" },
-                  ...modes.map(([value, label]) => ({ value, label })),
-                ]}
-              />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              Class
-              <ExaminationSelect
-                aria-label="Examination class"
-                className="w-full min-w-0"
-                compact
-                value={classFilter || "ALL"}
-                onValueChange={(value) => {
-                  setClassFilter(value === "ALL" ? "" : value);
-                  setSectionFilter("");
-                }}
-                options={[
-                  { value: "ALL", label: "All classes" },
-                  ...classes.map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })),
-                ]}
-              />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              Section
-              <ExaminationSelect
-                aria-label="Examination section"
-                className="w-full min-w-0"
-                compact
-                disabled={!classFilter}
-                value={sectionFilter || "ALL"}
-                placeholder={classFilter ? "Choose a section" : "Select a class first"}
-                onValueChange={(value) => setSectionFilter(value === "ALL" ? "" : value)}
-                options={[
-                  { value: "ALL", label: "All sections" },
-                  ...availableFilterSections.map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })),
-                ]}
-              />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              From
-              <Input
-                aria-label="Examination date from"
-                className="h-10 min-w-0"
-                type="date"
-                value={dateFrom}
-                onChange={(event) => setDateFrom(event.target.value)}
-              />
-            </label>
-            <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
-              To
-              <Input
-                aria-label="Examination date to"
-                className="h-10 min-w-0"
-                type="date"
-                value={dateTo}
-                onChange={(event) => setDateTo(event.target.value)}
-              />
-            </label>
-            <div className="flex flex-wrap items-end gap-2 sm:col-span-2 xl:col-span-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="col-span-2 justify-between sm:hidden"
+              aria-expanded={showFilters}
+              aria-controls="exam-options"
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Filter />
+                {showFilters ? "Hide filters" : "Filters"}
+              </span>
+              {hasActiveFilters && <span className="text-brand-700">Applied</span>}
+            </Button>
+            <div id="exam-options" className={showFilters ? "contents" : "hidden sm:contents"}>
+              {" "}
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Status
+                <ExaminationSelect
+                  aria-label="Examination status"
+                  className="w-full min-w-0"
+                  compact
+                  icon={<Filter size={15} />}
+                  menuLabel="Examination status"
+                  value={statusFilter}
+                  onValueChange={(value) => setStatusFilter(value as typeof statusFilter)}
+                  options={[
+                    { value: "ALL", label: "All statuses" },
+                    ...(
+                      [
+                        "DRAFT",
+                        "PLANNED",
+                        "VALIDATED",
+                        "PUBLISHED",
+                        "IN_PROGRESS",
+                        "EVALUATION_PENDING",
+                        "RESULTS_APPROVED",
+                        "RESULTS_PUBLISHED",
+                        "CLOSED",
+                        "ARCHIVED",
+                        "CANCELLED",
+                      ] as ExaminationEventStatus[]
+                    ).map((status) => ({ value: status, label: statusLabel(status) })),
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Examination type
+                <ExaminationSelect
+                  aria-label="Examination type"
+                  className="w-full min-w-0"
+                  compact
+                  value={eventTypeFilter}
+                  onValueChange={(value) => setEventTypeFilter(value as typeof eventTypeFilter)}
+                  options={[
+                    { value: "ALL", label: "All types" },
+                    ...eventTypes.map(([value, label]) => ({ value, label })),
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Mode
+                <ExaminationSelect
+                  aria-label="Examination mode"
+                  className="w-full min-w-0"
+                  compact
+                  value={modeFilter}
+                  onValueChange={(value) => setModeFilter(value as typeof modeFilter)}
+                  options={[
+                    { value: "ALL", label: "All modes" },
+                    ...modes.map(([value, label]) => ({ value, label })),
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Class
+                <ExaminationSelect
+                  aria-label="Examination class"
+                  className="w-full min-w-0"
+                  compact
+                  value={classFilter || "ALL"}
+                  onValueChange={(value) => {
+                    setClassFilter(value === "ALL" ? "" : value);
+                    setSectionFilter("");
+                  }}
+                  options={[
+                    { value: "ALL", label: "All classes" },
+                    ...classes.map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                Section
+                <ExaminationSelect
+                  aria-label="Examination section"
+                  className="w-full min-w-0"
+                  compact
+                  disabled={!classFilter}
+                  value={sectionFilter || "ALL"}
+                  placeholder={classFilter ? "Choose a section" : "Select a class first"}
+                  onValueChange={(value) => setSectionFilter(value === "ALL" ? "" : value)}
+                  options={[
+                    { value: "ALL", label: "All sections" },
+                    ...availableFilterSections.map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                From
+                <Input
+                  aria-label="Examination date from"
+                  className="h-10 min-w-0"
+                  type="date"
+                  max={dateTo || undefined}
+                  value={dateFrom}
+                  onChange={(event) => setDateFrom(event.target.value)}
+                />
+              </label>
+              <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
+                To
+                <Input
+                  aria-label="Examination date to"
+                  className="h-10 min-w-0"
+                  type="date"
+                  min={dateFrom || undefined}
+                  value={dateTo}
+                  onChange={(event) => setDateTo(event.target.value)}
+                />
+              </label>
+            </div>{" "}
+            <div className="flex flex-wrap items-end gap-2 col-span-2 xl:col-span-4">
               {search ||
               statusFilter !== "ALL" ||
               eventTypeFilter !== "ALL" ||
@@ -971,7 +1119,7 @@ export function ExaminationsManagementPage() {
             <LoadingState label="Loading examinations" />
           ) : events.length ? (
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <Table className="min-w-[900px]">
+              <Table className="exam-event-list sm:min-w-[900px]">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Examination</TableHead>
@@ -1004,7 +1152,13 @@ export function ExaminationsManagementPage() {
                       <TableCell className="whitespace-nowrap">
                         {formatExamDateRange(event.startDate, event.endDate)}
                       </TableCell>
-                      <TableCell>{event.paperCount}</TableCell>
+                      <TableCell>
+                        {event.paperCount}
+                        <span className="sm:hidden">
+                          {" "}
+                          {event.paperCount === 1 ? "paper" : "papers"}
+                        </span>
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <Badge variant={statusVariant(event.status)}>
                           {statusLabel(event.status)}
@@ -1053,7 +1207,7 @@ export function ExaminationsManagementPage() {
               }
               action={
                 canManage ? (
-                  <Button onClick={startCreate}>
+                  <Button onClick={startCreate} disabled={referencesLoading || referencesFailed}>
                     <FilePlus2 /> Create examination
                   </Button>
                 ) : undefined
@@ -1090,7 +1244,11 @@ export function ExaminationsManagementPage() {
                 </Link>
               </Button>
               {canManage && ["DRAFT", "PLANNED"].includes(selected.status) ? (
-                <Button variant="outline" onClick={startEdit}>
+                <Button
+                  variant="outline"
+                  onClick={startEdit}
+                  disabled={referencesLoading || referencesFailed}
+                >
                   <Pencil /> Edit draft
                 </Button>
               ) : null}
@@ -1136,8 +1294,7 @@ export function ExaminationsManagementPage() {
                   </Button>
                   {startAvailability && !startAvailability.available ? (
                     <span className="text-xs text-slate-500" role="note">
-                      {startAvailability.message} Start is available only during the scheduled date
-                      range ({formatExamDateRange(selected.startDate, selected.endDate)}).
+                      {startAvailability.message}
                     </span>
                   ) : null}
                 </div>
@@ -1157,6 +1314,32 @@ export function ExaminationsManagementPage() {
                 </Button>
               ) : null}
             </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+            <div className="min-w-0">
+              <p className="font-semibold text-slate-900">
+                {selected.papers.length} scheduled papers
+              </p>
+              <p className="mt-1 text-xs">
+                {selected.attendanceFrom && selected.attendanceTo
+                  ? "Teaching attendance · " +
+                    formatExamDateRange(selected.attendanceFrom, selected.attendanceTo)
+                  : "No teaching attendance period selected"}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const el = document.getElementById("exam-papers");
+                el?.focus();
+                el?.scrollIntoView({ block: "start" });
+              }}
+            >
+              Go to papers
+              <ArrowRight />
+            </Button>
           </div>
           {issues.length ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
@@ -1346,7 +1529,11 @@ export function ExaminationsManagementPage() {
             ) : null}
           </div>
           <div>
-            <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <h3
+              id="exam-papers"
+              tabIndex={-1}
+              className="mb-2 flex scroll-mt-6 items-center gap-2 text-sm font-semibold text-slate-900"
+            >
               <ClipboardList size={16} /> Papers and sessions ({selected.papers.length})
             </h3>
             {selected.papers.length ? (
@@ -1360,15 +1547,25 @@ export function ExaminationsManagementPage() {
                       <TableHead>Start</TableHead>
                       <TableHead>Duration</TableHead>
                       <TableHead>Marks</TableHead>
-                      <TableHead>Room, seating and attendance</TableHead>
+                      <TableHead>Staff and logistics</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {selected.papers.map((paper) => (
                       <TableRow key={paper.id}>
                         <TableCell className="font-medium">
-                          {offeringMap.get(paper.subjectOfferingId)?.subjectName ??
+                          {paper.subjectName ??
+                            offeringMap.get(paper.subjectOfferingId)?.subjectName ??
                             "Subject offering"}
+                          {paper.schemeComponentId && (
+                            <span className="block text-xs font-normal text-slate-500">
+                              {
+                                schemes
+                                  .find((s) => s.id === selected.examinationSchemeId)
+                                  ?.components.find((c) => c.id === paper.schemeComponentId)?.name
+                              }
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {offeringScope(paper, offeringMap, sectionMap, classMap)}
@@ -1399,7 +1596,7 @@ export function ExaminationsManagementPage() {
                               <Link
                                 to={`/admin/examinations/${selected.id}/papers/${paper.id}/logistics`}
                               >
-                                Plan seating
+                                {selected.mode === "ON_CAMPUS" ? "Plan seating" : "Assign staff"}
                               </Link>
                             </Button>
                           ) : selected.status === "EVALUATION_PENDING" ? (
@@ -1535,7 +1732,7 @@ export function ExaminationsManagementPage() {
                 options={modes.map(([value, label]) => ({ value, label }))}
               />
             </div>
-            <div>
+            <div className="min-w-0 sm:col-span-2">
               <Label htmlFor="exam-scheme">Result scheme</Label>
               <ExaminationSelect
                 id="exam-scheme"
@@ -1557,6 +1754,9 @@ export function ExaminationsManagementPage() {
                       papers: current.papers.map((paper) => ({
                         ...paper,
                         schemeComponentId: automaticComponent,
+                        ...marksFor(
+                          selectedScheme?.components.find((c) => c.id === automaticComponent),
+                        ),
                       })),
                     };
                   })
@@ -1611,7 +1811,43 @@ export function ExaminationsManagementPage() {
               />
             </div>
           </div>
-
+          <fieldset className="rounded-xl border border-slate-200 p-3">
+            <legend className="px-1 text-sm font-semibold text-slate-800">
+              Teaching attendance (optional)
+            </legend>
+            <p className="text-xs leading-5 text-slate-600">
+              Choose the teaching period for the marksheet. Only submitted classes count. Exam-day
+              attendance is recorded separately.
+            </p>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="taught-from">First teaching day</Label>
+                <Input
+                  id="taught-from"
+                  type="date"
+                  required={!!form.attendanceTo}
+                  max={form.attendanceTo || undefined}
+                  value={form.attendanceFrom}
+                  onChange={(ev) =>
+                    setForm((previous) => ({ ...previous, attendanceFrom: ev.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <Label htmlFor="taught-to">Last teaching day</Label>
+                <Input
+                  id="taught-to"
+                  type="date"
+                  required={!!form.attendanceFrom}
+                  min={form.attendanceFrom || undefined}
+                  value={form.attendanceTo}
+                  onChange={(ev) =>
+                    setForm((previous) => ({ ...previous, attendanceTo: ev.target.value }))
+                  }
+                />
+              </div>
+            </div>
+          </fieldset>
           <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-800">
               Programmes and classes
@@ -1667,8 +1903,8 @@ export function ExaminationsManagementPage() {
               </p>
             ) : null}
             {form.papers.map((paper, index) => (
-              <div key={paper.id} className="grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-6">
-                <div className="sm:col-span-3">
+              <div key={paper.id} className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-12">
+                <div className="min-w-0 sm:col-span-6">
                   <Label htmlFor={`paper-subject-${index}`}>Subject paper</Label>
                   <ExaminationSelect
                     id={`paper-subject-${index}`}
@@ -1683,14 +1919,15 @@ export function ExaminationsManagementPage() {
                       { value: "", label: "Select subject offering" },
                       ...usableOfferings.map((offering) => ({
                         value: offering.id,
-                        label: `${offering.subjectName}${offering.sectionId ? ` · ${sectionMap.get(offering.sectionId)?.name ?? "Section"}` : ""}`,
+                        label: offeringLabel(offering),
                       })),
                     ]}
                   />
                 </div>
-                <div className="sm:col-span-3">
+                <div className="min-w-0 sm:col-span-6">
                   <Label htmlFor={`paper-component-${index}`}>Result component</Label>
                   <ExaminationSelect
+                    key={form.examinationSchemeId || "unassigned"}
                     id={`paper-component-${index}`}
                     required={Boolean(selectedFormScheme?.components.length)}
                     disabled={!selectedFormScheme?.components.length}
@@ -1699,20 +1936,30 @@ export function ExaminationsManagementPage() {
                     menuLabel="Result scheme component"
                     placeholder="Choose component"
                     value={paper.schemeComponentId}
-                    onValueChange={(value) => updatePaper(index, "schemeComponentId", value)}
+                    onValueChange={(value) => {
+                      if (value || (selectedFormScheme?.components.length ?? 0) > 1)
+                        updatePaper(index, "schemeComponentId", value);
+                    }}
                     options={[
-                      { value: "", label: "Choose component" },
                       ...(selectedFormScheme?.components ?? []).map((component) => ({
                         value: component.id,
+                        disabled:
+                          !!paper.subjectOfferingId &&
+                          form.papers.some(
+                            (other, n) =>
+                              n !== index &&
+                              paper.subjectOfferingId === other.subjectOfferingId &&
+                              component.id === other.schemeComponentId,
+                          ),
                         label: `${component.name} · ${component.maximumMarks} marks`,
                       })),
                     ]}
                   />
                   <p className="mt-1 text-xs text-slate-500">
-                    Maps this paper to the institution's configured calculation rule.
+                    Select a component to fill in its marks.
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-3">
                   <Label htmlFor={`paper-date-${index}`}>Date</Label>
                   <Input
                     id={`paper-date-${index}`}
@@ -1724,7 +1971,7 @@ export function ExaminationsManagementPage() {
                     onChange={(event) => updatePaper(index, "examDate", event.target.value)}
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-3">
                   <Label htmlFor={`paper-start-${index}`}>Start time</Label>
                   <Input
                     id={`paper-start-${index}`}
@@ -1734,7 +1981,7 @@ export function ExaminationsManagementPage() {
                     onChange={(event) => updatePaper(index, "startTime", event.target.value)}
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-2">
                   <Label htmlFor={`paper-duration-${index}`}>Minutes</Label>
                   <Input
                     id={`paper-duration-${index}`}
@@ -1746,7 +1993,7 @@ export function ExaminationsManagementPage() {
                     onChange={(event) => updatePaper(index, "durationMinutes", event.target.value)}
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-2">
                   <Label htmlFor={`paper-max-${index}`}>Maximum marks</Label>
                   <Input
                     id={`paper-max-${index}`}
@@ -1758,7 +2005,7 @@ export function ExaminationsManagementPage() {
                     onChange={(event) => updatePaper(index, "maximumMarks", event.target.value)}
                   />
                 </div>
-                <div>
+                <div className="min-w-0 sm:col-span-2">
                   <Label htmlFor={`paper-pass-${index}`}>Passing marks</Label>
                   <Input
                     id={`paper-pass-${index}`}
@@ -1770,7 +2017,7 @@ export function ExaminationsManagementPage() {
                     onChange={(event) => updatePaper(index, "passingMarks", event.target.value)}
                   />
                 </div>
-                <div className="flex items-end justify-end sm:col-span-6">
+                <div className="flex items-end justify-end sm:col-span-12">
                   <Button
                     type="button"
                     variant="ghost"
@@ -1793,12 +2040,71 @@ export function ExaminationsManagementPage() {
               onClick={() =>
                 setForm((current) => ({
                   ...current,
-                  papers: [...current.papers, { ...emptyPaper(), examDate: current.startDate }],
+                  papers: [
+                    ...current.papers,
+                    {
+                      ...emptyPaper(),
+                      examDate: current.startDate,
+                      ...(selectedFormScheme?.components.length === 1
+                        ? {
+                            schemeComponentId: selectedFormScheme.components[0]!.id,
+                            ...marksFor(selectedFormScheme.components[0]),
+                          }
+                        : {}),
+                    },
+                  ],
                 }))
               }
             >
               <Plus /> Add paper
             </Button>
+            {requiredPapers.length > 0 && (
+              <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+                <strong>Required components still to schedule</strong>
+                {requiredPapers.map(({ offering, component }) => (
+                  <div
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2"
+                    key={offering.id + component.id}
+                  >
+                    <span>
+                      {offeringLabel(offering)} · {component.name}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setForm((current) => {
+                          const index = current.papers.findIndex(
+                            (p) => p.subjectOfferingId === offering.id && !p.schemeComponentId,
+                          );
+                          const next = {
+                            subjectOfferingId: offering.id,
+                            schemeComponentId: component.id,
+                            ...marksFor(component),
+                          };
+                          return {
+                            ...current,
+                            papers:
+                              index >= 0
+                                ? current.papers.map((p, i) =>
+                                    i === index ? { ...p, ...next } : p,
+                                  )
+                                : [
+                                    ...current.papers,
+                                    { ...emptyPaper(), examDate: current.startDate, ...next },
+                                  ],
+                          };
+                        })
+                      }
+                    >
+                      <Plus />
+                      Add {component.name}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
             {!usableOfferings.length && form.classIds.length ? (
               <p className="text-xs text-amber-700">
                 No active subject offerings are mapped to the selected classes for this academic

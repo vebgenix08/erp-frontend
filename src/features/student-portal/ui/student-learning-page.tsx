@@ -1,70 +1,81 @@
-import { BookOpen, ExternalLink, FileText } from "lucide-react";
-import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import {
-  getPortalAcademicPresentation,
-  getPortalAcademicPath,
-} from "../../../features/portal/model/portal-academic-context";
+import { BookOpen, ExternalLink, FileText, Search } from "lucide-react";
+import { useState } from "react";
+import { usePortalContext } from "../../portal/model/use-portal-context";
+import { getPortalAcademicPath } from "../../portal/model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
-import { PortalEmptyState, PortalPageHeading } from "../../../features/portal/ui/portal-components";
+import { PortalEmptyState, PortalHeading, PortalSearch } from "../../portal/ui/portal-components";
 
 export function StudentLearningPage() {
-  const { selectedStudent } = usePortalContext();
-  const resources = selectedStudent?.learningResources ?? [];
-  const academic = selectedStudent ? getPortalAcademicPresentation(selectedStudent) : null;
-
+  const { selectedStudent: student } = usePortalContext();
+  const [query, setQuery] = useState("");
+  if (!student) return null;
+  const list = student.learningResources;
+  const filtered = list.filter((r) =>
+    [r.title, r.subjectName, r.fileName, r.description]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   return (
-    <div className="space-y-5">
-      <PortalPageHeading
-        title={academic?.resourcesLabel ?? "Learning resources"}
-        description={`Materials published for ${selectedStudent ? getPortalAcademicPath(selectedStudent) : "your current academic group"}.`}
+    <div className="portal-page">
+      <PortalHeading
+        icon={BookOpen}
+        title="Study materials"
+        detail={getPortalAcademicPath(student)}
       />
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {resources.length ? (
-          <div className="divide-y divide-slate-100">
-            {resources.map((resource, index) => (
-              <article
-                key={`${resource.title}-${resource.fileId ?? resource.externalUrl ?? index}`}
-                className="flex items-start gap-3 px-4 py-4 sm:px-5"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                  {resource.resourceType === "LINK" ? (
-                    <ExternalLink size={18} />
-                  ) : (
-                    <FileText size={18} />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold text-slate-900">{resource.title}</h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {resource.subjectName} · Updated{" "}
-                    {formatAppDate(resource.updatedAt.slice(0, 10))}
-                  </p>
-                  {resource.description ? (
-                    <p className="mt-2 text-sm leading-6 text-slate-600">{resource.description}</p>
-                  ) : null}
-                  {resource.externalUrl ? (
-                    <a
-                      href={resource.externalUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
-                    >
-                      Open resource <ExternalLink size={15} />
-                    </a>
-                  ) : resource.fileName ? (
-                    <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-slate-600">
-                      <BookOpen size={14} /> {resource.fileName} · Contact your institution for
-                      access to this file.
-                    </p>
-                  ) : null}
+      {!!list.length && (
+        <PortalSearch label="Search by title or subject" query={query} onChange={setQuery} />
+      )}
+      <section className="portal-paper divide-y divide-slate-100">
+        {filtered.length ? (
+          filtered.map((r, i) => (
+            <article key={i} className="flex flex-wrap items-start gap-3 p-4 sm:p-5">
+              <div className="min-w-0 grow basis-56">
+                <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="portal-kicker">{r.subjectName}</span>
+                  <span className="text-xs text-slate-500">
+                    {formatAppDate(r.updatedAt.slice(0, 10))}
+                  </span>
                 </div>
-              </article>
-            ))}
-          </div>
+                <h3 className="portal-heading">{r.title}</h3>
+                {r.description && (
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+                    {r.description}
+                  </p>
+                )}
+                {r.fileName && (
+                  <p className="mt-3 flex items-start gap-2 text-xs text-slate-600">
+                    <FileText className="shrink-0" size={16} />
+                    <span>
+                      {r.fileName}
+                      {!r.externalUrl && " · Ask your teacher for file access."}
+                    </span>
+                  </p>
+                )}
+              </div>
+              {r.externalUrl && /^https?:\/\//i.test(r.externalUrl) && (
+                <a href={r.externalUrl} rel="noreferrer" target="_blank" className="portal-action">
+                  Open resource <ExternalLink size={16} />
+                </a>
+              )}
+            </article>
+          ))
+        ) : list.length ? (
+          <PortalEmptyState
+            icon={Search}
+            title="No matching resources"
+            message="Try another subject or title."
+            action={
+              <button className="portal-action mt-4" onClick={() => setQuery("")}>
+                Clear search
+              </button>
+            }
+          />
         ) : (
           <PortalEmptyState
-            title="No resources published yet"
-            message={`Materials will appear here when teachers publish them for this ${academic?.unitType === "DEGREE" || academic?.unitType === "DIPLOMA" ? "programme or course" : academic?.unitType === "PU" ? "stream and PU year" : "class and subjects"}.`}
+            icon={BookOpen}
+            title="No resources yet"
+            message="Files and links shared by your teachers will appear here."
           />
         )}
       </section>

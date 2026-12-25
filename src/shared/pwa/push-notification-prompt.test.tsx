@@ -128,6 +128,38 @@ describe("PushNotificationPrompt", () => {
     expect(await screen.findByText("Enable notifications on this device")).toBeTruthy();
   });
 
+  it("reserves the actual notification height and releases the space on dismissal", async () => {
+    const user = userEvent.setup();
+    let measure: (() => void) | undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          measure = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    vi.mocked(getPushNotificationStatus).mockResolvedValue({
+      configured: true,
+      subscribed: false,
+      deviceCount: 0,
+      publicKey: "test-key",
+    });
+    vi.mocked(currentPushSubscription).mockResolvedValue(null);
+    const { container } = render(<PushNotificationPrompt />);
+    const prompt = await screen.findByRole("complementary");
+    const height = () => container.style.getPropertyValue("--portal-alert-height");
+    Object.defineProperty(prompt, "offsetHeight", { value: 182 });
+    measure?.();
+    expect(height()).toBe("182px");
+    await user.click(screen.getByRole("button", { name: "Not now" }));
+    expect(height()).toBe("");
+    expect(disconnect).toHaveBeenCalled();
+  });
+
   it("hides raw throttling details and lets the user retry a failed status check", async () => {
     vi.mocked(getPushNotificationStatus)
       .mockRejectedValueOnce(

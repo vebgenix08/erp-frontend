@@ -1,4 +1,11 @@
-import { ApiError, friendlyApiMessage, isApiError, isTransientServiceFailure } from "./api-error";
+import {
+  ApiError,
+  friendlyApiMessage,
+  isApiError,
+  isTransientServiceFailure,
+  isMaintenanceCode,
+  retryDeadline,
+} from "./api-error";
 
 const pending = new Map<string, Promise<unknown>>();
 const cache = new Map<string, { expiresAt: number; value: unknown }>();
@@ -100,6 +107,8 @@ export async function coordinatedRequest<T>(
           signal.aborted ||
           !isApiError(error) ||
           !error.retryable ||
+          isMaintenanceCode(error.code) ||
+          (error.retryAt ?? 0) > Date.now() ||
           failureCount >= 1
         )
           throw error;
@@ -151,6 +160,12 @@ export function apiErrorFromPayload(payload: unknown, fallback: ApiError): ApiEr
     retryable:
       transientFailure ||
       (typeof error.retryable === "boolean" ? error.retryable : fallback.retryable),
+    retryAt:
+      fallback.retryAt ??
+      retryDeadline(
+        null,
+        typeof error.retryAfterSeconds === "number" ? error.retryAfterSeconds : undefined,
+      ),
     ...(typeof error.traceId === "string" ? { traceId: error.traceId } : {}),
     ...(fallback.status !== undefined ? { status: fallback.status } : {}),
   });

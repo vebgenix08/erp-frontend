@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { FieldPicker } from "./field-picker";
 import { Input } from "./input";
 import { cn } from "./utils";
 
@@ -55,9 +55,10 @@ export function DateInput({
   const isoValue = /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "";
   const [displayValue, setDisplayValue] = useState(() => formatDateInputValue(value));
   const [invalid, setInvalid] = useState(false);
-  const pickerRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    fieldRef.current?.setCustomValidity("");
     setDisplayValue(formatDateInputValue(value));
     setInvalid(false);
   }, [value]);
@@ -89,6 +90,7 @@ export function DateInput({
   return (
     <div className="relative">
       <Input
+        ref={fieldRef}
         id={id}
         type="text"
         inputMode="numeric"
@@ -108,21 +110,20 @@ export function DateInput({
         onBlur={(event) => handleBlur(event.currentTarget)}
         className={cn("pr-10", invalid && "border-rose-500 focus-visible:ring-rose-500", className)}
       />
-      <CalendarDays
-        aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-      />
-      <input
-        ref={pickerRef}
-        type="date"
-        tabIndex={-1}
-        aria-hidden="true"
+      <FieldPicker
         value={isoValue}
         min={min}
         max={max}
+        type="date"
+        label={ariaLabel}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className="absolute right-0 top-0 h-full w-10 cursor-pointer opacity-0"
+        required={required}
+        onPick={(next) => {
+          fieldRef.current?.setCustomValidity("");
+          setInvalid(false);
+          setDisplayValue(formatDateInputValue(next));
+          onChange(next);
+        }}
       />
       {invalid && (
         <p className="mt-1 text-xs text-rose-600" role="alert">

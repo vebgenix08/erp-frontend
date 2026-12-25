@@ -1028,6 +1028,11 @@ export function ScopedAcademicReports({
           </div>
         ) : (
           <WorkspaceDataTable
+            reportContext={{
+              title: selectedReport.label,
+              scope: [scopeLabel, data.academicYear.name].join(" · "),
+              generatedAt: currentGeneratedAt,
+            }}
             rows={rows}
             columns={columns}
             downloadName={`${page.slug}-${reportType.toLowerCase().replaceAll("_", "-")}`}

@@ -17,7 +17,8 @@ export function recoverFromAssetLoadFailure(
     reload?: () => void;
   } = {},
 ): boolean {
-  if (!isAssetLoadFailure(error) || typeof window === "undefined") return false;
+  if (!isAssetLoadFailure(error) || typeof window === "undefined" || navigator.onLine === false)
+    return false;
 
   const path = options.path ?? window.location.pathname;
   const now = options.now ?? Date.now();

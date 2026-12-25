@@ -1,4 +1,14 @@
-import { BookOpen, Check, Filter, Pencil, Plus, RefreshCw, ShieldCheck, X } from "lucide-react";
+import {
+  Copy,
+  BookOpen,
+  Check,
+  Filter,
+  Pencil,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { listPrograms } from "../../academic-structure/api/academic-structure.api";
 import type { Program } from "../../academic-structure/model/academic-structure.types";
@@ -76,6 +86,56 @@ type SchemeForm = {
   exemptTreatment: ExaminationExemptTreatment;
 };
 
+const structures: {
+  value: string;
+  label: string;
+  model: ExaminationScoringModel;
+  aggregation: ExaminationResultAggregation;
+  pass: ExaminationPassRule;
+  parts: [string, string][];
+}[] = [
+  {
+    value: "school",
+    label: "School · Internal assessment and term examination",
+    model: "MARKS",
+    aggregation: "TOTAL_MARKS",
+    pass: "OVERALL",
+    parts: [
+      ["IA", "Internal assessment"],
+      ["TERM", "Term examination"],
+    ],
+  },
+  {
+    value: "pu",
+    label: "Pre-university · Theory and practical",
+    model: "MARKS",
+    aggregation: "TOTAL_MARKS",
+    pass: "EACH_COMPONENT",
+    parts: [
+      ["TH", "Theory"],
+      ["PR", "Practical"],
+    ],
+  },
+  {
+    value: "degree",
+    label: "Degree · Continuous evaluation and semester examination",
+    model: "CREDITS",
+    aggregation: "CREDIT_WEIGHTED",
+    pass: "EACH_COMPONENT",
+    parts: [
+      ["CIE", "Continuous internal evaluation"],
+      ["SEE", "Semester end examination"],
+    ],
+  },
+  {
+    value: "skill",
+    label: "Diploma or vocational · Practical competency",
+    model: "PASS_FAIL",
+    aggregation: "EQUAL_SUBJECT",
+    pass: "EACH_COMPONENT",
+    parts: [["PR", "Practical assessment"]],
+  },
+];
 const approvalRoles: Array<[ExaminationApprovalRole, string]> = [
   ["PRINCIPAL", "Principal"],
   ["VICE_PRINCIPAL", "Vice Principal"],
@@ -163,11 +223,10 @@ export function ExaminationSchemeSetupPage() {
     setFormError(null);
     setFormOpen(true);
   };
-  const beginEdit = (scheme: ExaminationScheme) => {
+  const beginEdit = (scheme: ExaminationScheme, reuse = false) => {
     setForm({
-      id: scheme.id,
-      expectedVersion: scheme.version,
-      name: scheme.name,
+      ...(reuse ? {} : { id: scheme.id, expectedVersion: scheme.version }),
+      name: reuse ? "" : scheme.name,
       programId: scheme.programId ?? "",
       scoringModel: scheme.scoringModel,
       resultAggregation: scheme.resultAggregation,
@@ -176,7 +235,7 @@ export function ExaminationSchemeSetupPage() {
       decimalPlaces: String(scheme.decimalPlaces),
       roundingMode: scheme.roundingMode,
       components: scheme.components.map((row) => ({
-        id: row.id,
+        id: reuse ? crypto.randomUUID() : row.id,
         code: row.code,
         name: row.name,
         maximumMarks: String(row.maximumMarks),
@@ -185,7 +244,7 @@ export function ExaminationSchemeSetupPage() {
         mandatory: row.mandatory,
       })),
       gradeBands: scheme.gradeBands.map((row) => ({
-        id: row.id,
+        id: reuse ? crypto.randomUUID() : row.id,
         code: row.code,
         label: row.label,
         minimumPercentage: String(row.minimumPercentage),
@@ -201,9 +260,40 @@ export function ExaminationSchemeSetupPage() {
     setFormOpen(true);
   };
 
+  const totalWeight = form.components.reduce(
+    (sum, row) => sum + Number(row.weightagePercentage),
+    0,
+  );
+  const applyStructure = (value: string) => {
+    const preset = structures.find((item) => item.value === value);
+    if (!preset) return;
+    setForm((curr) => ({
+      ...curr,
+      scoringModel: preset.model,
+      resultAggregation: preset.aggregation,
+      passRule: preset.pass,
+      components: preset.parts.map(([code, name]) => ({
+        id: crypto.randomUUID(),
+        name,
+        code,
+        maximumMarks: "",
+        passingMarks: "",
+        weightagePercentage: preset.parts.length === 1 ? "100" : "",
+        mandatory: true,
+      })),
+    }));
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedCampus || !selectedAcademicYear) return;
+    if (!form.components.length || Math.abs(totalWeight - 100) > 0.01) {
+      setFormError("Enter all components and make their weights total 100%.");
+      return;
+    }
+    if (form.components.some((row) => Number(row.passingMarks) > Number(row.maximumMarks))) {
+      setFormError("Pass marks cannot exceed maximum marks.");
+      return;
+    }
     if (!form.resultAggregation) {
       setFormError("Choose how subject results are combined before saving the scheme.");
       return;
@@ -428,6 +518,18 @@ export function ExaminationSchemeSetupPage() {
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right">
                     <div className="flex justify-end gap-2">
+                      {canManage && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => beginEdit(scheme, true)}
+                          aria-label={"Use rules from " + scheme.name}
+                        >
+                          <Copy />
+                          Reuse rules
+                        </Button>
+                      )}
                       {scheme.status === "DRAFT" && canManage ? (
                         <>
                           <Button variant="outline" size="sm" onClick={() => beginEdit(scheme)}>
@@ -498,6 +600,26 @@ export function ExaminationSchemeSetupPage() {
           ) : null}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
+              {!form.id && !form.components.length && !form.gradeBands.length && (
+                <div className="mb-3 rounded-xl border bg-slate-50 p-4">
+                  <Label htmlFor="scheme-structure">Start with a structure (optional)</Label>
+                  <ExaminationSelect
+                    id="scheme-structure"
+                    value=""
+                    menuLabel="Choose a starting point"
+                    onValueChange={applyStructure}
+                    options={[
+                      { value: "", label: "Custom structure" },
+                      ...structures.map(({ value, label }) => ({ value, label })),
+                    ]}
+                  />
+                  <p className="mt-2 text-xs leading-5 text-slate-600">
+                    These examples set up paper types and calculation choices. Enter your
+                    institution’s approved marks, pass rules, weights, grades and reviewers before
+                    saving.
+                  </p>
+                </div>
+              )}
               <Label htmlFor="scheme-name">Scheme name</Label>
               <Input
                 id="scheme-name"
@@ -599,6 +721,7 @@ export function ExaminationSchemeSetupPage() {
               <Label htmlFor="scheme-overall-pass">Overall pass threshold (%)</Label>
               <Input
                 id="scheme-overall-pass"
+                required={form.passRule === "OVERALL"}
                 type="number"
                 min="0"
                 max="100"
@@ -697,6 +820,16 @@ export function ExaminationSchemeSetupPage() {
             <p className="text-xs text-slate-500">
               Component weights must total 100%. Pass marks and weights are saved with the scheme
               version.
+            </p>
+            <p
+              aria-live="polite"
+              className={
+                Math.abs(totalWeight - 100) <= 0.01
+                  ? "text-sm font-semibold text-emerald-700"
+                  : "text-sm font-semibold text-amber-800"
+              }
+            >
+              Total weight {Number(totalWeight.toFixed(2))}% of 100%
             </p>
             {form.components.map((component, index) => (
               <div

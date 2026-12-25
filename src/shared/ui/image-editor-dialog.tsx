@@ -18,6 +18,7 @@ interface ImageEditorDialogProps {
   title: string;
   onCancel: () => void;
   onConfirm: (file: File) => void;
+  confirmationBlocked?: string;
 }
 
 function rotatedCanvas(image: HTMLImageElement, rotation: number) {
@@ -48,6 +49,7 @@ export function ImageEditorDialog({
   mode = "square",
   title,
   onCancel,
+  confirmationBlocked,
   onConfirm,
 }: ImageEditorDialogProps) {
   const previewRef = useRef<HTMLCanvasElement>(null);
@@ -112,7 +114,7 @@ export function ImageEditorDialog({
   }, [image, mode, offsetX, offsetY, rotation, zoom]);
 
   const confirm = async () => {
-    if (!file || !image || processing) return;
+    if (!file || !image || processing || confirmationBlocked) return;
     setProcessing(true);
     setError(null);
     try {
@@ -148,17 +150,19 @@ export function ImageEditorDialog({
 
   return (
     <Dialog open={Boolean(file)} onOpenChange={(open) => !open && !processing && onCancel()}>
-      <DialogContent showClose={!processing} className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+      <DialogContent showClose={!processing} className="sm:max-w-lg">
+        <DialogHeader className="pr-14 pt-[max(1rem,env(safe-area-inset-top))]">
+          <DialogTitle className="text-base font-bold normal-case tracking-tight leading-snug">
+            {title}
+          </DialogTitle>
           <DialogDescription>
             {mode === "square"
-              ? "Adjust the crop so the face stays centred in profile and sidebar views."
+              ? "Centre your face in the frame."
               : "Rotate the image and confirm how it will appear in the application."}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
-          <div className="mx-auto grid aspect-square w-full max-w-80 place-items-center overflow-hidden rounded-lg bg-slate-100">
+          <div className="mx-auto grid aspect-square w-full max-w-[min(20rem,42dvh)] place-items-center overflow-hidden rounded-2xl bg-slate-100">
             <canvas
               ref={previewRef}
               width={640}
@@ -167,7 +171,7 @@ export function ImageEditorDialog({
               aria-label="Edited image preview"
             />
           </div>
-          <div className="flex justify-center gap-2">
+          <div className="flex flex-wrap justify-center gap-2 [&_button]:min-h-11">
             <Button
               variant="outline"
               size="sm"
@@ -195,7 +199,7 @@ export function ImageEditorDialog({
                   step="0.05"
                   value={zoom}
                   onChange={(event) => setZoom(Number(event.target.value))}
-                  className="w-full accent-blue-700"
+                  className="h-8 w-full accent-emerald-700"
                 />
               </label>
               <label className="space-y-1 text-xs font-semibold text-slate-700">
@@ -207,7 +211,7 @@ export function ImageEditorDialog({
                   max="100"
                   value={offsetX}
                   onChange={(event) => setOffsetX(Number(event.target.value))}
-                  className="w-full accent-blue-700"
+                  className="h-8 w-full accent-emerald-700"
                 />
               </label>
               <label className="space-y-1 text-xs font-semibold text-slate-700">
@@ -219,7 +223,7 @@ export function ImageEditorDialog({
                   max="100"
                   value={offsetY}
                   onChange={(event) => setOffsetY(Number(event.target.value))}
-                  className="w-full accent-blue-700"
+                  className="h-8 w-full accent-emerald-700"
                 />
               </label>
             </div>
@@ -230,11 +234,20 @@ export function ImageEditorDialog({
             </p>
           ) : null}
         </DialogBody>
-        <DialogFooter>
+        {confirmationBlocked && (
+          <p role="status" className="bg-amber-50 px-4 py-2 text-sm text-amber-950">
+            {confirmationBlocked}
+          </p>
+        )}
+        <DialogFooter className="flex-row justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:space-x-0 [&_button]:min-h-11">
           <Button variant="outline" disabled={processing} onClick={onCancel}>
             Cancel
           </Button>
-          <Button disabled={!image || processing} onClick={() => void confirm()}>
+          <Button
+            className="bg-emerald-700 text-white hover:bg-emerald-800"
+            disabled={!image || processing || !!confirmationBlocked}
+            onClick={() => void confirm()}
+          >
             {processing ? "Preparing…" : "Use this image"}
           </Button>
         </DialogFooter>

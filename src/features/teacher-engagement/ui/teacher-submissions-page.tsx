@@ -165,6 +165,9 @@ export function TeacherSubmissionsPage() {
                   <tr key={item.id} className="border-b last:border-0">
                     <td className="px-4 py-3">
                       <strong className="block text-sm">{item.studentName}</strong>
+                      {item.courseworkTitle && (
+                        <p className="text-xs text-slate-600">{item.courseworkTitle}</p>
+                      )}
                       <span className="text-xs text-slate-500">
                         {item.rollNumber ?? "Roll number not assigned"}
                       </span>
@@ -243,6 +246,9 @@ export function TeacherSubmissionsPage() {
         }}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          {selected?.courseworkTitle && (
+            <h3 className="font-semibold">{selected.courseworkTitle}</h3>
+          )}
           {selected?.responseText ? (
             <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
               {selected.responseText}

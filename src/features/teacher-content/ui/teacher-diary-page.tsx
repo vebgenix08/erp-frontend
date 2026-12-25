@@ -1,3 +1,6 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
+import { Link } from "react-router-dom";
+import { teacherPagePath } from "../../teacher-workspace/model/teacher-workspace.config";
 import { Archive, Edit3, NotebookPen, Plus, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -52,7 +55,11 @@ const emptyForm = (subjectOfferingId = ""): DiaryForm => ({
 });
 
 export function TeacherDiaryPage() {
-  const { workspace, workspaceLoading, workspaceError, operatingContext } = useTeacherWorkspace();
+  const { workspace, workspaceLoading, workspaceError, operatingContext, visibleNavigation } =
+    useTeacherWorkspace();
+  const coursework = visibleNavigation
+    ?.flatMap((group) => group.pages)
+    .find((page) => page.id === "coursework");
   const assignments = useMemo(
     () =>
       workspace?.assignments.filter(
@@ -289,7 +296,27 @@ export function TeacherDiaryPage() {
                       </p>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
+                    {item.status === "RECORDED" &&
+                      coursework &&
+                      workspace &&
+                      assignments.some((a) => a.subjectOfferingId === item.subjectOfferingId) && (
+                        <Button asChild variant="outline" size="sm">
+                          <Link
+                            to={teacherPagePath(coursework)}
+                            state={{
+                              lesson: {
+                                offering: item.subjectOfferingId,
+                                year: workspace.academicYear.id,
+                                topic: item.topic,
+                                homework: item.homework ?? "",
+                              },
+                            }}
+                          >
+                            Draft practice
+                          </Link>
+                        </Button>
+                      )}
                     {item.status === "DRAFT" ? (
                       <Button
                         size="icon-sm"
@@ -361,13 +388,17 @@ export function TeacherDiaryPage() {
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Assigned class and subject" htmlFor="diary-assignment">
-              <select
+              <ChoiceSelect
                 id="diary-assignment"
                 required
                 disabled={Boolean(form.id)}
+                placeholder="Select an assignment"
                 value={form.subjectOfferingId}
-                onChange={(event) => {
-                  const value = event.target.value;
+                options={assignments.map((item) => ({
+                  value: item.subjectOfferingId,
+                  label: assignmentLabel(item),
+                }))}
+                onValueChange={(value) => {
                   setForm((current) => ({
                     ...current,
                     subjectOfferingId: value,
@@ -375,15 +406,7 @@ export function TeacherDiaryPage() {
                   }));
                   void loadPlans(value);
                 }}
-                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="">Select an assignment</option>
-                {assignments.map((item) => (
-                  <option key={item.id} value={item.subjectOfferingId}>
-                    {assignmentLabel(item)}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
             <Field label="Teaching date" htmlFor="diary-date">
               <Input
@@ -409,21 +432,18 @@ export function TeacherDiaryPage() {
             />
           </Field>
           <Field label="Linked lesson plan (optional)" htmlFor="diary-plan">
-            <select
+            <ChoiceSelect
               id="diary-plan"
               value={form.lessonPlanId}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, lessonPlanId: event.target.value }))
-              }
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-            >
-              <option value="">No linked plan</option>
-              {plans.map((plan) => (
-                <option key={plan.id} value={plan.id}>
-                  {formatDate(plan.planDate)} · {plan.title} · {plan.status}
-                </option>
-              ))}
-            </select>
+              onValueChange={(value) => setForm((current) => ({ ...current, lessonPlanId: value }))}
+              options={[
+                { value: "", label: "No linked plan" },
+                ...plans.map((plan) => ({
+                  value: plan.id,
+                  label: [formatDate(plan.planDate), plan.title, plan.status].join(" · "),
+                })),
+              ]}
+            />
           </Field>
           <Field label="Classroom delivery summary" htmlFor="diary-summary">
             <textarea

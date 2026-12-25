@@ -1,107 +1,120 @@
-import { CalendarDays, Clock3 } from "lucide-react";
+import { CalendarCheck, BookOpen, History } from "lucide-react";
+import { useState } from "react";
 import { usePortalContext } from "../model/use-portal-context";
 import {
   getPortalAcademicPresentation,
   getPortalAcademicPath,
 } from "../model/portal-academic-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
-import { Card, CardContent } from "../../../shared/ui/card";
-import {
-  PortalEmptyState,
-  PortalMetric,
-  PortalPageHeading,
-  PortalSection,
-} from "./portal-components";
+import { PortalEmptyState, PortalAttendanceRing, PortalSwitch } from "./portal-components";
 
 export function PortalAttendancePage({ audience }: { audience: "student" | "parent" }) {
-  const { selectedStudent } = usePortalContext();
-  if (!selectedStudent) return null;
-  const attendance = selectedStudent.attendance;
-  const percentage = attendance.percentage === null ? "—" : `${attendance.percentage}%`;
-  const academic = getPortalAcademicPresentation(selectedStudent);
-
+  const { selectedStudent: student } = usePortalContext();
+  const [view, setView] = useState("Summary");
+  if (!student) return null;
+  const { attendance: a } = student;
+  const college = ["DEGREE", "DIPLOMA"].includes(getPortalAcademicPresentation(student).unitType);
   return (
-    <div className="space-y-5">
-      <PortalPageHeading
-        title={audience === "parent" ? `${selectedStudent.fullName} · attendance` : "My attendance"}
-        description={`${audience === "parent" ? selectedStudent.fullName + " · " : ""}${getPortalAcademicPath(selectedStudent)} · ${attendance.held} recorded classes`}
-      />
-      <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white py-4 text-center">
-        <PortalMetric
-          label="Rate"
-          value={percentage}
-          detail="Based on submitted sessions"
-          icon={<Clock3 size={19} />}
-        />
-        <PortalMetric
-          label="Present"
-          value={String(attendance.attended)}
-          detail="Submitted class sessions"
-          icon={<CalendarDays size={19} />}
-        />
-        <PortalMetric
-          label="Absent"
-          value={String(attendance.absent)}
-          detail="Submitted class sessions"
-          icon={<CalendarDays size={19} />}
-        />
-      </div>
-
-      <PortalSection
-        title={
-          academic.unitType === "DEGREE" || academic.unitType === "DIPLOMA"
-            ? "Course attendance"
-            : "Subject attendance"
-        }
-      >
-        {attendance.bySubject.length ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {attendance.bySubject.map((subject) => (
-              <Card key={subject.subjectName} className="rounded-xl border-slate-200 shadow-none">
-                <CardContent className="p-4">
-                  <p className="text-sm font-semibold text-slate-900">{subject.subjectName}</p>
-                  <p className="mt-2 text-xl font-bold text-slate-950">{subject.percentage}%</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {subject.attended} present of {subject.held} recorded classes
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
+    <div className="portal-page">
+      <section className="portal-summary">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-medium text-emerald-100">
+              {audience === "parent" ? student.fullName : getPortalAcademicPath(student)}
+            </p>
+            <h2 className="text-xl font-bold tracking-tight">Overall attendance</h2>
+            {audience === "parent" && (
+              <p className="mt-1 text-xs text-emerald-100">{getPortalAcademicPath(student)}</p>
+            )}
           </div>
-        ) : (
-          <PortalEmptyState
-            title="No subject attendance yet"
-            message="Subject summaries will appear after attendance has been submitted for this student."
-          />
-        )}
-      </PortalSection>
-
-      {attendance.recentSessions.length > 0 && (
-        <PortalSection title="Recent sessions">
-          <div className="space-y-2">
-            {attendance.recentSessions.map((session, index) => (
-              <div
-                key={`${session.date}-${session.subjectName}-${index}`}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-3 sm:px-4"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                    <CalendarDays size={17} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-slate-900">{session.subjectName}</p>
-                    <p className="text-xs text-slate-500">{formatAppDate(session.date)}</p>
+          <PortalAttendanceRing percentage={a.percentage} size={82} />
+        </div>
+        <dl className="mt-4 grid grid-cols-3 divide-x divide-white/20 border-t border-white/20 pt-4 text-center">
+          {[
+            ["Classes", a.held],
+            ["Present", a.attended],
+            ["Absent", a.absent],
+          ].map(([label, count]) => (
+            <div key={label}>
+              <dt className="text-xs text-emerald-100">{label}</dt>
+              <dd className="mt-1 text-xl font-bold tabular-nums">{count}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <PortalSwitch
+        label="View attendance"
+        options={["Summary", "Recent classes"]}
+        value={view}
+        onChange={setView}
+      />
+      {view === "Summary" ? (
+        <section className="space-y-3">
+          <h3 className="portal-heading">{college ? "By course" : "By subject"}</h3>
+          <div className="portal-paper divide-y divide-slate-100">
+            {a.bySubject.length ? (
+              a.bySubject.map((subject, i) => (
+                <div key={subject.subjectName + i} className="p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-semibold">{subject.subjectName}</h4>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {subject.attended} of {subject.held} attended
+                      </p>
+                    </div>
+                    <strong className="shrink-0 whitespace-nowrap text-base tabular-nums text-emerald-800">
+                      {subject.held ? Number(subject.percentage.toFixed(2)) + "%" : "—"}
+                    </strong>
+                  </div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-emerald-600"
+                      style={{ width: Math.min(100, Math.max(0, subject.percentage)) + "%" }}
+                    />
                   </div>
                 </div>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${session.status === "PRESENT" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}
-                >
-                  {session.status === "PRESENT" ? "Present" : "Absent"}
-                </span>
-              </div>
-            ))}
+              ))
+            ) : (
+              <PortalEmptyState
+                icon={BookOpen}
+                title="No attendance recorded"
+                message={`Your ${college ? "course" : "subject"} summary will appear after a teacher submits attendance.`}
+              />
+            )}
           </div>
-        </PortalSection>
+        </section>
+      ) : (
+        <section className="space-y-3">
+          <h3 className="portal-heading">Recent classes</h3>
+          <div className="portal-paper divide-y divide-slate-100">
+            {a.recentSessions.length ? (
+              a.recentSessions.map((item, index) => (
+                <div key={index} className="flex items-center gap-3 p-4">
+                  <CalendarCheck size={18} aria-hidden className="shrink-0 text-slate-500" />
+                  <div className="min-w-0 flex-1">
+                    <h4 className="text-sm font-semibold">{item.subjectName}</h4>
+                    <p className="mt-1 text-xs text-slate-600">{formatAppDate(item.date)}</p>
+                  </div>
+                  <span
+                    className={
+                      item.status === "PRESENT"
+                        ? "font-semibold text-emerald-700"
+                        : "font-semibold text-rose-700"
+                    }
+                  >
+                    {item.status === "PRESENT" ? "Present" : "Absent"}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <PortalEmptyState
+                icon={History}
+                title="No recent classes"
+                message="Dates and attendance will appear here once recorded."
+              />
+            )}
+          </div>
+        </section>
       )}
     </div>
   );

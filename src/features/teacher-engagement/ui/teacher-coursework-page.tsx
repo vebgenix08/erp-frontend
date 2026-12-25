@@ -1,8 +1,13 @@
+import { PracticeQuestions } from "./practice-questions";
+import { PracticeLessons } from "./practice-lessons";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import { Archive, Edit3, LockKeyhole, Plus, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   listTeacherCoursework,
   saveTeacherCoursework,
+  schedulePractice,
   setTeacherCourseworkStatus,
 } from "../api/teacher-engagement.api";
 import type { Coursework, CourseworkStatus } from "../model/teacher-engagement.types";
@@ -65,6 +70,17 @@ export function TeacherCourseworkPage() {
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState<"ALL" | CourseworkStatus>("ALL");
   const [offering, setOffering] = useState("");
+  const [frequency, setFrequency] = useState("ONCE");
+  const [count, setCount] = useState("3");
+  const [requestId, setRequestId] = useState("");
+  const [notice, setNotice] = useState("");
+  function beginDraft() {
+    setFrequency("ONCE");
+    setCount("3");
+    setRequestId(crypto.randomUUID());
+    setNotice("");
+    setOpen(true);
+  }
   const [form, setForm] = useState<Form>(() => empty());
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -97,34 +113,62 @@ export function TeacherCourseworkPage() {
   useEffect(() => {
     void load();
   }, [load]);
-  async function loadResources(subjectOfferingId: string) {
-    if (!workspace || !subjectOfferingId) {
-      setResources([]);
+  const loadResources = useCallback(
+    async (subjectOfferingId: string) => {
+      if (!workspace || !subjectOfferingId) {
+        setResources([]);
+        return;
+      }
+      try {
+        setResources(
+          (
+            await listTeacherResources({
+              academicYearId: workspace.academicYear.id,
+              subjectOfferingId,
+              status: "ACTIVE",
+              page: 1,
+              pageSize: 100,
+            })
+          ).items,
+        );
+      } catch {
+        setResources([]);
+      }
+    },
+    [workspace],
+  );
+  const { state, pathname } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const lesson = state?.lesson;
+    if (!lesson || !workspace || workspaceLoading) return;
+    void navigate(pathname, { replace: true, state: null });
+    if (
+      lesson.year !== workspace.academicYear.id ||
+      !assignments.some((a) => a.subjectOfferingId === lesson.offering) ||
+      typeof lesson.topic !== "string" ||
+      typeof lesson.homework !== "string"
+    ) {
+      setError("Choose a recorded lesson in your current class and year.");
       return;
     }
-    try {
-      setResources(
-        (
-          await listTeacherResources({
-            academicYearId: workspace.academicYear.id,
-            subjectOfferingId,
-            status: "ACTIVE",
-            page: 1,
-            pageSize: 100,
-          })
-        ).items,
-      );
-    } catch {
-      setResources([]);
-    }
-  }
+    setForm({
+      ...empty(lesson.offering),
+      title: ("Practice · " + lesson.topic).slice(0, 180),
+      instructions: lesson.homework,
+    });
+    void loadResources(lesson.offering);
+    beginDraft();
+  }, [assignments, loadResources, navigate, pathname, state, workspace, workspaceLoading]);
   function create() {
+    setError(null);
     const id = offering || assignments[0]?.subjectOfferingId || "";
     setForm(empty(id));
     void loadResources(id);
-    setOpen(true);
+    beginDraft();
   }
   function edit(item: Coursework) {
+    setError(null);
     setForm({
       id: item.id,
       expectedVersion: item.version,
@@ -136,7 +180,7 @@ export function TeacherCourseworkPage() {
       resourceIds: item.resourceIds,
     });
     void loadResources(item.subjectOfferingId);
-    setOpen(true);
+    beginDraft();
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -144,7 +188,7 @@ export function TeacherCourseworkPage() {
     setBusy(true);
     setError(null);
     try {
-      await saveTeacherCoursework({
+      const input = {
         ...(form.id ? { id: form.id } : {}),
         ...(form.expectedVersion ? { expectedVersion: form.expectedVersion } : {}),
         academicYearId: workspace.academicYear.id,
@@ -154,9 +198,25 @@ export function TeacherCourseworkPage() {
         assignedDate: form.assignedDate,
         ...(form.submissionDate ? { submissionDate: form.submissionDate } : {}),
         resourceIds: form.resourceIds,
-      });
+      };
+      if (!form.id && frequency !== "ONCE") {
+        const drafts = await schedulePractice({
+          coursework: input,
+          count: Number(count),
+          frequency,
+          requestId,
+        });
+        setNotice(drafts.length + " drafts saved. Review and publish each assignment separately.");
+      } else {
+        await saveTeacherCoursework(input);
+        setNotice("Draft saved. Review it before publishing.");
+      }
       setOpen(false);
-      await load();
+      if (page !== 1 || status !== "DRAFT" || offering !== form.subjectOfferingId) {
+        setPage(1);
+        setOffering(form.subjectOfferingId);
+        setStatus("DRAFT");
+      } else await load();
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to save coursework");
     } finally {
@@ -167,6 +227,7 @@ export function TeacherCourseworkPage() {
     setBusy(true);
     setError(null);
     try {
+      setNotice("");
       await setTeacherCourseworkStatus({
         id: item.id,
         expectedVersion: item.version,
@@ -197,7 +258,12 @@ export function TeacherCourseworkPage() {
           </Button>
         }
       />
-      {error ? (
+      {notice && !open && (
+        <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+          {notice}
+        </p>
+      )}
+      {error && !open ? (
         <div
           role="alert"
           className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700"
@@ -349,27 +415,64 @@ export function TeacherCourseworkPage() {
         }}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+            >
+              {error}
+            </div>
+          )}
           <Field label="Assigned class and subject" htmlFor="coursework-assignment">
-            <select
+            <ChoiceSelect
               id="coursework-assignment"
               required
               disabled={Boolean(form.id)}
+              placeholder="Select an assignment"
               value={form.subjectOfferingId}
-              onChange={(event) => {
-                const value = event.target.value;
+              options={assignments.map((item) => ({
+                value: item.subjectOfferingId,
+                label: assignmentLabel(item),
+              }))}
+              onValueChange={(value) => {
                 setForm((current) => ({ ...current, subjectOfferingId: value, resourceIds: [] }));
                 void loadResources(value);
               }}
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-            >
-              <option value="">Select an assignment</option>
-              {assignments.map((item) => (
-                <option key={item.id} value={item.subjectOfferingId}>
-                  {assignmentLabel(item)}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
+          {!form.id && (
+            <div className="rounded-xl bg-brand-50 p-3 text-sm text-slate-700">
+              <strong>Practice schedule</strong>
+              <p className="mb-2 mt-1 text-xs leading-5">
+                Check the instructions before publishing. Saving creates a draft. Practice does not
+                change examination marks.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { title: "Same day", days: 0 },
+                  { title: "One week", days: 7 },
+                  { title: "30 days", days: 30 },
+                ].map((period) => (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    key={period.days}
+                    disabled={!form.assignedDate}
+                    onClick={() =>
+                      setForm((current) => {
+                        const due = new Date(current.assignedDate + "T00:00:00Z");
+                        due.setUTCDate(due.getUTCDate() + period.days);
+                        return { ...current, submissionDate: due.toISOString().slice(0, 10) };
+                      })
+                    }
+                  >
+                    {period.title}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
           <Field label="Title" htmlFor="coursework-title">
             <Input
               id="coursework-title"
@@ -381,6 +484,34 @@ export function TeacherCourseworkPage() {
               }
             />
           </Field>
+          {!form.id && form.subjectOfferingId && workspace && (
+            <PracticeLessons
+              key={form.subjectOfferingId}
+              year={workspace.academicYear.id}
+              offering={form.subjectOfferingId}
+              remaining={5000 - form.instructions.length}
+              onAppend={(note) =>
+                setForm((current) => ({
+                  ...current,
+                  instructions: [current.instructions, note].filter(Boolean).join("\n\n"),
+                }))
+              }
+            />
+          )}
+          {workspace && form.subjectOfferingId && (
+            <PracticeQuestions
+              key={workspace.academicYear.id + form.subjectOfferingId}
+              year={workspace.academicYear.id}
+              offering={form.subjectOfferingId}
+              remaining={5000 - form.instructions.length}
+              onAppend={(text) =>
+                setForm((current) => ({
+                  ...current,
+                  instructions: [current.instructions, text].filter(Boolean).join("\n\n"),
+                }))
+              }
+            />
+          )}
           <Field label="Instructions" htmlFor="coursework-instructions">
             <textarea
               id="coursework-instructions"
@@ -417,6 +548,43 @@ export function TeacherCourseworkPage() {
               />
             </Field>
           </div>
+          {!form.id && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Repeat practice" htmlFor="practice-frequency">
+                <ChoiceSelect
+                  id="practice-frequency"
+                  value={frequency}
+                  options={[
+                    { value: "ONCE", label: "Once" },
+                    { value: "DAILY", label: "Daily" },
+                    { value: "WEEKLY", label: "Weekly" },
+                    { value: "MONTHLY", label: "Monthly" },
+                  ]}
+                  onValueChange={setFrequency}
+                />
+              </Field>
+              {frequency !== "ONCE" && (
+                <>
+                  <Field label="Number of drafts" htmlFor="practice-count">
+                    <ChoiceSelect
+                      id="practice-count"
+                      value={count}
+                      onValueChange={setCount}
+                      options={Array.from({ length: 11 }, (_, i) => ({
+                        label: String(i + 2),
+                        value: String(i + 2),
+                      }))}
+                    />
+                  </Field>
+                  <p className="text-xs leading-5 text-slate-600 sm:col-span-2">
+                    The first draft starts on the assigned date. Each draft keeps the same
+                    submission window. Review each one before publishing. Students see published
+                    work from its assigned date.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           <div className="rounded-md border border-slate-200">
             <div className="border-b px-3 py-2 text-xs font-bold">Teaching resources</div>
             <div className="max-h-40 overflow-y-auto p-2">
@@ -453,7 +621,11 @@ export function TeacherCourseworkPage() {
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving..." : "Save draft"}
+              {busy
+                ? "Saving..."
+                : frequency === "ONCE"
+                  ? "Save draft"
+                  : "Save " + count + " drafts"}
             </Button>
           </div>
         </form>

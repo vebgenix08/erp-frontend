@@ -5,16 +5,9 @@ import { usePortalContext } from "../../../features/portal/model/use-portal-cont
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { PortalOverview } from "../../portal/ui/portal-overview";
 import { PortalEmptyState } from "../../portal/ui/portal-components";
+import { portalTime as clock } from "../../portal/model/portal-format";
 
 const dayKeys = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
-
-function clock(value: string) {
-  const match = value.match(/^(\d{1,2}):(\d{2})/);
-  if (!match) return value;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;
-}
 
 export function StudentDashboardPage() {
   const { selectedStudent } = usePortalContext();
@@ -25,14 +18,16 @@ export function StudentDashboardPage() {
   const today = dayKeys[new Date().getDay()];
   const todayEntries = selectedStudent.timetable
     .filter((entry) => entry.dayOfWeek.toUpperCase() === today)
-    .sort((left, right) => left.startTime.localeCompare(right.startTime));
+    .sort((left, right) =>
+      left.startTime.padStart(5, "0").localeCompare(right.startTime.padStart(5, "0")),
+    );
   const recent = attendance.recentSessions.slice(0, 4);
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="portal-page">
       <PortalOverview student={selectedStudent} audience="student" />
       <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:gap-12">
         <section aria-labelledby="today-heading" className="min-w-0">
-          <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-3">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
                 Your schedule
@@ -76,6 +71,7 @@ export function StudentDashboardPage() {
           ) : (
             <div className="py-2">
               <PortalEmptyState
+                icon={CalendarDays}
                 title="No classes scheduled today"
                 message={
                   selectedStudent.timetable.length
@@ -88,7 +84,7 @@ export function StudentDashboardPage() {
         </section>
 
         <section aria-labelledby="recent-heading" className="min-w-0">
-          <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-3">
+          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
                 Latest records

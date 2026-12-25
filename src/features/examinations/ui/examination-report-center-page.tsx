@@ -1,3 +1,5 @@
+import { useReportColumns } from "../../../shared/ui/report-columns";
+import { formatAppDate } from "../../../shared/lib/date-format";
 import {
   CalendarDays,
   ChevronDown,
@@ -9,7 +11,7 @@ import {
   Printer,
   Search,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
@@ -20,7 +22,6 @@ import {
   exportRowsToExcel,
   exportRowsToCsv,
   exportRowsToPdf,
-  type ExportColumn,
 } from "../../../shared/lib/tabular-export";
 import { Badge } from "../../../shared/ui/badge";
 import { Button } from "../../../shared/ui/button";
@@ -83,6 +84,20 @@ type EventSummary = Pick<
   | "status"
   | "classIds"
 >;
+
+const statusKeys = [
+  "status",
+  "attendance",
+  "result",
+  "markStatus",
+  "markSheet",
+  "seatingCurrent",
+  "hallTicketStatus",
+  "eventStatus",
+  "resultStatus",
+  "releaseStatus",
+  "toStatus",
+];
 
 const reportDefinitions: ReportDefinition[] = [
   {
@@ -257,7 +272,7 @@ const reportDefinitions: ReportDefinition[] = [
     category: "Results",
     name: "Examination Report Card Data",
     description:
-      "Student-wise subject statements. Assessment columns follow the selected scheme; credits and grade points appear only when configured.",
+      "Subject marks, teaching attendance and grades by student. For a printable marksheet, open a student's examination result.",
     needsEvent: true,
   },
   {
@@ -410,6 +425,7 @@ export function ExaminationReportCenterPage() {
     hasSessionPermission(session, "academics.marks.approve");
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
+  const generation = useRef(0);
   const [events, setEvents] = useState<EventSummary[]>([]);
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
   const [sections, setSections] = useState<Array<{ id: string; classId: string; name: string }>>(
@@ -436,10 +452,23 @@ export function ExaminationReportCenterPage() {
 
   useEffect(() => {
     let active = true;
+    generation.current++;
+    setGenerating(false);
+    setLoadingEvents(false);
+    setClassFilter("");
+    setSectionFilter("");
+    setDateFrom("");
+    setDateTo("");
+    setError(null);
+    setReportNotice(null);
+    setExportNotice(null);
+    setExportError(null);
+    setClasses([]);
+    setSections([]);
     setEvents([]);
     setEventId("");
     setGenerated(null);
-    if (!selectedCampus || !selectedAcademicYear || !canRead) return;
+    if (!selectedCampus?.id || !selectedAcademicYear?.id || !canRead) return;
     setLoadingEvents(true);
     void Promise.all([
       listYearEvents(selectedCampus.id, selectedAcademicYear.id),
@@ -463,7 +492,7 @@ export function ExaminationReportCenterPage() {
     return () => {
       active = false;
     };
-  }, [canRead, selectedAcademicYear, selectedCampus]);
+  }, [canRead, selectedAcademicYear?.id, selectedCampus?.id]);
 
   const selectedDefinition =
     reportDefinitions.find((definition) => definition.id === reportId) ?? reportDefinitions[0]!;
@@ -479,10 +508,15 @@ export function ExaminationReportCenterPage() {
       ].includes(definition.id),
   );
   const filteredDefinitions = visibleDefinitions.filter((definition) => {
-    const needle = catalogueSearch.trim().toLocaleLowerCase();
+    const needle = catalogueSearch
+      .trim()
+      .toLocaleLowerCase()
+      .replace(/time\s*table/g, "schedule")
+      .replace(/mark\s*sheet(s)?/g, "report card");
     return (
       !needle ||
       definition.name.toLocaleLowerCase().includes(needle) ||
+      definition.name.toLocaleLowerCase().includes(catalogueSearch.trim().toLocaleLowerCase()) ||
       definition.description.toLocaleLowerCase().includes(needle) ||
       definition.category.toLocaleLowerCase().includes(needle)
     );
@@ -519,22 +553,22 @@ export function ExaminationReportCenterPage() {
       </Button>
     </div>
   );
+  const statusOptions = useMemo(() => {
+    const values = new Set<string>();
+    for (const row of generated?.rows ?? []) {
+      for (const key of statusKeys) {
+        const value = row[key];
+        if (typeof value === "string" && value.trim() && !["—", "-"].includes(value.trim()))
+          values.add(value.trim());
+      }
+    }
+    return Array.from(values)
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({ value, label: value }));
+  }, [generated]);
   const visibleRows = useMemo(() => {
     if (!generated) return [];
     const needle = search.trim().toLocaleLowerCase();
-    const statusKeys = [
-      "status",
-      "attendance",
-      "result",
-      "markStatus",
-      "markSheet",
-      "seatingCurrent",
-      "hallTicketStatus",
-      "eventStatus",
-      "resultStatus",
-      "releaseStatus",
-      "followUp",
-    ];
     const dateKeys = [
       "date",
       "examDate",
@@ -555,7 +589,7 @@ export function ExaminationReportCenterPage() {
         if (typeof value !== "string") continue;
         const iso = /^(\d{4}-\d{2}-\d{2})/.exec(value);
         if (iso) return iso[1]!;
-        const monthText = /^(\d{1,2}) ([A-Za-z]{3}) (\d{4})/.exec(value);
+        const monthText = /^(\d{1,2}) ([A-Za-z]{3,4}) (\d{4})/.exec(value);
         const slashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(value);
         if (monthText) {
           const month = new Date(`${monthText[2]} 1, 2000`).getMonth() + 1;
@@ -589,25 +623,26 @@ export function ExaminationReportCenterPage() {
       if (sectionFilter && row.__sectionId && row.__sectionId !== sectionFilter) return false;
       if (
         statusFilter !== "ALL" &&
-        !statusKeys.some((key) =>
-          String(row[key] ?? "")
-            .toLocaleLowerCase()
-            .includes(statusFilter.toLocaleLowerCase()),
-        )
+        !statusKeys.some((key) => String(row[key] ?? "").trim() === statusFilter)
       )
         return false;
       const date = rowDate(row);
       if ((dateFrom || dateTo) && !date) return false;
-      if (dateFrom && date && date < dateFrom) return false;
+      const end = typeof row.ends === "string" ? rowDate({ date: row.ends }) : "";
+      if (dateFrom && date && (end || date) < dateFrom) return false;
       if (dateTo && date && date > dateTo) return false;
       return true;
     });
   }, [classFilter, dateFrom, dateTo, generated, search, sectionFilter, statusFilter]);
   const columns = useMemo(
     () =>
-      Object.keys(visibleRows[0] ?? generated?.rows[0] ?? {}).filter(
-        (key) => !key.startsWith("__"),
-      ),
+      Array.from(
+        new Set(
+          (visibleRows.length ? visibleRows : (generated?.rows ?? [])).flatMap((row) =>
+            Object.keys(row),
+          ),
+        ),
+      ).filter((key) => !key.startsWith("__")),
     [generated, visibleRows],
   );
 
@@ -615,6 +650,13 @@ export function ExaminationReportCenterPage() {
     if (!selectedCampus || !selectedAcademicYear || (definition.needsEvent && !eventId)) return;
     const classNames = new Map(classes.map((record) => [record.id, record.name]));
     const sectionNames = new Map(sections.map((record) => [record.id, record.name]));
+    const activeGeneration = ++generation.current;
+    setDateFrom("");
+    setDateTo("");
+    setClassFilter("");
+    setSectionFilter("");
+    setExportNotice(null);
+    setExportError(null);
     setReportId(definition.id);
     setGenerated(null);
     setSearch("");
@@ -843,7 +885,7 @@ export function ExaminationReportCenterPage() {
                 ? evaluatorNames.get(paper.paperId)?.join(", ") || "Not assigned"
                 : paper.evaluators,
           }));
-          if (definition.id === "operations-readiness")
+          if (activeGeneration === generation.current && definition.id === "operations-readiness")
             setReportNotice(
               `Attendance ${operationsReport!.summary.attendanceRecorded}/${operationsReport!.summary.attendanceExpected}; marks ${operationsReport!.summary.marksRecorded}/${operationsReport!.summary.marksExpected}; result ${statusText(operationsReport!.summary.resultStatus)}.`,
             );
@@ -1365,7 +1407,14 @@ export function ExaminationReportCenterPage() {
               }),
             );
           } else if (definition.id === "term-report-card") {
-            const labels: Record<string, string> = {};
+            const labels: Record<string, string> = {
+              totalMarks: "Raw marks",
+              maximumMarks: "Raw maximum",
+              percentage: "Scheme score (%)",
+              classesHeld: "Classes held",
+              classesAttended: "Classes attended",
+              attendancePeriod: "Teaching period",
+            };
             rows = resultPages.flatMap((result) =>
               result.subjects.map((subject) => {
                 const candidate = candidateById.get(result.candidateId);
@@ -1380,10 +1429,22 @@ export function ExaminationReportCenterPage() {
                     sectionNames,
                   ),
                   subject: subject.subjectName,
-                  totalMarks: subject.components.reduce(
-                    (sum, component) => sum + (component.score ?? 0),
-                    0,
-                  ),
+                  classesHeld: subject.classesHeld ?? "—",
+                  classesAttended: subject.classesAttended ?? "—",
+                  attendancePeriod:
+                    result.attendanceFrom && result.attendanceTo
+                      ? formatAppDate(result.attendanceFrom) +
+                        " – " +
+                        formatAppDate(result.attendanceTo)
+                      : "—",
+                  totalMarks:
+                    subject.components.length &&
+                    subject.components.every((c) => c.status === "SCORED" && c.score != null)
+                      ? subject.components.reduce(
+                          (sum, component) => sum + (component.score ?? 0),
+                          0,
+                        )
+                      : "—",
                   maximumMarks: subject.components.reduce(
                     (sum, component) => sum + component.maximumMarks,
                     0,
@@ -1401,7 +1462,8 @@ export function ExaminationReportCenterPage() {
                     .replaceAll(/[^a-z0-9]+/g, "_")}`;
                   let key = baseKey;
                   let suffix = 2;
-                  while (key in labels && labels[key] !== component.componentName) {
+                  const displayName = component.componentName + " / " + component.maximumMarks;
+                  while (key in labels && labels[key] !== displayName) {
                     key = `${baseKey}_${suffix}`;
                     suffix += 1;
                   }
@@ -1739,6 +1801,7 @@ export function ExaminationReportCenterPage() {
             paper: issue.paperId ? paperName(issue.paperId) : "Examination",
           }));
         }
+        if (activeGeneration !== generation.current) return;
         setGenerated({
           definition,
           rows,
@@ -1750,6 +1813,7 @@ export function ExaminationReportCenterPage() {
         });
         return;
       }
+      if (activeGeneration !== generation.current) return;
       setGenerated({
         definition,
         rows,
@@ -1757,20 +1821,53 @@ export function ExaminationReportCenterPage() {
         ...(resultVersion === undefined ? {} : { resultVersion }),
       });
     } catch (value) {
+      if (activeGeneration !== generation.current) return;
       setError(
         value instanceof Error ? value.message : "Could not generate this examination report",
       );
     } finally {
-      setGenerating(false);
+      if (activeGeneration === generation.current) setGenerating(false);
     }
   };
 
-  const exportColumns: ExportColumn<ReportRow>[] = columns.map((key) => ({
-    header:
-      generated?.columnLabels?.[key] ??
-      key.replaceAll(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase()),
-    value: (row) => row[key] ?? "",
-  }));
+  const {
+    selected: shownColumns,
+    exportColumns,
+    picker,
+  } = useReportColumns(
+    generated?.definition.id ?? "",
+    columns.map((key) => ({
+      key,
+      label:
+        generated?.columnLabels?.[key] ??
+        key.replaceAll(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase()),
+    })),
+    visibleRows,
+  );
+  const context = generated
+    ? {
+        title: generated.definition.name,
+        generatedAt: generated.generatedAt,
+        scope: [
+          selectedCampus?.name,
+          selectedAcademicYear?.name,
+          generated.eventName,
+          generated.resultVersion != null
+            ? "Version " +
+              generated.resultVersion +
+              " " +
+              statusText(generated.resultRunStatus ?? "")
+            : "",
+          classes.find((c) => c.id === classFilter)?.name,
+          sections.find((c) => c.id === sectionFilter)?.name,
+          statusFilter !== "ALL" ? statusFilter : "",
+          dateFrom ? "From " + formatExamDate(dateFrom) : "",
+          dateTo ? "To " + formatExamDate(dateTo) : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }
+    : undefined;
   const runExport = async (
     format: "Excel" | "CSV" | "PDF",
     exportFile: (rows: ReportRow[]) => void | Promise<void>,
@@ -1823,9 +1920,7 @@ export function ExaminationReportCenterPage() {
             <FileBarChart2 size={21} /> Examination Reports
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {selectedCampus.name} · {selectedAcademicYear.name}. Choose one report type and generate
-            it for the selected examination. Reports are separate views, not one combined exam
-            report.
+            {selectedCampus.name} · {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
           </p>
         </div>
         <Badge variant="secondary">{visibleDefinitions.length} report types</Badge>
@@ -1842,6 +1937,10 @@ export function ExaminationReportCenterPage() {
             placeholder="No examinations available"
             value={eventId}
             onValueChange={(value) => {
+              generation.current++;
+              setGenerating(false);
+              setReportNotice(null);
+              setError(null);
               setEventId(value);
               setGenerated(null);
               setExportNotice(null);
@@ -1875,8 +1974,7 @@ export function ExaminationReportCenterPage() {
         <header className="border-b border-slate-200 px-4 py-3">
           <h2 className="font-semibold text-slate-900">Available reports</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            Find a report by name or purpose. Open a group to see its reports; report data is
-            generated only when you select Generate.
+            Choose a report, then select Generate to load its records.
           </p>
         </header>
         <div className="grid min-w-0 gap-2 border-b border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -1979,10 +2077,11 @@ export function ExaminationReportCenterPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {picker}
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!generated.rows.length || exporting !== null}
+                disabled={!visibleRows.length || !exportColumns.length || exporting !== null}
                 onClick={() =>
                   void runExport("Excel", (rows) =>
                     exportRowsToExcel(
@@ -1990,6 +2089,7 @@ export function ExaminationReportCenterPage() {
                       "Examination report",
                       exportColumns,
                       rows,
+                      context,
                     ),
                   )
                 }
@@ -2000,7 +2100,7 @@ export function ExaminationReportCenterPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!generated.rows.length || exporting !== null}
+                disabled={!visibleRows.length || !exportColumns.length || exporting !== null}
                 onClick={() =>
                   void runExport("CSV", (rows) =>
                     exportRowsToCsv(reportFileName(generated), exportColumns, rows),
@@ -2012,7 +2112,7 @@ export function ExaminationReportCenterPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!generated.rows.length || exporting !== null}
+                disabled={!visibleRows.length || !exportColumns.length || exporting !== null}
                 onClick={() =>
                   void runExport("PDF", (rows) =>
                     exportRowsToPdf(
@@ -2020,6 +2120,7 @@ export function ExaminationReportCenterPage() {
                       generated.definition.name,
                       exportColumns,
                       rows,
+                      context,
                     ),
                   )
                 }
@@ -2073,27 +2174,15 @@ export function ExaminationReportCenterPage() {
                   menuLabel="Report row status"
                   value={statusFilter}
                   onValueChange={setStatusFilter}
-                  options={[
-                    { value: "ALL", label: "All statuses" },
-                    { value: "PRESENT", label: "Present" },
-                    { value: "ABSENT", label: "Absent" },
-                    { value: "LATE", label: "Late" },
-                    { value: "PASS", label: "Pass" },
-                    { value: "FAIL", label: "Fail" },
-                    { value: "PENDING", label: "Pending" },
-                    { value: "PUBLISHED", label: "Published" },
-                    { value: "DELAYED", label: "Delayed" },
-                    { value: "RETURNED", label: "Returned" },
-                    { value: "CLEAR", label: "Clear" },
-                    { value: "NEEDS REVIEW", label: "Needs review" },
-                    { value: "RECONCILED", label: "Reconciled" },
-                  ]}
+                  disabled={!statusOptions.length}
+                  options={[{ value: "ALL", label: "All statuses" }, ...statusOptions]}
                 />
               </label>
               <label className="grid min-w-0 gap-1.5 text-xs font-medium text-slate-600">
                 From
                 <Input
                   aria-label="Report date from"
+                  max={dateTo || undefined}
                   type="date"
                   className="h-10 min-w-0"
                   value={dateFrom}
@@ -2104,6 +2193,7 @@ export function ExaminationReportCenterPage() {
                 To
                 <Input
                   aria-label="Report date to"
+                  min={dateFrom || undefined}
                   type="date"
                   className="h-10 min-w-0"
                   value={dateTo}
@@ -2151,17 +2241,18 @@ export function ExaminationReportCenterPage() {
               Showing {visibleRows.length} of {generated.rows.length} records
             </p>
           </div>
-          {visibleRows.length ? (
+          {visibleRows.length && !shownColumns.length ? (
+            <p role="status" className="p-4 text-sm text-slate-600">
+              No selected fields have data. Choose other columns or clear the filters.
+            </p>
+          ) : visibleRows.length ? (
             <div className="overflow-x-auto">
               <Table className="min-w-max">
                 <TableHeader>
                   <TableRow>
-                    {columns.map((key) => (
+                    {shownColumns.map(({ key, label }) => (
                       <TableHead key={key} className="whitespace-nowrap">
-                        {generated.columnLabels?.[key] ??
-                          key
-                            .replaceAll(/([A-Z])/g, " $1")
-                            .replace(/^./, (letter) => letter.toUpperCase())}
+                        {label}
                       </TableHead>
                     ))}
                   </TableRow>
@@ -2169,7 +2260,7 @@ export function ExaminationReportCenterPage() {
                 <TableBody>
                   {visibleRows.map((row, index) => (
                     <TableRow key={`${generated.definition.id}-${index}`}>
-                      {columns.map((key) => (
+                      {shownColumns.map(({ key }) => (
                         <TableCell
                           key={key}
                           className="max-w-[360px] whitespace-normal break-words align-top"
@@ -2185,8 +2276,16 @@ export function ExaminationReportCenterPage() {
           ) : (
             <div className="p-6">
               <EmptyState
-                title="No matching records"
-                description="This report has no records for the selected examination and filters."
+                title={
+                  generated.definition.id === "term-report-card" && !generated.rows.length
+                    ? "No marksheets available"
+                    : "No matching records"
+                }
+                description={
+                  generated.definition.id === "term-report-card" && !generated.rows.length
+                    ? "Choose an examination with calculated results. Students and parents see only published results."
+                    : "This report has no records for the selected examination and filters."
+                }
               />
             </div>
           )}

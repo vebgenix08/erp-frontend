@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -54,5 +54,25 @@ describe("portal password update", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The passwords do not match.");
     expect(changeCognitoPassword).not.toHaveBeenCalled();
     expect(getCognitoAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("reveals only the chosen field and clears the form when closed", () => {
+    render(<PortalPasswordReset loginId="sample" />);
+    const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    click("Update password");
+    const labels = ["Current password", "New password", "Confirm new password"];
+    const fields = () => labels.map((label) => screen.getByLabelText<HTMLInputElement>(label));
+    const types = () => fields().map((field) => field.type);
+    fields().forEach((field) => fireEvent.change(field, { target: { value: "sample" } }));
+    click("Show new password");
+    expect(types()).toEqual(["password", "text", "password"]);
+    click("Hide new password");
+    click("Show password confirmation");
+    expect(types()).toEqual(["password", "password", "text"]);
+    click("Show current password");
+    click("Close");
+    click("Update password");
+    expect(types()).toEqual(["password", "password", "password"]);
+    expect(fields().map((field) => field.value)).toEqual(["", "", ""]);
   });
 });

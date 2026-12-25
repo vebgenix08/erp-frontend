@@ -4,7 +4,7 @@ import type {
   SessionTenantSnapshot,
   TenantCapabilityCode,
 } from "../model/session.types";
-import { getCognitoIdToken } from "../../../shared/auth/cognito-token";
+import { getCognitoIdToken, hasStoredCognitoSession } from "../../../shared/auth/cognito-token";
 import { graphqlClient } from "../../../shared/api/graphql-client";
 import { areTenantCapabilitiesEnabled } from "../model/tenant-capability";
 
@@ -54,8 +54,10 @@ function applyTrustedPlatformRole(
 }
 
 export async function fetchSession(): Promise<SessionPayload> {
+  const hadSession = hasStoredCognitoSession();
   const token = await getCognitoIdToken();
-  if (!token) throw new Error("No active Cognito session");
+  if (!token)
+    throw new Error(hadSession ? "Cognito session has expired" : "No active Cognito session");
   const claims = decodeClaims(token);
   const session = await httpClient<SessionPayload>("/session/me", {
     headers: { Authorization: `Bearer ${token}` },

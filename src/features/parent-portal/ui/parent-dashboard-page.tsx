@@ -1,3 +1,4 @@
+import { portalInitials } from "../../portal/model/portal-format";
 import { ArrowUpRight, Bell, CalendarDays, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -18,12 +19,12 @@ export function ParentDashboardPage() {
   const latestUpdate = selectedStudent.notices[0];
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="portal-page">
       <PortalOverview student={selectedStudent} audience="parent" />
 
       {availableStudents.length > 1 ? (
         <section aria-labelledby="children-heading">
-          <div className="flex items-end justify-between gap-3 border-b border-slate-200 pb-3">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
                 Family
@@ -42,7 +43,7 @@ export function ParentDashboardPage() {
               All profiles <ChevronRight size={15} />
             </Link>
           </div>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-3 [scrollbar-width:thin]">
+          <div className="grid gap-3 pt-4 sm:grid-cols-2 xl:grid-cols-3">
             {availableStudents.map((student) => {
               const active = student.studentId === selectedStudent.studentId;
               return (
@@ -51,18 +52,18 @@ export function ParentDashboardPage() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => selectStudent(student.studentId)}
-                  className={`flex min-w-52 shrink-0 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${active ? "border-emerald-300 bg-emerald-50 ring-1 ring-emerald-100" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/50"}`}
+                  className={`flex min-w-0 items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-all duration-200 ${active ? "border-emerald-300 bg-emerald-50 ring-1 ring-emerald-100" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/50"}`}
                 >
                   <span
                     className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-sm font-bold ${active ? "bg-emerald-700 text-white" : "bg-slate-100 text-slate-700"}`}
                   >
-                    {student.fullName.slice(0, 1).toUpperCase()}
+                    {portalInitials(student.fullName)}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold text-slate-950">
                       {student.fullName}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-slate-500">
+                    <span className="mt-0.5 block text-xs text-slate-600">
                       {getPortalAcademicPath(student) || "Placement pending"}
                     </span>
                   </span>
@@ -76,7 +77,7 @@ export function ParentDashboardPage() {
       <section aria-label="Recent activity">
         <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
           <div>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
                 <h3 className="text-lg font-bold tracking-tight text-slate-950">
                   Recent attendance

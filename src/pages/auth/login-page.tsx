@@ -1,10 +1,18 @@
+import { PortalRecovery } from "../../shared/ui/portal-recovery";
+import {
+  portalAudience,
+  portalReturnPath,
+  portalReadFailure,
+} from "../../shared/lib/portal-recovery";
+import { useOnline } from "../../shared/ui/offline-screen";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { getSessionDashboardPath } from "../../features/session/api/session.api";
+import { OFFLINE_SESSION_MESSAGE } from "../../features/session/model/session.types";
 import { useSession } from "../../features/session/model/session-provider";
 import {
   CognitoAuthError,
@@ -45,8 +53,10 @@ type NewPasswordForm = z.infer<typeof newPasswordSchema>;
 // ─── Component ─────────────────────────────────────────────────────────────────
 
 export function LoginPage() {
-  const { session, status, error, establishSession } = useSession();
+  const online = useOnline();
+  const { session, status, error, establishSession, refreshSession, failure } = useSession();
   const navigate = useNavigate();
+  const resumePortal: unknown = useLocation().state?.resumePortal;
   const [searchParams] = useSearchParams();
   const [challenge, setChallenge] = useState<{ session: string; username: string } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -69,11 +79,12 @@ export function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      navigate(getSessionDashboardPath(session), { replace: true });
+      navigate(portalReturnPath(resumePortal, getSessionDashboardPath(session)), { replace: true });
     }
-  }, [navigate, session, status]);
+  }, [navigate, session, status, resumePortal]);
 
   async function handleLogin(values: LoginForm) {
+    if (!online) return;
     setSubmitting(true);
     setFormError(null);
     try {
@@ -89,6 +100,7 @@ export function LoginPage() {
 
   async function handleNewPassword(values: NewPasswordForm) {
     if (!challenge) return;
+    if (!online) return;
     setSubmitting(true);
     setFormError(null);
     try {
@@ -115,6 +127,20 @@ export function LoginPage() {
       setSubmitting(false);
     }
   }
+
+  if (
+    status === "error" &&
+    (error === OFFLINE_SESSION_MESSAGE || portalReadFailure(failure).issue !== "load") &&
+    !challenge &&
+    !loginForm.formState.isDirty
+  )
+    return (
+      <PortalRecovery
+        audience={typeof resumePortal === "string" ? portalAudience(resumePortal) : undefined}
+        {...portalReadFailure(failure)}
+        onRetry={() => void refreshSession()}
+      />
+    );
 
   return (
     <main className="min-h-[100svh] w-full bg-white lg:flex lg:min-h-screen lg:bg-slate-50">
@@ -307,7 +333,7 @@ export function LoginPage() {
                     <Button
                       type="submit"
                       className="h-12 w-full text-base lg:h-11"
-                      disabled={submitting}
+                      disabled={!online || submitting}
                     >
                       {submitting ? (
                         <>
@@ -400,7 +426,7 @@ export function LoginPage() {
                     <Button
                       type="submit"
                       className="h-12 w-full text-base lg:h-11"
-                      disabled={submitting || passwordRules.length > 0}
+                      disabled={!online || submitting || passwordRules.length > 0}
                     >
                       {submitting ? (
                         <>

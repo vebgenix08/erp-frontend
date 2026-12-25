@@ -452,6 +452,34 @@ describe("ExaminationReportCenterPage", () => {
                 gradePoint: 9,
                 status: "PASS",
               },
+              {
+                subjectOfferingId: "offering-2",
+                subjectName: "Physics",
+                credits: 3,
+                classesHeld: 44,
+                classesAttended: 41,
+                grade: "A",
+                percentage: 80,
+                status: "PASS",
+                components: [
+                  {
+                    componentId: "component-ia",
+                    componentCode: "IA-1",
+                    componentName: "Internal Assessment 1",
+                    status: "SCORED",
+                    score: 16,
+                    maximumMarks: 20,
+                  },
+                  {
+                    componentId: "lab",
+                    componentCode: "LAB",
+                    componentName: "Laboratory",
+                    status: "SCORED",
+                    score: 64,
+                    maximumMarks: 80,
+                  },
+                ],
+              },
             ],
             percentage: 86,
             grade: "A",
@@ -515,11 +543,14 @@ describe("ExaminationReportCenterPage", () => {
     const reportRow = reportName.closest(".grid");
     fireEvent.click(within(reportRow as HTMLElement).getByRole("button", { name: "Generate" }));
 
-    expect(await screen.findByText("Aarav Rao")).toBeTruthy();
+    expect(await screen.findAllByText("Aarav Rao")).toHaveLength(2);
+    expect(screen.getByText("Laboratory / 80")).toBeTruthy();
+    expect(screen.getByText("Classes attended")).toBeTruthy();
+    expect(screen.getByText("41")).toBeTruthy();
     expect(screen.getByText("Internal Assessment 1 / 20")).toBeTruthy();
     expect(screen.getByText("Final Examination / 80")).toBeTruthy();
     expect(screen.getByText("Applied Mathematics")).toBeTruthy();
-    expect(screen.getByText("REG-1001")).toBeTruthy();
+    expect(screen.getAllByText("REG-1001")).toHaveLength(2);
     expect(screen.getByText("18")).toBeTruthy();
     expect(screen.getByText("68")).toBeTruthy();
   });

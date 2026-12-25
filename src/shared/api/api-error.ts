@@ -4,6 +4,7 @@ export interface ApiErrorShape {
   retryable: boolean;
   traceId?: string | undefined;
   status?: number | undefined;
+  retryAt?: number | undefined;
 }
 
 export class ApiError extends Error implements ApiErrorShape {
@@ -11,6 +12,7 @@ export class ApiError extends Error implements ApiErrorShape {
   readonly retryable: boolean;
   readonly traceId: string | undefined;
   readonly status: number | undefined;
+  readonly retryAt: number | undefined;
 
   constructor(shape: ApiErrorShape) {
     super(shape.traceId ? `${shape.message} Reference: ${shape.traceId}` : shape.message);
@@ -19,6 +21,7 @@ export class ApiError extends Error implements ApiErrorShape {
     this.retryable = shape.retryable;
     this.traceId = shape.traceId;
     this.status = shape.status;
+    this.retryAt = shape.retryAt;
   }
 }
 
@@ -71,3 +74,17 @@ export const friendlyApiMessage = (error: unknown): string => {
   }
   return message || "The request could not be completed.";
 };
+
+/** Retry-After can specify either a number of seconds or an HTTP date. */
+export function retryDeadline(value: string | null, seconds?: number): number | undefined {
+  const raw = value?.trim();
+  const when =
+    raw && !/^\d+$/.test(raw) ? Date.parse(raw) : Date.now() + 1000 * Number(raw || seconds);
+  return Number.isSafeInteger(when) && when > Date.now() ? when : undefined;
+}
+
+export function isMaintenanceCode(code: string | undefined) {
+  return /^(?:MAINTENANCE|MAINTENANCE_MODE|SCHEDULED_MAINTENANCE|SERVICE_MAINTENANCE|UNDER_MAINTENANCE)$/i.test(
+    code ?? "",
+  );
+}

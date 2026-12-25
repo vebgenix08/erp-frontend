@@ -1,184 +1,185 @@
-import { RefreshCw, WifiOff } from "lucide-react";
-import { createContext, useContext, useEffect, useState } from "react";
-import { Button } from "./button";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Laptop,
+  WifiOff,
+  RefreshCw,
+  CloudOff,
+  LoaderCircle,
+  FileQuestion,
+  Unplug,
+  UserRound,
+  ArrowRight,
+} from "lucide-react";
 
-interface NetworkStatusContextType {
-  isOnline: boolean;
-  lastOnlineAt: Date | null;
-  checkConnection: () => Promise<boolean>;
-  isReconnecting: boolean;
-}
-
-const NetworkStatusContext = createContext<NetworkStatusContextType>({
-  isOnline: true,
-  lastOnlineAt: null,
-  checkConnection: async () => true,
-  isReconnecting: false,
-});
-
-export function NetworkStatusProvider({ children }: { children: React.ReactNode }) {
-  const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== "undefined" ? navigator.onLine : true,
-  );
-  const [lastOnlineAt, setLastOnlineAt] = useState<Date | null>(new Date());
-  const [isReconnecting, setIsReconnecting] = useState(false);
-
-  const checkConnection = async (): Promise<boolean> => {
-    setIsReconnecting(true);
-    try {
-      // Ping check to confirm real connectivity
-      const response = await fetch("/favicon.ico", {
-        method: "HEAD",
-        cache: "no-cache",
-        headers: { "Cache-Control": "no-cache" },
-      }).catch(() => null);
-
-      const online = response !== null ? true : navigator.onLine;
-      setIsOnline(online);
-      if (online) setLastOnlineAt(new Date());
-      return online;
-    } catch {
-      setIsOnline(false);
-      return false;
-    } finally {
-      setIsReconnecting(false);
-    }
+function listen(notify: () => void) {
+  window.addEventListener("online", notify);
+  window.addEventListener("offline", notify);
+  return () => {
+    window.removeEventListener("online", notify);
+    window.removeEventListener("offline", notify);
   };
+}
 
-  useEffect(() => {
-    const handleOnline = () => {
-      void checkConnection();
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
-
-  return (
-    <NetworkStatusContext.Provider
-      value={{ isOnline, lastOnlineAt, checkConnection, isReconnecting }}
-    >
-      {children}
-      {/* Floating Offline Toast Notification when offline */}
-      {!isOnline && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-900/90 text-white px-4 py-2.5 shadow-2xl backdrop-blur-md animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <WifiOff size={18} className="text-rose-300 shrink-0 animate-pulse" />
-          <div className="text-xs">
-            <p className="font-extrabold leading-tight">You're currently offline</p>
-            <p className="text-[11px] text-rose-200 font-medium">
-              Changes will synchronize when connection restores.
-            </p>
-          </div>
-          <button
-            onClick={() => void checkConnection()}
-            disabled={isReconnecting}
-            className="ml-2 flex items-center gap-1 rounded-lg bg-white/20 px-2.5 py-1 text-xs font-bold text-white hover:bg-white/30 transition-all disabled:opacity-50"
-          >
-            <RefreshCw size={12} className={isReconnecting ? "animate-spin" : ""} />
-            Retry
-          </button>
-        </div>
-      )}
-    </NetworkStatusContext.Provider>
+export function useOnline() {
+  return useSyncExternalStore(
+    listen,
+    () => navigator.onLine !== false,
+    () => true,
   );
 }
 
-export function useNetworkStatus() {
-  return useContext(NetworkStatusContext);
-}
-
-// --- FULL PAGE OFFLINE FALLBACK SCREEN ---
-export function OfflineScreen({
-  title = "You're Offline",
-  description = "No internet connection detected. The School ERP requires an active network connection to synchronize institutional data.",
-  onRetry,
+export function LoadingScreen({
+  label,
+  contained = false,
 }: {
-  title?: string;
-  description?: string;
-  onRetry?: () => void;
+  label: string;
+  contained?: boolean;
 }) {
-  const { isReconnecting, checkConnection, lastOnlineAt } = useNetworkStatus();
-
-  const handleRetry = async () => {
-    const online = await checkConnection();
-    if (online && onRetry) {
-      onRetry();
-    }
-  };
-
   return (
-    <div className="flex min-h-[75vh] w-full flex-col items-center justify-center p-6 text-center animate-in fade-in zoom-in-95 duration-200">
-      {/* Radar / WiFi Disconnected Visual */}
-      <div className="relative mb-6 flex h-24 w-24 items-center justify-center">
-        <span className="absolute inline-flex h-full w-full rounded-full bg-rose-100/80 animate-ping opacity-30" />
-        <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-rose-50 border border-rose-200 text-rose-600 shadow-md">
-          <WifiOff size={38} className="text-rose-600" />
-        </div>
+    <div
+      className={
+        contained
+          ? "grid min-h-56 place-items-center"
+          : "grid min-h-dvh place-items-center bg-slate-50"
+      }
+      role="status"
+      aria-busy="true"
+    >
+      <div className="flex items-center gap-3 text-sm font-semibold text-slate-700">
+        <LoaderCircle className="text-emerald-700 motion-safe:animate-spin" size={21} aria-hidden />
+        {label}
       </div>
-
-      <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{title}</h2>
-      <p className="mt-2 max-w-md text-sm text-slate-500 font-medium leading-relaxed">
-        {description}
-      </p>
-
-      {/* Network Diagnostic Information Card */}
-      <div className="mt-6 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-xs space-y-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-bold text-slate-700">Network State</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
-            Disconnected
-          </span>
-        </div>
-        {lastOnlineAt && (
-          <div className="flex items-center justify-between text-xs border-t border-slate-100 pt-2 text-slate-500">
-            <span>Last Connected</span>
-            <span className="font-semibold text-slate-700">
-              {lastOnlineAt.toLocaleTimeString([], {
-                hour: "2-digit",
-                minute: "2-digit",
-                second: "2-digit",
-              })}
-            </span>
-          </div>
-        )}
-        <div className="flex items-center justify-between text-xs border-t border-slate-100 pt-2 text-slate-500">
-          <span>Data Safety</span>
-          <span className="font-semibold text-emerald-700">Local draft cache active</span>
-        </div>
-      </div>
-
-      {/* Action Buttons */}
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-        <Button
-          onClick={() => void handleRetry()}
-          disabled={isReconnecting}
-          className="h-10 px-5 text-xs font-bold gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-xs"
-        >
-          <RefreshCw size={14} className={isReconnecting ? "animate-spin" : ""} />
-          {isReconnecting ? "Checking connection…" : "Try Reconnecting"}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => window.location.reload()}
-          className="h-10 px-5 text-xs font-bold rounded-xl"
-        >
-          Reload Page
-        </Button>
-      </div>
-
-      <p className="mt-4 text-[11px] text-slate-400 font-medium">
-        Google PWA & Zero-Connection Fallback Active · Auto-reconnect enabled
-      </p>
     </div>
+  );
+}
+
+export function ConnectionNotice() {
+  return (
+    <div
+      data-connection-notice
+      role="status"
+      className="flex items-center gap-2 bg-amber-50 px-4 py-2.5 text-xs font-medium leading-5 text-amber-950"
+    >
+      <WifiOff size={17} className="shrink-0" aria-hidden />
+      Offline · Reconnect to refresh or save changes.
+    </div>
+  );
+}
+
+type RecoveryKind = "offline" | "load" | "update" | "missing" | "unlinked" | "desktop";
+const symbols = {
+  offline: WifiOff,
+  load: Unplug,
+  update: CloudOff,
+  missing: FileQuestion,
+  unlinked: UserRound,
+  desktop: Laptop,
+};
+export function RecoveryScreen({
+  kind = "load",
+  title,
+  message,
+  onRetry,
+  retryLabel = "Try again",
+  secondary,
+  contained = false,
+  autoRetry = false,
+}: {
+  kind?: RecoveryKind;
+  title: string;
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  secondary?: { label: string; href: string };
+  contained?: boolean;
+  autoRetry?: boolean;
+}) {
+  const online = useOnline();
+  const [checked, setChecked] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const wasOffline = useRef(!online);
+  const timer = useRef<number | undefined>(undefined);
+  const offline = !online && kind !== "missing" && kind !== "unlinked" && kind !== "desktop";
+  const Icon = symbols[offline ? "offline" : kind];
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    const restored = online && wasOffline.current;
+    wasOffline.current = !online;
+    if (restored && autoRetry) onRetry?.();
+  }, [online, onRetry, autoRetry]);
+  function retry() {
+    if (navigator.onLine !== false) {
+      onRetry?.();
+      return;
+    }
+    setChecking(true);
+    timer.current = window.setTimeout(() => {
+      setChecking(false);
+      setChecked(true);
+    }, 450);
+  }
+  return (
+    <section
+      data-recovery-screen
+      className={
+        contained
+          ? "grid min-h-72 place-items-center py-8"
+          : "grid min-h-dvh place-items-center bg-[#f5f8f8] px-5 py-12"
+      }
+    >
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center text-center">
+        <div className="relative mb-8 grid size-20 place-items-center rounded-[1.7rem] bg-[#d7efe6] text-emerald-900 ring-8 ring-emerald-50">
+          <Icon size={36} strokeWidth={1.65} aria-hidden />
+          <span className="absolute -right-6 top-2 size-2 rounded-full bg-emerald-300" />
+          <span className="absolute -left-6 bottom-1 size-1.5 rounded-full bg-emerald-400" />
+        </div>
+        <div role="status">
+          <h1 className="text-[1.45rem] font-bold leading-tight tracking-tight text-slate-950">
+            {offline ? "No internet connection" : title}
+          </h1>
+          <p className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-slate-600">
+            {offline
+              ? checked
+                ? "Still offline. Check Wi-Fi or mobile data, then try again."
+                : autoRetry
+                  ? "Check Wi-Fi or mobile data. We’ll try again when you’re connected."
+                  : "Check Wi-Fi or mobile data, then reload this page."
+              : message}
+          </p>
+        </div>
+        <div className="mt-6 grid w-full max-w-60 gap-2">
+          {onRetry && (
+            <button
+              type="button"
+              disabled={checking}
+              onClick={retry}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-900 disabled:opacity-75"
+            >
+              <RefreshCw size={16} className={checking ? "animate-spin" : ""} aria-hidden />
+              {checking ? "Checking connection…" : offline ? "Try again" : retryLabel}
+            </button>
+          )}
+          {secondary && (!offline || !onRetry) && (
+            <a
+              className={
+                "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold " +
+                (onRetry
+                  ? "text-slate-600 hover:bg-slate-100"
+                  : "bg-emerald-800 text-white hover:bg-emerald-900")
+              }
+              href={secondary.href}
+            >
+              {secondary.label}
+              {!onRetry && <ArrowRight size={16} />}
+            </a>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

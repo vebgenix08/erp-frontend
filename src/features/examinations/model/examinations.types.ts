@@ -82,6 +82,8 @@ export interface ExaminationPaper {
 }
 
 export interface ExaminationEvent {
+  attendanceFrom?: string | null;
+  attendanceTo?: string | null;
   id: string;
   campusId: string;
   academicYearId: string;
@@ -119,6 +121,8 @@ export interface ExaminationEventPage {
 }
 
 export interface SaveExaminationEventInput {
+  attendanceFrom?: string | null;
+  attendanceTo?: string | null;
   id?: string;
   campusId: string;
   academicYearId: string;
@@ -590,6 +594,8 @@ export interface ExaminationResultComponent {
   passed?: boolean | null;
 }
 export interface ExaminationSubjectResult {
+  classesHeld?: number | null;
+  classesAttended?: number | null;
   subjectOfferingId: string;
   subjectName: string;
   credits?: number | null;
@@ -600,6 +606,8 @@ export interface ExaminationSubjectResult {
   status: ExaminationResultStatus;
 }
 export interface ExaminationResult {
+  attendanceFrom?: string | null;
+  attendanceTo?: string | null;
   id: string;
   eventId: string;
   runId: string;

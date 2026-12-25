@@ -1,3 +1,7 @@
+import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
+import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
+import { exportRowsToCsv, exportRowsToExcel } from "../../../shared/lib/tabular-export";
+import { MarksheetBatch, ResultStatement } from "./result-statement";
 import {
   ArrowLeft,
   BookOpen,
@@ -9,7 +13,7 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRef, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useSession } from "../../session/model/session-provider";
 import { hasSessionPermission } from "../../session/api/session.api";
@@ -56,7 +60,6 @@ const statusVariant = (status: string) =>
         : "secondary";
 const moneyPercent = (value?: number | null) =>
   value === undefined || value === null ? "—" : `${Number(value).toFixed(2)}%`;
-const quoteCsv = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
 const formatDateTime = (value: string) => formatExamDateTime(value);
 const formatApprovalDate = (value: string) => formatAppDate(value);
 
@@ -70,6 +73,8 @@ interface CorrectionForm {
 export function ExaminationResultsPage() {
   const { eventId = "" } = useParams();
   const { session } = useSession();
+  const { campuses } = useSelectedCampus();
+  const { academicYears } = useSelectedAcademicYear();
   const roleCodes = [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
     .filter((role): role is string => Boolean(role))
     .map((role) => role.trim().toUpperCase());
@@ -79,6 +84,8 @@ export function ExaminationResultsPage() {
   const canApplyCorrection =
     isAdmin || hasSessionPermission(session, "academics.examination.evaluate");
   const [event, setEvent] = useState<ExaminationEvent | null>(null);
+  const [batch, setBatch] = useState<ExaminationResult[]>([]);
+  const request = useRef(0);
   const [workspace, setWorkspace] = useState<ExaminationResultsWorkspace | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
@@ -111,6 +118,8 @@ export function ExaminationResultsPage() {
 
   const load = useCallback(async () => {
     if (!eventId) return;
+    const ticket = ++request.current;
+    setBatch([]);
     setLoading(true);
     setError(null);
     try {
@@ -124,12 +133,14 @@ export function ExaminationResultsPage() {
           ...(statusFilter === "ALL" ? {} : { status: statusFilter }),
         }),
       ]);
+      if (ticket !== request.current) return;
       setEvent(eventWorkspace.event);
       setWorkspace(resultWorkspace);
     } catch (value) {
+      if (ticket !== request.current) return;
       setError(value instanceof Error ? value.message : "Could not load examination results");
     } finally {
-      setLoading(false);
+      if (ticket === request.current) setLoading(false);
     }
   }, [eventId, page, pageSize, search, statusFilter]);
   useEffect(() => void load(), [load]);
@@ -234,7 +245,9 @@ export function ExaminationResultsPage() {
     }, "Approved correction was applied. Calculate a new result version for review.");
   };
 
-  const exportCsv = async () => {
+  const downloadResults = async (format: "CSV" | "Excel" | "marksheets") => {
+    const ticket = request.current;
+    if (!event || busy || !workspace?.run) return;
     if (!workspace || workspace.results.total === 0) return;
     setBusy(true);
     setError(null);
@@ -243,21 +256,60 @@ export function ExaminationResultsPage() {
         throw new Error(
           "This result set exceeds the 10,000-row browser export limit. Narrow the search or download smaller filtered groups.",
         );
-      const all = [...workspace.results.items];
-      for (let nextPage = 2; nextPage <= workspace.results.totalPages; nextPage += 1) {
-        const next = await getExaminationResults({
-          eventId,
-          page: nextPage,
-          pageSize: 100,
-          ...(search.trim() ? { search: search.trim() } : {}),
-          ...(statusFilter === "ALL" ? {} : { status: statusFilter }),
-        });
-        if (next.run?.resultVersion !== workspace.run?.resultVersion)
+      if (
+        format === "marksheets" &&
+        (workspace.run.status !== "PUBLISHED" || !workspace.run.publishedAt)
+      )
+        throw new Error("Publish results before printing marksheets.");
+      if (format === "marksheets" && workspace.results.total > 250)
+        throw new Error("Choose a smaller group of up to 250 marksheets for printing.");
+      const all: ExaminationResult[] = [];
+      const expected = workspace.results.total;
+      for (let nextPage = 1; nextPage <= Math.ceil(expected / 100); nextPage++) {
+        const next = await getExaminationResults(
+          {
+            eventId,
+            page: nextPage,
+            pageSize: 100,
+            ...(search.trim() ? { search: search.trim() } : {}),
+            ...(statusFilter === "ALL" ? {} : { status: statusFilter }),
+          },
+          true,
+        );
+        if (ticket !== request.current) return;
+        if (
+          next.run?.id !== workspace.run.id ||
+          next.run?.resultVersion !== workspace.run.resultVersion ||
+          next.run.status !== workspace.run.status ||
+          next.run.version !== workspace.run.version ||
+          next.results.total !== expected ||
+          next.results.items.some(
+            (row) =>
+              row.runId !== workspace.run?.id || row.resultVersion !== workspace.run?.resultVersion,
+          )
+        )
           throw new Error("The result version changed during export. Refresh and export again.");
         all.push(...next.results.items);
       }
-      if (all.length !== workspace.results.total)
+      if (all.length !== expected || new Set(all.map((r) => r.candidateId)).size !== expected)
         throw new Error("The complete result list could not be loaded. Retry the export.");
+      if (format === "marksheets") {
+        setBatch(all);
+        return;
+      }
+      const columns = [
+        "Student",
+        "Registration number",
+        "Subject",
+        "Subject %",
+        "Grade",
+        "Grade point",
+        "Subject result",
+        "Overall %",
+        "Overall grade",
+        "GPA",
+        "Overall result",
+      ];
       const rows = all.flatMap((result) =>
         result.subjects.map((subject) => [
           result.studentName,
@@ -273,33 +325,25 @@ export function ExaminationResultsPage() {
           result.status,
         ]),
       );
-      const csv = [
-        [
-          "Student",
-          "Registration number",
-          "Subject",
-          "Subject %",
-          "Grade",
-          "Grade point",
-          "Subject result",
-          "Overall %",
-          "Overall grade",
-          "GPA",
-          "Overall result",
-        ],
-        ...rows,
-      ]
-        .map((row) => row.map(quoteCsv).join(","))
-        .join("\r\n");
-      const url = URL.createObjectURL(
-        new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }),
-      );
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `${event?.name ?? "examination"}-results-v${workspace.run?.resultVersion ?? 0}.csv`;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      setSuccess(`Downloaded ${all.length} candidate results as CSV.`);
+      const fields = columns
+        .map((header, i) => ({ header, value: (row: (string | number)[]) => row[i] ?? "" }))
+        .filter((col) => rows.some((row) => col.value(row) !== ""));
+      const file = event.name + "-results-v" + workspace.run.resultVersion;
+      if (format === "Excel")
+        await exportRowsToExcel(file, "Results", fields, rows, {
+          title: event.name,
+          scope: [
+            campuses.find((c) => c.id === event.campusId)?.name,
+            academicYears.find((y) => y.id === event.academicYearId)?.name,
+            "Version " + workspace.run.resultVersion,
+            statusLabel(workspace.run.status),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          generatedAt: new Date(),
+        });
+      else exportRowsToCsv(file, fields, rows);
+      setSuccess("Downloaded " + all.length + " candidate results as " + format + ".");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Could not export the filtered results");
     } finally {
@@ -331,6 +375,29 @@ export function ExaminationResultsPage() {
       />
     );
 
+  const statementProps = (result: ExaminationResult) => ({
+    result,
+    name: result.studentName,
+    registration: result.registrationNumber,
+    roll: result.rollNumber,
+    exam: event.name,
+    campus:
+      campuses.find((c) => c.id === event.campusId)?.name ??
+      session?.selectedTenant?.displayName ??
+      session?.tenant?.displayName,
+    year: academicYears
+      .find((y) => y.id === event.academicYearId)
+      ?.name.replace(/^academic year\s*/i, ""),
+    group: Array.from(
+      new Set(
+        event.papers
+          .filter((p) => result.subjects.some((s) => s.subjectOfferingId === p.subjectOfferingId))
+          .map((p) => [p.className, p.sectionName].filter(Boolean).join(" · "))
+          .filter(Boolean),
+      ),
+    ).join(", "),
+    issued: workspace.run?.status === "PUBLISHED" ? workspace.run.publishedAt : null,
+  });
   const showGpa = workspace.results.items.some((result) => result.gradePointAverage != null);
   const candidateCountLabel = `${workspace.results.total.toLocaleString("en-IN")} candidate${workspace.results.total === 1 ? "" : "s"}`;
   const resultGridColumns = showGpa
@@ -576,9 +643,32 @@ export function ExaminationResultsPage() {
             </p>
           </div>
           {workspace.results.total ? (
-            <Button variant="outline" onClick={() => void exportCsv()} disabled={busy}>
-              <Download /> Download CSV
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {(["CSV", "Excel", "marksheets"] as const)
+                .filter(
+                  (format) =>
+                    format !== "marksheets" ||
+                    (workspace.run?.status === "PUBLISHED" && workspace.run.publishedAt),
+                )
+                .map((format) => (
+                  <Button
+                    key={format}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || loading || searchInput.trim() !== search}
+                    onClick={() => void downloadResults(format)}
+                  >
+                    <Download />
+                    {format === "marksheets" ? "Print marksheets" : "Download " + format}
+                  </Button>
+                ))}
+              {batch.length > 0 && (
+                <MarksheetBatch
+                  statements={batch.map(statementProps)}
+                  onClose={() => setBatch([])}
+                />
+              )}
+            </div>
           ) : null}
         </div>
         <div className="grid min-w-0 gap-3 border-b border-slate-200 py-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-end">
@@ -644,6 +734,9 @@ export function ExaminationResultsPage() {
                           {result.subjects.length}{" "}
                           {result.subjects.length === 1 ? "subject" : "subjects"}
                         </p>
+                        {(canReview || workspace.run?.status === "PUBLISHED") && (
+                          <ResultStatement {...statementProps(result)} />
+                        )}
                       </div>
                       <Badge className="shrink-0 lg:hidden" variant={statusVariant(result.status)}>
                         {statusLabel(result.status)}

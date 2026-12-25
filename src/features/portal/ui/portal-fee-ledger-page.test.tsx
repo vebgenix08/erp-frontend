@@ -65,6 +65,32 @@ describe("portal fee ledger payment visibility", () => {
     });
   });
 
+  it("excludes the unpaid part of a closed order while retaining payments and history", async () => {
+    mocks.getPortalFeeLedger.mockResolvedValue({
+      ...ledger,
+      totalAmount: 3200,
+      paidAmount: 200,
+      orders: [
+        ...ledger.orders,
+        {
+          ...ledger.orders[0],
+          feeOrderId: "prior",
+          title: "Previous fee order",
+          totalAmount: 1700,
+          paidAmount: 200,
+          balance: 0,
+          status: "CLOSED",
+        },
+      ],
+    });
+    render(<PortalFeeLedgerPage audience="parent" />);
+    const summary = await screen.findByRole("region", { name: "Fee summary" });
+    expect(summary).toHaveTextContent("Net fees₹1,700.00");
+    expect(summary).toHaveTextContent("Paid₹200.00");
+    expect(summary).toHaveTextContent("₹1,500.00 from closed or cancelled orders is excluded");
+    expect(screen.getByText("Previous fee order")).toBeInTheDocument();
+  });
+
   it("does not expose online payment when the tenant has not enabled configured checkout", async () => {
     render(<PortalFeeLedgerPage audience="student" />);
 

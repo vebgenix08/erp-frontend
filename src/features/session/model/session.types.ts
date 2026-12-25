@@ -53,3 +53,5 @@ export interface SessionPayload {
 }
 
 export type SessionStatus = "loading" | "authenticated" | "anonymous" | "error";
+
+export const OFFLINE_SESSION_MESSAGE = "Reconnect to check your session.";

@@ -1,7 +1,8 @@
+import { PortalRecovery } from "./portal-recovery";
+import { portalAudience } from "../lib/portal-recovery";
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { AlertTriangle, RefreshCw, RotateCcw } from "lucide-react";
 import { isAssetLoadFailure, recoverFromAssetLoadFailure } from "../lib/frontend-asset-recovery";
-import { Button } from "./button";
+import { RecoveryScreen } from "./offline-screen";
 
 interface AppErrorBoundaryState {
   error: Error | null;
@@ -36,35 +37,35 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
     if (!error) return this.props.children;
 
     const assetFailure = isAssetLoadFailure(error);
+    const audience = portalAudience(this.props.resetKey);
+    if (audience)
+      return (
+        <PortalRecovery
+          contained={!!this.props.contained}
+          audience={audience}
+          issue={assetFailure ? "update" : "load"}
+          onRetry={() => (assetFailure ? window.location.reload() : this.setState({ error: null }))}
+        />
+      );
 
     return (
-      <main
-        className={
-          this.props.contained
-            ? "grid min-h-72 place-items-center px-5"
-            : "grid min-h-screen place-items-center bg-slate-50 px-5"
+      <RecoveryScreen
+        contained={!!this.props.contained}
+        kind={assetFailure ? "update" : "load"}
+        title={assetFailure ? "This page needs a refresh" : "This page could not be opened"}
+        message={
+          assetFailure
+            ? "Reload to get the latest version of this page."
+            : "Try opening this page again. If the problem continues, refresh your browser."
         }
-      >
-        <section className="w-full max-w-md border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
-            <AlertTriangle size={24} />
-          </span>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">This page could not be opened</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            {assetFailure
-              ? "A newer page version could not be downloaded. Refresh once to load the latest files."
-              : "This page encountered an unexpected rendering error. Other workspace pages remain available."}
-          </p>
-          <div className="mt-6 flex justify-center gap-2">
-            <Button variant="outline" onClick={() => this.setState({ error: null })}>
-              <RotateCcw size={16} /> Retry page
-            </Button>
-            <Button onClick={() => window.location.reload()}>
-              <RefreshCw size={16} /> Refresh
-            </Button>
-          </div>
-        </section>
-      </main>
+        retryLabel={assetFailure ? "Reload page" : "Retry page"}
+        onRetry={() => (assetFailure ? window.location.reload() : this.setState({ error: null }))}
+        secondary={
+          assetFailure
+            ? { label: "Back to home", href: "/" }
+            : { label: "Refresh", href: window.location.href }
+        }
+      />
     );
   }
 }
