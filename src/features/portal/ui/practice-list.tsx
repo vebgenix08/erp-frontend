@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { graphqlClient } from "../../../shared/api/graphql-client";
 import { Button } from "../../../shared/ui/button";
 import { appDateInput, formatAppDateTime } from "../../../shared/lib/date-format";
@@ -9,6 +9,7 @@ type Task = NonNullable<PortalStudentSummary["practice"]>[number];
 type Answer = NonNullable<Task["submission"]>;
 type Props = { studentId: string; audience: "student" | "parent" };
 function PracticeResponse({ task, studentId, audience }: Props & { task: Task }) {
+  const answerId = useId();
   const [answer, setAnswer] = useState(task.submission);
   const [writing, setWriting] = useState(false),
     [text, setText] = useState(answer?.responseText ?? ""),
@@ -82,19 +83,20 @@ function PracticeResponse({ task, studentId, audience }: Props & { task: Task })
               void submit();
             }}
           >
-            <label className="block font-semibold">
+            <label htmlFor={answerId} className="block font-semibold">
               Your answer
-              <textarea
-                autoFocus
-                rows={4}
-                required
-                maxLength={5000}
-                disabled={busy}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                className="mt-2 block w-full rounded-xl border bg-white p-3 text-base font-normal focus-visible:ring-2 focus-visible:ring-teal-700"
-              />
             </label>
+            <textarea
+              id={answerId}
+              autoFocus
+              rows={4}
+              required
+              maxLength={5000}
+              disabled={busy}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className="mt-2 block w-full rounded-xl border bg-white p-3 text-base font-normal focus-visible:ring-2 focus-visible:ring-teal-700"
+            />
             <p className="text-xs text-slate-600">
               Check your answer before submitting. You can edit it again if your teacher returns it.
             </p>

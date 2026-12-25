@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { FieldPicker } from "./field-picker";
 import { Input } from "./input";
 import { cn } from "./utils";
@@ -57,7 +57,9 @@ export function DateInput({
   const [invalid, setInvalid] = useState(false);
   const fieldRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  // Synchronize external changes before the field becomes interactive. A deferred
+  // mount effect can erase the first keystrokes on an asynchronously loaded form.
+  useLayoutEffect(() => {
     fieldRef.current?.setCustomValidity("");
     setDisplayValue(formatDateInputValue(value));
     setInvalid(false);

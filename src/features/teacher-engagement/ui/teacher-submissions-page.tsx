@@ -9,7 +9,8 @@ import type {
   CourseworkSubmissionStatus,
 } from "../model/teacher-engagement.types";
 import { getFileDownloadUrl } from "../../storage/api/files.api";
-import { formatDate } from "../../teacher-content/model/teacher-content.utils";
+import { formatAppDateTime } from "../../../shared/lib/date-format";
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import {
   ContentFilters,
   ContentPagination,
@@ -74,13 +75,14 @@ export function TeacherSubmissionsPage() {
     void load();
   }, [load]);
   function openReview(item: CourseworkSubmission) {
+    setError(null);
     setSelected(item);
     setReviewStatus(item.status === "RETURNED" ? "RETURNED" : "REVIEWED");
     setFeedback(item.feedback ?? "");
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!selected) return;
+    if (!selected || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -117,7 +119,7 @@ export function TeacherSubmissionsPage() {
         title="Submission Review"
         description="Review student coursework responses and return clear feedback without changing examination marks."
       />
-      {error ? (
+      {error && !selected ? (
         <div
           role="alert"
           className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700"
@@ -178,10 +180,15 @@ export function TeacherSubmissionsPage() {
                         .join(" · ")}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
-                      {formatDate(item.submittedAt.slice(0, 10))}
+                      {formatAppDateTime(item.submittedAt)}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1">
+                        {!item.fileIds.length && (
+                          <span className="text-slate-500" aria-label="No attachments">
+                            —
+                          </span>
+                        )}
                         {item.fileIds.map((id, index) => (
                           <Button
                             key={id}
@@ -242,7 +249,10 @@ export function TeacherSubmissionsPage() {
         title="Review submission"
         {...(selected ? { description: `${selected.studentName} · ${selected.subjectName}` } : {})}
         onClose={() => {
-          if (!busy) setSelected(null);
+          if (!busy) {
+            setError(null);
+            setSelected(null);
+          }
         }}
       >
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
@@ -250,36 +260,49 @@ export function TeacherSubmissionsPage() {
             <h3 className="font-semibold">{selected.courseworkTitle}</h3>
           )}
           {selected?.responseText ? (
-            <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+            <div className="whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
               {selected.responseText}
             </div>
           ) : null}
           <Field label="Review decision" htmlFor="submission-decision">
-            <select
+            <ChoiceSelect
               id="submission-decision"
+              aria-label="Review decision"
+              disabled={busy}
               value={reviewStatus}
-              onChange={(event) => setReviewStatus(event.target.value as typeof reviewStatus)}
-              className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-            >
-              <option value="REVIEWED">Reviewed</option>
-              <option value="RETURNED">Return for revision</option>
-            </select>
+              onValueChange={(choice) =>
+                setReviewStatus(choice === "RETURNED" ? "RETURNED" : "REVIEWED")
+              }
+              options={[
+                { value: "REVIEWED", label: "Reviewed" },
+                { value: "RETURNED", label: "Return for revision" },
+              ]}
+            />
           </Field>
           <Field label="Feedback" htmlFor="submission-feedback">
             <textarea
               id="submission-feedback"
-              rows={6}
+              rows={4}
+              disabled={busy}
               maxLength={3000}
               value={feedback}
               onChange={(event) => setFeedback(event.target.value)}
-              className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm leading-6"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-base leading-6 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-60 sm:text-sm"
             />
           </Field>
+          {error && (
+            <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+              {error}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setSelected(null)}
+              onClick={() => {
+                setError(null);
+                setSelected(null);
+              }}
               disabled={busy}
             >
               Cancel

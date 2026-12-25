@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { Input } from "./input";
 import { DateInput } from "./date-input";
@@ -51,4 +51,22 @@ it("preserves required and disabled controls", () => {
   fireEvent.click(screen.getByRole("button", { name: "Choose time" }));
   expect(screen.getByRole("button", { name: "Set time" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+});
+
+it("keeps manual date edits through unrelated rerenders and respects a new saved value", () => {
+  const save = vi.fn();
+  const field = (value: string, label: string) => (
+    <DateInput aria-label={label} value={value} onChange={save} />
+  );
+  const { rerender } = render(field("", "Birth date"));
+  const input = screen.getByRole("textbox", { name: "Birth date" });
+  fireEvent.input(input, { target: { value: "0201" } });
+  rerender(field("", "Date of birth"));
+  expect(input).toHaveValue("02/01");
+  fireEvent.input(input, { target: { value: "02012000" } });
+  fireEvent.blur(input);
+  expect(input).toHaveValue("02/01/2000");
+  expect(save).toHaveBeenCalledWith("2000-01-02");
+  rerender(field("2001-03-04", "Date of birth"));
+  expect(input).toHaveValue("04/03/2001");
 });
