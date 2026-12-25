@@ -1,16 +1,18 @@
 import { useContext, useState, type ReactNode } from "react";
+import type { AcademicDocumentOrigin } from "../model/document-origin";
+export type { AcademicDocumentOrigin } from "../model/document-origin";
 import { Printer } from "lucide-react";
 import { Button } from "../../../shared/ui/button";
 import { InstitutionLetterhead } from "../../tenant-settings/model/institution-letterhead";
 import "./result-statement.css";
 
-export type AcademicDocumentOrigin = {
-  campus?: string | null | undefined;
-  address?: string | null | undefined;
-  year?: string | null | undefined;
-};
-
 export function AcademicLetterhead({
+  institutionName,
+  contactEmail,
+  contactPhone,
+  affiliationName,
+  affiliationNumber,
+  curriculum,
   campus,
   address,
   year,
@@ -24,7 +26,24 @@ export function AcademicLetterhead({
 }) {
   const { name, logoUrl } = useContext(InstitutionLetterhead);
   const [failed, setFailed] = useState<string>();
-  const institution = name?.trim() || campus?.trim();
+  const knownBoards: Record<string, string> = {
+    CBSE: "CBSE",
+    ICSE: "ICSE",
+    CISCE: "CISCE",
+    IB: "International Baccalaureate",
+    KARNATAKA_STATE_BOARD: "Karnataka State Board",
+  };
+  const board = affiliationName?.trim() || knownBoards[curriculum?.toUpperCase() ?? ""];
+  const affiliation = [
+    board && !/^(?:independent|unspecified|other|n[./]?a)$/i.test(board)
+      ? "Affiliated to " + board
+      : null,
+    affiliationNumber?.trim() ? "Affiliation No. " + affiliationNumber.trim() : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const contact = [contactPhone?.trim(), contactEmail?.trim()].filter(Boolean).join(" · ");
+  const institution = institutionName?.trim() || name?.trim() || campus?.trim();
   const distinctCampus =
     campus?.trim() && campus.trim().toLowerCase() !== institution?.toLowerCase();
   return (
@@ -36,7 +55,9 @@ export function AcademicLetterhead({
         <div>
           {institution && <p className="document-institution">{institution}</p>}
           {distinctCampus && <p className="document-campus">{campus}</p>}
+          {affiliation && <p className="document-address">{affiliation}</p>}
           {address && <p className="document-address">{address}</p>}
+          {contact && <p className="document-address">{contact}</p>}
         </div>
       </div>
       <div className="document-edition">
@@ -70,6 +91,7 @@ export function CandidateIdentity({
   period,
   issued,
   photo,
+  photoUrl,
 }: {
   name: string;
   registration: string;
@@ -78,7 +100,9 @@ export function CandidateIdentity({
   period?: string;
   issued?: string;
   photo?: boolean;
+  photoUrl?: string | null | undefined;
 }) {
+  const [failedPortrait, setFailedPortrait] = useState<string>();
   const pairs = [
     ["Student name", name],
     ["Register no.", registration],
@@ -99,9 +123,20 @@ export function CandidateIdentity({
       </dl>
       {photo && (
         <div className="document-photo">
-          Candidate
-          <br />
-          photograph
+          {photoUrl && failedPortrait !== photoUrl ? (
+            <img
+              alt="Student photograph"
+              src={photoUrl}
+              referrerPolicy="no-referrer"
+              onError={() => setFailedPortrait(photoUrl)}
+            />
+          ) : (
+            <>
+              Candidate
+              <br />
+              photograph
+            </>
+          )}
         </div>
       )}
     </div>
@@ -134,14 +169,16 @@ export function DocumentSignatures({
 
 export function PrintDocuments({ disabled = false }: { disabled?: boolean }) {
   const [pending, setPending] = useState(false);
-  async function print() {
+  async function print(button: HTMLButtonElement) {
+    const dialog = button.closest(".statement-dialog");
+    if (!dialog) return;
     setPending(true);
     try {
       const images = Array.from(
-        document.querySelectorAll<HTMLImageElement>(".statement-dialog .document-mast img"),
+        dialog.querySelectorAll<HTMLImageElement>(".document-mast img,.document-photo img"),
       );
       await Promise.allSettled([document.fonts?.ready, ...images.map((img) => img.decode?.())]);
-      if (document.querySelector(".statement-dialog")) window.print();
+      if (dialog.isConnected) window.print();
     } finally {
       setPending(false);
     }
@@ -149,7 +186,11 @@ export function PrintDocuments({ disabled = false }: { disabled?: boolean }) {
   return (
     <>
       <style>{"@media print { @page {size:A4 portrait; margin:12mm;} }"}</style>
-      <Button type="button" disabled={pending || disabled} onClick={() => void print()}>
+      <Button
+        type="button"
+        disabled={pending || disabled}
+        onClick={(event) => void print(event.currentTarget)}
+      >
         <Printer aria-hidden />
         {pending ? "Preparing…" : "Print / Save PDF"}
       </Button>

@@ -408,6 +408,7 @@ type PortalResultComponent {
   status: String!
 }
 type PortalSubjectResult {
+  courseCode: String
   credits: Float
   gradePoint: Float
   classesHeld: Int
@@ -419,6 +420,7 @@ type PortalSubjectResult {
   components: [PortalResultComponent!]!
 }
 type PortalPublishedResult {
+  cumulativeGradePointAverage: Float
   attendanceFrom: AWSDate
   attendanceTo: AWSDate
   gradePointAverage: Float
@@ -471,6 +473,13 @@ type PortalNotice {
   subjectName: String!
 }
 type PortalStudentContext {
+  institutionName: String
+  campusAddress: String
+  campusContactPhone: String
+  campusContactEmail: String
+  curriculum: String
+  affiliationName: String
+  affiliationNumber: String
   studentId: ID!
   registrationNumber: String!
   fullName: String!
@@ -882,6 +891,8 @@ type CampusAcademicUnit {
   name: String!
   type: AcademicUnitType!
   curriculumOrAffiliationId: ID!
+  affiliationName: String
+  affiliationNumber: String
   status: CampusStatus!
   createdAt: AWSDateTime!
   updatedAt: AWSDateTime!
@@ -1056,10 +1067,14 @@ input CreateCampusAcademicUnitInput {
   name: String!
   type: AcademicUnitType!
   curriculumOrAffiliationId: ID!
+  affiliationName: String
+  affiliationNumber: String
 }
 input UpdateCampusAcademicUnitInput {
   name: String
   curriculumOrAffiliationId: ID
+  affiliationName: String
+  affiliationNumber: String
   status: CampusStatus
 }
 input CreateCampusSetupInput {
@@ -2933,6 +2948,7 @@ type TeacherDepartmentWorkspace {
 enum StudentAttendanceValue {
   PRESENT
   ABSENT
+  UNMARKED
 }
 enum AttendanceSessionStatus {
   DRAFT
@@ -2962,6 +2978,15 @@ input SaveTeacherAttendanceInput {
   submit: Boolean!
   students: [TeacherAttendanceStudentInput!]!
 }
+input CorrectTeacherAttendanceInput {
+  date: AWSDate!
+  academicYearId: ID
+  campusId: ID
+  lessonId: ID!
+  expectedVersion: Int!
+  reason: String!
+  students: [TeacherAttendanceStudentInput!]!
+}
 input CreateTeacherAttendanceSessionInput {
   date: AWSDate!
   academicYearId: ID!
@@ -2977,6 +3002,19 @@ type TeacherAttendanceStudent {
   studentName: String!
   rollNumber: String
   status: StudentAttendanceValue!
+}
+type AttendanceCorrectionStatusChange {
+  studentName: String!
+  fromStatus: StudentAttendanceValue!
+  toStatus: StudentAttendanceValue!
+}
+type AttendanceCorrectionHistoryEntry {
+  versionFrom: Int!
+  versionTo: Int!
+  reason: String!
+  correctedByEmail: AWSEmail
+  correctedAt: AWSDateTime!
+  changes: [AttendanceCorrectionStatusChange!]!
 }
 type TeacherAttendanceSession {
   id: ID!
@@ -3024,6 +3062,7 @@ type AttendanceSession {
   updatedAt: AWSDateTime!
   submittedBy: ID
   submittedAt: AWSDateTime
+  correctionHistory: [AttendanceCorrectionHistoryEntry!]
 }
 type TeacherAttendanceWorkspace {
   date: AWSDate!
@@ -3035,6 +3074,7 @@ type TeacherAttendanceWorkspace {
   attendance: AttendanceSession
   students: [TeacherAttendanceStudent!]!
   canEdit: Boolean!
+  canCorrect: Boolean!
 }
 input StudentAcademicProgressInput {
   studentId: ID!
@@ -3267,6 +3307,7 @@ input SaveAssessmentDefinitionInput {
   campusId: ID!
   academicYearId: ID!
   classId: ID
+  subjectOfferingId: ID
   name: String!
   assessmentKind: AssessmentKind
   assessmentDate: AWSDate!
@@ -3349,6 +3390,10 @@ type AssessmentDefinition {
   campusId: ID!
   academicYearId: ID!
   classId: ID
+  """
+  Academic subject offering that owns this institution test; null remains valid for legacy tests.
+  """
+  subjectOfferingId: ID
   name: String!
   assessmentKind: AssessmentKind!
   assessmentDate: AWSDate!
@@ -3432,6 +3477,8 @@ input DeleteExaminationEventInput {
   expectedVersion: Int!
 }
 type ExaminationPaper {
+  courseCode: String
+  programId: ID
   id: ID!
   subjectOfferingId: ID!
   classId: ID
@@ -3456,7 +3503,25 @@ type ExaminationEventHistoryEntry {
   actorId: ID!
   occurredAt: AWSDateTime!
 }
+type ExaminationProgrammeHeader {
+  programId: ID!
+  name: String!
+  unitType: String
+  curriculum: String
+  affiliationName: String
+  affiliationNumber: String
+}
+type ExaminationLetterhead {
+  institutionName: String
+  campusName: String
+  address: String
+  contactPhone: String
+  contactEmail: String
+  year: String
+  programs: [ExaminationProgrammeHeader!]!
+}
 type ExaminationEvent {
+  letterhead: ExaminationLetterhead
   attendanceFrom: AWSDate
   attendanceTo: AWSDate
   id: ID!
@@ -3633,6 +3698,7 @@ input ExaminationSchemeActionInput {
   reason: String
 }
 input ExaminationRosterWorkspaceInput {
+  includeHallTickets: Boolean = false
   eventId: ID!
   classId: ID
   search: String
@@ -3773,6 +3839,8 @@ type ExaminationCandidateHistoryEntry {
   reason: String
 }
 type ExaminationCandidate {
+  photoUrl: String
+  paperIds: [ID!]
   id: ID!
   eventId: ID!
   enrollmentId: ID!
@@ -4233,6 +4301,7 @@ type ExaminationResultComponent {
   passed: Boolean
 }
 type ExaminationSubjectResult {
+  courseCode: String
   classesHeld: Int
   classesAttended: Int
   subjectOfferingId: ID!
@@ -4289,6 +4358,8 @@ type ExaminationResultRunHistoryPage {
   totalPages: Int!
 }
 type ExaminationResult {
+  programId: ID
+  cumulativeGradePointAverage: Float
   attendanceFrom: AWSDate
   attendanceTo: AWSDate
   id: ID!
@@ -4447,7 +4518,17 @@ type TeacherMarksStudent {
   attendanceHeld: Int!
   attendancePercentage: Int
 }
+type MarksHistoryEntry {
+  action: String!
+  version: Int!
+  actorId: ID!
+  actorName: String
+  at: AWSDateTime!
+  note: String
+}
+
 type MarksSheet {
+  history: [MarksHistoryEntry!]
   id: ID!
   employeeId: ID!
   academicYearId: ID!
@@ -5361,6 +5442,16 @@ type ClassSetupSubjectRow {
   subjectName: String!
   subjectCategory: CurriculumSubjectCategory!
   isMandatory: Boolean!
+  periodsPerWeek: Int!
+  offeringCount: Int!
+  sectionCount: Int!
+  primaryTeacherIds: [ID!]!
+  components: [ClassSetupComponentRow!]!
+  status: String!
+}
+type ClassSetupComponentRow {
+  subjectComponentId: ID!
+  componentType: String!
   periodsPerWeek: Int!
   offeringCount: Int!
   sectionCount: Int!
@@ -6285,6 +6376,7 @@ type FinancePaymentPage {
 type ReceiptStudent {
   id: ID!
   name: String!
+  admissionNumber: String
 }
 type FinanceReceipt {
   receiptNumber: String!
@@ -6296,6 +6388,7 @@ type FinanceReceipt {
   currency: String!
   amountMinor: Int!
   method: PaymentMethod!
+  gatewayTransactionId: String
   reference: String
   note: String
   allocations: [PaymentAllocation!]!
@@ -6851,7 +6944,7 @@ type Query {
   assessmentDefinitions(input: AssessmentDefinitionFilterInput!): [AssessmentDefinition!]!
   assessmentDefinitionPage(input: AssessmentDefinitionPageInput!): AssessmentDefinitionPage!
   examinationEventPage(input: ExaminationEventPageInput!): ExaminationEventPage!
-  examinationEventWorkspace(id: ID!): ExaminationEventWorkspace!
+  examinationEventWorkspace(id: ID!, includeLetterhead: Boolean = false): ExaminationEventWorkspace!
   generateExaminationOperationsReport(eventId: ID!): ExaminationOperationsReport!
   examinationSchemePage(input: ExaminationSchemePageInput!): ExaminationSchemePage!
   examinationRosterWorkspace(input: ExaminationRosterWorkspaceInput!): ExaminationRosterWorkspace!
@@ -7044,6 +7137,7 @@ type Mutation {
   setTeacherAvailability(input: SetTeacherAvailabilityInput!): TeacherAvailability!
   saveTeacherWorkloadPolicy(input: SaveTeacherWorkloadPolicyInput!): TeacherWorkloadPolicy!
   saveTeacherAttendance(input: SaveTeacherAttendanceInput!): AttendanceSession!
+  correctTeacherAttendance(input: CorrectTeacherAttendanceInput!): AttendanceSession!
   createTeacherAttendanceSession(
     input: CreateTeacherAttendanceSessionInput!
   ): TeacherAttendanceSession!

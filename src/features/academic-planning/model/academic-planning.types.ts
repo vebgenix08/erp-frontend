@@ -11,6 +11,7 @@ export interface SubjectCatalogueItem {
   version: number;
 }
 export interface CurriculumSubject {
+  localSubjectCode?: string | null;
   id: string;
   academicUnitId: string;
   curriculumId: string;

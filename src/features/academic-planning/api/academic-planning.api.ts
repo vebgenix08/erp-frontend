@@ -97,7 +97,7 @@ export const deactivateSubjectCatalogueItem = (id: string, reason: string) =>
     { id, reason },
   ).then((r) => r.deactivateSubjectCatalogueItem);
 const curriculumFields =
-  "id academicUnitId curriculumId programId academicLevelId subjectCatalogueId subjectCategory credits isMandatory status version";
+  "id academicUnitId curriculumId programId academicLevelId subjectCatalogueId localSubjectCode subjectCategory credits isMandatory status version";
 export const listCurriculumSubjects = (filter: Record<string, unknown> = {}) =>
   query<CurriculumSubject[]>(
     "curriculumSubjects(filter:$filter)",
@@ -110,6 +110,16 @@ export const createCurriculumSubject = (input: Record<string, unknown>) =>
     `mutation($input:CreateCurriculumSubjectInput!){createCurriculumSubject(input:$input){${curriculumFields}}}`,
     { input },
   ).then((r) => r.createCurriculumSubject);
+export const saveCourseCode = (subject: CurriculumSubject, localSubjectCode: string) => {
+  const input = { localSubjectCode: localSubjectCode.trim(), expectedVersion: subject.version };
+  return graphqlClient<
+    { updateCurriculumSubject: CurriculumSubject },
+    { id: string; input: typeof input }
+  >(
+    `mutation UpdateCourseCode($id:ID!,$input:UpdateCurriculumSubjectInput!){updateCurriculumSubject(id:$id,input:$input){${curriculumFields}}}`,
+    { id: subject.id, input },
+  ).then((r) => r.updateCurriculumSubject);
+};
 export const deactivateCurriculumSubject = (id: string, reason: string) =>
   graphqlClient<{ deactivateCurriculumSubject: CurriculumSubject }, { id: string; reason: string }>(
     `mutation($id:ID!,$reason:String!){deactivateCurriculumSubject(id:$id,reason:$reason){${curriculumFields}}}`,

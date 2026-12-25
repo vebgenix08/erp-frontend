@@ -31,13 +31,15 @@ it("uses credit and grade values supplied by the result service", () => {
       issued="2026-10-10"
       result={{
         resultVersion: 2,
-        subjects: [{ ...subject, credits: 3, gradePoint: 9 }],
+        cumulativeGradePointAverage: 8.75,
+        subjects: [{ ...subject, courseCode: "MA101", credits: 3, gradePoint: 9 }],
         status: "PASS",
         gradePointAverage: 8.2,
       }}
     />,
   );
-  for (const value of ["Credits", "Grade points", "Published · Version 2", "GPA 8.2"])
+  expect(screen.queryByText(/Version 2/i)).toBeNull();
+  for (const value of ["Credits", "Grade points", "Published", "GPA 8.2", "CGPA 8.75", "MA101"])
     expect(screen.getByText(value)).toBeVisible();
 });
 it("shows a withheld component without exposing its score or inventing attendance", () => {

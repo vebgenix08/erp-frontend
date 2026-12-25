@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { ExaminationPaper, ExaminationSeat } from "./examinations.types";
+import type { ExaminationPaper } from "./examinations.types";
 import { assembleHallTickets } from "./hall-tickets";
 
 const paper = (id: string, examDate: string): ExaminationPaper => ({
@@ -12,57 +12,47 @@ const paper = (id: string, examDate: string): ExaminationPaper => ({
   maximumMarks: 100,
   passingMarks: 35,
 });
-const seat = (paperId: string, candidateId: string, roomId: string): ExaminationSeat => ({
+
+const papers = [paper("English", "2027-01-23"), paper("Science", "2027-01-19")];
+const first = {
   eventId: "annual",
-  paperId,
-  id: paperId + candidateId,
-  candidateId,
-  studentId: candidateId,
-  registrationNumber: candidateId,
-  studentName: candidateId,
-  classId: "VIII",
-  roomId,
-  roomCode: roomId,
-  roomName: roomId,
-  seatLabel: "04",
-  createdAt: "2026-04-01",
-});
-const papers = [paper("Science", "2026-04-05"), paper("English", "2026-04-03")];
-describe("Candidate timetable", () => {
-  it("keeps rooms with their dates and omits unassigned electives", async () => {
-    const tickets = await assembleHallTickets("annual", papers, async (_, id) =>
-      id === "Science"
-        ? [seat(id, "Mira", "Lab")]
-        : [seat(id, "Mira", "Hall"), seat(id, "Arun", "Room 2")],
-    );
+  status: "ACTIVE" as const,
+  programId: "primary",
+  classId: "grade-1",
+  studentId: "1",
+  id: "a",
+  studentName: "Devika Rao",
+  registrationNumber: "R1",
+  paperIds: ["English", "Science"],
+};
+const second = {
+  ...first,
+  id: "b",
+  studentId: "2",
+  registrationNumber: "R2",
+  studentName: "Manish Rao",
+  paperIds: ["Science"],
+};
+describe("hall tickets", () => {
+  it("prints registered papers in chronological order and scopes a single paper", () => {
     expect(
-      tickets.map((t) => t.sittings.map((s) => [s.paper.subjectName, s.seat.roomName])),
-    ).toEqual([
-      [
-        ["English", "Hall"],
-        ["Science", "Lab"],
-      ],
-      [["English", "Room 2"]],
-    ]);
-  });
-  it("refuses an incomplete timetable", async () => {
-    await expect(
-      assembleHallTickets("annual", papers, async (_, id) =>
-        id === "English" ? [] : [seat(id, "Mira", "Lab")],
+      assembleHallTickets("annual", papers, [first, second]).map((t) =>
+        t.sittings.map((p) => p.id),
       ),
-    ).rejects.toThrow(/English/);
+    ).toEqual([["Science", "English"], ["Science"]]);
+    expect(
+      assembleHallTickets("annual", papers, [first, second], "English").map((t) => t.candidate.id),
+    ).toEqual(["a"]);
   });
-  it("rejects duplicate seats and identity mismatches", async () => {
-    await expect(
-      assembleHallTickets("annual", papers, async (_, id) => [
-        seat(id, "Mira", "Hall"),
-        seat(id, "Arun", "Hall"),
-      ]),
-    ).rejects.toThrow(/conflict/);
-    await expect(
-      assembleHallTickets("annual", papers, async (_, id) => [
-        { ...seat(id, "Mira", "Hall"), registrationNumber: id },
-      ]),
-    ).rejects.toThrow(/conflict/);
+  it("rejects duplicate and out of scope candidates and missing papers", () => {
+    for (const candidate of [
+      first,
+      { ...second, studentId: first.studentId },
+      { ...second, eventId: "other" },
+      { ...second, paperIds: [] },
+      { ...second, paperIds: ["other"] },
+      { ...second, status: "WITHDRAWN" as const },
+    ])
+      expect(() => assembleHallTickets("annual", papers, [first, candidate])).toThrow();
   });
 });

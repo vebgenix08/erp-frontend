@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
 import {
-  getAllCurrentExaminationSeats,
+  getAllHallTicketCandidates,
   generateExaminationSeating,
   getExaminationEvent,
   getExaminationLogistics,
@@ -13,7 +13,7 @@ import {
 import { ExaminationLogisticsPage } from "./examination-logistics-page";
 
 vi.mock("../api/examinations.api", () => ({
-  getAllCurrentExaminationSeats: vi.fn(),
+  getAllHallTicketCandidates: vi.fn(),
   generateExaminationSeating: vi.fn(),
   getExaminationEvent: vi.fn(),
   getExaminationLogistics: vi.fn(),
@@ -376,28 +376,38 @@ describe("ExaminationLogisticsPage", () => {
     );
   });
 
-  it("loads every current seat and starts the printable hall-ticket sheet", async () => {
-    vi.mocked(getExaminationLogistics).mockReset().mockResolvedValue(generatedWorkspace);
-    vi.mocked(getAllCurrentExaminationSeats).mockResolvedValue([
-      generatedWorkspace.seats.items[0]!,
+  it("loads the active roster without seats and starts the printable hall-ticket sheet", async () => {
+    vi.mocked(getExaminationLogistics).mockReset().mockResolvedValue(emptyWorkspace);
+    const candidate = {
+      eventId: "event-1",
+      status: "ACTIVE" as const,
+      programId: "primary",
+      classId: "class-1",
+      sectionId: "section-a",
+      paperIds: ["paper-1"],
+    };
+    vi.mocked(getAllHallTicketCandidates).mockResolvedValue([
       {
-        ...generatedWorkspace.seats.items[0]!,
-        id: "seat-2",
-        candidateId: "candidate-2",
-        studentId: "student-2",
-        registrationNumber: "REG-02",
-        studentName: "Ishita Rao",
-        seatLabel: "R-B-001",
-        roomName: "Hall B",
+        ...candidate,
+        id: "1",
+        studentId: "1",
+        registrationNumber: "REG-01",
+        studentName: "Aarav Bhat",
       },
       {
-        ...generatedWorkspace.seats.items[0]!,
-        id: "seat-3",
-        candidateId: "candidate-3",
-        studentId: "student-3",
+        ...candidate,
+        id: "2",
+        studentId: "2",
+        registrationNumber: "REG-02",
+        studentName: "Ishita Rao",
+        photoUrl: "/portrait.jpg",
+      },
+      {
+        ...candidate,
+        id: "3",
+        studentId: "3",
         registrationNumber: "REG-03",
         studentName: "Aarav Sharma",
-        seatLabel: "R-A-002",
       },
     ]);
     const print = vi.fn();
@@ -417,14 +427,13 @@ describe("ExaminationLogisticsPage", () => {
     expect(printButton).toBeEnabled();
     fireEvent.click(printButton);
 
-    await waitFor(() =>
-      expect(getAllCurrentExaminationSeats).toHaveBeenCalledWith("event-1", "paper-1"),
-    );
+    await waitFor(() => expect(getAllHallTicketCandidates).toHaveBeenCalledWith("event-1"));
     expect(await screen.findByText("Ishita Rao")).toBeTruthy();
-    expect(screen.getByText("R-B-001")).toBeTruthy();
+    expect(screen.getByAltText("Student photograph")).toHaveAttribute("src", "/portrait.jpg");
     const tickets = document.querySelectorAll(".exam-hall-ticket");
     expect(tickets).toHaveLength(3);
     for (const ticket of tickets) {
+      expect(ticket).not.toHaveTextContent(/Room|Seat|Office copy|Candidate copy|Version/i);
       expect(ticket).toHaveTextContent("Main Campus");
       expect(ticket).toHaveTextContent(examEvent.name);
       for (const item of [
@@ -435,9 +444,6 @@ describe("ExaminationLogisticsPage", () => {
         "120 min",
         "Class 1 · A",
         "Register no.",
-        "Room",
-        "Seat",
-        "Office copy",
       ])
         expect(ticket).toHaveTextContent(item);
     }

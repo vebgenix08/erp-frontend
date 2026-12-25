@@ -64,7 +64,26 @@ export interface ExaminationOperationsReport {
   }>;
 }
 
+export interface ExaminationLetterhead {
+  institutionName?: string | null;
+  campusName?: string | null;
+  address?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  year?: string | null;
+  programs: Array<{
+    programId: string;
+    name: string;
+    unitType?: string | null;
+    curriculum?: string | null;
+    affiliationName?: string | null;
+    affiliationNumber?: string | null;
+  }>;
+}
+
 export interface ExaminationPaper {
+  courseCode?: string | null;
+  programId?: string | null;
   id: string;
   subjectOfferingId: string;
   classId?: string | null;
@@ -82,6 +101,7 @@ export interface ExaminationPaper {
 }
 
 export interface ExaminationEvent {
+  letterhead?: ExaminationLetterhead | null;
   attendanceFrom?: string | null;
   attendanceTo?: string | null;
   id: string;
@@ -225,6 +245,8 @@ export interface SaveExaminationSchemeInput {
 export type ExaminationCandidateStatus = "ACTIVE" | "WITHDRAWN";
 export type ExaminationCandidateStatusFilter = ExaminationCandidateStatus | "ALL";
 export interface ExaminationCandidate {
+  photoUrl?: string | null;
+  paperIds?: string[] | null;
   id: string;
   eventId: string;
   enrollmentId: string;
@@ -594,6 +616,7 @@ export interface ExaminationResultComponent {
   passed?: boolean | null;
 }
 export interface ExaminationSubjectResult {
+  courseCode?: string | null;
   classesHeld?: number | null;
   classesAttended?: number | null;
   subjectOfferingId: string;
@@ -606,6 +629,8 @@ export interface ExaminationSubjectResult {
   status: ExaminationResultStatus;
 }
 export interface ExaminationResult {
+  programId?: string | null;
+  cumulativeGradePointAverage?: number | null;
   attendanceFrom?: string | null;
   attendanceTo?: string | null;
   id: string;

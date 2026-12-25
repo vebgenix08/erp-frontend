@@ -1,6 +1,7 @@
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { exportRowsToCsv, exportRowsToExcel } from "../../../shared/lib/tabular-export";
+import { documentOrigin } from "../model/document-origin";
 import { MarksheetBatch, ResultStatement } from "./result-statement";
 import {
   ArrowLeft,
@@ -124,7 +125,7 @@ export function ExaminationResultsPage() {
     setError(null);
     try {
       const [eventWorkspace, resultWorkspace] = await Promise.all([
-        getExaminationEvent(eventId),
+        getExaminationEvent(eventId, false, true),
         getExaminationResults({
           eventId,
           page,
@@ -300,6 +301,7 @@ export function ExaminationResultsPage() {
       const columns = [
         "Student",
         "Registration number",
+        "Course code",
         "Subject",
         "Subject %",
         "Grade",
@@ -308,12 +310,14 @@ export function ExaminationResultsPage() {
         "Overall %",
         "Overall grade",
         "GPA",
+        "CGPA",
         "Overall result",
       ];
       const rows = all.flatMap((result) =>
         result.subjects.map((subject) => [
           result.studentName,
           result.registrationNumber,
+          subject.courseCode ?? "",
           subject.subjectName,
           subject.percentage ?? "",
           subject.grade ?? "",
@@ -322,6 +326,7 @@ export function ExaminationResultsPage() {
           result.percentage ?? "",
           result.grade ?? "",
           result.gradePointAverage ?? "",
+          result.cumulativeGradePointAverage ?? "",
           result.status,
         ]),
       );
@@ -381,11 +386,20 @@ export function ExaminationResultsPage() {
     registration: result.registrationNumber,
     roll: result.rollNumber,
     exam: event.name,
-    campus: campuses.find((c) => c.id === event.campusId)?.name,
-    address: campuses.find((c) => c.id === event.campusId)?.address,
-    year: academicYears
-      .find((y) => y.id === event.academicYearId)
-      ?.name.replace(/^academic year\s*/i, ""),
+    ...documentOrigin(
+      event.letterhead,
+      result.programId ??
+        event.papers.find((p) =>
+          result.subjects.some((s) => s.subjectOfferingId === p.subjectOfferingId),
+        )?.programId,
+      {
+        campus: campuses.find((c) => c.id === event.campusId)?.name,
+        address: campuses.find((c) => c.id === event.campusId)?.address,
+        year: academicYears
+          .find((y) => y.id === event.academicYearId)
+          ?.name.replace(/^academic year\s*/i, ""),
+      },
+    ),
     group: Array.from(
       new Set(
         event.papers
@@ -760,6 +774,11 @@ export function ExaminationResultsPage() {
                           <p className="text-[11px] text-slate-500 lg:hidden">GPA</p>
                           <p className="text-sm font-semibold tabular-nums text-slate-900">
                             {result.gradePointAverage ?? "—"}
+                            {result.cumulativeGradePointAverage != null && (
+                              <small className="block">
+                                CGPA {result.cumulativeGradePointAverage}
+                              </small>
+                            )}
                           </p>
                         </div>
                       ) : null}
@@ -803,6 +822,7 @@ export function ExaminationResultsPage() {
                         >
                           <span className="break-words text-sm font-medium text-slate-700">
                             {subject.subjectName}
+                            {subject.courseCode && " · " + subject.courseCode}
                           </span>
                           <span className="text-xs text-slate-500 sm:text-right">
                             <span className="mr-1 text-slate-500 sm:hidden">Status:</span>

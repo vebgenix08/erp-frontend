@@ -82,6 +82,13 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
                       exam={result.examinationName}
                       issued={result.publishedAt}
                       campus={student.campusName}
+                      institutionName={student.institutionName}
+                      address={student.campusAddress}
+                      contactPhone={student.campusContactPhone}
+                      contactEmail={student.campusContactEmail}
+                      curriculum={student.curriculum}
+                      affiliationName={student.affiliationName}
+                      affiliationNumber={student.affiliationNumber}
                       group={[student.programName, student.className, student.sectionName]
                         .filter(Boolean)
                         .join(" · ")}
@@ -94,6 +101,10 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
                     <span className="text-2xl tabular-nums">{result.percentage.toFixed(2)}%</span>
                   )}
                   {result.grade && <span className="text-lg">{result.grade}</span>}
+                  {result.gradePointAverage != null && <span>GPA {result.gradePointAverage}</span>}
+                  {result.cumulativeGradePointAverage != null && (
+                    <span>CGPA {result.cumulativeGradePointAverage}</span>
+                  )}
                   <Status value={result.status} />
                 </div>
               </div>
@@ -102,7 +113,10 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
                   const row = (
                     <>
                       <span className="min-w-24 flex-1">
-                        <span className="block text-sm font-semibold">{subject.subjectName}</span>
+                        <span className="block text-sm font-semibold">
+                          {subject.subjectName}
+                          {subject.courseCode && " · " + subject.courseCode}
+                        </span>
                         {subject.percentage != null && (
                           <span className="mt-1 block text-xs text-slate-600">
                             {subject.percentage.toFixed(2)}%

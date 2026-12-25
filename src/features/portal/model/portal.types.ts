@@ -55,6 +55,7 @@ export interface PortalResultComponent {
 }
 
 export interface PortalSubjectResult {
+  courseCode?: string | null;
   classesHeld?: number | null;
   classesAttended?: number | null;
   credits?: number | null;
@@ -67,6 +68,7 @@ export interface PortalSubjectResult {
 }
 
 export interface PortalPublishedResult {
+  cumulativeGradePointAverage?: number | null;
   attendanceFrom?: string | null;
   attendanceTo?: string | null;
   resultVersion?: number | null;
@@ -98,6 +100,13 @@ export interface PortalNotice {
 }
 
 export interface PortalStudentSummary {
+  institutionName?: string | null;
+  campusAddress?: string | null;
+  campusContactEmail?: string | null;
+  campusContactPhone?: string | null;
+  curriculum?: string | null;
+  affiliationName?: string | null;
+  affiliationNumber?: string | null;
   /** Used only as an opaque key for the linked portal record; never shown in the UI. */
   studentId: string;
   registrationNumber: string;

@@ -6,12 +6,15 @@ import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api"
 import {
   createCurriculum,
   createCurriculumSubject,
+  saveCourseCode,
   createSubjectComponent,
   listCurricula,
   listCurriculumSubjects,
   listSubjectCatalogue,
   listSubjectComponents,
 } from "../api/academic-planning.api";
+vi.mock("../../session/model/session-provider", () => ({ useSession: () => ({ session: {} }) }));
+vi.mock("../../session/api/session.api", () => ({ hasSessionPermission: () => true }));
 import { CurriculumSubjectManagement } from "./curriculum-subject-management";
 
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
@@ -26,6 +29,7 @@ vi.mock("../../tenant-settings/api/settings.api", () => ({
 vi.mock("../api/academic-planning.api", () => ({
   createCurriculum: vi.fn(),
   createCurriculumSubject: vi.fn(),
+  saveCourseCode: vi.fn(),
   createSubjectCatalogueItem: vi.fn(),
   createSubjectComponent: vi.fn(),
   deactivateCurriculumSubject: vi.fn(),
@@ -131,6 +135,44 @@ describe("CurriculumSubjectManagement", () => {
   });
 
   afterEach(cleanup);
+  it("keeps existing subjects visible after an affiliation change without adding unrelated curriculum options", async () => {
+    const original = {
+      ...curriculum,
+      id: "independent",
+      name: "Independent Curriculum",
+      type: "OTHER",
+      authorityName: "Unspecified",
+    };
+    vi.mocked(listCurricula).mockResolvedValue([original, curriculum]);
+    vi.mocked(listSubjectCatalogue).mockResolvedValue([english]);
+    vi.mocked(listCurriculumSubjects).mockResolvedValue([
+      { ...firstClassEnglish, curriculumId: original.id },
+    ]);
+    render(<CurriculumSubjectManagement />);
+    expect(await screen.findByText("Independent Curriculum")).toBeVisible();
+    expect(screen.getByLabelText("Curriculum")).toHaveValue(curriculum.id);
+    expect(screen.queryByRole("option", { name: /Independent Curriculum/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add course code for English" })).toBeVisible();
+  });
+  it("edits and clears the course code for the chosen curriculum record", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listSubjectCatalogue).mockResolvedValue([english]);
+    vi.mocked(listCurriculumSubjects).mockResolvedValue([firstClassEnglish]);
+    const coded = { ...firstClassEnglish, localSubjectCode: "ENG101", version: 2 };
+    vi.mocked(saveCourseCode)
+      .mockResolvedValueOnce(coded)
+      .mockResolvedValueOnce({ ...firstClassEnglish, version: 3 });
+    render(<CurriculumSubjectManagement />);
+    await user.click(await screen.findByRole("button", { name: "Add course code for English" }));
+    await user.type(screen.getByLabelText("Course code"), "ENG101");
+    await user.click(screen.getByRole("button", { name: "Save code" }));
+    expect(await screen.findByText("ENG101")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Edit course code for English" }));
+    await user.clear(screen.getByLabelText("Course code"));
+    await user.click(screen.getByRole("button", { name: "Save code" }));
+    expect(await screen.findByText("Course code removed.")).toBeVisible();
+    expect(saveCourseCode).toHaveBeenLastCalledWith(coded, "");
+  });
 
   it("loads once, limits subject lookup to the selected class, and avoids an unnecessary component request", async () => {
     render(<CurriculumSubjectManagement />);
@@ -149,7 +191,7 @@ describe("CurriculumSubjectManagement", () => {
     expect(listCurriculumSubjects).toHaveBeenCalledWith({
       academicUnitId: "unit-1",
       academicLevelId: "class-1",
-      curriculumId: "curriculum-1",
+      programId: program.id,
       status: "ACTIVE",
     });
     expect(listSubjectComponents).not.toHaveBeenCalled();
@@ -198,7 +240,7 @@ describe("CurriculumSubjectManagement", () => {
     expect(listCurriculumSubjects).toHaveBeenCalledWith({
       academicUnitId: unit.id,
       academicLevelId: academicClass.id,
-      curriculumId: curriculum.id,
+      programId: program.id,
       status: "ACTIVE",
     });
   });
@@ -245,7 +287,7 @@ describe("CurriculumSubjectManagement", () => {
     expect(listCurriculumSubjects).toHaveBeenCalledWith({
       academicUnitId: unit.id,
       academicLevelId: academicClass.id,
-      curriculumId: created.id,
+      programId: program.id,
       status: "ACTIVE",
     });
   });
@@ -277,7 +319,7 @@ describe("CurriculumSubjectManagement", () => {
     expect(listCurriculumSubjects).toHaveBeenLastCalledWith({
       academicUnitId: unit.id,
       academicLevelId: secondClass.id,
-      curriculumId: curriculum.id,
+      programId: program.id,
       status: "ACTIVE",
     });
   });

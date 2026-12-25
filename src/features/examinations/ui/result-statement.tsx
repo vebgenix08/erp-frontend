@@ -35,9 +35,11 @@ type Statement = {
   percentage?: Numeric;
   grade?: string | null;
   gradePointAverage?: Numeric;
+  cumulativeGradePointAverage?: Numeric;
   status: string;
   subjects: Array<{
     subjectName: string;
+    courseCode?: string | null;
     classesHeld?: Numeric;
     classesAttended?: Numeric;
     components: Component[];
@@ -181,7 +183,10 @@ export function AcademicStatement({
     ...(credits ? [["Credits passed", credits]] : []),
     ["Credit points", creditPoints],
     ...(result.gradePointAverage != null
-      ? [["Average", "GPA " + number(result.gradePointAverage)]]
+      ? [["Examination", "GPA " + number(result.gradePointAverage)]]
+      : []),
+    ...(issued && creditTotals && result.cumulativeGradePointAverage != null
+      ? [["Cumulative", "CGPA " + number(result.cumulativeGradePointAverage)]]
       : []),
     ...(!creditBased && subjects.length && result.status !== "WITHHELD"
       ? [
@@ -202,7 +207,6 @@ export function AcademicStatement({
         state={
           <b className={issued ? "" : "document-draft"}>
             {issued ? "Published" : "Draft · Unpublished"}
-            {result.resultVersion != null ? " · Version " + result.resultVersion : ""}
           </b>
         }
       />
@@ -210,7 +214,7 @@ export function AcademicStatement({
         name={name}
         registration={registration}
         roll={roll}
-        group={group}
+        group={[origin.programName, group].filter(Boolean).join(" · ")}
         period={attendance ? period : ""}
         issued={issued ? formatAppDate(issued) : ""}
       />
@@ -256,7 +260,10 @@ export function AcademicStatement({
               <tbody>
                 {subjects.map((s, i) => (
                   <tr key={i}>
-                    <th scope="row">{s.subjectName}</th>
+                    <th scope="row">
+                      {s.subjectName}
+                      {s.courseCode && <small className="document-code">{s.courseCode}</small>}
+                    </th>
                     {attendance && (
                       <>
                         <td data-title="Classes held">{number(s.classesHeld)}</td>

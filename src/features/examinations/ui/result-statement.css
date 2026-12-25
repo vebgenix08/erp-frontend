@@ -17,6 +17,7 @@
   font-variant-numeric: tabular-nums;
 }
 .document-mast {
+  overflow-wrap: anywhere;
   position: relative;
   display: grid;
   align-items: center;
@@ -105,7 +106,20 @@
   flex: 1;
   min-width: 0;
 }
+.document-photo:has(img) {
+  border-style: solid;
+}
+.document-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+}
 .document-photo {
+  flex: none;
+  align-self: center;
+  height: 115px;
+  overflow: hidden;
   border: 1px dashed var(--rule);
   width: 94px;
   min-height: 110px;
@@ -177,13 +191,15 @@
   width: 15%;
 }
 .exam-hall-ticket .statement-grid :is(td, th):nth-child(3) {
-  width: 23%;
+  width: 35%;
   text-align: left;
 }
 .exam-hall-ticket .statement-grid :is(td, th):nth-child(5) {
   width: 16%;
 }
+.document-code,
 .exam-hall-ticket .statement-grid small {
+  font-weight: normal;
   display: block;
   color: #425567;
   font-size: 11px;
@@ -207,7 +223,12 @@
   border-block: 1.5px solid var(--ink);
   padding-block: 12px;
 }
+.document-summary dl:has(div:nth-child(7)) dd {
+  font-size: 14px;
+}
 .document-summary dl div {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: center;
   border-right: 1px solid var(--rule);
   flex: 1;
@@ -409,7 +430,7 @@
     border: 0;
   }
   .document-photo {
-    display: none;
+    margin: 14px auto 0;
   }
   .document-signatures {
     padding-top: 44px;

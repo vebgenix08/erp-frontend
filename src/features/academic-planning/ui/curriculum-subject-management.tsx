@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useSession } from "../../session/model/session-provider";
+import { hasSessionPermission } from "../../session/api/session.api";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -18,6 +20,7 @@ import type {
 } from "../model/academic-planning.types";
 import {
   createCurriculumSubject,
+  saveCourseCode,
   createCurriculum,
   createSubjectCatalogueItem,
   createSubjectComponent,
@@ -113,6 +116,11 @@ export function CurriculumSubjectManagement() {
   const [curriculumId, setCurriculumId] = useState("");
   const [programId, setProgramId] = useState("");
   const [classId, setClassId] = useState("");
+  const { session } = useSession();
+  const canEditCodes = hasSessionPermission(session, "academics.curriculum-subject.update");
+  const [courseCode, setCourseCode] = useState("");
+  const [editor, setEditor] = useState<{ id: string; value: string } | null>(null);
+  const [savingCode, setSavingCode] = useState(false);
   const [subjectName, setSubjectName] = useState("");
   const [category, setCategory] = useState<CurriculumSubject["subjectCategory"]>("CORE");
   const [componentType, setComponentType] = useState("THEORY");
@@ -216,6 +224,8 @@ export function CurriculumSubjectManagement() {
 
   useEffect(() => {
     const sequence = ++subjectLoadSequence.current;
+    setEditor(null);
+    setCourseCode("");
     if (loading || !unitId || !curriculumId || !classId) {
       setSubjects([]);
       setComponents([]);
@@ -232,7 +242,7 @@ export function CurriculumSubjectManagement() {
       try {
         const rows = await listCurriculumSubjects({
           academicUnitId: unitId,
-          curriculumId,
+          programId,
           academicLevelId: classId,
           status: "ACTIVE",
         });
@@ -253,7 +263,7 @@ export function CurriculumSubjectManagement() {
     return () => {
       subjectLoadSequence.current += 1;
     };
-  }, [classId, curriculumId, loading, unitId]);
+  }, [classId, curriculumId, loading, unitId, programId]);
 
   async function handleUnitChange(nextId: string) {
     setUnitId(nextId);
@@ -305,6 +315,7 @@ export function CurriculumSubjectManagement() {
         academicLevelId: classId,
         subjectCatalogueId: catalogueItem.id,
         subjectCategory: category,
+        ...(courseCode.trim() ? { localSubjectCode: courseCode.trim() } : {}),
         isMandatory: category !== "OPTIONAL" && category !== "ELECTIVE",
       });
       const component = await createSubjectComponent({
@@ -315,6 +326,7 @@ export function CurriculumSubjectManagement() {
         workloadMultiplier: 1,
       });
       setSubjectName("");
+      setCourseCode("");
       setNotice(
         `${catalogueItem.name} was added to ${classRows.find((item) => item.id === classId)?.name ?? "the selected class"}.`,
       );
@@ -399,6 +411,27 @@ export function CurriculumSubjectManagement() {
       setNotice("Curriculum subject was deactivated.");
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to deactivate curriculum subject");
+    }
+  }
+
+  async function updateCode(event: FormEvent, record: CurriculumSubject) {
+    event.preventDefault();
+    if (!canEditCodes || !editor || editor.id !== record.id || savingCode) return;
+    const sequence = subjectLoadSequence.current;
+    setSavingCode(true);
+    setNotice("");
+    setError(null);
+    try {
+      const updated = await saveCourseCode(record, editor.value);
+      if (sequence !== subjectLoadSequence.current) return;
+      setSubjects((current) => current.map((s) => (s.id === record.id ? updated : s)));
+      setEditor(null);
+      setNotice(updated.localSubjectCode ? "Course code saved." : "Course code removed.");
+    } catch (err) {
+      if (sequence === subjectLoadSequence.current)
+        setError(err instanceof Error ? err.message : "Unable to update the course code.");
+    } finally {
+      setSavingCode(false);
     }
   }
 
@@ -503,6 +536,16 @@ export function CurriculumSubjectManagement() {
                     placeholder="e.g. Mathematics"
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="curriculum-course-code">Course code (optional)</Label>
+                  <Input
+                    id="curriculum-course-code"
+                    value={courseCode}
+                    maxLength={48}
+                    onChange={(event) => setCourseCode(event.target.value)}
+                    placeholder="e.g. MA101"
+                  />
+                </div>
                 <SelectField
                   label="Category"
                   value={category}
@@ -583,6 +626,12 @@ export function CurriculumSubjectManagement() {
                   </Button>
                 </div>
               </form>
+              {subjectRows.some(({ record }) => record.curriculumId !== curriculumId) && (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                  This class also has subjects from a different curriculum. New subjects use the
+                  selected curriculum.
+                </p>
+              )}
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-[10px] uppercase text-slate-500">
@@ -606,7 +655,88 @@ export function CurriculumSubjectManagement() {
                         <Fragment key={record.id}>
                           <tr className="border-t border-slate-100">
                             <td className="p-3 font-semibold text-slate-900">
-                              {subject?.name ?? "Unlinked subject"}
+                              <span>{subject?.name ?? "Unlinked subject"}</span>
+                              {record.curriculumId !== curriculumId && (
+                                <span className="block text-xs font-normal text-slate-600">
+                                  {curricula.find((item) => item.id === record.curriculumId)
+                                    ?.name ?? "Previous curriculum"}
+                                </span>
+                              )}
+                              {editor?.id === record.id && canEditCodes ? (
+                                <form
+                                  onSubmit={(event) => void updateCode(event, record)}
+                                  className="mt-2 min-w-40 space-y-2"
+                                >
+                                  <Label htmlFor="edit-subject-code">Course code</Label>
+                                  <Input
+                                    id="edit-subject-code"
+                                    maxLength={48}
+                                    disabled={savingCode}
+                                    value={editor.value}
+                                    onChange={(event) =>
+                                      setEditor({ id: record.id, value: event.target.value })
+                                    }
+                                    aria-describedby="subject-code-help"
+                                  />
+                                  <p
+                                    id="subject-code-help"
+                                    className="text-xs font-normal text-slate-600"
+                                  >
+                                    Leave blank to remove the code.
+                                  </p>
+                                  <div className="flex gap-1">
+                                    <Button
+                                      size="sm"
+                                      disabled={
+                                        savingCode ||
+                                        editor.value.trim() === (record.localSubjectCode ?? "")
+                                      }
+                                      type="submit"
+                                    >
+                                      {savingCode ? "Saving…" : "Save code"}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={savingCode}
+                                      type="button"
+                                      onClick={() => setEditor(null)}
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </div>
+                                </form>
+                              ) : (
+                                <div className="mt-1 flex flex-wrap items-center gap-x-2">
+                                  {record.localSubjectCode && (
+                                    <span className="font-mono text-slate-600">
+                                      {record.localSubjectCode}
+                                    </span>
+                                  )}
+                                  {canEditCodes && (
+                                    <button
+                                      type="button"
+                                      className="min-h-8 rounded text-xs font-semibold text-brand-700 hover:underline focus-visible:outline-2 disabled:opacity-60"
+                                      disabled={saving || savingCode || !!editor}
+                                      aria-label={
+                                        (record.localSubjectCode ? "Edit" : "Add") +
+                                        " course code for " +
+                                        (subject?.name ?? "subject")
+                                      }
+                                      onClick={() => {
+                                        setError(null);
+                                        setNotice("");
+                                        setEditor({
+                                          id: record.id,
+                                          value: record.localSubjectCode ?? "",
+                                        });
+                                      }}
+                                    >
+                                      {record.localSubjectCode ? "Edit code" : "Add course code"}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="p-3">{record.subjectCategory}</td>
                             <td className="p-3">

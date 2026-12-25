@@ -1,89 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { graphqlClient } from "../../../shared/api/graphql-client";
-import { getAllCurrentExaminationSeats } from "./examinations.api";
+import { getAllHallTicketCandidates } from "./examinations.api";
 
 vi.mock("../../../shared/api/graphql-client", () => ({ graphqlClient: vi.fn() }));
 
-function workspacePage(page: number, generation: string, total = 2) {
-  return {
-    examinationLogisticsWorkspace: {
-      activeCandidateCount: total,
-      seatingCurrent: true,
-      plan: { seatingGeneration: generation },
-      seats: {
-        items: Array.from(
-          { length: page === 1 ? Math.min(100, total) : total - 100 },
-          (_, index) => {
-            const sequence = (page - 1) * 100 + index + 1;
-            return { id: `seat-${sequence}`, seatLabel: `A-${sequence}` };
-          },
-        ),
-        page,
-        pageSize: 100,
-        total,
-        totalPages: Math.ceil(total / 100),
-      },
-    },
-  };
-}
-
-describe("getAllCurrentExaminationSeats", () => {
-  beforeEach(() => vi.mocked(graphqlClient).mockReset());
-
-  it("fetches every page and refuses to combine different seating generations", async () => {
-    vi.mocked(graphqlClient)
-      .mockResolvedValueOnce(workspacePage(1, "generation-1", 101) as never)
-      .mockResolvedValueOnce(workspacePage(2, "generation-1", 101) as never);
-
-    const seats = await getAllCurrentExaminationSeats("event-1", "paper-1");
-
-    expect(seats).toHaveLength(101);
-    expect(seats[0]?.id).toBe("seat-1");
-    expect(seats[100]?.id).toBe("seat-101");
-    expect(graphqlClient).toHaveBeenCalledTimes(2);
-    expect(graphqlClient).toHaveBeenNthCalledWith(
-      1,
-      expect.any(String),
+const page = (n: number, version = 1, total = 2) => ({
+  examinationRosterWorkspace: {
+    eventId: "event",
+    roster: { version, candidateCount: total },
+    candidates: { items: [{ id: String(n) }], total, totalPages: 2, page: n },
+  },
+});
+describe("hall ticket roster", () => {
+  const query = vi.mocked(graphqlClient);
+  beforeEach(() => {
+    query.mockReset();
+  });
+  it("loads all pages without caching signed URLs", async () => {
+    query.mockResolvedValueOnce(page(1)).mockResolvedValueOnce(page(2));
+    expect(await getAllHallTicketCandidates("event")).toHaveLength(2);
+    expect(query).toHaveBeenLastCalledWith(
+      expect.stringContaining("photoUrl paperIds"),
       {
-        input: expect.objectContaining({ page: 1, pageSize: 100, includeStaff: false }),
+        input: {
+          eventId: "event",
+          includeHallTickets: true,
+          status: "ACTIVE",
+          page: 2,
+          pageSize: 100,
+        },
       },
       undefined,
-      { bypassCache: true },
-    );
-    expect(graphqlClient).toHaveBeenNthCalledWith(
-      2,
-      expect.any(String),
-      {
-        input: expect.objectContaining({ page: 2, pageSize: 100, includeStaff: false }),
-      },
-      undefined,
-      { bypassCache: true },
+      { bypassCache: true, cacheTimeMs: 0 },
     );
   });
-
-  it("stops if the generated seating plan changes while pages are loading", async () => {
-    vi.mocked(graphqlClient)
-      .mockResolvedValueOnce(workspacePage(1, "generation-1", 101) as never)
-      .mockResolvedValueOnce(workspacePage(2, "generation-2", 101) as never);
-
-    await expect(getAllCurrentExaminationSeats("event-1", "paper-1")).rejects.toThrow(
-      /Seating changed while hall tickets were loading/,
-    );
+  it("rejects a changed roster", async () => {
+    query.mockResolvedValueOnce(page(1)).mockResolvedValueOnce(page(2, 2));
+    await expect(getAllHallTicketCandidates("event")).rejects.toThrow(/changed/);
   });
-
-  it("blocks a partial seat list even when the generation is current", async () => {
-    const partial = workspacePage(1, "generation-1");
-    partial.examinationLogisticsWorkspace.activeCandidateCount = 3;
-    vi.mocked(graphqlClient).mockResolvedValueOnce(partial as never);
-    await expect(getAllCurrentExaminationSeats("event-1", "paper-1")).rejects.toThrow(/seat count/);
+  it("rejects a partial roster", async () => {
+    query.mockResolvedValueOnce(page(1, 1, 3)).mockResolvedValueOnce(page(2, 1, 3));
+    await expect(getAllHallTicketCandidates("event")).rejects.toThrow(/missing/);
   });
-
-  it("does not load an unbounded print job", async () => {
-    vi.mocked(graphqlClient).mockResolvedValueOnce(workspacePage(1, "generation-1", 5001) as never);
-
-    await expect(getAllCurrentExaminationSeats("event-1", "paper-1")).rejects.toThrow(
-      /more than 5,000 candidates/,
-    );
-    expect(graphqlClient).toHaveBeenCalledTimes(1);
+  it("refuses unbounded jobs", async () => {
+    query.mockResolvedValueOnce(page(1, 1, 5001));
+    await expect(getAllHallTicketCandidates("event")).rejects.toThrow(/5,000/);
   });
 });

@@ -45,7 +45,7 @@ import {
   TableRow,
 } from "../../../shared/ui/table";
 import {
-  getAllCurrentExaminationSeats,
+  getAllHallTicketCandidates,
   getExaminationEvent,
   getExaminationLogistics,
   generateExaminationSeating,
@@ -90,6 +90,7 @@ export function ExaminationLogisticsPage() {
   const [evaluatorPageSize, setEvaluatorPageSize] = useState(25);
   const { academicYears } = useSelectedAcademicYear();
   const [hallTickets, setHallTickets] = useState<{
+    event: ExaminationEvent;
     tickets: HallTicket[];
     singlePaper: boolean;
     paperId: string;
@@ -289,7 +290,7 @@ export function ExaminationLogisticsPage() {
     campuses?.find((c) => c.id === event?.campusId) ??
     (selectedCampus?.id === event?.campusId ? selectedCampus : null);
   const previewTickets = async (singlePaper: boolean) => {
-    if (!event || !paper || !workspace?.seatingCurrent || !workspace.seats.total) return;
+    if (!event || !paper || event.status === "CANCELLED") return;
     if (!singlePaper && event.paperCount !== event.papers.length) {
       setError("The timetable is incomplete. Refresh before printing all hall tickets.");
       return;
@@ -299,12 +300,14 @@ export function ExaminationLogisticsPage() {
     setError(null);
     setNotice(null);
     try {
-      const tickets = await assembleHallTickets(
+      const candidates = await getAllHallTicketCandidates(eventId);
+      const { event: current } = await getExaminationEvent(eventId, true, true);
+      const tickets = assembleHallTickets(
         eventId,
-        singlePaper ? [paper] : event.papers,
-        getAllCurrentExaminationSeats,
+        current.papers,
+        candidates,
+        singlePaper ? paper.id : undefined,
       );
-      const { event: current } = await getExaminationEvent(eventId, true);
       if (
         current.id !== event.id ||
         current.version !== event.version ||
@@ -312,7 +315,7 @@ export function ExaminationLogisticsPage() {
         current.updatedAt !== event.updatedAt
       )
         throw new Error("The timetable has changed. Refresh before printing.");
-      setHallTickets({ eventId, paperId, tickets, singlePaper });
+      setHallTickets({ event: current, eventId, paperId, tickets, singlePaper });
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load hall tickets.");
     } finally {
@@ -385,7 +388,7 @@ export function ExaminationLogisticsPage() {
     <>
       {hallTickets && hallTickets.eventId === eventId && hallTickets.paperId === paperId && (
         <HallTicketPreview
-          event={event}
+          event={hallTickets.event}
           tickets={hallTickets.tickets}
           singlePaper={hallTickets.singlePaper}
           campus={examCampus?.name}
@@ -425,7 +428,7 @@ export function ExaminationLogisticsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => void previewTickets(true)}
-                disabled={busy || !workspace.seatingCurrent || !workspace.seats.total}
+                disabled={busy || event.status === "CANCELLED"}
               >
                 Print this paper only
               </Button>
@@ -435,7 +438,7 @@ export function ExaminationLogisticsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => void previewTickets(false)}
-                disabled={busy || !workspace.seatingCurrent || !workspace.seats.total}
+                disabled={busy || event.status === "CANCELLED"}
               >
                 <Printer /> {preparing ? "Preparing tickets…" : "Print all hall tickets"}
               </Button>
