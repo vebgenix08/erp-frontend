@@ -214,7 +214,11 @@ export function ExaminationsManagementPage() {
   const [candidateResults, setCandidateResults] = useState<Student[]>([]);
   const [candidateStudentId, setCandidateStudentId] = useState("");
   const [candidateSearchBusy, setCandidateSearchBusy] = useState(false);
-  const [issues, setIssues] = useState<Array<{ code: string; message: string }>>([]);
+  const [issues, setIssues] = useState<
+    Array<{ code: string; message: string; paperId?: string | null }>
+  >([]);
+  const scheduleBlocked = issues.length > 0;
+  const scheduleDescription = scheduleBlocked ? "examination-schedule-issues" : undefined;
   const [form, setForm] = useState<EventForm>(emptyForm);
   const [formOpen, setFormOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -650,10 +654,10 @@ export function ExaminationsManagementPage() {
       await loadEvents();
       await loadEventById(updated.id);
     } catch (value) {
+      await loadEventById(selected.id);
       setError(
         value instanceof Error ? value.message : "This examination action could not be completed",
       );
-      if (selected) await loadEventById(selected.id);
     } finally {
       setBusy(false);
     }
@@ -1279,7 +1283,8 @@ export function ExaminationsManagementPage() {
               {canManage && selected.status === "VALIDATED" && rosterWorkspace?.roster ? (
                 <Button
                   onClick={() => void runAction("PUBLISH")}
-                  disabled={busy || rosterLoading || Boolean(rosterError)}
+                  disabled={busy || rosterLoading || Boolean(rosterError) || scheduleBlocked}
+                  aria-describedby={scheduleDescription}
                 >
                   <LockKeyhole /> Publish timetable
                 </Button>
@@ -1288,11 +1293,12 @@ export function ExaminationsManagementPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     onClick={() => void runAction("START")}
-                    disabled={busy || !startAvailability?.available}
+                    disabled={busy || scheduleBlocked || !startAvailability?.available}
+                    aria-describedby={scheduleDescription}
                   >
                     <ArrowRight /> Start examination
                   </Button>
-                  {startAvailability && !startAvailability.available ? (
+                  {!scheduleBlocked && startAvailability && !startAvailability.available ? (
                     <span className="text-xs text-slate-500" role="note">
                       {startAvailability.message}
                     </span>
@@ -1342,14 +1348,35 @@ export function ExaminationsManagementPage() {
             </Button>
           </div>
           {issues.length ? (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <div
+              id="examination-schedule-issues"
+              className="rounded-xl border border-amber-200 bg-amber-50 p-3"
+            >
               <h3 className="flex items-center gap-2 text-sm font-semibold text-amber-900">
-                <CircleAlert size={16} /> Schedule needs attention
+                <CircleAlert size={16} className="shrink-0" /> Schedule needs attention
               </h3>
+              {["VALIDATED", "PUBLISHED"].includes(selected.status) ? (
+                <p className="mt-1 text-sm text-amber-900">
+                  {selected.status === "PUBLISHED"
+                    ? "Resolve the schedule issues before starting the examination."
+                    : "Resolve the schedule issues before publishing the timetable."}
+                </p>
+              ) : null}
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900">
-                {issues.map((issue, index) => (
-                  <li key={`${issue.code}-${index}`}>{issue.message}</li>
-                ))}
+                {issues.map((issue, index) => {
+                  const paper = issue.paperId
+                    ? selected.papers.find((item) => item.id === issue.paperId)
+                    : null;
+                  const group = [paper?.subjectName, paper?.className, paper?.sectionName]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <li key={issue.code + "-" + index}>
+                      {group ? <strong>{group} — </strong> : null}
+                      {group ? issue.message.replace(/^Paper \d+: add /, "Add ") : issue.message}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ) : (

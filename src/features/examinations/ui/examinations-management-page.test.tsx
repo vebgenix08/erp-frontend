@@ -264,6 +264,62 @@ describe("ExaminationsManagementPage", () => {
     );
   });
 
+  it.each(["VALIDATED", "PUBLISHED"] as const)(
+    "explains why the next action is blocked for a %s schedule",
+    async (status) => {
+      const event = {
+        ...createdEvent,
+        status,
+        startDate: "2020-01-01",
+        endDate: "2099-12-31",
+        papers: [
+          {
+            ...createdEvent.papers[0]!,
+            subjectName: "Applied Mathematics",
+            className: "Class 1",
+            sectionName: "B",
+          },
+        ],
+      };
+      vi.mocked(getExaminationEvent).mockResolvedValue({
+        event,
+        issues: [
+          {
+            code: "REQUIRED_RESULT_COMPONENT_UNSCHEDULED",
+            paperId: "paper-1",
+            message: "Paper 1: add Periodic Assessment for the same subject and group.",
+          },
+        ],
+        canManage: true,
+      });
+      vi.mocked(getExaminationRoster).mockResolvedValue({
+        eventId: event.id,
+        roster: {
+          id: "roster-exam-1",
+          eventId: event.id,
+          campusId: event.campusId,
+          academicYearId: event.academicYearId,
+          status: "FROZEN",
+          version: 1,
+          candidateCount: 2,
+          frozenBy: "admin-1",
+          frozenAt: "2026-11-23T10:00:00Z",
+          history: [],
+          updatedAt: "2026-11-23T10:00:00Z",
+        },
+        candidates: { items: [], page: 1, pageSize: 25, total: 2, totalPages: 1 },
+      });
+      renderManagement(["/admin/examinations/exam-1"]);
+      const action = await screen.findByRole("button", {
+        name: status === "PUBLISHED" ? "Start examination" : "Publish timetable",
+      });
+      expect(action).toBeDisabled();
+      expect(action).toHaveAccessibleDescription(
+        /Applied Mathematics · Class 1 · B.*Add Periodic Assessment/,
+      );
+    },
+  );
+
   it("requires a candidate roster freeze before showing timetable publication", async () => {
     const user = userEvent.setup();
     const validated = { ...createdEvent, status: "VALIDATED" as const, version: 3 };
