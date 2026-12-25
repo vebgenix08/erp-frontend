@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import { asReportDate } from "../../../shared/ui/report-columns";
 import {
   exportRowsToCsv,
@@ -214,6 +215,18 @@ export interface WorkspaceTableFilter<Row extends object> {
   dependsOn?: keyof Row & string;
 }
 
+const allFilterLabels: Record<string, string> = {
+  class: "All classes",
+  section: "All sections",
+  subject: "All subjects",
+  assessment: "All assessments",
+  grade: "All grades",
+  status: "All statuses",
+  "entry status": "All statuses",
+  month: "All months",
+  result: "All results",
+  periods: "All periods",
+};
 function readVisibleColumns(storageKey: string, columnKeys: string[]) {
   if (typeof window === "undefined") return columnKeys;
   try {
@@ -390,21 +403,25 @@ export function WorkspaceDataTable<Row extends { id: string }>({
           />
         </label>
         {filterOptions.length ? (
-          <div className="flex flex-wrap items-center gap-2" aria-label="Table filters">
+          <div
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-2"
+            aria-label="Table filters"
+          >
             <ListFilter size={15} className="text-slate-500" aria-hidden="true" />
             {filterOptions.map((filter) => (
-              <label key={filter.key} className="grid gap-1">
+              <div key={filter.key} className="grid min-w-0 max-w-full gap-1">
                 <span className="text-[9px] font-extrabold uppercase tracking-wide text-slate-500">
                   {filter.label}
                 </span>
-                <select
+                <ChoiceSelect
+                  compact
                   aria-label={`Filter by ${filter.label}`}
                   value={activeFilters[filter.key] ?? ""}
                   disabled={Boolean(filter.dependsOn && !activeFilters[filter.dependsOn])}
-                  onChange={(event) => {
+                  onValueChange={(value) => {
                     const next = {
                       ...activeFilters,
-                      [filter.key]: event.target.value,
+                      [filter.key]: value,
                     };
                     filters
                       .filter((candidate) => candidate.dependsOn === filter.key)
@@ -415,20 +432,21 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                     onFiltersChange?.(next);
                     setPage(1);
                   }}
-                  className="min-h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
-                >
-                  <option value="">
-                    {filter.dependsOn && !activeFilters[filter.dependsOn]
-                      ? `Select ${filterOptions.find((option) => option.key === filter.dependsOn)?.label.toLowerCase() ?? "parent"} first`
-                      : (filter.allLabel ?? `All ${filter.label.toLowerCase()}`)}
-                  </option>
-                  {filter.values.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  className="max-w-full sm:max-w-60"
+                  options={[
+                    {
+                      value: "",
+                      label:
+                        filter.dependsOn && !activeFilters[filter.dependsOn]
+                          ? `Select ${filterOptions.find((option) => option.key === filter.dependsOn)?.label.toLowerCase() ?? "parent"} first`
+                          : (filter.allLabel ??
+                            allFilterLabels[filter.label.toLowerCase()] ??
+                            "All"),
+                    },
+                    ...filter.values.map((value) => ({ value, label: value })),
+                  ]}
+                />
+              </div>
             ))}
           </div>
         ) : null}
@@ -672,24 +690,21 @@ export function WorkspaceDataTable<Row extends { id: string }>({
           {filtered.length ? (currentPage - 1) * pageSize + 1 : 0}-
           {Math.min(currentPage * pageSize, filtered.length)} of {filtered.length}
         </span>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-2">
-            Rows{" "}
-            <select
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            Rows
+            <ChoiceSelect
+              compact
               aria-label="Rows per page"
-              value={pageSize}
-              onChange={(event) => {
-                setPageSize(Number(event.target.value));
+              value={String(pageSize)}
+              onValueChange={(size) => {
+                setPageSize(Number(size));
                 setPage(1);
               }}
-              className="h-11 rounded border border-slate-200 bg-white px-2"
-            >
-              <option>5</option>
-              <option>10</option>
-              <option>25</option>
-              <option>50</option>
-            </select>
-          </label>
+              options={["5", "10", "25", "50"].map((value) => ({ value, label: value }))}
+              className="w-20"
+            />
+          </div>
           <button
             aria-label="Previous page"
             disabled={currentPage === 1}

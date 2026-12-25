@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import { useReportColumns } from "../../../shared/ui/report-columns";
 import { ChevronRight, FileDown, FileSpreadsheet, Play } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -388,8 +389,8 @@ export function AdminReportsPage() {
             { key: "registrationNumber", label: "Registration number" },
             { key: "student", label: "Student" },
             { key: "status", label: "Status" },
-            { key: "class", label: "Class reference" },
-            { key: "section", label: "Section reference" },
+            { key: "class", label: "Class" },
+            { key: "section", label: "Section" },
             { key: "guardian", label: "Parent / guardian" },
             { key: "contact", label: "Contact" },
           ];
@@ -1052,7 +1053,7 @@ export function AdminReportsPage() {
           { key: "type", label: "Assessment category" },
           { key: "delivery", label: "Delivery mode" },
           { key: "date", label: "Date" },
-          { key: "class", label: "Class reference" },
+          { key: "class", label: "Class" },
           { key: "marks", label: "Total marks" },
           { key: "status", label: "Status" },
         ];
@@ -1603,26 +1604,22 @@ export function AdminReportsPage() {
               Select a report to review its scope and generate it.
             </p>
           </div>
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-600">
+          <div className="grid min-w-0 items-center gap-2 text-sm font-medium text-slate-600 sm:grid-cols-[auto_minmax(0,16rem)]">
             Category
-            <select
+            <ChoiceSelect
               aria-label="Report category"
               value={category}
-              onChange={(event) => {
-                const next = event.target.value;
+              onValueChange={(next) => {
                 setCategory(next);
                 setReportId(visibleCatalog.find((item) => item.category === next)?.id ?? "");
                 setExpandedReportId(null);
                 setGenerated(null);
                 clearResultFilters();
               }}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm"
-            >
-              {visibleCategories.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </label>
+              compact
+              options={visibleCategories.map((value) => ({ value, label: value }))}
+            />
+          </div>
         </div>
         {category === "Class Tests & Assessments" &&
         hasSessionPermission(session, "academics.examination.read") ? (
@@ -1756,93 +1753,86 @@ export function AdminReportsPage() {
                 </label>
                 {reportScopeOptions.classes.length ? (
                   <>
-                    <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                    <div className="min-w-0 space-y-1.5 text-xs font-bold text-slate-600">
                       Class
-                      <select
+                      <ChoiceSelect
                         aria-label="Filter report class"
                         value={classScopeFilter}
-                        onChange={(event) => {
-                          setClassScopeFilter(event.target.value);
+                        onValueChange={(choice) => {
+                          setClassScopeFilter(choice);
                           setSectionScopeFilter("");
                           setResultPage(1);
                         }}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-                      >
-                        <option value="">All classes</option>
-                        {reportScopeOptions.classes.map((className) => (
-                          <option key={className} value={className}>
-                            {className}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                        compact
+                        options={[
+                          { value: "", label: "All classes" },
+                          ...reportScopeOptions.classes.map((value) => ({ value, label: value })),
+                        ]}
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-1.5 text-xs font-bold text-slate-600">
                       Section
-                      <select
+                      <ChoiceSelect
                         aria-label="Filter report section"
                         value={sectionScopeFilter}
                         disabled={!classScopeFilter}
-                        onChange={(event) => {
-                          setSectionScopeFilter(event.target.value);
+                        onValueChange={(choice) => {
+                          setSectionScopeFilter(choice);
                           setResultPage(1);
                         }}
-                        className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50"
-                      >
-                        <option value="">
-                          {classScopeFilter ? "All sections" : "Select a class first"}
-                        </option>
-                        {reportScopeOptions.sections.map((sectionName) => (
-                          <option key={sectionName} value={sectionName}>
-                            {sectionName}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        compact
+                        options={[
+                          {
+                            value: "",
+                            label: classScopeFilter ? "All sections" : "Select a class first",
+                          },
+                          ...reportScopeOptions.sections.map((value) => ({ value, label: value })),
+                        ]}
+                      />
+                    </div>
                   </>
                 ) : null}
                 {selectableFilters.map((filter) => (
-                  <label key={filter.key} className="space-y-1.5 text-xs font-bold text-slate-600">
+                  <div
+                    key={filter.key}
+                    className="min-w-0 space-y-1.5 text-xs font-bold text-slate-600"
+                  >
                     {filter.label}
-                    <select
+                    <ChoiceSelect
                       aria-label={`Filter by ${filter.label}`}
                       value={resultFilters[filter.key] ?? ""}
-                      onChange={(event) => {
+                      onValueChange={(choice) => {
                         setResultFilters((current) => ({
                           ...current,
-                          [filter.key]: event.target.value,
+                          [filter.key]: choice,
                         }));
                         setResultPage(1);
                       }}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-                    >
-                      <option value="">All {filter.label.toLowerCase()}</option>
-                      {filter.options.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      compact
+                      options={[
+                        {
+                          value: "",
+                          label: filter.label.toLowerCase() === "status" ? "All statuses" : "All",
+                        },
+                        ...filter.options.map((value) => ({ value, label: value })),
+                      ]}
+                    />
+                  </div>
                 ))}
                 {dateFilters.length > 1 ? (
-                  <label className="space-y-1.5 text-xs font-bold text-slate-600">
+                  <div className="min-w-0 space-y-1.5 text-xs font-bold text-slate-600">
                     Date field
-                    <select
+                    <ChoiceSelect
                       aria-label="Report date field"
                       value={activeDateField}
-                      onChange={(event) => {
-                        setResultDateField(event.target.value);
+                      onValueChange={(choice) => {
+                        setResultDateField(choice);
                         setResultPage(1);
                       }}
-                      className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-                    >
-                      {dateFilters.map((column) => (
-                        <option key={column.key} value={column.key}>
-                          {column.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      compact
+                      options={dateFilters.map(({ key, label }) => ({ value: key, label }))}
+                    />
+                  </div>
                 ) : null}
                 {dateFilters.length ? (
                   <>

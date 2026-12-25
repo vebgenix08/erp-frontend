@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
@@ -110,9 +111,12 @@ describe("ScopedAcademicReports", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Generate report" }));
     const classFilter = await screen.findByRole("combobox", { name: "Filter by Class" });
-    fireEvent.change(classFilter, { target: { value: "Class 1" } });
+    const user = userEvent.setup();
+    await user.click(classFilter);
+    await user.click(screen.getByRole("option", { name: "Class 1" }));
     const sectionFilter = screen.getByRole("combobox", { name: "Filter by Section" });
-    fireEvent.change(sectionFilter, { target: { value: "B" } });
+    await user.click(sectionFilter);
+    await user.click(screen.getByRole("option", { name: "B" }));
 
     expect(screen.getByTestId("location")).toHaveAttribute("data-scope-id", scopeId);
     expect(screen.getByTestId("location")).toHaveTextContent("table_filterClass=Class+1");
@@ -143,6 +147,8 @@ describe("ScopedAcademicReports", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
     expect(await screen.findByRole("row", { name: /Class 1 · Section B/ })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Search records" })).toHaveValue("");
-    expect(screen.getByRole("combobox", { name: "Filter by Class" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Filter by Class" })).toHaveTextContent(
+      "All classes",
+    );
   });
 });

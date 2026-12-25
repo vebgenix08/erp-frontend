@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { WorkspaceDataTable } from "./teacher-workspace-primitives";
@@ -69,7 +70,8 @@ describe("WorkspaceDataTable", () => {
     expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
   });
 
-  it("filters rows using configured facets and resets them", () => {
+  it("filters rows using configured facets and resets them", async () => {
+    const user = userEvent.setup();
     render(
       <WorkspaceDataTable
         rows={rows}
@@ -78,9 +80,8 @@ describe("WorkspaceDataTable", () => {
         filters={[{ key: "periods", label: "Periods" }]}
       />,
     );
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter by Periods" }), {
-      target: { value: "2" },
-    });
+    await user.click(screen.getByRole("combobox", { name: "Filter by Periods" }));
+    await user.click(screen.getByRole("option", { name: "2" }));
     expect(screen.getByText("Teacher 2")).toBeInTheDocument();
     expect(screen.queryByText("Teacher 10")).not.toBeInTheDocument();
 
@@ -88,7 +89,8 @@ describe("WorkspaceDataTable", () => {
     expect(screen.getByText("Teacher 10")).toBeInTheDocument();
   });
 
-  it("loads section options for the chosen class and clears the section when class changes", () => {
+  it("loads section options for the chosen class and clears the section when class changes", async () => {
+    const user = userEvent.setup();
     const scopedRows = [
       { id: "a", name: "Grade 2 A", className: "Grade 2", sectionName: "A" },
       { id: "b", name: "Grade 2 B", className: "Grade 2", sectionName: "B" },
@@ -110,17 +112,20 @@ describe("WorkspaceDataTable", () => {
     const sectionFilter = screen.getByRole("combobox", { name: "Filter by Section" });
     expect(sectionFilter).toBeDisabled();
 
-    fireEvent.change(classFilter, { target: { value: "Grade 2" } });
+    await user.click(classFilter);
+    await user.click(screen.getByRole("option", { name: "Grade 2" }));
     expect(sectionFilter).toBeEnabled();
-    expect(within(sectionFilter).getByRole("option", { name: "A" })).toBeInTheDocument();
-    expect(within(sectionFilter).queryByRole("option", { name: "C" })).not.toBeInTheDocument();
+    await user.click(sectionFilter);
+    expect(screen.getByRole("option", { name: "A" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "C" })).not.toBeInTheDocument();
 
-    fireEvent.change(sectionFilter, { target: { value: "B" } });
+    await user.click(screen.getByRole("option", { name: "B" }));
     expect(screen.getByText("Grade 2 B")).toBeInTheDocument();
     expect(screen.queryByText("Grade 2 A")).not.toBeInTheDocument();
 
-    fireEvent.change(classFilter, { target: { value: "Grade 3" } });
-    expect(sectionFilter).toHaveValue("");
+    await user.click(classFilter);
+    await user.click(screen.getByRole("option", { name: "Grade 3" }));
+    expect(sectionFilter).toHaveTextContent("All sections");
     expect(screen.getByText("Grade 3 C")).toBeInTheDocument();
   });
 });

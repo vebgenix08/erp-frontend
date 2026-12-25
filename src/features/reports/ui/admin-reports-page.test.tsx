@@ -101,6 +101,15 @@ vi.mock("../../academic-planning/api/academic-planning.api", () => ({
   listTimetableVersions: vi.fn(),
 }));
 
+async function choose(
+  user: ReturnType<typeof userEvent.setup>,
+  trigger: HTMLElement,
+  name: string,
+) {
+  await user.click(trigger);
+  await user.click(await screen.findByRole("option", { name }));
+}
+
 describe("AdminReportsPage", () => {
   afterEach(cleanup);
 
@@ -193,9 +202,9 @@ describe("AdminReportsPage", () => {
     const classFilter = screen.getByLabelText("Filter report class");
     const sectionFilter = screen.getByLabelText("Filter report section");
     expect(sectionFilter).toBeDisabled();
-    await user.selectOptions(classFilter, "Class 1");
+    await choose(user, classFilter, "Class 1");
     expect(sectionFilter).toBeEnabled();
-    await user.selectOptions(sectionFilter, "Section A");
+    await choose(user, sectionFilter, "Section A");
     expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Search report records"), "missing student");
@@ -204,11 +213,11 @@ describe("AdminReportsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Clear all filters" }));
     expect(screen.getByLabelText("Search report records")).toHaveValue("");
-    expect(classFilter).toHaveValue("");
+    expect(classFilter).toHaveTextContent("All classes");
     expect(sectionFilter).toBeDisabled();
     expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText("Filter by Status"), "ACTIVE");
+    await choose(user, screen.getByLabelText("Filter by Status"), "ACTIVE");
     expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
   });
 
@@ -216,7 +225,7 @@ describe("AdminReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.selectOptions(screen.getByLabelText("Report category"), "Class Tests & Assessments");
+    await choose(user, screen.getByLabelText("Report category"), "Class Tests & Assessments");
 
     expect(
       screen.getByRole("button", { name: "Class Test & Assessment Schedule" }),
@@ -265,7 +274,7 @@ describe("AdminReportsPage", () => {
     ]);
     renderPage();
 
-    await user.selectOptions(screen.getByLabelText("Report category"), "Academic Setup");
+    await choose(user, screen.getByLabelText("Report category"), "Academic Setup");
     expect(screen.getByRole("button", { name: "Academic Unit Report" })).toBeInTheDocument();
     expect(listCampusAcademicUnits).not.toHaveBeenCalled();
 
@@ -288,9 +297,11 @@ describe("AdminReportsPage", () => {
     mockSession.permissions = ["academics.student.read", "academics.structure.read"];
     renderPage();
 
+    await user.click(screen.getByRole("combobox", { name: "Report category" }));
     expect(screen.getByRole("option", { name: "Students" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Staff" })).not.toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Admissions" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Student Master Report" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Student Master Report" }));
@@ -362,7 +373,7 @@ describe("AdminReportsPage", () => {
     });
     renderPage();
 
-    await user.selectOptions(screen.getByLabelText("Report category"), "Users & Access");
+    await choose(user, screen.getByLabelText("Report category"), "Users & Access");
     await user.click(screen.getByRole("button", { name: "User Account Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
@@ -397,7 +408,7 @@ describe("AdminReportsPage", () => {
     ];
     renderPage();
 
-    await user.selectOptions(screen.getByLabelText("Report category"), "Timetable");
+    await choose(user, screen.getByLabelText("Report category"), "Timetable");
 
     expect(screen.getByRole("button", { name: "Published Class Timetable" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Room Timetable" })).toBeInTheDocument();
@@ -508,7 +519,7 @@ describe("AdminReportsPage", () => {
     });
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Academic Setup");
+    await choose(user, screen.getByLabelText("Report category"), "Academic Setup");
     await user.click(screen.getByRole("button", { name: "Teaching Assignment Report" }));
     expect(listSubjectOfferings).not.toHaveBeenCalled();
 
@@ -534,8 +545,8 @@ describe("AdminReportsPage", () => {
       expect.objectContaining({ campusId: "campus-1", page: 1, pageSize: 100 }),
     );
 
-    await user.selectOptions(screen.getByLabelText("Filter report class"), "Class 1");
-    await user.selectOptions(screen.getByLabelText("Filter report section"), "Section A");
+    await choose(user, screen.getByLabelText("Filter report class"), "Class 1");
+    await choose(user, screen.getByLabelText("Filter report section"), "Section A");
     expect(screen.getByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
     expect(
       screen.queryByRole("cell", { name: "Science Practical Group · Section A" }),
@@ -547,7 +558,7 @@ describe("AdminReportsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.selectOptions(screen.getByLabelText("Report category"), "Academic Reports");
+    await choose(user, screen.getByLabelText("Report category"), "Academic Reports");
 
     expect(
       screen.getByRole("button", { name: "Institution Academic Summary" }),
@@ -635,7 +646,7 @@ describe("AdminReportsPage", () => {
     });
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Admissions");
+    await choose(user, screen.getByLabelText("Report category"), "Admissions");
     await user.click(screen.getByRole("button", { name: "Campus-wise Admission Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
@@ -687,7 +698,7 @@ describe("AdminReportsPage", () => {
     });
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Staff");
+    await choose(user, screen.getByLabelText("Report category"), "Staff");
     await user.click(screen.getByRole("button", { name: "Campus-wise Staff Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
@@ -739,7 +750,7 @@ describe("AdminReportsPage", () => {
     });
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Staff");
+    await choose(user, screen.getByLabelText("Report category"), "Staff");
     await user.click(screen.getByRole("button", { name: "Campus-wise Staff Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
@@ -793,7 +804,7 @@ describe("AdminReportsPage", () => {
     });
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Class Tests & Assessments");
+    await choose(user, screen.getByLabelText("Report category"), "Class Tests & Assessments");
     await user.click(screen.getByRole("button", { name: "Class Test & Assessment Schedule" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 
@@ -901,7 +912,7 @@ describe("AdminReportsPage", () => {
     });
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Timetable");
+    await choose(user, screen.getByLabelText("Report category"), "Timetable");
 
     const generateReport = async (name: string) => {
       await user.click(screen.getByRole("button", { name }));
@@ -989,7 +1000,7 @@ describe("AdminReportsPage", () => {
     vi.mocked(listTimetableConflicts).mockResolvedValue([]);
 
     renderPage();
-    await user.selectOptions(screen.getByLabelText("Report category"), "Timetable");
+    await choose(user, screen.getByLabelText("Report category"), "Timetable");
     await user.click(screen.getByRole("button", { name: "Room Utilization Report" }));
     await user.click(screen.getByRole("button", { name: "Generate report" }));
 

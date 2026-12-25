@@ -1,4 +1,8 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  listTeacherAttendanceHistory,
+  listTeacherMarksHistory,
+} from "../../teacher-history/api/teacher-history.api";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTeacherMarksWorkspace } from "../../teacher-marks/api/teacher-marks.api";
@@ -102,34 +106,120 @@ describe("TeacherReportsPage", () => {
     const classFilter = await screen.findByLabelText("Report class");
     const sectionFilter = screen.getByLabelText("Report section");
     const subjectFilter = screen.getByLabelText("Report subject");
-    expect(
-      within(classFilter).getByRole("option", { name: "Class 1 · School Education" }),
-    ).toBeInTheDocument();
-    expect(
-      within(classFilter).getByRole("option", { name: "Class 1 · Pre-University" }),
-    ).toBeInTheDocument();
-    expect(
-      within(classFilter).queryByRole("option", { name: "class-1-school" }),
-    ).not.toBeInTheDocument();
     expect(sectionFilter).toBeDisabled();
     expect(subjectFilter).toBeDisabled();
-
-    await user.selectOptions(classFilter, "class-2");
+    await user.click(classFilter);
+    expect(screen.getByRole("option", { name: "Class 1 · School Education" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Class 1 · Pre-University" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "class-1-school" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Grade 2" }));
     expect(sectionFilter).toBeEnabled();
-    expect(within(sectionFilter).getByRole("option", { name: "A" })).toBeInTheDocument();
-    expect(within(sectionFilter).getByRole("option", { name: "B" })).toBeInTheDocument();
-    expect(within(sectionFilter).queryByRole("option", { name: "C" })).not.toBeInTheDocument();
-
-    await user.selectOptions(sectionFilter, "section-2a");
+    await user.click(sectionFilter);
+    expect(screen.getByRole("option", { name: "A" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "B" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "C" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "A" }));
     expect(subjectFilter).toBeEnabled();
-    expect(within(subjectFilter).getByRole("option", { name: "Mathematics" })).toBeInTheDocument();
-    expect(
-      within(subjectFilter).queryByRole("option", { name: "Science" }),
-    ).not.toBeInTheDocument();
-
-    await user.selectOptions(classFilter, "class-3");
-    expect(sectionFilter).toHaveValue("");
+    await user.click(subjectFilter);
+    expect(screen.queryByRole("option", { name: "Science" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Mathematics" }));
+    await user.click(classFilter);
+    await user.click(screen.getByRole("option", { name: "Grade 3" }));
+    expect(sectionFilter).toHaveTextContent("All sections");
     expect(subjectFilter).toBeDisabled();
-    expect(within(sectionFilter).getByRole("option", { name: "C" })).toBeInTheDocument();
+    await user.click(sectionFilter);
+    expect(screen.getByRole("option", { name: "C" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "A" })).not.toBeInTheDocument();
+  });
+
+  it("keeps same-name classes separate in generated attendance and limits the request to the selected class", async () => {
+    const user = userEvent.setup();
+    const base = {
+      date: "2026-12-15",
+      className: "Class 1",
+      sectionName: "A",
+      startTime: "10:00",
+      endTime: "10:45",
+      studentCount: 20,
+      presentCount: 18,
+      absentCount: 2,
+      status: "SUBMITTED" as const,
+    };
+    vi.mocked(listTeacherAttendanceHistory).mockResolvedValueOnce({
+      page: 1,
+      total: 2,
+      pageSize: 100,
+      totalPages: 1,
+      items: [
+        {
+          ...base,
+          id: "morning",
+          subjectOfferingId: "offering-school-class-1",
+          subjectName: "English language",
+        },
+        {
+          ...base,
+          id: "afternoon",
+          subjectOfferingId: "offering-pu-class-1",
+          subjectName: "English literature",
+        },
+      ],
+    });
+    render(<TeacherReportsPage />);
+    await user.click(await screen.findByRole("combobox", { name: "Report class" }));
+    await user.click(screen.getByRole("option", { name: "Class 1 · Pre-University" }));
+    expect(listTeacherAttendanceHistory).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Generate report" }));
+    expect(await screen.findByRole("cell", { name: "English literature" })).toBeInTheDocument();
+    expect(screen.queryByRole("cell", { name: "English language" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Filter by Class" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Filter by Section" })).toBeEnabled();
+    await user.click(screen.getByRole("combobox", { name: "Rows per page" }));
+    await user.click(screen.getByRole("option", { name: "25" }));
+    expect(screen.getByRole("combobox", { name: "Rows per page" })).toHaveTextContent("25");
+    expect(getTeacherMarksWorkspace).toHaveBeenCalledWith({
+      academicYearId: "year-1",
+      campusId: "campus-1",
+      metadataOnly: true,
+    });
+    expect(listTeacherAttendanceHistory).toHaveBeenCalledWith({
+      page: 1,
+      pageSize: 100,
+      academicYearId: "year-1",
+      classId: "class-1-pu",
+    });
+  });
+  it("preserves all five assessment statuses in the submission register", async () => {
+    const user = userEvent.setup();
+    const statuses = ["DRAFT", "SUBMITTED", "CHANGES_REQUESTED", "APPROVED", "LOCKED"] as const;
+    vi.mocked(listTeacherMarksHistory).mockResolvedValueOnce({
+      page: 1,
+      total: 5,
+      pageSize: 100,
+      totalPages: 1,
+      items: statuses.map((status, i) => ({
+        id: String(i),
+        subjectOfferingId: "offering-2a-math",
+        subjectName: "Mathematics",
+        className: "Grade 2",
+        sectionName: "A",
+        assessmentId: String(i),
+        assessmentName: "Internal assessment " + (i + 1),
+        maximumMarks: 50,
+        status,
+        studentCount: 20,
+        recordedCount: 19,
+        absentCount: 1,
+        pendingCount: 0,
+        updatedAt: "2026-11-01T08:15:00Z",
+      })),
+    });
+    render(<TeacherReportsPage />);
+    await user.click(await screen.findByRole("combobox", { name: "Report type" }));
+    await user.click(screen.getByRole("option", { name: "Assessment Submission Status" }));
+    expect(listTeacherMarksHistory).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Generate report" }));
+    for (const name of ["Draft", "Submitted", "Changes requested", "Approved", "Locked"])
+      expect(await screen.findByRole("cell", { name })).toBeInTheDocument();
   });
 });

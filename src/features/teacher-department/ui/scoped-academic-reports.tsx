@@ -1,3 +1,5 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
+import { Input } from "../../../shared/ui/input";
 import {
   BarChart3,
   CalendarCheck,
@@ -825,23 +827,17 @@ export function ScopedAcademicReports({
     <div className="space-y-5">
       <WorkspaceSurface>
         <div className="grid gap-4 p-4 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.2fr)] lg:items-end">
-          <label>
+          <div className="min-w-0">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
               Report type
             </span>
-            <select
+            <ChoiceSelect
               aria-label="Report type"
               value={reportType}
-              onChange={(event) => updateReportType(event.target.value as ScopedReportType)}
-              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
-            >
-              {availableReports.map((report) => (
-                <option key={report.id} value={report.id}>
-                  {report.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={(choice) => updateReportType(choice as ScopedReportType)}
+              options={availableReports.map(({ id, label }) => ({ value: id, label }))}
+            />
+          </div>
           <div className="flex items-end justify-start lg:justify-end">
             <WorkspaceButton
               variant="primary"
@@ -852,7 +848,7 @@ export function ScopedAcademicReports({
               {generating ? "Generating report..." : "Generate report"}
             </WorkspaceButton>
           </div>
-          <dl className="grid gap-3 text-xs sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="grid gap-3 text-xs sm:grid-cols-2 lg:col-span-2 xl:grid-cols-4">
             <div>
               <dt className="font-bold uppercase tracking-wide text-slate-400">Scope</dt>
               <dd className="mt-1 font-semibold text-slate-800">{scopeLabel}</dd>
@@ -875,28 +871,28 @@ export function ScopedAcademicReports({
 
       {usesDateRange ? (
         <WorkspaceSurface>
-          <div className="flex flex-wrap items-end gap-3 p-4">
-            <label>
+          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="min-w-0">
               <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
                 Period
               </span>
-              <select
+              <ChoiceSelect
                 aria-label="Report period"
                 value={searchParams.get("period") ?? "CUSTOM"}
-                onChange={(event) => updatePeriod(event.target.value)}
-                className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
-              >
-                <option value="TODAY">Today</option>
-                <option value="WEEK">Last 7 days</option>
-                <option value="MONTH">This month</option>
-                <option value="CUSTOM">Custom range</option>
-              </select>
-            </label>
-            <label>
+                onValueChange={(choice) => updatePeriod(choice)}
+                options={[
+                  { value: "TODAY", label: "Today" },
+                  { value: "WEEK", label: "Last 7 days" },
+                  { value: "MONTH", label: "This month" },
+                  { value: "CUSTOM", label: "Custom range" },
+                ]}
+              />
+            </div>
+            <div className="min-w-0">
               <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
                 From
               </span>
-              <input
+              <Input
                 aria-label="Report date from"
                 type="date"
                 value={periodFrom}
@@ -912,14 +908,14 @@ export function ScopedAcademicReports({
                     { state: location.state },
                   )
                 }
-                className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
+                className="h-11 bg-white text-sm font-semibold"
               />
-            </label>
-            <label>
+            </div>
+            <div className="min-w-0">
               <span className="mb-1.5 block text-[10px] font-extrabold uppercase tracking-wide text-slate-500">
                 To
               </span>
-              <input
+              <Input
                 aria-label="Report date to"
                 type="date"
                 value={periodTo}
@@ -936,9 +932,9 @@ export function ScopedAcademicReports({
                     { state: location.state },
                   )
                 }
-                className="h-11 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800"
+                className="h-11 bg-white text-sm font-semibold"
               />
-            </label>
+            </div>
             <span className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-500">
               <CalendarRange size={16} aria-hidden="true" />
               {daysBetween(periodFrom, periodTo)} calendar day

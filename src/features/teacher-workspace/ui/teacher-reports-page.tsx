@@ -1,3 +1,5 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
+import { Input } from "../../../shared/ui/input";
 import {
   BarChart3,
   CalendarDays,
@@ -129,7 +131,7 @@ const reports: Array<{ id: ReportType; label: string; description: string }> = [
   {
     id: "SUBMISSION_STATUS",
     label: "Assessment Submission Status",
-    description: "Draft and submitted registers with recorded, absent and pending counts.",
+    description: "Register status with recorded, absent and pending counts.",
   },
 ];
 
@@ -155,12 +157,16 @@ async function loadAll<Item>(
 ) {
   const first = await loader({ ...input, page: 1, pageSize: 100 });
   if (first.totalPages <= 1) return first.items;
-  const remaining = await Promise.all(
-    Array.from({ length: first.totalPages - 1 }, (_, index) =>
-      loader({ ...input, page: index + 2, pageSize: 100 }),
-    ),
-  );
-  return [first, ...remaining].flatMap((page) => page.items);
+  const items = [...first.items];
+  for (let page = 2; page <= first.totalPages; page += 3) {
+    const pages = await Promise.all(
+      Array.from({ length: Math.min(3, first.totalPages - page + 1) }, (_, offset) =>
+        loader({ ...input, page: page + offset, pageSize: 100 }),
+      ),
+    );
+    for (const result of pages) items.push(...result.items);
+  }
+  return items;
 }
 
 function toTestRow(
@@ -189,6 +195,22 @@ function toTestRow(
 }
 
 export function TeacherReportsPage() {
+  const { operatingContext } = useTeacherWorkspace();
+  return (
+    <AcademicReportFilters
+      key={JSON.stringify([operatingContext.campusId, operatingContext.academicYearId])}
+    />
+  );
+}
+const submissionLabels = {
+  DRAFT: "Draft",
+  SUBMITTED: "Submitted",
+  APPROVED: "Approved",
+  LOCKED: "Locked",
+  CHANGES_REQUESTED: "Changes requested",
+} satisfies Record<TeacherMarksHistoryItem["status"], string>;
+const completedStatus = (label: string) => ["Submitted", "Approved", "Locked"].includes(label);
+function AcademicReportFilters() {
   const { operatingContext, accessLabel } = useTeacherWorkspace();
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [attendanceHistory, setAttendanceHistory] = useState<TeacherAttendanceHistoryItem[]>([]);
@@ -213,13 +235,14 @@ export function TeacherReportsPage() {
           ...(operatingContext.academicYearId
             ? { academicYearId: operatingContext.academicYearId }
             : {}),
+          ...(operatingContext.campusId ? { campusId: operatingContext.campusId } : {}),
           ...(selection?.offeringId ? { subjectOfferingId: selection.offeringId } : {}),
           ...(selection?.assessmentId ? { assessmentId: selection.assessmentId } : {}),
           ...(metadataOnly ? { metadataOnly: true } : {}),
         };
         const marksWorkspace = await getTeacherMarksWorkspace(context);
         setWorkspace(marksWorkspace);
-        setOfferingId(selection?.offeringId ?? offeringId);
+        setOfferingId(selection?.offeringId ?? "");
         setAssessmentId(marksWorkspace.selectedAssessment?.id ?? "");
         return true;
       } catch (value) {
@@ -229,15 +252,12 @@ export function TeacherReportsPage() {
         setLoading(false);
       }
     },
-    [offeringId, operatingContext.academicYearId],
+    [operatingContext.campusId, operatingContext.academicYearId],
   );
 
   useEffect(() => {
-    setMarksHistory([]);
-    setGeneratedAt(null);
     void load(undefined, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [operatingContext.academicYearId]);
+  }, [load]);
 
   const classOptions = useMemo(
     () => teacherReportClassOptions(workspace?.offerings ?? []),
@@ -272,12 +292,36 @@ export function TeacherReportsPage() {
     [classFilter, sectionFilter, workspace?.offerings],
   );
 
+  // Display labels can include programme or campus qualifiers. Match the actual
+  // teaching assignments so identical class names never combine different cohorts.
+  const includedOfferings = useMemo(
+    () =>
+      new Set(
+        (workspace?.offerings ?? [])
+          .filter(
+            (item) =>
+              (!operatingContext.campusId || item.campusId === operatingContext.campusId) &&
+              (!classFilter || offeringClassKey(item) === classFilter) &&
+              (!sectionFilter || offeringSectionKey(item) === sectionFilter) &&
+              (!offeringId || item.id === offeringId),
+          )
+          .map((item) => item.id),
+      ),
+    [workspace?.offerings, operatingContext.campusId, classFilter, sectionFilter, offeringId],
+  );
   const generateReport = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const historyInput = operatingContext.academicYearId
-      ? { academicYearId: operatingContext.academicYearId }
-      : {};
+    setGeneratedAt(null);
+    const selection = workspace?.offerings.find((item) => includedOfferings.has(item.id));
+    const historyInput = {
+      ...(operatingContext.academicYearId
+        ? { academicYearId: operatingContext.academicYearId }
+        : {}),
+      ...(classFilter && selection?.classId ? { classId: selection.classId } : {}),
+      ...(sectionFilter && selection?.sectionId ? { sectionId: selection.sectionId } : {}),
+      ...(offeringId ? { subjectOfferingId: offeringId } : {}),
+    };
     try {
       if (reportType === "DAILY_ATTENDANCE" || reportType === "MONTHLY_ATTENDANCE") {
         setAttendanceHistory(await loadAll(listTeacherAttendanceHistory, historyInput));
@@ -294,20 +338,27 @@ export function TeacherReportsPage() {
     } finally {
       setLoading(false);
     }
-  }, [assessmentId, load, offeringId, operatingContext.academicYearId, reportType]);
+  }, [
+    assessmentId,
+    load,
+    offeringId,
+    operatingContext.academicYearId,
+    reportType,
+    workspace?.offerings,
+    includedOfferings,
+    classFilter,
+    sectionFilter,
+  ]);
 
   const filteredAttendance = useMemo(
     () =>
       attendanceHistory.filter(
         (row) =>
-          (!offeringId || row.subjectOfferingId === offeringId) &&
-          (!selectedClassName || row.className === selectedClassName) &&
-          (!selectedSectionName ||
-            (row.sectionName ?? "Common / no section") === selectedSectionName) &&
+          includedOfferings.has(row.subjectOfferingId) &&
           (!dateFrom || row.date >= dateFrom) &&
           (!dateTo || row.date <= dateTo),
       ),
-    [attendanceHistory, dateFrom, dateTo, offeringId, selectedClassName, selectedSectionName],
+    [attendanceHistory, dateFrom, dateTo, includedOfferings],
   );
 
   const dailyRows = useMemo<DailyRow[]>(
@@ -370,13 +421,7 @@ export function TeacherReportsPage() {
   const submissionRows = useMemo<SubmissionRow[]>(
     () =>
       marksHistory
-        .filter(
-          (row) =>
-            (!offeringId || row.subjectOfferingId === offeringId) &&
-            (!selectedClassName || row.className === selectedClassName) &&
-            (!selectedSectionName ||
-              (row.sectionName ?? "Common / no section") === selectedSectionName),
-        )
+        .filter((row) => includedOfferings.has(row.subjectOfferingId))
         .map((row) => ({
           id: row.id,
           filterClass: row.className ?? "",
@@ -389,10 +434,10 @@ export function TeacherReportsPage() {
           recorded: row.recordedCount,
           absent: row.absentCount,
           pending: row.pendingCount,
-          status: row.status === "SUBMITTED" ? "Submitted" : "Draft",
+          status: submissionLabels[row.status],
           lastUpdated: displayDateTime(row.updatedAt),
         })),
-    [marksHistory, offeringId, selectedClassName, selectedSectionName],
+    [marksHistory, includedOfferings],
   );
 
   const attendanceColumns: WorkspaceTableColumn<DailyRow>[] = [
@@ -408,7 +453,7 @@ export function TeacherReportsPage() {
       key: "status",
       label: "Status",
       render: (row) => (
-        <WorkspaceStatus tone={row.status === "Submitted" ? "success" : "warning"}>
+        <WorkspaceStatus tone={completedStatus(row.status) ? "success" : "warning"}>
           {row.status}
         </WorkspaceStatus>
       ),
@@ -453,7 +498,7 @@ export function TeacherReportsPage() {
       key: "status",
       label: "Status",
       render: (row) => (
-        <WorkspaceStatus tone={row.status === "Submitted" ? "success" : "warning"}>
+        <WorkspaceStatus tone={completedStatus(row.status) ? "success" : "warning"}>
           {row.status}
         </WorkspaceStatus>
       ),
@@ -468,6 +513,36 @@ export function TeacherReportsPage() {
   const selectedReport = reports.find((report) => report.id === reportType)!;
   const isAttendance = reportType === "DAILY_ATTENDANCE" || reportType === "MONTHLY_ATTENDANCE";
   const isTest = reportType === "TEST_REGISTER" || reportType === "TEST_ANALYSIS";
+  const assessmentReady = !!offeringId && workspace?.selectedOffering?.id === offeringId;
+  const tableScope = [
+    ...(!classFilter ? [{ key: "filterClass" as const, label: "Class" }] : []),
+    ...(!sectionFilter
+      ? [
+          {
+            key: "filterSection" as const,
+            label: "Section",
+            ...(!classFilter ? { dependsOn: "filterClass" as const } : {}),
+          },
+        ]
+      : []),
+    ...(!offeringId ? [{ key: "subject" as const, label: "Subject" }] : []),
+  ];
+  const reportContext = {
+    title: selectedReport.label,
+    scope: [
+      operatingContext.campusName,
+      operatingContext.academicYearName,
+      selectedClassName,
+      selectedSectionName,
+      subjectOptions.find((item) => item.id === offeringId)?.subjectName,
+      isTest ? workspace?.selectedAssessment?.name : "",
+      isAttendance && dateFrom ? "From " + displayDate(dateFrom) : "",
+      isAttendance && dateTo ? "To " + displayDate(dateTo) : "",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    generatedAt: generatedAt ?? new Date(),
+  };
   const summary = workspace?.summary ?? {
     students: 0,
     recorded: 0,
@@ -493,17 +568,26 @@ export function TeacherReportsPage() {
 
       <WorkspaceSurface>
         <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4">
-          <label>
+          <div className="min-w-0">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Report type
             </span>
-            <select
+            <ChoiceSelect
               aria-label="Report type"
+              disabled={loading}
               value={reportType}
-              onChange={(event) => {
-                const next = event.target.value as ReportType;
+              onValueChange={(choice) => {
+                const next = choice as ReportType;
                 setReportType(next);
                 setGeneratedAt(null);
+                setError(null);
+                if (
+                  (next === "TEST_REGISTER" || next === "TEST_ANALYSIS") &&
+                  offeringId &&
+                  workspace?.selectedOffering?.id !== offeringId
+                ) {
+                  void load({ offeringId }, true);
+                }
                 if (
                   (next === "TEST_REGISTER" || next === "TEST_ANALYSIS") &&
                   !offeringId &&
@@ -516,95 +600,81 @@ export function TeacherReportsPage() {
                   setOfferingId(workspace.selectedOffering.id);
                 }
               }}
-              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
-            >
-              {reports.map((report) => (
-                <option key={report.id} value={report.id}>
-                  {report.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
+              options={reports.map(({ id, label }) => ({ value: id, label }))}
+            />
+          </div>
+          <div className="min-w-0">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Class
             </span>
-            <select
+            <ChoiceSelect
               aria-label="Report class"
+              disabled={loading}
               value={classFilter}
-              onChange={(event) => {
-                setClassFilter(event.target.value);
+              onValueChange={(choice) => {
+                setClassFilter(choice);
                 setSectionFilter("");
                 setOfferingId("");
                 setGeneratedAt(null);
               }}
-              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
-            >
-              <option value="">All assigned classes</option>
-              {classOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
+              options={[{ value: "", label: "All assigned classes" }, ...classOptions]}
+            />
+          </div>
+          <div className="min-w-0">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Section
             </span>
-            <select
+            <ChoiceSelect
               aria-label="Report section"
               value={sectionFilter}
-              disabled={!classFilter}
-              onChange={(event) => {
-                setSectionFilter(event.target.value);
+              disabled={loading || !classFilter}
+              onValueChange={(choice) => {
+                setSectionFilter(choice);
                 setOfferingId("");
                 setGeneratedAt(null);
               }}
-              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:bg-slate-50"
-            >
-              <option value="">{classFilter ? "All sections" : "Select a class first"}</option>
-              {sectionOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
+              options={[
+                { value: "", label: classFilter ? "All sections" : "Select a class first" },
+                ...sectionOptions,
+              ]}
+            />
+          </div>
+          <div className="min-w-0">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Subject
             </span>
-            <select
+            <ChoiceSelect
               aria-label="Report subject"
               value={offeringId}
-              disabled={!classFilter || !sectionFilter}
-              onChange={(event) => {
-                const value = event.target.value;
+              disabled={loading || !classFilter || !sectionFilter}
+              onValueChange={(value) => {
                 setOfferingId(value);
                 setGeneratedAt(null);
                 if (isTest && value) void load({ offeringId: value }, true);
               }}
-              className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold disabled:cursor-not-allowed disabled:bg-slate-50"
-            >
-              <option value="">
-                {classFilter && sectionFilter ? "All subjects" : "Select class and section first"}
-              </option>
-              {subjectOptions.map((offering) => (
-                <option key={offering.id} value={offering.id}>
-                  {offering.subjectName}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={[
+                {
+                  value: "",
+                  label:
+                    classFilter && sectionFilter
+                      ? isTest
+                        ? "Select a subject"
+                        : "All subjects"
+                      : "Select class and section first",
+                },
+                ...subjectOptions.map(({ id, subjectName }) => ({ value: id, label: subjectName })),
+              ]}
+            />
+          </div>
           {isAttendance ? (
             <>
-              <label>
+              <div className="min-w-0">
                 <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
                   From date
                 </span>
-                <input
+                <Input
                   aria-label="From date"
+                  disabled={loading}
                   type="date"
                   value={dateFrom}
                   max={dateTo || undefined}
@@ -612,15 +682,16 @@ export function TeacherReportsPage() {
                     setDateFrom(event.target.value);
                     setGeneratedAt(null);
                   }}
-                  className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
+                  className="h-11 bg-white text-sm font-semibold"
                 />
-              </label>
-              <label>
+              </div>
+              <div className="min-w-0">
                 <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
                   To date
                 </span>
-                <input
+                <Input
                   aria-label="To date"
+                  disabled={loading}
                   type="date"
                   value={dateTo}
                   min={dateFrom || undefined}
@@ -628,42 +699,56 @@ export function TeacherReportsPage() {
                     setDateTo(event.target.value);
                     setGeneratedAt(null);
                   }}
-                  className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
+                  className="h-11 bg-white text-sm font-semibold"
                 />
-              </label>
+              </div>
             </>
           ) : isTest ? (
-            <label className="xl:col-span-2">
+            <div className="min-w-0 xl:col-span-2">
               <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
                 Assessment
               </span>
-              <select
+              <ChoiceSelect
                 aria-label="Assessment"
-                value={assessmentId}
-                disabled={!workspace?.assessments.length}
-                onChange={(event) => {
-                  const value = event.target.value;
+                value={assessmentReady ? assessmentId : ""}
+                disabled={loading || !assessmentReady || !workspace?.assessments.length}
+                onValueChange={(value) => {
                   setAssessmentId(value);
                   setGeneratedAt(null);
                 }}
-                className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-xs font-bold"
-              >
-                {!workspace?.assessments.length ? (
-                  <option value="">No assessment configured</option>
-                ) : null}
-                {workspace?.assessments.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name} · {item.maximumMarks} marks
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={
+                  assessmentReady && workspace?.assessments.length
+                    ? workspace.assessments.map(({ id, name, maximumMarks }) => ({
+                        value: id,
+                        label: name + " · " + maximumMarks + " marks",
+                      }))
+                    : [
+                        {
+                          value: "",
+                          label: !offeringId
+                            ? "Select a subject first"
+                            : !assessmentReady
+                              ? loading
+                                ? "Loading assessments…"
+                                : "Select a subject again"
+                              : "No assessment configured",
+                        },
+                      ]
+                }
+              />
+            </div>
           ) : null}
-          <div className="flex items-end justify-end md:col-span-2 xl:col-span-4">
+          <div
+            className={
+              isAttendance || isTest
+                ? "flex items-end justify-end md:col-span-2"
+                : "flex items-end justify-end md:col-span-2 xl:col-span-4"
+            }
+          >
             <WorkspaceButton
               variant="primary"
               icon={FileChartColumn}
-              disabled={loading || (isTest && (!offeringId || !assessmentId))}
+              disabled={loading || (isTest && (!assessmentReady || !assessmentId))}
               onClick={() => void generateReport()}
             >
               {loading ? "Generating report..." : "Generate report"}
@@ -747,16 +832,16 @@ export function TeacherReportsPage() {
                 icon={FileChartColumn}
               />
               <WorkspaceKpi
-                label="Submitted"
-                value={submissionRows.filter((row) => row.status === "Submitted").length}
-                detail="Completed registers"
+                label="Submitted or finalised"
+                value={submissionRows.filter((row) => completedStatus(row.status)).length}
+                detail="Submitted, approved or locked"
                 icon={CheckCircle2}
                 tone="green"
               />
               <WorkspaceKpi
-                label="Draft"
-                value={submissionRows.filter((row) => row.status === "Draft").length}
-                detail="Still editable"
+                label="Needs work"
+                value={submissionRows.filter((row) => !completedStatus(row.status)).length}
+                detail="Draft or changes requested"
                 icon={ClipboardCheck}
                 tone="amber"
               />
@@ -782,7 +867,14 @@ export function TeacherReportsPage() {
           </p>
         </div>
         {error ? (
-          <ErrorState message={error} retry={() => void generateReport()} />
+          <ErrorState
+            message={error}
+            retry={() =>
+              isTest && offeringId && !assessmentReady
+                ? void load({ offeringId }, true)
+                : void generateReport()
+            }
+          />
         ) : loading ? (
           <LoadingState label="Generating report" />
         ) : !generatedAt ? (
@@ -809,71 +901,35 @@ export function TeacherReportsPage() {
           />
         ) : reportType === "DAILY_ATTENDANCE" ? (
           <WorkspaceDataTable
-            reportContext={{
-              title: selectedReport.label,
-              scope: [operatingContext.campusName, operatingContext.academicYearName]
-                .filter(Boolean)
-                .join(" · "),
-              generatedAt: generatedAt ?? new Date(),
-            }}
+            reportContext={reportContext}
             rows={dailyRows}
             columns={attendanceColumns}
             downloadName="daily-attendance-register"
-            filters={[
-              { key: "filterClass", label: "Class" },
-              { key: "filterSection", label: "Section", dependsOn: "filterClass" },
-              { key: "subject", label: "Subject" },
-              { key: "status", label: "Status" },
-            ]}
+            filters={[...tableScope, { key: "status", label: "Status" }]}
           />
         ) : reportType === "MONTHLY_ATTENDANCE" ? (
           <WorkspaceDataTable
-            reportContext={{
-              title: selectedReport.label,
-              scope: [operatingContext.campusName, operatingContext.academicYearName]
-                .filter(Boolean)
-                .join(" · "),
-              generatedAt: generatedAt ?? new Date(),
-            }}
+            reportContext={reportContext}
             rows={monthlyRows}
             columns={monthlyColumns}
             downloadName="monthly-attendance-summary"
-            filters={[
-              { key: "month", label: "Month" },
-              { key: "filterClass", label: "Class" },
-              { key: "filterSection", label: "Section", dependsOn: "filterClass" },
-              { key: "subject", label: "Subject" },
-            ]}
+            filters={[{ key: "month", label: "Month" }, ...tableScope]}
           />
         ) : reportType === "SUBMISSION_STATUS" ? (
           <WorkspaceDataTable
-            reportContext={{
-              title: selectedReport.label,
-              scope: [operatingContext.campusName, operatingContext.academicYearName]
-                .filter(Boolean)
-                .join(" · "),
-              generatedAt: generatedAt ?? new Date(),
-            }}
+            reportContext={reportContext}
             rows={submissionRows}
             columns={submissionColumns}
             downloadName="assessment-submission-status"
             filters={[
               { key: "assessment", label: "Assessment" },
-              { key: "filterClass", label: "Class" },
-              { key: "filterSection", label: "Section", dependsOn: "filterClass" },
-              { key: "subject", label: "Subject" },
+              ...tableScope,
               { key: "status", label: "Status" },
             ]}
           />
         ) : (
           <WorkspaceDataTable
-            reportContext={{
-              title: selectedReport.label,
-              scope: [operatingContext.campusName, operatingContext.academicYearName]
-                .filter(Boolean)
-                .join(" · "),
-              generatedAt: generatedAt ?? new Date(),
-            }}
+            reportContext={reportContext}
             rows={testRows}
             columns={testColumns}
             downloadName={
