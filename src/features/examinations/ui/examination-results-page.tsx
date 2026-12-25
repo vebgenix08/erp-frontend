@@ -381,10 +381,8 @@ export function ExaminationResultsPage() {
     registration: result.registrationNumber,
     roll: result.rollNumber,
     exam: event.name,
-    campus:
-      campuses.find((c) => c.id === event.campusId)?.name ??
-      session?.selectedTenant?.displayName ??
-      session?.tenant?.displayName,
+    campus: campuses.find((c) => c.id === event.campusId)?.name,
+    address: campuses.find((c) => c.id === event.campusId)?.address,
     year: academicYears
       .find((y) => y.id === event.academicYearId)
       ?.name.replace(/^academic year\s*/i, ""),

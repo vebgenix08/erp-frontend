@@ -68,7 +68,7 @@ export async function listExaminationEvents(input: {
   return result.examinationEventPage;
 }
 
-export async function getExaminationEvent(id: string) {
+export async function getExaminationEvent(id: string, bypassCache = false) {
   const result = await graphqlClient<
     {
       examinationEventWorkspace: {
@@ -81,6 +81,8 @@ export async function getExaminationEvent(id: string) {
   >(
     `query ExaminationEventWorkspace($id:ID!){examinationEventWorkspace(id:$id){event{${eventFields}} issues{code message paperId} canManage}}`,
     { id },
+    undefined,
+    { bypassCache },
   );
   return result.examinationEventWorkspace;
 }
@@ -493,25 +495,30 @@ const logisticsFields =
 const seatFields =
   "id eventId paperId candidateId studentId studentName registrationNumber classId sectionId rollNumber roomId roomCode roomName seatLabel createdAt";
 
-export async function getExaminationLogistics(input: {
-  eventId: string;
-  paperId: string;
-  search?: string;
-  page: number;
-  pageSize: number;
-  includeStaff?: boolean;
-  staffSearch?: string;
-  staffPage?: number;
-  staffPageSize?: number;
-  evaluatorPage?: number;
-  evaluatorPageSize?: number;
-}) {
+export async function getExaminationLogistics(
+  input: {
+    eventId: string;
+    paperId: string;
+    search?: string;
+    page: number;
+    pageSize: number;
+    includeStaff?: boolean;
+    staffSearch?: string;
+    staffPage?: number;
+    staffPageSize?: number;
+    evaluatorPage?: number;
+    evaluatorPageSize?: number;
+  },
+  bypassCache = false,
+) {
   const result = await graphqlClient<
     { examinationLogisticsWorkspace: ExaminationLogisticsWorkspace },
     { input: typeof input }
   >(
     `query ExaminationLogisticsWorkspace($input:ExaminationLogisticsWorkspaceInput!){examinationLogisticsWorkspace(input:$input){eventId paperId plan{${logisticsFields}} rooms{id code name capacity roomType} availableStaff{items{id fullName employeeCode staffCategory staffType} page pageSize total totalPages} availableEvaluators{items{id fullName employeeCode staffCategory staffType} page pageSize total totalPages} activeCandidateCount seatingCurrent seats{items{${seatFields}} page pageSize total totalPages}}}`,
     { input },
+    undefined,
+    { bypassCache },
   );
   return result.examinationLogisticsWorkspace;
 }
@@ -535,15 +542,22 @@ export async function saveExaminationLogistics(input: {
 }
 
 export async function getAllCurrentExaminationSeats(eventId: string, paperId: string) {
-  const first = await getExaminationLogistics({
-    eventId,
-    paperId,
-    page: 1,
-    pageSize: 100,
-    includeStaff: false,
-  });
+  const first = await getExaminationLogistics(
+    {
+      eventId,
+      paperId,
+      page: 1,
+      pageSize: 100,
+      includeStaff: false,
+    },
+    true,
+  );
   if (!first.seatingCurrent || !first.plan?.seatingGeneration)
     throw new Error("Generate a current seating plan before printing hall tickets.");
+  if (first.activeCandidateCount !== first.seats.total)
+    throw new Error(
+      "The seat count does not match the candidate list. Regenerate seating before printing.",
+    );
   if (first.seats.total > 5000)
     throw new Error(
       "Print hall tickets in smaller event groups when there are more than 5,000 candidates.",
@@ -551,16 +565,20 @@ export async function getAllCurrentExaminationSeats(eventId: string, paperId: st
   const generation = first.plan.seatingGeneration;
   const seats = [...first.seats.items];
   for (let page = 2; page <= first.seats.totalPages; page += 1) {
-    const next = await getExaminationLogistics({
-      eventId,
-      paperId,
-      page,
-      pageSize: 100,
-      includeStaff: false,
-    });
+    const next = await getExaminationLogistics(
+      {
+        eventId,
+        paperId,
+        page,
+        pageSize: 100,
+        includeStaff: false,
+      },
+      true,
+    );
     if (
       !next.seatingCurrent ||
       next.plan?.seatingGeneration !== generation ||
+      next.activeCandidateCount !== first.activeCandidateCount ||
       next.seats.total !== first.seats.total
     )
       throw new Error("Seating changed while hall tickets were loading. Refresh and try again.");

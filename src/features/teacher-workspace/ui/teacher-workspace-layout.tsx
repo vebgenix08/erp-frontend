@@ -1,3 +1,4 @@
+import { InstitutionLetterhead } from "../../tenant-settings/model/institution-letterhead";
 import {
   ChevronLeft,
   ChevronRight,
@@ -693,7 +694,14 @@ function TeacherWorkspaceShell() {
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
-              <Outlet />
+              <InstitutionLetterhead.Provider
+                value={{
+                  name: institutionName ?? session?.tenant?.displayName,
+                  logoUrl: institutionLogo,
+                }}
+              >
+                <Outlet />
+              </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
         </main>

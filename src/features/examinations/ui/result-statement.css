@@ -1,31 +1,257 @@
 .academic-statement {
+  --ink: #142f4b;
+  --rule: #97a9b8;
+  --accent: #11665d;
+  max-width: 860px;
+  margin-inline: auto;
+  padding: 30px 34px 22px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  outline: 1px solid #bac6cc;
+  outline-offset: -6px;
+  font:
+    14px/1.45 Arial,
+    sans-serif;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.document-mast {
+  position: relative;
+  display: grid;
+  align-items: center;
+  text-align: center;
+  min-height: 68px;
+  padding-inline: 48px;
+}
+.document-mast:has(img) {
+  padding-inline: 86px;
+}
+.document-mast img {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  object-fit: contain;
+  width: 74px;
+  height: 74px;
+}
+.document-institution {
+  font:
+    700 25px/1.16 Georgia,
+    serif;
+  letter-spacing: 0.012em;
+}
+.document-campus {
+  margin-top: 4px;
+  font-weight: bold;
+  font-size: 15px;
+}
+.document-address {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.document-edition,
+.document-end {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  padding-top: 7px;
+  font-size: 12px;
+  border-top: 1px solid var(--rule);
+}
+.document-edition {
+  margin-top: 13px;
+  border-top: 3px double var(--ink);
+  color: var(--accent);
+}
+.document-edition b:last-child {
+  text-align: right;
+}
+.document-draft,
+.document-instructions strong {
+  color: #843508;
+}
+.document-head h2 {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 20px;
+  font-weight: 700;
+  margin-top: 14px;
+}
+.document-exam {
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.35;
+  margin-top: 3px;
+  font-weight: 600;
+}
+.document-identity {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  margin: 20px 0;
+  border-block: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.document-identity dl {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  align-content: center;
+  gap: 12px 16px;
+  flex: 1;
+  min-width: 0;
+}
+.document-photo {
+  border: 1px dashed var(--rule);
+  width: 94px;
+  min-height: 110px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  text-align: center;
+  color: #475569;
+}
+.academic-statement dt {
+  font-size: 10.5px;
+  font-weight: bold;
+  letter-spacing: 0.07em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: #455e72;
+}
+.academic-statement dd {
+  font-weight: bold;
+  margin-top: 3px;
+}
+.document-heading {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: bold;
+  margin-bottom: 9px;
+  color: var(--accent);
+}
+.statement-grid table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.32;
 }
 .statement-grid :is(th, td) {
-  padding: 0.8rem 0.65rem;
+  padding: 11px 4px;
   text-align: center;
-  min-width: 5rem;
+  border: 1px solid var(--rule);
+}
+.statement-grid thead th {
+  overflow-wrap: break-word;
+  background: #e8eff4;
+  color: var(--ink);
+  font-weight: bold;
 }
 .statement-grid th:first-child {
   text-align: left;
-  min-width: 9.5rem;
-  position: sticky;
-  left: 0;
-  background: inherit;
+  padding-left: 8px;
+  width: 21%;
 }
-.statement-grid thead tr {
-  background: #172c48;
-  color: white;
-}
-.statement-grid tbody tr {
-  background: white;
-  border-top: 1px solid #e2e8f0;
+.statement-grid tbody th {
+  font-weight: bold;
 }
 .statement-grid tbody tr:nth-child(even) {
-  background: #f8fafc;
+  background: #f7f9fb;
 }
-.statement-grid tbody tr:hover {
-  background: #f0fdfa;
+.statement-grid .component-list {
+  text-align: left;
+  width: 28%;
+}
+.component-list div {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.exam-hall-ticket .statement-grid th:first-child {
+  width: 15%;
+}
+.exam-hall-ticket .statement-grid :is(td, th):nth-child(3) {
+  width: 23%;
+  text-align: left;
+}
+.exam-hall-ticket .statement-grid :is(td, th):nth-child(5) {
+  width: 16%;
+}
+.exam-hall-ticket .statement-grid small {
+  display: block;
+  color: #425567;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.document-sessions {
+  margin-top: 8px;
+  text-align: right;
+  font-size: 12px;
+}
+.document-sessions b {
+  padding-left: 8px;
+}
+.document-summary,
+.document-instructions {
+  margin-top: 24px;
+  break-inside: avoid;
+}
+.document-summary dl {
+  display: flex;
+  border-block: 1.5px solid var(--ink);
+  padding-block: 12px;
+}
+.document-summary dl div {
+  text-align: center;
+  border-right: 1px solid var(--rule);
+  flex: 1;
+  padding-inline: 4px;
+}
+.document-summary dl div:last-child {
+  border: 0;
+}
+.document-summary dd {
+  font-size: 16px;
+}
+.document-note,
+.document-instructions {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.document-note {
+  margin-top: 12px;
+  color: #364c60;
+}
+.document-instructions ol {
+  padding-left: 17px;
+  list-style: decimal;
+  margin-bottom: 9px;
+}
+.document-instructions li + li {
+  margin-top: 5px;
+}
+.document-signatures {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-weight: bold;
+  font-size: 12px;
+  padding: 76px 0 24px;
+}
+.document-signatures span {
+  min-width: 28%;
+  border-top: 1px solid var(--ink);
+  padding-top: 7px;
+  text-align: center;
+}
+.document-end {
+  font-size: 11px;
 }
 @media print {
   .statement-body .academic-statement + .academic-statement {
@@ -58,36 +284,150 @@
   .statement-dialog > :not(.statement-body) {
     display: none !important;
   }
-  .academic-statement {
+
+  .statement-body .academic-statement {
+    max-width: 100%;
+    margin: 0;
+    min-height: 269mm;
+    padding: 7mm 7mm 5mm;
     print-color-adjust: exact;
-    padding: 0.2in 0.04in;
-    border: 0;
-    border-top: 3px solid #0d9488;
+    -webkit-print-color-adjust: exact;
+    display: flex;
+    flex-direction: column;
   }
-  .statement-grid table {
-    table-layout: fixed;
-    font-size: 8pt;
+  .academic-statement > * {
+    flex-shrink: 0;
   }
-  .statement-grid :is(th, td),
-  .statement-grid th:first-child {
-    min-width: 0;
-    position: static;
-    padding: 5pt 2pt;
-    border: 0.5pt solid #b6c3cf;
+  .exam-hall-ticket .document-identity {
+    margin-block: 14px;
+    padding-block: 9px;
   }
-  .statement-grid th:first-child {
-    width: 18%;
+  .exam-hall-ticket .document-instructions {
+    margin-top: 16px;
+  }
+  .document-mast:has(img) {
+    min-height: 76px;
+  }
+  .academic-statement:has(tbody tr:nth-child(7)) .document-mast {
+    min-height: 54px;
+  }
+  .academic-statement:has(tbody tr:nth-child(7)) .document-mast img {
+    width: 56px;
+    height: 56px;
+  }
+  .academic-statement:has(tbody tr:nth-child(7)) .document-identity {
+    margin-block: 11px;
+    padding-block: 7px;
+  }
+  .academic-statement:has(tbody tr:nth-child(7)) .document-identity dl {
+    gap: 7px;
+  }
+  .academic-statement:has(tbody tr:nth-child(7)) .document-head h2 {
+    margin-top: 6px;
+  }
+  .academic-statement:has(tbody tr:nth-child(7)) .document-summary {
+    margin-top: 14px;
+  }
+  .exam-hall-ticket:has(tbody tr:nth-child(7)) .statement-grid small {
+    display: inline;
+    margin-left: 4px;
+  }
+  .document-foot {
+    margin-top: auto;
+    break-inside: avoid;
   }
   .statement-grid tr,
-  .academic-statement footer {
+  .document-head,
+  .document-identity {
     break-inside: avoid;
   }
   .statement-grid thead {
     display: table-header-group;
   }
+  .statement-grid td[data-title="Raw total"] {
+    white-space: nowrap;
+  }
+  .statement-grid table {
+    font-size: 8.5pt;
+  }
+  .statement-grid :is(th, td) {
+    padding: 7pt 2.5pt;
+  }
+  .academic-statement:has(tbody tr:nth-child(5)) .statement-grid :is(th, td) {
+    padding-block: 4.5pt;
+  }
+  .academic-statement:has(tbody tr:nth-child(5)) .document-signatures {
+    padding-block: 11mm 4mm;
+  }
+  .document-heading {
+    break-after: avoid;
+  }
 }
-
-@media screen and (max-width: 639px) {
+@media screen and (max-width: 740px) {
+  .academic-statement {
+    padding: 18px 14px;
+    font-size: 13px;
+  }
+  .document-exam {
+    text-wrap: balance;
+  }
+  .document-mast,
+  .document-mast:has(img) {
+    padding-inline: 0;
+    min-height: 0;
+  }
+  .document-mast img {
+    position: static;
+    transform: none;
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 6px;
+  }
+  .document-institution {
+    font-size: 19px;
+  }
+  .document-head h2 {
+    font-size: 16px;
+    letter-spacing: 0.045em;
+  }
+  .document-edition,
+  .document-end {
+    font-size: 11px;
+  }
+  .document-identity {
+    margin-block: 14px;
+    display: block;
+  }
+  .document-identity dl,
+  .document-summary dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .document-summary dl div {
+    text-align: left;
+    border: 0;
+  }
+  .document-photo {
+    display: none;
+  }
+  .document-signatures {
+    padding-top: 44px;
+  }
+  .statement-grid th:first-child,
+  .exam-hall-ticket .statement-grid th:first-child,
+  .statement-grid .component-list,
+  .exam-hall-ticket .statement-grid :is(td, th):nth-child(3),
+  .exam-hall-ticket .statement-grid :is(td, th):nth-child(5) {
+    width: auto;
+  }
+  .statement-grid :is(th, td) {
+    border: none;
+    padding: 9px;
+  }
+  .statement-grid tbody td.component-list {
+    grid-column: 1/-1;
+  }
   .statement-grid {
     border: 0;
     overflow: visible;

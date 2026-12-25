@@ -1,3 +1,4 @@
+import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import { PortalRecovery } from "../../shared/ui/portal-recovery";
 import { portalReadFailure } from "../../shared/lib/portal-recovery";
 import "../../features/portal/ui/portal.css";
@@ -506,7 +507,14 @@ function PortalWorkspace() {
             <RouteContentBoundary
               resetKey={`${location.pathname}${location.search}:${selectedStudent.studentId}`}
             >
-              <Outlet key={selectedStudent.studentId} />
+              <InstitutionLetterhead.Provider
+                value={{
+                  name: institutionName ?? session?.tenant?.displayName,
+                  logoUrl: institutionLogo,
+                }}
+              >
+                <Outlet key={selectedStudent.studentId} />
+              </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
         </main>

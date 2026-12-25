@@ -10,7 +10,13 @@ import {
   Users,
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
+import {
+  assembleHallTickets,
+  formatPaperTime as formatTime,
+  type HallTicket,
+} from "../model/hall-tickets";
+import { HallTicketPreview } from "./hall-ticket";
 import { Link, useParams } from "react-router-dom";
 import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
 import { Badge } from "../../../shared/ui/badge";
@@ -49,7 +55,6 @@ import type {
   ExaminationEvent,
   ExaminationLogisticsWorkspace,
   ExaminationPaper,
-  ExaminationSeat,
 } from "../model/examinations.types";
 import { formatExamDate } from "../model/date-format";
 import { ExaminationSelect } from "./examination-select";
@@ -59,7 +64,7 @@ const pageSizeDefault = 50;
 export function ExaminationLogisticsPage() {
   const { eventId = "", paperId = "" } = useParams();
   const { session } = useSession();
-  const { selectedCampus } = useSelectedCampus();
+  const { selectedCampus, campuses } = useSelectedCampus();
   const canManage = Boolean(
     session && hasSessionPermission(session, "academics.examination.manage"),
   );
@@ -83,7 +88,14 @@ export function ExaminationLogisticsPage() {
   const [staffPageSize, setStaffPageSize] = useState(25);
   const [evaluatorPage, setEvaluatorPage] = useState(1);
   const [evaluatorPageSize, setEvaluatorPageSize] = useState(25);
-  const [hallTickets, setHallTickets] = useState<ExaminationSeat[] | null>(null);
+  const { academicYears } = useSelectedAcademicYear();
+  const [hallTickets, setHallTickets] = useState<{
+    tickets: HallTicket[];
+    singlePaper: boolean;
+    paperId: string;
+    eventId: string;
+  } | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -273,31 +285,41 @@ export function ExaminationLogisticsPage() {
     }
   };
 
-  const printAllHallTickets = async () => {
-    if (!workspace?.seatingCurrent || workspace.seats.total < 1) return;
+  const examCampus =
+    campuses?.find((c) => c.id === event?.campusId) ??
+    (selectedCampus?.id === event?.campusId ? selectedCampus : null);
+  const previewTickets = async (singlePaper: boolean) => {
+    if (!event || !paper || !workspace?.seatingCurrent || !workspace.seats.total) return;
+    if (!singlePaper && event.paperCount !== event.papers.length) {
+      setError("The timetable is incomplete. Refresh before printing all hall tickets.");
+      return;
+    }
     setBusy(true);
+    setPreparing(true);
     setError(null);
     setNotice(null);
     try {
-      const seats = await getAllCurrentExaminationSeats(eventId, paperId);
-      setHallTickets(seats);
+      const tickets = await assembleHallTickets(
+        eventId,
+        singlePaper ? [paper] : event.papers,
+        getAllCurrentExaminationSeats,
+      );
+      const { event: current } = await getExaminationEvent(eventId, true);
+      if (
+        current.id !== event.id ||
+        current.version !== event.version ||
+        current.status !== event.status ||
+        current.updatedAt !== event.updatedAt
+      )
+        throw new Error("The timetable has changed. Refresh before printing.");
+      setHallTickets({ eventId, paperId, tickets, singlePaper });
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load hall tickets.");
     } finally {
       setBusy(false);
+      setPreparing(false);
     }
   };
-
-  useEffect(() => {
-    if (!hallTickets) return;
-    const clear = () => setHallTickets(null);
-    window.addEventListener("afterprint", clear, { once: true });
-    const printTimer = window.setTimeout(() => window.print(), 50);
-    return () => {
-      window.clearTimeout(printTimer);
-      window.removeEventListener("afterprint", clear);
-    };
-  }, [hallTickets]);
 
   const toggleStaff = (employeeId: string, duty: "INVIGILATOR" | "EVALUATOR") => {
     const other = duty === "INVIGILATOR" ? evaluatorSelection : invigilatorSelection;
@@ -361,17 +383,17 @@ export function ExaminationLogisticsPage() {
 
   return (
     <>
-      {hallTickets
-        ? createPortal(
-            <HallTicketSheet
-              campusName={selectedCampus?.id === event.campusId ? selectedCampus.name : undefined}
-              eventName={event.name}
-              paper={paper}
-              seats={hallTickets}
-            />,
-            document.body,
-          )
-        : null}
+      {hallTickets && hallTickets.eventId === eventId && hallTickets.paperId === paperId && (
+        <HallTicketPreview
+          event={event}
+          tickets={hallTickets.tickets}
+          singlePaper={hallTickets.singlePaper}
+          campus={examCampus?.name}
+          address={examCampus?.address}
+          year={academicYears.find((y) => y.id === event.academicYearId)?.name}
+          onClose={() => setHallTickets(null)}
+        />
+      )}
       <main className="space-y-5 pb-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -398,14 +420,24 @@ export function ExaminationLogisticsPage() {
             >
               <RefreshCw /> Refresh
             </Button>
+            {event.mode === "ON_CAMPUS" && event.papers.length > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void previewTickets(true)}
+                disabled={busy || !workspace.seatingCurrent || !workspace.seats.total}
+              >
+                Print this paper only
+              </Button>
+            )}
             {event.mode === "ON_CAMPUS" && (
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => void printAllHallTickets()}
+                onClick={() => void previewTickets(false)}
                 disabled={busy || !workspace.seatingCurrent || !workspace.seats.total}
               >
-                <Printer /> Print all hall tickets
+                <Printer /> {preparing ? "Preparing tickets…" : "Print all hall tickets"}
               </Button>
             )}
           </div>
@@ -899,100 +931,6 @@ function SummaryTile({
   );
 }
 
-function HallTicketSheet({
-  campusName,
-  eventName,
-  paper,
-  seats,
-}: {
-  campusName: string | undefined;
-  eventName: string;
-  paper: ExaminationPaper;
-  seats: ExaminationSeat[];
-}) {
-  const date = formatExamDate(paper.examDate);
-  const start = formatTime(paper.startTime);
-  return (
-    <section className="exam-hall-ticket-print hidden" aria-label="Examination hall tickets">
-      <style>{`
-        @media print {
-          @page { size: A4 portrait; margin: 10mm; }
-          html, body { height: auto !important; overflow: visible !important; background: white !important; }
-          body > :not(.exam-hall-ticket-print) { display: none !important; }
-          .exam-hall-ticket-print {
-            display: grid !important;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 3mm;
-            padding-inline: 1mm;
-            color: #172c48;
-            font-size: 9pt;
-            line-height: 1.35;
-            overflow-wrap: anywhere;
-          }
-          .exam-hall-ticket {
-            break-inside: avoid;
-            padding: 3.5mm;
-            border: 0.75pt solid #8294a9;
-            border-top: 2pt solid #0d7161;
-            border-radius: 2mm;
-          }
-        }
-      `}</style>
-      {seats.map((seat) => {
-        const group =
-          paper.classId && paper.classId === seat.classId
-            ? [paper.className, paper.sectionId === seat.sectionId ? paper.sectionName : null]
-                .filter(Boolean)
-                .join(" · ")
-            : "";
-        return (
-          <article key={seat.id} className="exam-hall-ticket">
-            <header className="flex items-start justify-between gap-2">
-              <h2 className="shrink-0 font-extrabold uppercase tracking-wide text-emerald-800">
-                Hall ticket
-              </h2>
-              {campusName ? <span className="text-right font-semibold">{campusName}</span> : null}
-            </header>
-            <p className="mt-1">{eventName}</p>
-            <p className="font-bold">{paperLabel(paper)}</p>
-            <p>
-              {date} · {start} · {paper.durationMinutes} min
-            </p>
-            <div className="mt-2 border-t border-slate-300 pt-1">
-              <p>
-                Candidate: <strong>{seat.studentName}</strong>
-              </p>
-              <p>Registration no.: {seat.registrationNumber}</p>
-              <div className="flex flex-wrap justify-between gap-x-2">
-                <span>Roll no.: {seat.rollNumber || "—"}</span>
-                {group ? <span>{group}</span> : null}
-              </div>
-            </div>
-            <div className="mt-2 flex items-start justify-between gap-3 border-t border-slate-300 pt-1">
-              <span className="min-w-0">
-                Room: <strong>{seat.roomName}</strong>
-              </span>
-              <span className="max-w-[50%] shrink-0">
-                Seat: <strong>{seat.seatLabel}</strong>
-              </span>
-            </div>
-          </article>
-        );
-      })}
-    </section>
-  );
-}
-
 function paperLabel(paper: ExaminationPaper) {
   return `${paper.subjectName?.trim() || "Paper"} · ${paper.maximumMarks} marks`;
-}
-
-function formatTime(value: string) {
-  const [hours, minutes] = value.split(":").map(Number);
-  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return value;
-  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
 }

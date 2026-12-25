@@ -59,3 +59,58 @@ it("shows a withheld component without exposing its score or inventing attendanc
   expect(screen.getByText("Withheld")).toBeVisible();
   expect(screen.queryByText(/14|0%/)).toBeNull();
 });
+
+it("separates component sums from weighted results and omits unavailable attendance", () => {
+  render(
+    <AcademicStatement
+      {...props}
+      result={{ status: "PASS", percentage: 77, subjects: [{ ...subject, percentage: 77 }] }}
+    />,
+  );
+  expect(screen.getAllByText("77%")).toHaveLength(2);
+  expect(screen.getAllByText("86 / 100").length).toBeGreaterThan(0);
+  expect(screen.queryByText("Classes held")).toBeNull();
+});
+it("retains repeated assessment names and suppresses incomplete totals", () => {
+  render(
+    <AcademicStatement
+      {...props}
+      result={{
+        status: "WITHHELD",
+        subjects: [
+          {
+            ...subject,
+            status: "WITHHELD",
+            components: [
+              { name: "Internal", maximumMarks: 20, status: "SCORED", score: 0 },
+              { name: "Internal", maximumMarks: 20, status: "EXEMPT", score: 16 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText("0 / 20")).toBeVisible();
+  expect(screen.getByText("Exempt")).toBeVisible();
+  expect(screen.queryByText("Raw marks")).toBeNull();
+  expect(screen.queryByText(/16/)).toBeNull();
+});
+
+it("prints credits gained separately from weighted credit points and the recorded average", () => {
+  render(
+    <AcademicStatement
+      {...props}
+      year="Academic Year 2026-2027"
+      result={{
+        subjects: [
+          { ...subject, credits: 4, gradePoint: 9 },
+          { ...subject, subjectName: "Science", credits: 2, gradePoint: 0, status: "FAIL" },
+        ],
+        status: "FAIL",
+        gradePointAverage: 6,
+      }}
+    />,
+  );
+  for (const value of ["2026–27", "4 / 6", "36", "GPA 6"])
+    expect(screen.getByText(value)).toBeVisible();
+});

@@ -22,6 +22,9 @@ vi.mock("../api/examinations.api", () => ({
 vi.mock("../../academic-planning/api/academic-planning.api", () => ({
   createAcademicRoom: vi.fn(),
 }));
+vi.mock("../../tenant-settings/model/selected-academic-year-provider", () => ({
+  useSelectedAcademicYear: () => ({ academicYears: [] }),
+}));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
   useSelectedCampus: () => ({ selectedCampus: { id: "campus-1", name: "Main Campus" } }),
 }));
@@ -381,6 +384,8 @@ describe("ExaminationLogisticsPage", () => {
         ...generatedWorkspace.seats.items[0]!,
         id: "seat-2",
         candidateId: "candidate-2",
+        studentId: "student-2",
+        registrationNumber: "REG-02",
         studentName: "Ishita Rao",
         seatLabel: "R-B-001",
         roomName: "Hall B",
@@ -389,6 +394,8 @@ describe("ExaminationLogisticsPage", () => {
         ...generatedWorkspace.seats.items[0]!,
         id: "seat-3",
         candidateId: "candidate-3",
+        studentId: "student-3",
+        registrationNumber: "REG-03",
         studentName: "Aarav Sharma",
         seatLabel: "R-A-002",
       },
@@ -420,16 +427,29 @@ describe("ExaminationLogisticsPage", () => {
     for (const ticket of tickets) {
       expect(ticket).toHaveTextContent("Main Campus");
       expect(ticket).toHaveTextContent(examEvent.name);
-      expect(ticket).toHaveTextContent("Environmental Studies · 100 marks");
-      expect(ticket).toHaveTextContent(/1 Dec 2026 · 9:00 am · 120 min/i);
-      expect(ticket).toHaveTextContent("Class 1 · A");
-      expect(ticket).toHaveTextContent("Registration no.");
-      expect(ticket).toHaveTextContent("Room:");
-      expect(ticket).toHaveTextContent("Seat:");
+      for (const item of [
+        "Environmental Studies",
+        "100 marks",
+        "1 Dec 2026",
+        /9:00 am/i,
+        "120 min",
+        "Class 1 · A",
+        "Register no.",
+        "Room",
+        "Seat",
+        "Office copy",
+      ])
+        expect(ticket).toHaveTextContent(item);
     }
+    expect(print).not.toHaveBeenCalled();
+    const input = screen.getByRole("searchbox", { name: "Find a candidate" });
+    fireEvent.change(input, { target: { value: "nobody" } });
+    expect(screen.getByRole("button", { name: "Print / Save PDF" })).toBeDisabled();
+    fireEvent.change(input, { target: { value: "REG-02" } });
+    expect(document.querySelectorAll(".exam-hall-ticket")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Print / Save PDF" }));
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
-
-    fireEvent(window, new Event("afterprint"));
-    await waitFor(() => expect(document.querySelector(".exam-hall-ticket-print")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Close preview" }));
+    await waitFor(() => expect(document.querySelector(".exam-hall-ticket")).toBeNull());
   });
 });

@@ -1,3 +1,4 @@
+import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import {
   BookOpen,
   GraduationCap,
@@ -254,7 +255,9 @@ function ServiceRoleWorkspace() {
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
-              <Outlet />
+              <InstitutionLetterhead.Provider value={{ name: tenantLabel, logoUrl: logoUrl }}>
+                <Outlet />
+              </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
         </main>

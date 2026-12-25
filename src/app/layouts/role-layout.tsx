@@ -1,3 +1,4 @@
+import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import {
   BadgeIndianRupee,
   BookOpenCheck,
@@ -419,7 +420,14 @@ function RoleWorkspace() {
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
-              <Outlet />
+              <InstitutionLetterhead.Provider
+                value={{
+                  name: institutionName ?? session?.tenant?.displayName,
+                  logoUrl: institutionLogo,
+                }}
+              >
+                <Outlet />
+              </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
         </main>

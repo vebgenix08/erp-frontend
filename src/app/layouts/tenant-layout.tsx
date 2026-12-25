@@ -1,3 +1,4 @@
+import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import {
   BadgeIndianRupee,
   Bell,
@@ -562,7 +563,11 @@ function TenantWorkspace() {
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
-              <Outlet />
+              <InstitutionLetterhead.Provider
+                value={{ name: tenantLabel, logoUrl: institutionLogo }}
+              >
+                <Outlet />
+              </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
         </main>
