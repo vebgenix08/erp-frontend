@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useParams } from "react-router-dom";
 import { createAcademicRoom } from "../../academic-planning/api/academic-planning.api";
 import { Badge } from "../../../shared/ui/badge";
@@ -360,39 +361,17 @@ export function ExaminationLogisticsPage() {
 
   return (
     <>
-      {hallTickets ? (
-        <div className="exam-hall-ticket-print hidden print:block">
-          <h1 className="mb-4 text-center text-xl font-bold">Examination Hall Tickets</h1>
-          <p className="mb-6 text-center text-sm">
-            {event.name} · {paperLabel(paper)} · {formatExamDate(paper.examDate)} ·{" "}
-            {formatTime(paper.startTime)}
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            {hallTickets.map((seat) => (
-              <article
-                key={seat.id}
-                className="exam-hall-ticket rounded-lg border border-slate-500 p-4"
-              >
-                <h2 className="text-base font-bold">Hall Ticket</h2>
-                <p className="mt-2 text-sm">
-                  Candidate: <strong>{seat.studentName}</strong>
-                </p>
-                <p className="text-sm">Registration no.: {seat.registrationNumber}</p>
-                <p className="text-sm">Roll no.: {seat.rollNumber || "—"}</p>
-                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-300 pt-2 text-sm">
-                  <span>
-                    Room: <strong>{seat.roomName}</strong>
-                  </span>
-                  <span>
-                    Seat: <strong>{seat.seatLabel}</strong>
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-          <style>{`@media print { @page { size: A4 portrait; margin: 10mm; } body * { visibility: hidden !important; } .exam-hall-ticket-print, .exam-hall-ticket-print * { visibility: visible !important; } .exam-hall-ticket-print { display: block !important; position: absolute; inset: 0; width: 100%; } .exam-hall-ticket { break-inside: avoid; } }`}</style>
-        </div>
-      ) : null}
+      {hallTickets
+        ? createPortal(
+            <HallTicketSheet
+              campusName={selectedCampus?.id === event.campusId ? selectedCampus.name : undefined}
+              eventName={event.name}
+              paper={paper}
+              seats={hallTickets}
+            />,
+            document.body,
+          )
+        : null}
       <main className="space-y-5 pb-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -920,6 +899,90 @@ function SummaryTile({
   );
 }
 
+function HallTicketSheet({
+  campusName,
+  eventName,
+  paper,
+  seats,
+}: {
+  campusName: string | undefined;
+  eventName: string;
+  paper: ExaminationPaper;
+  seats: ExaminationSeat[];
+}) {
+  const date = formatExamDate(paper.examDate);
+  const start = formatTime(paper.startTime);
+  return (
+    <section className="exam-hall-ticket-print hidden" aria-label="Examination hall tickets">
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 10mm; }
+          html, body { height: auto !important; overflow: visible !important; background: white !important; }
+          body > :not(.exam-hall-ticket-print) { display: none !important; }
+          .exam-hall-ticket-print {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 3mm;
+            padding-inline: 1mm;
+            color: #172c48;
+            font-size: 9pt;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+          }
+          .exam-hall-ticket {
+            break-inside: avoid;
+            padding: 3.5mm;
+            border: 0.75pt solid #8294a9;
+            border-top: 2pt solid #0d7161;
+            border-radius: 2mm;
+          }
+        }
+      `}</style>
+      {seats.map((seat) => {
+        const group =
+          paper.classId && paper.classId === seat.classId
+            ? [paper.className, paper.sectionId === seat.sectionId ? paper.sectionName : null]
+                .filter(Boolean)
+                .join(" · ")
+            : "";
+        return (
+          <article key={seat.id} className="exam-hall-ticket">
+            <header className="flex items-start justify-between gap-2">
+              <h2 className="shrink-0 font-extrabold uppercase tracking-wide text-emerald-800">
+                Hall ticket
+              </h2>
+              {campusName ? <span className="text-right font-semibold">{campusName}</span> : null}
+            </header>
+            <p className="mt-1">{eventName}</p>
+            <p className="font-bold">{paperLabel(paper)}</p>
+            <p>
+              {date} · {start} · {paper.durationMinutes} min
+            </p>
+            <div className="mt-2 border-t border-slate-300 pt-1">
+              <p>
+                Candidate: <strong>{seat.studentName}</strong>
+              </p>
+              <p>Registration no.: {seat.registrationNumber}</p>
+              <div className="flex flex-wrap justify-between gap-x-2">
+                <span>Roll no.: {seat.rollNumber || "—"}</span>
+                {group ? <span>{group}</span> : null}
+              </div>
+            </div>
+            <div className="mt-2 flex items-start justify-between gap-3 border-t border-slate-300 pt-1">
+              <span className="min-w-0">
+                Room: <strong>{seat.roomName}</strong>
+              </span>
+              <span className="max-w-[50%] shrink-0">
+                Seat: <strong>{seat.seatLabel}</strong>
+              </span>
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
 function paperLabel(paper: ExaminationPaper) {
   return `${paper.subjectName?.trim() || "Paper"} · ${paper.maximumMarks} marks`;
 }
@@ -930,5 +993,6 @@ function formatTime(value: string) {
   return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString("en-IN", {
     hour: "numeric",
     minute: "2-digit",
+    hour12: true,
   });
 }

@@ -46,6 +46,11 @@ const examEvent = {
     {
       id: "paper-1",
       subjectOfferingId: "offering-1",
+      subjectName: "Environmental Studies",
+      classId: "class-1",
+      className: "Class 1",
+      sectionId: "section-a",
+      sectionName: "A",
       examDate: "2026-12-01",
       startTime: "09:00",
       durationMinutes: 120,
@@ -390,7 +395,7 @@ describe("ExaminationLogisticsPage", () => {
     ]);
     const print = vi.fn();
     Object.defineProperty(window, "print", { configurable: true, value: print });
-    const { container } = render(
+    render(
       <MemoryRouter initialEntries={["/admin/examinations/event-1/papers/paper-1/logistics"]}>
         <Routes>
           <Route
@@ -410,9 +415,21 @@ describe("ExaminationLogisticsPage", () => {
     );
     expect(await screen.findByText("Ishita Rao")).toBeTruthy();
     expect(screen.getByText("R-B-001")).toBeTruthy();
+    const tickets = document.querySelectorAll(".exam-hall-ticket");
+    expect(tickets).toHaveLength(3);
+    for (const ticket of tickets) {
+      expect(ticket).toHaveTextContent("Main Campus");
+      expect(ticket).toHaveTextContent(examEvent.name);
+      expect(ticket).toHaveTextContent("Environmental Studies · 100 marks");
+      expect(ticket).toHaveTextContent(/1 Dec 2026 · 9:00 am · 120 min/i);
+      expect(ticket).toHaveTextContent("Class 1 · A");
+      expect(ticket).toHaveTextContent("Registration no.");
+      expect(ticket).toHaveTextContent("Room:");
+      expect(ticket).toHaveTextContent("Seat:");
+    }
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
 
     fireEvent(window, new Event("afterprint"));
-    await waitFor(() => expect(container.querySelector(".exam-hall-ticket-print")).toBeNull());
+    await waitFor(() => expect(document.querySelector(".exam-hall-ticket-print")).toBeNull());
   });
 });
