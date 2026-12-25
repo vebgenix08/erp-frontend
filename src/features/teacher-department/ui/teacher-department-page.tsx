@@ -102,8 +102,6 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   const legacySectionId = searchParams.get("section") ?? "";
   const responsibilityId = routeState?.scopeId ?? legacyScopeId;
   const reportDate = searchParams.get("date") ?? today();
-  const dateFrom = searchParams.get("from") ?? "";
-  const dateTo = searchParams.get("to") ?? "";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestSequence = useRef(0);
@@ -178,6 +176,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
   const academicYearId = operatingContext.academicYearId ?? workspace?.academicYear.id;
   const requestContextKey = [
     page.id,
+    reportDate,
     academicYearId ?? "",
     responsibilityId || operatingContext.campusId || "",
   ].join(":");
@@ -216,8 +215,6 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
             : {}),
         date: reportDate,
         ...(isOverviewPage ? { dateFrom: daysBefore(reportDate, 6), dateTo: reportDate } : {}),
-        ...(isReportPage && dateFrom ? { dateFrom } : {}),
-        ...(isReportPage && dateTo ? { dateTo } : {}),
       });
       if (requestId !== requestSequence.current) return;
       loadedContextKey.current = requestContextKey;
@@ -236,10 +233,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
     }
   }, [
     academicYearId,
-    dateFrom,
-    dateTo,
     isOverviewPage,
-    isReportPage,
     page.id,
     reportDate,
     responsibilityId,

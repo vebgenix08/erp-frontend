@@ -24,6 +24,8 @@ const fields = `
   assessments{id assessmentId assessmentName assessmentDate maximumMarks subjectOfferingId subjectName className sectionName facultyNames status studentCount recorded absent pending passed failed averagePercentage}
 `;
 
+type WorkspaceOptions = { refresh?: boolean };
+
 async function getWorkspace(
   field:
     | "teacherDepartmentWorkspace"
@@ -31,6 +33,7 @@ async function getWorkspace(
     | "teacherLeadershipWorkspace",
   operation: string,
   input: WorkspaceInput,
+  options?: WorkspaceOptions,
 ) {
   const result = await graphqlClient<
     Record<typeof field, TeacherDepartmentWorkspace>,
@@ -42,20 +45,26 @@ async function getWorkspace(
     {
       cacheKey: `${field}:${JSON.stringify(input)}`,
       cacheTimeMs: 60_000,
+      ...(options?.refresh ? { bypassCache: true } : {}),
       timeoutMs: 35_000,
     },
   );
   return result[field];
 }
 
-export function getTeacherDepartmentWorkspace(input: WorkspaceInput) {
-  return getWorkspace("teacherDepartmentWorkspace", "TeacherDepartmentWorkspace", input);
+export function getTeacherDepartmentWorkspace(input: WorkspaceInput, options?: WorkspaceOptions) {
+  return getWorkspace("teacherDepartmentWorkspace", "TeacherDepartmentWorkspace", input, options);
 }
 
-export function getTeacherCoordinationWorkspace(input: WorkspaceInput) {
-  return getWorkspace("teacherCoordinationWorkspace", "TeacherCoordinationWorkspace", input);
+export function getTeacherCoordinationWorkspace(input: WorkspaceInput, options?: WorkspaceOptions) {
+  return getWorkspace(
+    "teacherCoordinationWorkspace",
+    "TeacherCoordinationWorkspace",
+    input,
+    options,
+  );
 }
 
-export function getTeacherLeadershipWorkspace(input: WorkspaceInput) {
-  return getWorkspace("teacherLeadershipWorkspace", "TeacherLeadershipWorkspace", input);
+export function getTeacherLeadershipWorkspace(input: WorkspaceInput, options?: WorkspaceOptions) {
+  return getWorkspace("teacherLeadershipWorkspace", "TeacherLeadershipWorkspace", input, options);
 }

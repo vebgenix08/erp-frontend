@@ -1590,7 +1590,7 @@ describe("teacher workspace pages", () => {
       await screen.findByRole("heading", { name: "Attendance Trend Report" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Report period" })).toHaveTextContent("This month");
-    expect(screen.getByRole("button", { name: "Attendance rate" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Attendance rate" })).toBeInTheDocument();
 
     await user.click(reportFormat);
     await user.click(screen.getByRole("option", { name: "Attendance Comparison Report" }));
@@ -1605,6 +1605,7 @@ describe("teacher workspace pages", () => {
           dateFrom: "2026-07-17",
           dateTo: "2026-07-31",
         }),
+        { refresh: true },
       ),
     );
   });

@@ -189,6 +189,10 @@ const issueCategory = (code: string) => {
 };
 
 const isoDate = (value: Date) => value.toISOString().slice(0, 10);
+const validReportDate = (value: string) => {
+  const date = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(date.getTime()) && isoDate(date) === value;
+};
 const shiftDate = (value: string, days: number) => {
   const date = new Date(`${value}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -262,7 +266,18 @@ export function ScopedAcademicReports({
     data.date,
   ].join("|");
   const reportContextKey = [reportScopeKey, reportType, periodFrom, periodTo].join("|");
-  const [comparisonData, setComparisonData] = useState<TeacherDepartmentWorkspace | null>(null);
+  const usesDateRange = reportType === "ATTENDANCE_HISTORY" || reportType === "PERIOD_COMPARISON";
+  const invalidRange =
+    usesDateRange &&
+    (!validReportDate(periodFrom) ||
+      !validReportDate(periodTo) ||
+      periodFrom > periodTo ||
+      periodTo > data.date);
+  const [history, setHistory] = useState<{
+    current: TeacherDepartmentWorkspace["attendanceHistory"];
+    previous: TeacherDepartmentWorkspace["attendanceHistory"];
+  } | null>(null);
+  const reportRequest = useRef(0);
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
   const [generatedContextKey, setGeneratedContextKey] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -285,15 +300,16 @@ export function ScopedAcademicReports({
     setGeneratedAt(null);
     setGeneratedContextKey(null);
     setGenerationError(null);
-  }, [periodFrom, periodTo, reportType]);
+    setGenerating(false);
+    setHistory(null);
+    return () => {
+      reportRequest.current += 1;
+    };
+  }, [reportContextKey]);
 
   useEffect(() => {
     if (previousReportScopeKey.current === reportScopeKey) return;
     previousReportScopeKey.current = reportScopeKey;
-    setGeneratedAt(null);
-    setGeneratedContextKey(null);
-    setComparisonData(null);
-    setGenerationError(null);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -308,45 +324,61 @@ export function ScopedAcademicReports({
   }, [location.state, reportScopeKey, setSearchParams]);
 
   const generateReport = async () => {
-    setGenerating(true);
+    if (invalidRange || generating) return;
+    const request = ++reportRequest.current;
     setGenerationError(null);
-    setComparisonData(null);
-    setGeneratedAt(null);
-    setGeneratedContextKey(null);
-    if (reportType !== "PERIOD_COMPARISON") {
+    if (!usesDateRange) {
       setGeneratedAt(new Date());
       setGeneratedContextKey(reportContextKey);
-      setGenerating(false);
       return;
     }
-    const span = daysBetween(periodFrom, periodTo);
-    const previousTo = shiftDate(periodFrom, -1);
-    const previousFrom = shiftDate(previousTo, -(span - 1));
+    setGenerating(true);
+    setGeneratedAt(null);
+    setGeneratedContextKey(null);
+    setHistory(null);
     const loader =
       page.id === "dept_reports"
         ? getTeacherDepartmentWorkspace
         : page.id === "coord_reports"
           ? getTeacherCoordinationWorkspace
           : getTeacherLeadershipWorkspace;
+    const loadPeriod = (dateFrom: string, dateTo: string) =>
+      loader(
+        {
+          academicYearId: data.academicYear.id,
+          ...(page.id === "leadership_reports"
+            ? { campusId: data.scope.campusId }
+            : { responsibilityId: data.scope.responsibilityId }),
+          date: dateTo,
+          dateFrom,
+          dateTo,
+        },
+        { refresh: true },
+      );
     try {
-      const result = await loader({
-        academicYearId: data.academicYear.id,
-        ...(page.id === "leadership_reports"
-          ? { campusId: data.scope.campusId }
-          : { responsibilityId: data.scope.responsibilityId }),
-        date: previousTo,
-        dateFrom: previousFrom,
-        dateTo: previousTo,
+      const [current, previous] = await Promise.all([
+        loadPeriod(periodFrom, periodTo),
+        reportType === "PERIOD_COMPARISON"
+          ? loadPeriod(
+              shiftDate(periodFrom, -daysBetween(periodFrom, periodTo)),
+              shiftDate(periodFrom, -1),
+            )
+          : null,
+      ]);
+      if (request !== reportRequest.current) return;
+      setHistory({
+        current: current.attendanceHistory,
+        previous: previous?.attendanceHistory ?? [],
       });
-      setComparisonData(result);
       setGeneratedAt(new Date());
       setGeneratedContextKey(reportContextKey);
     } catch (value) {
+      if (request !== reportRequest.current) return;
       setGenerationError(
-        value instanceof Error ? value.message : "Unable to generate the comparison report",
+        value instanceof Error ? value.message : "Unable to generate the attendance report.",
       );
     } finally {
-      setGenerating(false);
+      if (request === reportRequest.current) setGenerating(false);
     }
   };
   const exceptionRows = useMemo<ReportRow[]>(() => {
@@ -446,7 +478,7 @@ export function ScopedAcademicReports({
 
   const rows = useMemo<ReportRow[]>(() => {
     if (reportType === "ATTENDANCE_HISTORY") {
-      return data.attendanceHistory.map((item) => {
+      return (history?.current ?? []).map((item) => {
         const total = item.presentStudents + item.absentStudents;
         return {
           id: item.date,
@@ -487,8 +519,9 @@ export function ScopedAcademicReports({
       }));
     }
     if (reportType === "PERIOD_COMPARISON") {
-      const current = historyTotals(data.attendanceHistory);
-      const previous = historyTotals(comparisonData?.attendanceHistory ?? []);
+      if (!history || invalidRange) return [];
+      const current = historyTotals(history.current);
+      const previous = historyTotals(history.previous);
       const span = daysBetween(periodFrom, periodTo);
       const previousTo = shiftDate(periodFrom, -1);
       const previousFrom = shiftDate(previousTo, -(span - 1));
@@ -511,7 +544,7 @@ export function ScopedAcademicReports({
           present: previous.present,
           absent: previous.absent,
           completionRate: previous.rate,
-          status: comparisonData ? "Previous period" : "Loading comparison",
+          status: "Previous period",
         },
       ];
     }
@@ -609,7 +642,7 @@ export function ScopedAcademicReports({
         action: attention ? "Review incomplete academic operations" : "No action",
       };
     });
-  }, [comparisonData, data, exceptionRows, periodFrom, periodTo, reportType]);
+  }, [history, invalidRange, data, exceptionRows, periodFrom, periodTo, reportType]);
 
   const columns = useMemo<WorkspaceTableColumn<ReportRow>[]>(() => {
     const statusColumn: WorkspaceTableColumn<ReportRow> = {
@@ -722,7 +755,6 @@ export function ScopedAcademicReports({
     ];
   }, [reportType]);
 
-  const usesDateRange = ["ATTENDANCE_HISTORY", "PERIOD_COMPARISON"].includes(reportType);
   const updateReportType = (nextType: ScopedReportType) => {
     setGeneratedAt(null);
     setReportType(nextType);
@@ -842,7 +874,7 @@ export function ScopedAcademicReports({
             <WorkspaceButton
               variant="primary"
               icon={BarChart3}
-              disabled={generating}
+              disabled={generating || invalidRange}
               onClick={() => void generateReport()}
             >
               {generating ? "Generating report..." : "Generate report"}
@@ -936,9 +968,17 @@ export function ScopedAcademicReports({
               />
             </div>
             <span className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-500">
-              <CalendarRange size={16} aria-hidden="true" />
-              {daysBetween(periodFrom, periodTo)} calendar day
-              {daysBetween(periodFrom, periodTo) === 1 ? "" : "s"}
+              {invalidRange ? (
+                <span role="alert" className="text-rose-700">
+                  Choose a start and end date in order, up to {formatAppDate(data.date)}.
+                </span>
+              ) : (
+                <>
+                  <CalendarRange size={16} aria-hidden="true" />
+                  {daysBetween(periodFrom, periodTo)} calendar day
+                  {daysBetween(periodFrom, periodTo) === 1 ? "" : "s"}
+                </>
+              )}
             </span>
           </div>
         </WorkspaceSurface>
@@ -1026,7 +1066,13 @@ export function ScopedAcademicReports({
           <WorkspaceDataTable
             reportContext={{
               title: selectedReport.label,
-              scope: [scopeLabel, data.academicYear.name].join(" · "),
+              scope: [
+                scopeLabel,
+                data.academicYear.name,
+                ...(usesDateRange
+                  ? [[formatAppDate(periodFrom), formatAppDate(periodTo)].join(" to ")]
+                  : []),
+              ].join(" · "),
               generatedAt: currentGeneratedAt,
             }}
             rows={rows}
