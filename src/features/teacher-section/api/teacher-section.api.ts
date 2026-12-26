@@ -33,8 +33,10 @@ export async function getTeacherSectionWorkspace(input: {
     { teacherSectionWorkspace: TeacherSectionWorkspaceResult },
     { input: typeof input }
   >(
-    `query TeacherSectionWorkspace($input:TeacherSectionWorkspaceInput!){teacherSectionWorkspace(input:$input){canManageStudentLogin canAssignMentor mentorOptions{employeeId name} section{id name classId className campusId} availableSections{id name className campusId} summary{totalStudents presentToday absentToday attendanceSessionsToday openFollowUps marksSheetsSubmitted marksSheetsPending} students{studentId studentName mentorName registrationNumber rollNumber guardianName guardianPhone attendanceStatusToday openFollowUps} timetable{id dayOfWeek startTime endTime subjectName teacherName} followUps{id studentId followUpType summary nextAction followUpDate visibility status version updatedAt}}}`,
+    `query TeacherSectionWorkspace($input:TeacherSectionWorkspaceInput!){teacherSectionWorkspace(input:$input){canManageStudentLogin canAssignMentor mentorOptions{employeeId name} section{id name classId className campusId} availableSections{id name className campusId} summary{totalStudents presentToday absentToday attendanceSessionsToday openFollowUps marksSheetsSubmitted marksSheetsPending} students{studentId studentName mentorAssignmentId mentorEmployeeId mentorName registrationNumber rollNumber guardianName guardianPhone attendanceStatusToday openFollowUps} timetable{id dayOfWeek startTime endTime subjectName teacherName} followUps{id studentId followUpType summary nextAction followUpDate visibility status version updatedAt}}}`,
     { input },
+    undefined,
+    { bypassCache: true, cacheTimeMs: 0 },
   );
   return result.teacherSectionWorkspace;
 }
@@ -77,6 +79,7 @@ export async function assignSectionMentor(input: {
   academicYearId: string;
   studentId: string;
   mentorEmployeeId: string;
+  expectedAssignmentId?: string;
   effectiveFrom: string;
 }) {
   return (

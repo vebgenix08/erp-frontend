@@ -3,12 +3,13 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 import { SectionStudentActions } from "./section-student-actions";
 import type { TeacherSectionWorkspaceResult } from "../model/teacher-section.types";
 const api = vi.hoisted(() => ({
+  assignSectionMentor: vi.fn(),
   getStudentPortalAccess: vi.fn(),
   resetPortalPassword: vi.fn(),
   provisionPortalAccount: vi.fn(),
 }));
 vi.mock("../../students/api/students.api", () => api);
-vi.mock("../api/teacher-section.api", () => ({ assignSectionMentor: vi.fn() }));
+vi.mock("../api/teacher-section.api", () => api);
 const student = {
   studentId: "learner-one",
   studentName: "Mihika",
@@ -88,5 +89,63 @@ it("explains missing mentor setup and does not fetch logins", async () => {
   view();
   fireEvent.click(screen.getByText("Assign mentor"));
   expect(await screen.findByText(/No mentor is available/)).toBeTruthy();
+  expect(api.getStudentPortalAccess).not.toHaveBeenCalled();
+});
+
+function assigned(otherMentor = true) {
+  const current = { employeeId: "teacher-1", name: "Meera Rao" };
+  const section = {
+    section: { name: "A", className: "BCA" },
+    canAssignMentor: true,
+    mentorOptions: [
+      current,
+      ...(otherMentor ? [{ employeeId: "teacher-2", name: "Ananya Rao" }] : []),
+    ],
+  } as unknown as TeacherSectionWorkspaceResult;
+  const refresh = vi.fn(async () => {});
+  render(
+    <SectionStudentActions
+      student={{
+        ...student,
+        mentorAssignmentId: "link-one",
+        mentorEmployeeId: current.employeeId,
+        mentorName: current.name,
+      }}
+      section={section}
+      academicYearId="year"
+      refresh={refresh}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Change mentor" }));
+  return refresh;
+}
+it("explains when no other mentor is eligible and preserves the current assignment", async () => {
+  const refresh = assigned(false);
+  expect(await screen.findByText(/No other mentor/)).toBeTruthy();
+  expect(screen.queryByText("Confirm change")).toBeNull();
+  fireEvent.click(screen.getByText("Close", { selector: "button" }));
+  expect(api.assignSectionMentor).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+});
+it("only offers other mentors, requires explicit confirmation and sends the assignment seen by the class teacher", async () => {
+  const refresh = assigned();
+  const confirm = await screen.findByRole("button", { name: "Confirm change" });
+  expect(confirm.hasAttribute("disabled")).toBe(true);
+  const select = screen.getByRole("combobox", { name: "New mentor" });
+  fireEvent.keyDown(select, { key: "ArrowDown" });
+  const option = await screen.findByRole("option", { name: "Ananya Rao" });
+  expect(screen.queryByRole("option", { name: "Meera Rao" })).toBeNull();
+  fireEvent.click(option);
+  expect(api.assignSectionMentor).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(api.assignSectionMentor).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedAssignmentId: "link-one",
+      studentId: "learner-one",
+      mentorEmployeeId: "teacher-2",
+      academicYearId: "year",
+    }),
+  );
   expect(api.getStudentPortalAccess).not.toHaveBeenCalled();
 });

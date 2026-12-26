@@ -13,6 +13,8 @@ export interface SectionFollowUp {
   updatedAt: string;
 }
 export interface SectionStudent {
+  mentorAssignmentId?: string | null;
+  mentorEmployeeId?: string | null;
   mentorName?: string | null;
   studentId: string;
   studentName: string;

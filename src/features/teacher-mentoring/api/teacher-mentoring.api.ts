@@ -20,6 +20,8 @@ export async function listTeacherMentees(input: {
   >(
     `query TeacherMentees($input:TeacherMentoringPageInput!){teacherMentees(input:$input){items{assignmentId studentId studentName registrationNumber rollNumber campusId className sectionName guardianName guardianPhone lastInteractionAt nextFollowUpDate openActionCount} page pageSize total totalPages pendingFollowUps openActions}}`,
     { input },
+    undefined,
+    { bypassCache: true, cacheTimeMs: 0 },
   );
   return result.teacherMentees;
 }
@@ -31,6 +33,8 @@ export async function getTeacherMenteeWorkspace(assignmentId: string) {
   >(
     `query TeacherMenteeWorkspace($input:TeacherMenteeWorkspaceInput!){teacherMenteeWorkspace(input:$input){mentee{assignmentId studentId studentName registrationNumber rollNumber campusId className sectionName guardianName guardianPhone lastInteractionAt nextFollowUpDate openActionCount} interactions{id assignmentId interactionType interactionDate summary actionItems followUpDate visibility status version updatedAt}}}`,
     { input: { assignmentId } },
+    undefined,
+    { bypassCache: true, cacheTimeMs: 0 },
   );
   return result.teacherMenteeWorkspace;
 }

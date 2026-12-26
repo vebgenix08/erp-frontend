@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KeyRound, UserRoundPlus } from "lucide-react";
+import { KeyRound, UserRoundPlus, ArrowRightLeft } from "lucide-react";
 import { Button } from "../../../shared/ui/button";
 import {
   Dialog,
@@ -31,13 +31,14 @@ type Action = "login" | "mentor";
 
 export function SectionStudentActions(props: Props) {
   const { section, student } = props;
+  const reassign = !!student.mentorAssignmentId;
   const [action, setAction] = useState<Action | null>(null);
   return (
     <>
-      {section.canAssignMentor && !student.mentorName && (
+      {section.canAssignMentor && (
         <Button size="sm" variant="outline" onClick={() => setAction("mentor")}>
-          <UserRoundPlus aria-hidden />
-          Assign mentor
+          {reassign ? <ArrowRightLeft aria-hidden /> : <UserRoundPlus aria-hidden />}
+          {reassign ? "Change mentor" : "Assign mentor"}
         </Button>
       )}
       {section.canManageStudentLogin && (
@@ -69,7 +70,12 @@ function StudentDialog({
   const [mentor, setMentor] = useState("");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const mentors = section.mentorOptions ?? [];
+  const reassign = !!student.mentorAssignmentId;
+  const mentors = (section.mentorOptions ?? []).filter(
+    (item) => item.employeeId !== student.mentorEmployeeId,
+  );
+  const selectedMentor = mentors.find((item) => item.employeeId === mentor);
+  const mentorAction = reassign ? "Change mentor" : "Assign mentor";
   useEffect(() => {
     if (!isLogin) return;
     let active = true;
@@ -98,6 +104,9 @@ function StudentDialog({
       if (!isLogin) {
         await assignSectionMentor({
           studentId: student.studentId,
+          ...(student.mentorAssignmentId
+            ? { expectedAssignmentId: student.mentorAssignmentId }
+            : {}),
           mentorEmployeeId: mentor,
           academicYearId,
           effectiveFrom: appDateInput(),
@@ -120,13 +129,13 @@ function StudentDialog({
     } catch (err) {
       setError(
         err instanceof Error &&
-          /^(student already has an active mentor assignment|choose an active mentor|this student is outside|confirm both class)/i.test(
+          /^(the mentor has changed|student already has an active mentor assignment|choose an active mentor|this student is outside|confirm both class)/i.test(
             err.message,
           )
           ? err.message
           : isLogin
             ? "Could not update the login. Reopen the student record to check its status."
-            : "Could not assign this mentor. Refresh the class list and try again.",
+            : "Could not save the mentor. Refresh the class list and try again.",
       );
     } finally {
       setBusy(false);
@@ -142,12 +151,18 @@ function StudentDialog({
     >
       <DialogContent showClose={!busy} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isLogin ? "Student login" : "Assign mentor"}</DialogTitle>
+          <DialogTitle>{isLogin ? "Student login" : mentorAction}</DialogTitle>
           <DialogDescription>
             {student.studentName} · {section.section.className} · {section.section.name}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="text-sm text-slate-700">
+          {!isLogin && reassign && (
+            <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <p className="text-xs font-medium text-slate-500">Current mentor</p>
+              <p className="mt-1 break-words font-semibold text-slate-950">{student.mentorName}</p>
+            </div>
+          )}
           {isLogin ? (
             <>
               {loading && <p role="status">Loading student login…</p>}
@@ -196,26 +211,30 @@ function StudentDialog({
             </>
           ) : mentors.length ? (
             <div className="space-y-2">
-              <label htmlFor="section-mentor" className="font-semibold">
-                Mentor
+              <label htmlFor="section-mentor" className="block font-semibold">
+                {reassign ? "New mentor" : "Mentor"}
               </label>
               <ChoiceSelect
                 id="section-mentor"
-                aria-label="Mentor"
+                aria-label={reassign ? "New mentor" : "Mentor"}
+                required
                 value={mentor}
                 onValueChange={setMentor}
                 disabled={busy}
                 options={mentors.map((item) => ({ value: item.employeeId, label: item.name }))}
                 placeholder="Choose a mentor"
               />
-              <p className="text-xs text-slate-500">
-                Only active mentors for this class and academic year are listed.
+              <p className="text-xs leading-5 text-slate-600">
+                {reassign
+                  ? "The current mentor will lose mentoring access immediately. Previous notes and follow-ups stay with the original assignment."
+                  : "Only active mentors for this class and academic year are listed."}
               </p>
             </div>
           ) : (
             <p>
-              No mentor is available for this class. Ask the administrator to assign a mentor to
-              this campus.
+              {reassign
+                ? "No other mentor is available for this class. Ask the administrator to add another mentor."
+                : "No mentor is available for this class. Ask the administrator to add a mentor."}
             </p>
           )}
           {error && (
@@ -241,14 +260,16 @@ function StudentDialog({
           )}
           {((isLogin && loaded && !blocked && !temporary) || (!isLogin && mentors.length > 0)) && (
             <Button
-              disabled={busy || (!isLogin && !mentor)}
+              disabled={busy || (!isLogin && !selectedMentor)}
               variant={confirm ? "destructive" : "default"}
               onClick={() => void save()}
             >
               {busy
                 ? "Saving…"
                 : !isLogin
-                  ? "Assign mentor"
+                  ? reassign
+                    ? "Confirm change"
+                    : mentorAction
                   : !account
                     ? "Create login"
                     : confirm

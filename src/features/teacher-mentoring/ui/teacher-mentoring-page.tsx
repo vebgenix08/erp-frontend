@@ -3,15 +3,17 @@ import {
   CheckCircle2,
   ClipboardList,
   Search,
+  RefreshCw,
   UserRound,
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { appDateInput } from "../../../shared/lib/date-format";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
+  WorkspaceButton,
   WorkspaceKpi,
   WorkspacePageHeader,
   WorkspaceStatus,
@@ -49,47 +51,96 @@ export function TeacherMentoringPage() {
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!workspace) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const value = await listTeacherMentees({
-        academicYearId: workspace.academicYear.id,
-        ...(search.trim() ? { search: search.trim() } : {}),
-        page,
-        pageSize: 12,
-      });
-      setResult(value);
-      const selectedId = selected?.mentee.assignmentId;
-      const nextId = value.items.some((item) => item.assignmentId === selectedId)
-        ? selectedId
-        : value.items[0]?.assignmentId;
-      if (!nextId) setSelected(null);
-      else {
-        setDetailLoading(true);
-        setSelected(await getTeacherMenteeWorkspace(nextId));
-      }
-    } catch (value) {
-      setError(value instanceof Error ? value.message : "Unable to load mentoring workspace");
-    } finally {
-      setLoading(false);
-      setDetailLoading(false);
+  const request = useRef(0);
+  const selection = useRef<string | undefined>(undefined);
+  const inFlight = useRef(false);
+  const showMentee = useCallback(async (id: string | undefined, current: number, quiet = false) => {
+    if (!id || id !== selection.current) {
+      setDialogOpen(false);
+      setSelected(null);
+      selection.current = id;
     }
-  }, [page, search, selected?.mentee.assignmentId, workspace]);
+    if (!id || quiet) return;
+    setDetailLoading(true);
+    const detail = await getTeacherMenteeWorkspace(id);
+    if (request.current === current) setSelected(detail);
+  }, []);
+
+  const load = useCallback(
+    async (background = false) => {
+      if (!workspace || (background && inFlight.current)) return;
+      const current = ++request.current;
+      inFlight.current = true;
+      if (!background) setLoading(true);
+      let refreshingDetail = false;
+      try {
+        const value = await listTeacherMentees({
+          academicYearId: workspace.academicYear.id,
+          ...(search.trim() ? { search: search.trim() } : {}),
+          page,
+          pageSize: 12,
+        });
+        if (request.current !== current) return;
+        setError(null);
+        setResult(value);
+        const retained = value.items.some((item) => item.assignmentId === selection.current);
+        const nextId = retained ? selection.current : value.items[0]?.assignmentId;
+        if (page > 1 && page > value.totalPages) {
+          await showMentee(undefined, current);
+          setPage(Math.max(1, value.totalPages));
+          return;
+        }
+        refreshingDetail = true;
+        await showMentee(nextId, current, background && retained);
+      } catch (value) {
+        if (request.current !== current) return;
+        if (!background || refreshingDetail) {
+          await showMentee(undefined, current);
+        }
+        setError(value instanceof Error ? value.message : "Unable to load mentoring workspace");
+      } finally {
+        if (request.current === current) {
+          inFlight.current = false;
+          setLoading(false);
+          setDetailLoading(false);
+        }
+      }
+    },
+    [page, search, showMentee, workspace],
+  );
 
   useEffect(() => {
     void load();
+    const refresh = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    const timer = window.setInterval(refresh, 30000);
+    return () => {
+      ++request.current;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load]);
+
   const selectMentee = async (assignmentId: string) => {
-    setDetailLoading(true);
+    const current = ++request.current;
+    inFlight.current = true;
     setError(null);
     try {
-      setSelected(await getTeacherMenteeWorkspace(assignmentId));
+      await showMentee(assignmentId, current);
     } catch (value) {
+      if (request.current !== current) return;
+      await showMentee(undefined, current);
       setError(value instanceof Error ? value.message : "Unable to load mentee record");
     } finally {
-      setDetailLoading(false);
+      if (request.current === current) {
+        inFlight.current = false;
+        setDetailLoading(false);
+        setLoading(false);
+      }
     }
   };
   const hasCapability = useMemo(
@@ -113,6 +164,15 @@ export function TeacherMentoringPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Mentoring"
+        actions={
+          <WorkspaceButton
+            icon={RefreshCw}
+            disabled={loading || detailLoading}
+            onClick={() => void load()}
+          >
+            Refresh mentees
+          </WorkspaceButton>
+        }
         description="Assigned mentees, structured interactions, follow-ups and academic action items."
       />
       <div className="grid gap-3 sm:grid-cols-3">
@@ -327,12 +387,19 @@ export function TeacherMentoringPage() {
                           {item.status === "OPEN" ? (
                             <button
                               onClick={async () => {
-                                await setTeacherMentorInteractionStatus({
-                                  id: item.id,
-                                  expectedVersion: item.version,
-                                  status: "COMPLETED",
-                                });
-                                await load();
+                                try {
+                                  await setTeacherMentorInteractionStatus({
+                                    id: item.id,
+                                    expectedVersion: item.version,
+                                    status: "COMPLETED",
+                                  });
+                                  await load();
+                                } catch {
+                                  await load();
+                                  setError(
+                                    "Could not complete this follow-up. Check your current mentees and try again.",
+                                  );
+                                }
                               }}
                               className="inline-flex items-center gap-1 rounded border border-blue-200 px-2.5 py-1 text-blue-950 hover:bg-blue-50"
                             >
@@ -374,6 +441,7 @@ export function TeacherMentoringPage() {
       </div>
       {dialogOpen && selected ? (
         <InteractionDialog
+          key={selected.mentee.assignmentId}
           assignmentId={selected.mentee.assignmentId}
           onClose={() => setDialogOpen(false)}
           onSaved={async () => {
