@@ -44,6 +44,7 @@ const ALWAYS_ADVANCED_CODES = new Set([
   "identity.permissions.assign",
   "identity.role.assign",
   "identity.student-access.reset-password",
+  "identity.student-access.manage-class",
   "identity.user.deactivate",
   "settings.academicYears.activate",
   "settings.academicYears.close",

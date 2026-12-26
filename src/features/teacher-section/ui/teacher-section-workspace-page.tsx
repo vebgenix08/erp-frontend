@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import {
   CalendarCheck,
   CheckCircle2,
@@ -7,7 +8,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { SectionStudentActions } from "./section-student-actions";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { appDateInput } from "../../../shared/lib/date-format";
 import { formatClockTime } from "../../../shared/lib/time-format";
@@ -65,7 +67,7 @@ export function TeacherSectionWorkspacePage() {
     const inCampus = operatingContext.campusId
       ? eligible.filter((item) => item.campusId === operatingContext.campusId)
       : eligible;
-    return inCampus.length ? inCampus : eligible;
+    return inCampus;
   }, [operatingContext.campusId, workspace?.responsibilities]);
   const scopedSectionIds = useMemo(
     () => new Set(scopedResponsibilities.map((item) => item.sectionId).filter(Boolean)),
@@ -73,8 +75,14 @@ export function TeacherSectionWorkspacePage() {
   );
   const preferredSectionId = scopedResponsibilities[0]?.sectionId ?? "";
   const effectiveSectionId = scopedSectionIds.has(sectionId) ? sectionId : preferredSectionId;
+  const requestId = useRef(0);
   const load = useCallback(async () => {
-    if (!workspace) return;
+    const current = ++requestId.current;
+    if (!workspace || !effectiveSectionId) {
+      setData(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -83,19 +91,34 @@ export function TeacherSectionWorkspacePage() {
         ...(effectiveSectionId ? { sectionId: effectiveSectionId } : {}),
         date: today(),
       });
+      if (current !== requestId.current) return;
       setData(result);
       setSectionId(result.section.id);
     } catch (value) {
+      if (current !== requestId.current) return;
+      setData(null);
       setError(value instanceof Error ? value.message : "Unable to load assigned section");
     } finally {
-      setLoading(false);
+      if (current === requestId.current) setLoading(false);
     }
   }, [effectiveSectionId, workspace]);
   useEffect(() => {
     void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
+  useEffect(() => {
+    setExamEventId("");
+    setExamData(null);
+    setExamPage(1);
+    setSearch("");
+    setFollowUpStudent(null);
+  }, [effectiveSectionId, workspace?.academicYear.id]);
+  const lastExamRequest = useRef(0);
   const loadExaminations = useCallback(async () => {
     if (!workspace || tab !== "EXAMINATIONS" || !effectiveSectionId) return;
+    const current = ++lastExamRequest.current;
     setExamLoading(true);
     setExamError(null);
     try {
@@ -107,16 +130,21 @@ export function TeacherSectionWorkspacePage() {
         page: examPage,
         pageSize: 25,
       });
+      if (current !== lastExamRequest.current) return;
       setExamData(result);
       if (!examEventId && result.eventId) setExamEventId(result.eventId);
     } catch (value) {
+      if (current !== lastExamRequest.current) return;
       setExamError(value instanceof Error ? value.message : "Unable to load examination overview");
     } finally {
-      setExamLoading(false);
+      if (current === lastExamRequest.current) setExamLoading(false);
     }
   }, [effectiveSectionId, examEventId, examPage, examSearch, tab, workspace]);
   useEffect(() => {
     void loadExaminations();
+    return () => {
+      lastExamRequest.current += 1;
+    };
   }, [loadExaminations]);
   const students = useMemo(
     () =>
@@ -134,11 +162,17 @@ export function TeacherSectionWorkspacePage() {
     const inCampus = operatingContext.campusId
       ? sections.filter((item) => item.campusId === operatingContext.campusId)
       : sections;
-    return inCampus.length ? inCampus : sections;
+    return inCampus;
   }, [data?.availableSections, operatingContext.campusId]);
   if (workspaceLoading && !workspace) return <LoadingState label="Loading section workspace" />;
   if (workspaceError) return <ErrorState message={workspaceError} />;
   if (error && !data) return <ErrorState message={error} />;
+  if (workspace && !effectiveSectionId)
+    return (
+      <div className="p-6 text-sm text-slate-600">
+        No section assigned at this campus. Contact your administrator.
+      </div>
+    );
   if (!workspace)
     return (
       <ErrorState message="The authenticated user is not linked to an active teaching employee." />
@@ -147,26 +181,19 @@ export function TeacherSectionWorkspacePage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Section Workspace"
-        description="Whole-section students, attendance completion, timetable and academic follow-ups within the assigned responsibility."
+        description="Class records, attendance, results and follow-ups."
         actions={
           availableSections.length ? (
-            <select
+            <ChoiceSelect
               aria-label="Assigned section"
+              className="min-w-44 max-w-full sm:max-w-80"
               value={effectiveSectionId || data?.section.id || ""}
-              onChange={(event) => {
-                setExamEventId("");
-                setExamData(null);
-                setExamPage(1);
-                setSectionId(event.target.value);
-              }}
-              className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm font-bold"
-            >
-              {availableSections.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.className} · {item.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={setSectionId}
+              options={availableSections.map((item) => ({
+                value: item.id,
+                label: item.className + " · " + item.name,
+              }))}
+            />
           ) : undefined
         }
       />
@@ -178,11 +205,11 @@ export function TeacherSectionWorkspacePage() {
           {error}
         </div>
       ) : null}
-      {loading && !data ? (
+      {(loading && !data) || (data && data.section.id !== effectiveSectionId) ? (
         <LoadingState label="Loading assigned section" />
       ) : data ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 max-sm:grid-cols-2 max-sm:gap-2 max-sm:[&>*]:block max-sm:[&>*]:min-h-0 max-sm:[&>*]:p-3 max-sm:[&>*>span]:hidden max-sm:[&>*>div>span]:hidden">
             <WorkspaceKpi
               label="Students"
               value={data.summary.totalStudents}
@@ -199,12 +226,12 @@ export function TeacherSectionWorkspacePage() {
             <WorkspaceKpi
               label="Open follow-ups"
               value={data.summary.openFollowUps}
-              detail="Academic and attendance"
+              detail="Attendance and academics"
               icon={ClipboardList}
               tone="amber"
             />
             <WorkspaceKpi
-              label="Marks completion"
+              label="Class marksheets"
               value={data.summary.marksSheetsSubmitted}
               detail={`${data.summary.marksSheetsPending} pending sheets`}
               icon={CheckCircle2}
@@ -265,8 +292,8 @@ export function TeacherSectionWorkspacePage() {
                   </label>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <table className="w-full text-left text-sm md:min-w-[760px] max-md:block">
+                    <thead className="bg-slate-50 text-xs uppercase text-slate-500 max-md:sr-only">
                       <tr>
                         <th className="p-3">Student</th>
                         <th className="p-3">Roll number</th>
@@ -276,21 +303,38 @@ export function TeacherSectionWorkspacePage() {
                         <th className="p-3">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 max-md:block">
                       {students.map((student) => (
-                        <tr key={student.studentId}>
-                          <td className="p-3">
+                        <tr
+                          key={data.section.id + student.studentId}
+                          className="max-md:grid max-md:grid-cols-2 max-md:p-3 max-md:gap-2 max-md:[&>td]:p-0 max-md:[&>td]:min-w-0 max-md:[&>td]:break-words"
+                        >
+                          <td className="p-3 max-md:col-span-2">
                             <strong className="block text-slate-900">{student.studentName}</strong>
                             <small className="text-slate-500">{student.registrationNumber}</small>
+                            {student.mentorName && (
+                              <span className="mt-1 block text-xs font-medium text-slate-600">
+                                Mentor · {student.mentorName}
+                              </span>
+                            )}
                           </td>
-                          <td className="p-3">{student.rollNumber ?? "Not assigned"}</td>
                           <td className="p-3">
-                            <strong className="block text-xs">{student.guardianName}</strong>
+                            <span className="block text-xs text-slate-500 md:hidden">
+                              Roll number
+                            </span>
+                            {student.rollNumber ?? "Not assigned"}
+                          </td>
+                          <td className="p-3">
+                            <span className="block text-xs text-slate-500 md:hidden">Guardian</span>
+                            <strong className="block text-xs">
+                              {student.guardianName || "Not recorded"}
+                            </strong>
                             <small className="text-slate-500">
                               {student.guardianPhone ?? "No phone"}
                             </small>
                           </td>
                           <td className="p-3">
+                            <span className="block text-xs text-slate-500 md:hidden">Today</span>
                             {student.attendanceStatusToday ? (
                               <WorkspaceStatus
                                 tone={
@@ -303,14 +347,27 @@ export function TeacherSectionWorkspacePage() {
                               <WorkspaceStatus tone="neutral">Not marked</WorkspaceStatus>
                             )}
                           </td>
-                          <td className="p-3">{student.openFollowUps}</td>
                           <td className="p-3">
-                            <button
-                              onClick={() => setFollowUpStudent(student)}
-                              className="rounded border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-950 hover:bg-blue-50"
-                            >
-                              Add follow-up
-                            </button>
+                            <span className="block text-xs text-slate-500 md:hidden">
+                              Open follow-ups
+                            </span>
+                            {student.openFollowUps}
+                          </td>
+                          <td className="p-3 max-md:col-span-2">
+                            <div className="flex flex-wrap gap-2 max-md:mt-1 max-md:[&>button]:min-h-11 max-md:[&>button]:grow">
+                              <button
+                                onClick={() => setFollowUpStudent(student)}
+                                className="rounded border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-950 hover:bg-blue-50"
+                              >
+                                Add follow-up
+                              </button>
+                              <SectionStudentActions
+                                section={data}
+                                student={student}
+                                academicYearId={workspace.academicYear.id}
+                                refresh={load}
+                              />
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -367,25 +424,24 @@ export function TeacherSectionWorkspacePage() {
                       is approved.
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <select
+                  <div className="flex min-w-0 max-w-full flex-wrap gap-2">
+                    <ChoiceSelect
                       aria-label="Examination event"
+                      className="w-full min-w-0 sm:max-w-80"
                       value={examEventId || examData?.eventId || ""}
-                      onChange={(event) => {
-                        setExamEventId(event.target.value);
+                      placeholder="No examinations"
+                      disabled={!examData?.events.length}
+                      onValueChange={(value) => {
+                        setExamEventId(value);
                         setExamPage(1);
                       }}
-                      className="h-10 min-w-56 rounded-md border border-slate-200 bg-white px-3 text-sm"
-                    >
-                      {!examData?.events.length ? <option value="">No examinations</option> : null}
-                      {examData?.events.map((event) => (
-                        <option key={event.id} value={event.id}>
-                          {event.name} · {event.status.replaceAll("_", " ")}
-                        </option>
-                      ))}
-                    </select>
+                      options={(examData?.events ?? []).map((item) => ({
+                        value: item.id,
+                        label: item.name + " · " + item.status.replaceAll("_", " ").toLowerCase(),
+                      }))}
+                    />
                     <form
-                      className="flex gap-2"
+                      className="flex min-w-0 max-w-full gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
                         setExamPage(1);
@@ -397,7 +453,7 @@ export function TeacherSectionWorkspacePage() {
                         value={examSearchInput}
                         onChange={(event) => setExamSearchInput(event.target.value)}
                         placeholder="Search student or roll number"
-                        className="h-10 w-56 rounded-md border border-slate-200 px-3 text-sm"
+                        className="h-10 min-w-0 w-56 rounded-md border border-slate-200 px-3 text-sm"
                       />
                       <button className="h-10 rounded-md bg-slate-900 px-3 text-xs font-bold text-white">
                         Search
@@ -514,8 +570,9 @@ export function TeacherSectionWorkspacePage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-slate-500">
                       <span>
-                        {examData.candidates.total} candidates · Page {examData.candidates.page} of{" "}
-                        {examData.candidates.totalPages}
+                        {examData.candidates.total}{" "}
+                        {examData.candidates.total === 1 ? "candidate" : "candidates"} · Page{" "}
+                        {examData.candidates.page} of {examData.candidates.totalPages}
                       </span>
                       <div className="flex gap-2">
                         <button

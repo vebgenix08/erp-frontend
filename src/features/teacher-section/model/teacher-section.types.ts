@@ -13,6 +13,7 @@ export interface SectionFollowUp {
   updatedAt: string;
 }
 export interface SectionStudent {
+  mentorName?: string | null;
   studentId: string;
   studentName: string;
   registrationNumber: string;
@@ -31,6 +32,9 @@ export interface SectionTimetableEntry {
   teacherName: string;
 }
 export interface TeacherSectionWorkspaceResult {
+  canAssignMentor?: boolean;
+  canManageStudentLogin?: boolean;
+  mentorOptions?: Array<{ employeeId: string; name: string }>;
   section: { id: string; name: string; classId: string; className: string; campusId: string };
   availableSections: Array<{ id: string; name: string; className: string; campusId: string }>;
   summary: {

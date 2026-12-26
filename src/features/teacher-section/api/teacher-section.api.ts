@@ -33,7 +33,7 @@ export async function getTeacherSectionWorkspace(input: {
     { teacherSectionWorkspace: TeacherSectionWorkspaceResult },
     { input: typeof input }
   >(
-    `query TeacherSectionWorkspace($input:TeacherSectionWorkspaceInput!){teacherSectionWorkspace(input:$input){section{id name classId className campusId} availableSections{id name className campusId} summary{totalStudents presentToday absentToday attendanceSessionsToday openFollowUps marksSheetsSubmitted marksSheetsPending} students{studentId studentName registrationNumber rollNumber guardianName guardianPhone attendanceStatusToday openFollowUps} timetable{id dayOfWeek startTime endTime subjectName teacherName} followUps{id studentId followUpType summary nextAction followUpDate visibility status version updatedAt}}}`,
+    `query TeacherSectionWorkspace($input:TeacherSectionWorkspaceInput!){teacherSectionWorkspace(input:$input){canManageStudentLogin canAssignMentor mentorOptions{employeeId name} section{id name classId className campusId} availableSections{id name className campusId} summary{totalStudents presentToday absentToday attendanceSessionsToday openFollowUps marksSheetsSubmitted marksSheetsPending} students{studentId studentName mentorName registrationNumber rollNumber guardianName guardianPhone attendanceStatusToday openFollowUps} timetable{id dayOfWeek startTime endTime subjectName teacherName} followUps{id studentId followUpType summary nextAction followUpDate visibility status version updatedAt}}}`,
     { input },
   );
   return result.teacherSectionWorkspace;
@@ -71,4 +71,21 @@ export async function resolveTeacherSectionFollowUp(input: {
     { input },
   );
   return result.resolveTeacherSectionFollowUp;
+}
+
+export async function assignSectionMentor(input: {
+  academicYearId: string;
+  studentId: string;
+  mentorEmployeeId: string;
+  effectiveFrom: string;
+}) {
+  return (
+    await graphqlClient<
+      { assignStudentMentor: { id: string; status: string } },
+      { input: typeof input }
+    >(
+      "mutation AssignStudentMentor($input:AssignStudentMentorInput!){assignStudentMentor(input:$input){id status}}",
+      { input },
+    )
+  ).assignStudentMentor;
 }

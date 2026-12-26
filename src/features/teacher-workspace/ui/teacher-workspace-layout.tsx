@@ -45,9 +45,12 @@ import { useMemberProfilePhoto } from "../../session/model/use-member-profile-ph
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
 import { SidebarSection } from "../../../shared/ui/sidebar-section";
 
+const teachingRoles = ["CLASS_TEACHER", "TEACHER"] as const;
 export function TeacherWorkspaceLayout() {
+  const { session } = useSession();
+  const teaching = session?.user.role === "CLASS_TEACHER" || session?.user.role === "TEACHER";
   return (
-    <SelectedCampusProvider>
+    <SelectedCampusProvider {...(teaching ? { scopedRoleCodes: teachingRoles } : {})}>
       <SelectedAcademicYearProvider>
         <TeacherWorkspaceShell />
       </SelectedAcademicYearProvider>
@@ -228,6 +231,24 @@ function TeacherWorkspaceShell() {
     )
     .map((campus) => ({ id: campus.id, name: campus.name }));
 
+  // A section-only role has no campus IDs. Use only its matching academic assignments.
+  if (!scopedCampuses.length && !campusLoading && session?.user.role === "CLASS_TEACHER") {
+    const sections = new Set(
+      session.user.scopes
+        .filter((s) => s.roleCode === "CLASS_TEACHER" && s.scope.scopeType === "SECTION")
+        .flatMap((s) => s.scope.sectionIds ?? []),
+    );
+    for (const row of workspace?.responsibilities ?? []) {
+      if (
+        row.responsibilityType === "CLASS_TEACHER" &&
+        row.sectionId &&
+        sections.has(row.sectionId) &&
+        !scopedCampuses.some((c) => c.id === row.campusId)
+      ) {
+        scopedCampuses.push({ id: row.campusId, name: row.campusName });
+      }
+    }
+  }
   const selectedWorkspaceCampus =
     scopedCampuses.find((campus) => campus.id === workspaceCampusId) ??
     scopedCampuses.find((campus) => campus.id === selectedCampus?.id) ??

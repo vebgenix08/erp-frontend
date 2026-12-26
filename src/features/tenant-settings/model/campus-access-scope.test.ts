@@ -96,3 +96,30 @@ describe("campusesVisibleToUser", () => {
     expect(campusesVisibleToUser(campuses, null)).toEqual([]);
   });
 });
+
+it("includes both teaching assignments while excluding unrelated campus grants", () => {
+  const userWithTwoRoles = user("CLASS_TEACHER", [
+    {
+      assignmentId: "class",
+      roleId: "ct",
+      roleCode: "CLASS_TEACHER",
+      scope: { scopeType: "SECTION", sectionIds: ["sec"] },
+    },
+    {
+      assignmentId: "teach",
+      roleId: "t",
+      roleCode: "TEACHER",
+      scope: { scopeType: "CAMPUS", campusIds: ["campus-a", "campus-c"] },
+    },
+    {
+      assignmentId: "other",
+      roleId: "a",
+      roleCode: "ACCOUNTANT",
+      scope: { scopeType: "CAMPUS", campusIds: ["campus-b"] },
+    },
+  ]);
+  expect(campusesVisibleToUser(campuses, userWithTwoRoles, ["CLASS_TEACHER", "TEACHER"])).toEqual([
+    campuses[0],
+    campuses[2],
+  ]);
+});
