@@ -118,7 +118,8 @@ export function TeacherMentoringPage() {
     document.addEventListener("visibilitychange", refresh);
     const timer = window.setInterval(refresh, 30000);
     return () => {
-      ++request.current;
+      // Invalidate any outstanding roster or detail request when the view changes.
+      request.current = request.current + 1;
       window.clearInterval(timer);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
