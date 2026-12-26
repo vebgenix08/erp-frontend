@@ -67,9 +67,7 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
             <section className="portal-paper overflow-hidden" key={index}>
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-900/10 bg-[#e8f5ef] p-5">
                 <div>
-                  <p className="portal-kicker">
-                    Published {formatAppDate(result.publishedAt)}
-                  </p>
+                  <p className="portal-kicker">Published {formatAppDate(result.publishedAt)}</p>
                   <h3 className="mt-1 text-lg font-bold tracking-tight">
                     {result.examinationName}
                   </h3>
