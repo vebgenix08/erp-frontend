@@ -168,6 +168,7 @@ export function DocumentSignatures({
 }
 
 export function PrintDocuments({ disabled = false }: { disabled?: boolean }) {
+  const { logoLoading, logoError } = useContext(InstitutionLetterhead);
   const [pending, setPending] = useState(false);
   async function print(button: HTMLButtonElement) {
     const dialog = button.closest(".statement-dialog");
@@ -186,13 +187,18 @@ export function PrintDocuments({ disabled = false }: { disabled?: boolean }) {
   return (
     <>
       <style>{"@media print { @page {size:A4 portrait; margin:12mm;} }"}</style>
+      {logoError && (
+        <span role="status" className="mr-3 self-center text-xs text-amber-800">
+          Logo unavailable. Refresh before printing to include it.
+        </span>
+      )}
       <Button
         type="button"
-        disabled={pending || disabled}
+        disabled={pending || disabled || logoLoading}
         onClick={(event) => void print(event.currentTarget)}
       >
         <Printer aria-hidden />
-        {pending ? "Preparing…" : "Print / Save PDF"}
+        {logoLoading ? "Loading letterhead…" : pending ? "Preparing…" : "Print / Save PDF"}
       </Button>
     </>
   );

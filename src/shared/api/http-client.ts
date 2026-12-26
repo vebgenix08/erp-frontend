@@ -37,7 +37,11 @@ export async function httpClient<T = unknown>(
 ): Promise<T> {
   const resolvedUrl = resolveUrl(url);
   const method = (options.method ?? "GET").toUpperCase();
-  const readOnly = method === "GET" || method === "HEAD";
+  // This POST signs an existing file for reading. Upload and other write operations
+  // must never be replayed or joined, even when their payloads match.
+  const signingDownload =
+    method === "POST" && /^\/files\/[^/]+\/download-url$/.test(new URL(resolvedUrl).pathname);
+  const readOnly = method === "GET" || method === "HEAD" || signingDownload;
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const identity = JSON.stringify(Array.from(new Headers(options.headers).entries()).sort());
   return coordinatedRequest(

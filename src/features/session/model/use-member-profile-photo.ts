@@ -19,16 +19,22 @@ export function useMemberProfilePhoto(fileId: string | undefined): string | null
     currentFileId.current = fileId;
     revision.current += 1;
     setPhotoUrl(null);
+    let lastSuccess = 0;
     const refresh = () => {
+      if (lastSuccess && Date.now() - lastSuccess < 40 * 60_000) return;
       const id = currentFileId.current;
       if (!id) return;
       const requestRevision = ++revision.current;
       void getFileDownloadUrl(id)
         .then((url) => {
-          if (active && requestRevision === revision.current) setPhotoUrl(url);
+          if (active && requestRevision === revision.current) {
+            lastSuccess = Date.now();
+            setPhotoUrl(url);
+          }
         })
         .catch(() => {
-          if (active && requestRevision === revision.current) setPhotoUrl(null);
+          // Retain the last image on a temporary renewal failure. A different file
+          // or session clears it at the start of the effect.
         });
     };
     refresh();

@@ -73,4 +73,22 @@ describe("tenant branding hooks", () => {
     act(() => publishMemberProfilePhoto("https://storage.test/new-member.png"));
     expect(screen.getByTestId("member-photo")).toHaveTextContent("new-member.png");
   });
+
+  it("avoids another signing burst on focus and preserves existing images when renewal fails", async () => {
+    vi.useFakeTimers();
+    render(<BrandingProbe />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    window.dispatchEvent(new Event("focus"));
+    expect(getFileDownloadUrl).toHaveBeenCalledTimes(2);
+    vi.mocked(getFileDownloadUrl).mockRejectedValue(new Error("Busy"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45 * 60_000);
+    });
+    expect(getFileDownloadUrl).toHaveBeenCalledTimes(4);
+    expect(screen.getByTestId("tenant-name")).toHaveTextContent("Vebgenix School");
+    expect(screen.getByTestId("tenant-logo")).toHaveTextContent("institution.png");
+    expect(screen.getByTestId("member-photo")).toHaveTextContent("member.png");
+  });
 });

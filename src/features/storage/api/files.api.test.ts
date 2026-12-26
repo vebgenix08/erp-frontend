@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { uploadFile } from "./files.api";
+import { getFileDownloadUrl, uploadFile } from "./files.api";
 import { resetRequestSession } from "../../../shared/api/request-coordinator";
 
 describe("file upload integrity", () => {
@@ -67,5 +67,41 @@ describe("file upload integrity", () => {
       uploadFile({ file: new File(["photo"], "photo.png"), scopeType: "TENANT" }),
     ).rejects.toThrow("Upload failed");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([503, 429])(
+    "shares simultaneous file reads and retries a temporary %s once",
+    async (status) => {
+      const send = vi
+        .fn()
+        .mockResolvedValueOnce(new Response("Busy", { status }))
+        .mockResolvedValueOnce(Response.json({ downloadUrl: "https://files.test/document.pdf" }));
+      vi.stubGlobal("fetch", send);
+      const link = "https://files.test/document.pdf";
+      await expect(
+        Promise.all([getFileDownloadUrl("file-A"), getFileDownloadUrl("file-A")]),
+      ).resolves.toEqual([link, link]);
+      expect(send).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([
+    [403, 1],
+    [404, 1],
+    [503, 2],
+  ])("bounds failures on download %s", async (status, attempts) => {
+    const send = vi
+      .fn()
+      .mockImplementation(async () => Response.json({ message: "Unavailable" }, { status }));
+    vi.stubGlobal("fetch", send);
+    await expect(getFileDownloadUrl("file-A")).rejects.toMatchObject({ status });
+    expect(send).toHaveBeenCalledTimes(attempts);
+  });
+  it("does not replay upload creation on a 503", async () => {
+    const send = vi.fn().mockImplementation(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", send);
+    await expect(
+      uploadFile({ file: new File(["a"], "a.pdf"), scopeType: "TENANT" }),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

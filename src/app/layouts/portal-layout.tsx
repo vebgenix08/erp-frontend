@@ -90,7 +90,12 @@ function PortalWorkspace() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [childDropdownOpen, setChildDropdownOpen] = useState(false);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
-  const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
+  const {
+    name: institutionName,
+    logoUrl: institutionLogo,
+    logoLoading,
+    logoError,
+  } = useInstitutionBranding(tenantId);
   const {
     selectedStudent,
     availableStudents,
@@ -509,6 +514,8 @@ function PortalWorkspace() {
             >
               <InstitutionLetterhead.Provider
                 value={{
+                  logoLoading,
+                  logoError,
                   name: institutionName ?? session?.tenant?.displayName,
                   logoUrl: institutionLogo,
                 }}

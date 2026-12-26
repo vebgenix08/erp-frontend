@@ -136,7 +136,12 @@ function RoleWorkspace() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
-  const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
+  const {
+    name: institutionName,
+    logoUrl: institutionLogo,
+    logoLoading,
+    logoError,
+  } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -422,6 +427,8 @@ function RoleWorkspace() {
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <InstitutionLetterhead.Provider
                 value={{
+                  logoLoading,
+                  logoError,
                   name: institutionName ?? session?.tenant?.displayName,
                   logoUrl: institutionLogo,
                 }}

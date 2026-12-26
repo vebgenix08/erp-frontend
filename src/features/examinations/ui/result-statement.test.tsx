@@ -1,3 +1,5 @@
+import { InstitutionLetterhead } from "../../tenant-settings/model/institution-letterhead";
+import { PrintDocuments } from "./academic-document";
 import { render, screen, cleanup } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { AcademicStatement } from "./result-statement";
@@ -115,4 +117,18 @@ it("prints credits gained separately from weighted credit points and the recorde
   );
   for (const value of ["2026–27", "4 / 6", "36", "GPA 6"])
     expect(screen.getByText(value)).toBeVisible();
+});
+
+it("waits for the signed logo before printing, and warns after a failed lookup", () => {
+  const view = (logoLoading: boolean, logoError = false) => (
+    <InstitutionLetterhead.Provider value={{ logoLoading, logoError }}>
+      <PrintDocuments />
+    </InstitutionLetterhead.Provider>
+  );
+  const { rerender } = render(view(true));
+  expect(screen.getByRole("button", { name: /Loading letterhead/ })).toBeDisabled();
+  rerender(view(false));
+  expect(screen.getByRole("button", { name: /Print/ })).toBeEnabled();
+  rerender(view(false, true));
+  expect(screen.getByRole("status")).toHaveTextContent("Logo unavailable");
 });

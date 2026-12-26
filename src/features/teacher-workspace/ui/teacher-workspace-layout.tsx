@@ -82,7 +82,12 @@ function TeacherWorkspaceShell() {
   const lastFocusRefreshAt = useRef(0);
   const [workspaceCampusId, setWorkspaceCampusId] = useState("");
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
-  const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
+  const {
+    name: institutionName,
+    logoUrl: institutionLogo,
+    logoLoading,
+    logoError,
+  } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(
     workspace?.teacher.profilePhotoFileId ?? session?.user.profilePhotoFileId,
   );
@@ -717,6 +722,8 @@ function TeacherWorkspaceShell() {
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <InstitutionLetterhead.Provider
                 value={{
+                  logoLoading,
+                  logoError,
                   name: institutionName ?? session?.tenant?.displayName,
                   logoUrl: institutionLogo,
                 }}

@@ -70,7 +70,12 @@ function ServiceRoleWorkspace() {
     assignedRoleCodes.has(code),
   );
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
-  const { name: institutionName, logoUrl } = useInstitutionBranding(tenantId);
+  const {
+    name: institutionName,
+    logoUrl,
+    logoLoading,
+    logoError,
+  } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
   const userName = session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || "Member";
   const userInitial = userName
@@ -255,7 +260,9 @@ function ServiceRoleWorkspace() {
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
-              <InstitutionLetterhead.Provider value={{ name: tenantLabel, logoUrl: logoUrl }}>
+              <InstitutionLetterhead.Provider
+                value={{ logoLoading, logoError, name: tenantLabel, logoUrl: logoUrl }}
+              >
                 <Outlet />
               </InstitutionLetterhead.Provider>
             </RouteContentBoundary>

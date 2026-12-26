@@ -76,7 +76,12 @@ function TenantWorkspace() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdSearch, setCmdSearch] = useState("");
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
-  const { name: institutionName, logoUrl: institutionLogo } = useInstitutionBranding(tenantId);
+  const {
+    name: institutionName,
+    logoUrl: institutionLogo,
+    logoLoading,
+    logoError,
+  } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
   const financeEnabled = isTenantCapabilityEnabled(session, "FINANCE");
   const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
@@ -564,7 +569,7 @@ function TenantWorkspace() {
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>
               <InstitutionLetterhead.Provider
-                value={{ name: tenantLabel, logoUrl: institutionLogo }}
+                value={{ logoLoading, logoError, name: tenantLabel, logoUrl: institutionLogo }}
               >
                 <Outlet />
               </InstitutionLetterhead.Provider>
