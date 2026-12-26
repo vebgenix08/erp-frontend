@@ -32,6 +32,7 @@ export interface PortalTimetableEntry {
 
 export interface PortalExamPaper {
   subjectName: string;
+  componentName?: string | null;
   date: string;
   startTime: string;
   durationMinutes: number;

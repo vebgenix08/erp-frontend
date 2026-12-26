@@ -20,7 +20,7 @@ const MY_PORTAL_CONTEXT_QUERY = `
         timetable { dayOfWeek startTime endTime subjectName roomName }
         examinations {
           name mode status startDate endDate
-          papers { subjectName date startTime durationMinutes maximumMarks }
+          papers { subjectName componentName date startTime durationMinutes maximumMarks }
         }
         practice { id version title instructions subjectName assignedDate submissionDate submission { status submittedAt version feedback responseText } }
         results {

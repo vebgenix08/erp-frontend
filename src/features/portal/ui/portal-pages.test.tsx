@@ -33,6 +33,7 @@ const student: PortalStudentSummary = {
       papers: [
         {
           subjectName: "Chemistry",
+          componentName: "Semester End Examination",
           date: "2026-12-21",
           startTime: "13:00",
           durationMinutes: 120,
@@ -44,7 +45,7 @@ const student: PortalStudentSummary = {
   results: [
     {
       examinationName: "Midterm",
-      publishedAt: "2026-12-10",
+      publishedAt: "2026-12-10T18:39:25.283Z",
       status: "PASS",
       percentage: 80,
       subjects: [
@@ -98,12 +99,14 @@ describe("Student and Parent screens", () => {
   });
   it("keeps zero scores distinct from unevaluated work and switches to the timetable", () => {
     render(<PortalResultsPage audience="parent" />);
+    expect(screen.getByText("Published 11 Dec 2026")).toBeVisible();
     const summary = screen.getByText("English").closest("summary");
     expect(summary).toBeTruthy();
     fireEvent.click(summary!);
     expect(screen.getByText("0 / 5")).toBeVisible();
     expect(screen.getByText("Not evaluated")).toBeVisible();
     choose("Schedule");
+    expect(screen.getByText("Semester End Examination")).toBeVisible();
     expect(screen.getByText(/1:00 PM/)).toBeVisible();
     expect(screen.queryByText("Midterm")).toBeNull();
   });

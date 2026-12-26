@@ -50,6 +50,7 @@ const examEvent = {
       id: "paper-1",
       subjectOfferingId: "offering-1",
       subjectName: "Environmental Studies",
+      componentName: "Internal Assessment",
       classId: "class-1",
       className: "Class 1",
       sectionId: "section-a",
@@ -438,6 +439,7 @@ describe("ExaminationLogisticsPage", () => {
       expect(ticket).toHaveTextContent(examEvent.name);
       for (const item of [
         "Environmental Studies",
+        "Internal Assessment",
         "100 marks",
         "1 Dec 2026",
         /9:00 am/i,

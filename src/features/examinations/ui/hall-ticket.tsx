@@ -87,6 +87,7 @@ export function CandidateHallTicket({
                   <td data-title="Start time">{formatPaperTime(paper.startTime)}</td>
                   <td data-title="Subject">
                     <b>{paper.subjectName?.trim() || "Paper"}</b>
+                    {paper.componentName && <small>{paper.componentName}</small>}
                     <small>
                       {paper.courseCode && paper.courseCode + " · "}
                       {paper.maximumMarks} marks

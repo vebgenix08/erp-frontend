@@ -83,6 +83,7 @@ export interface ExaminationLetterhead {
 
 export interface ExaminationPaper {
   courseCode?: string | null;
+  componentName?: string | null;
   programId?: string | null;
   id: string;
   subjectOfferingId: string;

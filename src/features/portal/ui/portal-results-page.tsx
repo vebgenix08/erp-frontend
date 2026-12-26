@@ -68,7 +68,7 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-900/10 bg-[#e8f5ef] p-5">
                 <div>
                   <p className="portal-kicker">
-                    Published {formatAppDate(result.publishedAt.slice(0, 10))}
+                    Published {formatAppDate(result.publishedAt)}
                   </p>
                   <h3 className="mt-1 text-lg font-bold tracking-tight">
                     {result.examinationName}
@@ -188,8 +188,11 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
                 key={j}
                 className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4"
               >
-                <div>
+                <div className="min-w-0 break-words">
                   <h4 className="text-sm font-semibold">{paper.subjectName}</h4>
+                  {paper.componentName && (
+                    <p className="mt-1 text-xs font-medium text-slate-700">{paper.componentName}</p>
+                  )}
                   <p className="mt-1 text-xs text-slate-600">
                     {paper.durationMinutes} min · {paper.maximumMarks} marks
                   </p>

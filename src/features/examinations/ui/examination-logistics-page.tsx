@@ -935,5 +935,7 @@ function SummaryTile({
 }
 
 function paperLabel(paper: ExaminationPaper) {
-  return `${paper.subjectName?.trim() || "Paper"} · ${paper.maximumMarks} marks`;
+  return [paper.subjectName?.trim() || "Paper", paper.componentName, `${paper.maximumMarks} marks`]
+    .filter(Boolean)
+    .join(" · ");
 }

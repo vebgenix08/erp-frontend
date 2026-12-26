@@ -41,7 +41,7 @@ export async function generateExaminationOperationsReport(eventId: string) {
 }
 
 const eventFields =
-  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate attendanceFrom attendanceTo papers{id subjectOfferingId courseCode programId classId sectionId subjectName className sectionName schemeComponentId examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
+  "id campusId academicYearId examinationSchemeId programIds classIds name eventType mode startDate endDate attendanceFrom attendanceTo papers{id subjectOfferingId courseCode programId classId sectionId subjectName className sectionName schemeComponentId componentName examinationSchemeId examDate startTime durationMinutes maximumMarks passingMarks} paperCount status version history{version action fromStatus toStatus reason actorId occurredAt} createdAt updatedAt";
 
 export async function listExaminationEvents(input: {
   campusId: string;
