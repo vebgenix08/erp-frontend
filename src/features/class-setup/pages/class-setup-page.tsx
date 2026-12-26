@@ -246,7 +246,14 @@ export function ClassSetupPage() {
     };
   });
   const teachingPeriodCount = sortedSlots.filter((item) => item.slotType === "TEACHING").length;
-  const assignedSubjectCount = subjectRows.filter((item) => item.teacherId).length;
+  const assignedSubjectCount = subjectRows.filter((row) => {
+    const matches = sectionOfferings.filter((o) => o.subjectPlanId === row.subjectPlanId);
+    return (
+      matches.length > 0 &&
+      new Set(matches.map((o) => o.subjectComponentId)).size === matches.length &&
+      matches.every((o) => assignmentMap.has(o.id))
+    );
+  }).length;
   const studentsWithRollNumber = sectionStudents.filter(
     (item) => item.enrollment.rollNumber,
   ).length;
@@ -844,10 +851,10 @@ export function ClassSetupPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900 text-[11px] leading-tight">
-                      {assignedSubjectCount}/{subjectRows.length} subjects have a primary teacher
+                      {assignedSubjectCount}/{subjectRows.length} subjects ready for scheduling
                     </div>
                     <div className="text-[10px] text-slate-400 font-medium mt-0.5 leading-tight">
-                      Required before timetable generation
+                      Each component needs one offering and a primary teacher
                     </div>
                   </div>
                 </div>

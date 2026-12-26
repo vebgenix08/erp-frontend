@@ -69,6 +69,11 @@ export interface PortalSubjectResult {
 }
 
 export interface PortalPublishedResult {
+  academicYear?: string | null;
+  semesterNumber?: number | null;
+  className?: string | null;
+  sectionName?: string | null;
+  rollNumber?: string | null;
   cumulativeGradePointAverage?: number | null;
   attendanceFrom?: string | null;
   attendanceTo?: string | null;
@@ -101,6 +106,15 @@ export interface PortalNotice {
 }
 
 export interface PortalStudentSummary {
+  currentAcademicYearId?: string | null;
+  studyYears?: Array<{ id: string; name: string; studyYear: number }> | null;
+  degree?: {
+    batchName: string;
+    semesterNumber: number;
+    studyYear: number;
+    startDate: string;
+    endDate: string;
+  } | null;
   institutionName?: string | null;
   campusAddress?: string | null;
   campusContactEmail?: string | null;

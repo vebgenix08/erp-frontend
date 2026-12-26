@@ -69,14 +69,19 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
                 <div>
                   <p className="portal-kicker">Published {formatAppDate(result.publishedAt)}</p>
                   <h3 className="mt-1 text-lg font-bold tracking-tight">
-                    {result.examinationName}
+                    {result.examinationName}{" "}
+                    {result.semesterNumber && (
+                      <span className="block text-xs font-semibold">
+                        Semester {result.semesterNumber} / {result.academicYear}
+                      </span>
+                    )}
                   </h3>
                   {student && (
                     <ResultStatement
                       result={result}
                       name={student.fullName}
                       registration={student.registrationNumber}
-                      roll={student.rollNumber}
+                      roll={student.degree ? result.rollNumber : student.rollNumber}
                       exam={result.examinationName}
                       issued={result.publishedAt}
                       campus={student.campusName}
@@ -87,10 +92,14 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
                       curriculum={student.curriculum}
                       affiliationName={student.affiliationName}
                       affiliationNumber={student.affiliationNumber}
-                      group={[student.programName, student.className, student.sectionName]
+                      group={[
+                        student.programName,
+                        student.degree ? result.className : student.className,
+                        student.degree ? result.sectionName : student.sectionName,
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
-                      year={student.academicYear}
+                      year={student.degree ? result.academicYear : student.academicYear}
                     />
                   )}
                 </div>

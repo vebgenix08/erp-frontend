@@ -14,6 +14,13 @@ import type { PortalFeeLedger } from "../model/portal.types";
 import { usePortalContext } from "../model/use-portal-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { Button } from "../../../shared/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../../shared/ui/select";
 import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { LoadingScreen, useOnline } from "../../../shared/ui/offline-screen";
@@ -51,6 +58,19 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
   const online = useOnline();
   const { selectedStudent } = usePortalContext();
   const selectedStudentId = selectedStudent?.studentId;
+  const [period, setPeriod] = useState<{ student: string; year: string } | null>(null);
+  const studyYears = selectedStudent?.studyYears ?? [];
+  const selectedYear = studyYears.find(
+    (y) =>
+      y.id ===
+      (period?.student === selectedStudentId
+        ? period?.year
+        : selectedStudent?.currentAcademicYearId),
+  );
+  const previousYear =
+    selectedYear && selectedYear.id !== selectedStudent?.currentAcademicYearId
+      ? selectedYear
+      : undefined;
   const [ledger, setLedger] = useState<PortalFeeLedger | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -76,7 +96,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     setPaymentAmounts({});
     setLoading(true);
     setError(null);
-    void getPortalFeeLedger(selectedStudentId, controller.signal)
+    void getPortalFeeLedger(selectedStudentId, controller.signal, previousYear?.id)
       .then((data) => {
         if (!controller.signal.aborted) setLedger(data);
       })
@@ -88,7 +108,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [reloadVersion, selectedStudentId]);
+  }, [reloadVersion, selectedStudentId, previousYear?.id]);
 
   useEffect(() => {
     let active = true;
@@ -235,6 +255,40 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
 
   return (
     <div className="portal-page">
+      {selectedStudentId && studyYears.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold">Fee history</span>
+          <Select
+            value={selectedYear?.id ?? ""}
+            onValueChange={(year) => {
+              setLedger(null);
+              setPaymentError(null);
+              setPaymentNotice(null);
+              setPeriod({ student: selectedStudentId, year });
+            }}
+          >
+            <SelectTrigger
+              className="w-full sm:w-60"
+              aria-label="Academic year"
+              disabled={!!paymentBusy || !!receiptBusy}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {studyYears.map((y) => (
+                <SelectItem key={y.id} value={y.id}>
+                  {formatPortalYear(y.name)} / Year {y.studyYear}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {previousYear && (
+        <p className="text-sm text-slate-600">
+          Previous academic year. Contact the finance office to settle earlier dues.
+        </p>
+      )}
       {paymentNotice ? (
         <p
           role="status"
@@ -278,7 +332,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                 <p className="mt-2 text-[13px] text-emerald-100">
                   {selectedStudent.fullName}
                   {selectedStudent.academicYear
-                    ? " · " + formatPortalYear(selectedStudent.academicYear)
+                    ? " · " + formatPortalYear(previousYear?.name ?? selectedStudent.academicYear)
                     : ""}
                 </p>
               </div>
@@ -356,7 +410,9 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                         </div>
                         {order.academicYear &&
                           formatPortalYear(order.academicYear) !==
-                            formatPortalYear(selectedStudent.academicYear) && (
+                            formatPortalYear(
+                              previousYear?.name ?? selectedStudent.academicYear,
+                            ) && (
                             <p className="text-xs text-slate-500">
                               {formatPortalYear(order.academicYear)}
                             </p>
@@ -378,7 +434,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                             </div>
                           ))}
                         </dl>
-                        {paymentAvailability.enabled && order.balance > 0 && (
+                        {!previousYear && paymentAvailability.enabled && order.balance > 0 && (
                           <div className="flex w-full flex-col gap-2 lg:max-w-sm">
                             {allowsInstallments ? (
                               <div className="space-y-1">

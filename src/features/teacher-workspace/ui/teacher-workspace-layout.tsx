@@ -106,9 +106,20 @@ function TeacherWorkspaceShell() {
     [session?.user.role, session?.user.roles],
   );
 
+  const responsibilityCampus = workspaceCampusId || selectedCampus?.id;
   const responsibilityTypes = useMemo(
-    () => new Set(workspace?.responsibilities.map((item) => item.responsibilityType) ?? []),
-    [workspace?.responsibilities],
+    () =>
+      new Set(
+        workspace?.responsibilities
+          .filter(
+            (r) =>
+              !responsibilityCampus ||
+              r.responsibilityType !== "CLASS_TEACHER" ||
+              r.campusId === responsibilityCampus,
+          )
+          .map((item) => item.responsibilityType) ?? [],
+      ),
+    [workspace?.responsibilities, responsibilityCampus],
   );
 
   const capabilities = useMemo(

@@ -84,6 +84,29 @@ export function getPortalAcademicPresentation(
           .join(" · "),
       };
     case "DEGREE":
+      if (student.degree) {
+        const term = student.degree;
+        return {
+          unitType,
+          unitLabel: student.academicUnitName || "Degree college",
+          levelLabel: "Semester " + term.semesterNumber,
+          levelFieldLabel: "Teaching class",
+          programLabel: "Programme",
+          sectionLabel: "Section",
+          timetableLabel: "Course timetable",
+          resultsLabel: "Examinations & grades",
+          resourcesLabel: "Course resources",
+          groupLabel: [
+            student.programName,
+            "Batch " + term.batchName,
+            "Year " + term.studyYear,
+            "Semester " + term.semesterNumber,
+            formatPortalSectionLabel("Section", student.sectionName),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      }
       return {
         unitType,
         unitLabel: student.academicUnitName || "Degree college",

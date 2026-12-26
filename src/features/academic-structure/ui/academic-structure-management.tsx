@@ -32,6 +32,7 @@ import {
 } from "../api/academic-structure.api";
 import type { AcademicClass, Program, Section } from "../model/academic-structure.types";
 import { academicRouteKey } from "../../class-setup/model/class-setup-route";
+import { DegreeBatches } from "./degree-batches";
 import { AcademicStructurePlanner } from "./academic-structure-planner";
 
 type CreateTarget = "program" | "class" | "section";
@@ -367,6 +368,16 @@ export function AcademicStructureManagement() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      {selectedAcademicUnit?.type === "DEGREE" && program.status === "ACTIVE" ? (
+                        <DegreeBatches
+                          program={program}
+                          classes={programClasses.filter((c) => c.status === "ACTIVE")}
+                          sections={sections}
+                          canEdit={canUpdateProgram}
+                          canRead={hasSessionPermission(session, "academics.student.read")}
+                          canAdvance={hasSessionPermission(session, "academics.enrollment.create")}
+                        />
+                      ) : null}
                       {canUpdateProgram ? (
                         <Button
                           size="sm"

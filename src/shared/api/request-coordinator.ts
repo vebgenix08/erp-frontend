@@ -37,6 +37,7 @@ export interface CoordinatedRequestOptions {
   bypassCache?: boolean;
   signal?: AbortSignal;
   readOnly?: boolean;
+  fileRead?: boolean;
 }
 
 export async function coordinatedRequest<T>(
@@ -109,11 +110,11 @@ export async function coordinatedRequest<T>(
           !error.retryable ||
           isMaintenanceCode(error.code) ||
           (error.retryAt ?? 0) > Date.now() ||
-          failureCount >= 1
+          failureCount >= (options.fileRead && [429, 503].includes(error.status ?? 0) ? 2 : 1)
         )
           throw error;
         failureCount += 1;
-        await wait(250 + Math.floor(Math.random() * 150));
+        await wait((failureCount === 1 ? 250 : 900) + Math.floor(Math.random() * 150));
       }
     }
   })().finally(() => {

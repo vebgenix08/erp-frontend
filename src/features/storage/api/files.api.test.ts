@@ -87,7 +87,7 @@ describe("file upload integrity", () => {
   it.each([
     [403, 1],
     [404, 1],
-    [503, 2],
+    [503, 3],
   ])("bounds failures on download %s", async (status, attempts) => {
     const send = vi
       .fn()

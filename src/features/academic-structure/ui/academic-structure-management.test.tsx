@@ -105,6 +105,22 @@ describe("AcademicStructureManagement", () => {
 
   afterEach(cleanup);
 
+  it.each(["SCHOOL", "PU", "DEGREE"] as const)(
+    "limits the batch calendar to degree units for %s",
+    async (type) => {
+      vi.mocked(listCampusAcademicUnits).mockResolvedValue([{ ...academicUnit, type }]);
+      render(
+        <MemoryRouter>
+          <AcademicStructureManagement />
+        </MemoryRouter>,
+      );
+      await screen.findByRole("button", { name: "Edit Primary School" });
+      expect(Boolean(screen.queryByRole("button", { name: "Degree batches" }))).toBe(
+        type === "DEGREE",
+      );
+    },
+  );
+
   it("ignores academic-unit responses from the previous campus after a campus switch", async () => {
     const nextUnit = {
       ...academicUnit,

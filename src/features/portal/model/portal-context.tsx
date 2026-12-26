@@ -11,6 +11,8 @@ const MY_PORTAL_CONTEXT_QUERY = `
         studentId registrationNumber fullName dateOfBirth gender phone email address
         guardianName guardianPhone guardianRelation className sectionName programName
         academicUnitType academicUnitName institutionName campusAddress campusContactEmail campusContactPhone curriculum affiliationName affiliationNumber
+        currentAcademicYearId studyYears { id name studyYear }
+        degree { batchName semesterNumber studyYear startDate endDate }
         rollNumber campusName academicYear
         attendance {
           held attended absent percentage
@@ -24,7 +26,7 @@ const MY_PORTAL_CONTEXT_QUERY = `
         }
         practice { id version title instructions subjectName assignedDate submissionDate submission { status submittedAt version feedback responseText } }
         results {
-          examinationName publishedAt percentage grade status resultVersion gradePointAverage cumulativeGradePointAverage attendanceFrom attendanceTo
+          academicYear semesterNumber className sectionName rollNumber examinationName publishedAt percentage grade status resultVersion gradePointAverage cumulativeGradePointAverage attendanceFrom attendanceTo
           subjects {
             subjectName courseCode percentage grade status credits gradePoint classesHeld classesAttended
             components { name score maximumMarks status }

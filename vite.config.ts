@@ -22,6 +22,16 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     plugins: [
+      {
+        name: "portal-link-preview",
+        transformIndexHtml(html: string) {
+          const url =
+            process.env.VITE_DEPLOY_ENV === "production"
+              ? "https://app.vebgenix.com"
+              : process.env.DEV_FRONTEND_BASE_URL || "https://dlapq00nog4eq.cloudfront.net";
+          return html.replaceAll("__PORTAL_URL__", new URL(url).origin);
+        },
+      },
       tailwindcss(),
       react(),
       VitePWA({
@@ -61,7 +71,13 @@ export default defineConfig(({ command, mode }) => {
           clientsClaim: true,
           navigateFallback: "/index.html",
           globPatterns: ["**/*.{js,css,html,ico,jpg,jpeg,png,svg,webp,woff2}"],
-          globIgnores: ["**/exceljs*.js", "**/jspdf*.js", "**/html2canvas*.js", "**/purify*.js"],
+          globIgnores: [
+            "**/portal-preview.png",
+            "**/exceljs*.js",
+            "**/jspdf*.js",
+            "**/html2canvas*.js",
+            "**/purify*.js",
+          ],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

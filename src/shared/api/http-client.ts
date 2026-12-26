@@ -128,6 +128,7 @@ export async function httpClient<T = unknown>(
     {
       key: `http:${method}:${resolvedUrl}:${identity}:${JSON.stringify(options.body ?? null)}`,
       readOnly,
+      fileRead: signingDownload || (method === "GET" && new URL(resolvedUrl).pathname === "/files"),
       cacheTimeMs: method === "GET" ? (options.cacheTimeMs ?? DEFAULT_GET_CACHE_MS) : 0,
       ...(options.signal ? { signal: options.signal } : {}),
     },

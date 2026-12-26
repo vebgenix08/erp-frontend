@@ -127,6 +127,13 @@ export function PortalProfile() {
                 ["Campus", student.campusName],
                 ["Academic year", formatPortalYear(student.academicYear)],
                 [academic.programLabel, student.programName],
+                ...(student.degree
+                  ? ([
+                      ["Admission batch", student.degree.batchName],
+                      ["Year of study", String(student.degree.studyYear)],
+                      ["Semester", String(student.degree.semesterNumber)],
+                    ] as [string, string][])
+                  : []),
                 [academic.levelFieldLabel, student.className],
                 [academic.sectionLabel, normalizePortalSectionName(student.sectionName)],
                 ["Roll number", student.rollNumber],

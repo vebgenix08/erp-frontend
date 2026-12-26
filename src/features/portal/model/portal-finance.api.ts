@@ -2,8 +2,8 @@ import { graphqlClient } from "../../../shared/api/graphql-client";
 import type { PortalFeeLedger, PortalReceiptFile, PortalRazorpayOrder } from "./portal.types";
 
 const PORTAL_FEE_LEDGER_QUERY = `
-  query MyPortalFeeLedger($studentId: ID!) {
-    myPortalFeeLedger(studentId: $studentId) {
+  query MyPortalFeeLedger($studentId: ID!, $academicYearId: ID) {
+    myPortalFeeLedger(studentId: $studentId,academicYearId:$academicYearId) {
       studentName totalAmount paidAmount balance
       orders { feeOrderId orderNumber title academicYear totalAmount paidAmount balance status sourceType collectionPolicy }
       payments { paymentId receiptNumber amount method status paidAt reference }
@@ -11,13 +11,18 @@ const PORTAL_FEE_LEDGER_QUERY = `
   }
 `;
 
-export async function getPortalFeeLedger(studentId: string, signal?: AbortSignal) {
-  const result = await graphqlClient<{ myPortalFeeLedger: PortalFeeLedger }, { studentId: string }>(
-    PORTAL_FEE_LEDGER_QUERY,
-    { studentId },
-    signal,
-    { bypassCache: true, cacheTimeMs: 0 },
-  );
+export async function getPortalFeeLedger(
+  studentId: string,
+  signal?: AbortSignal,
+  academicYearId?: string,
+) {
+  const result = await graphqlClient<
+    { myPortalFeeLedger: PortalFeeLedger },
+    { studentId: string; academicYearId?: string }
+  >(PORTAL_FEE_LEDGER_QUERY, { studentId, ...(academicYearId ? { academicYearId } : {}) }, signal, {
+    bypassCache: true,
+    cacheTimeMs: 0,
+  });
   return result.myPortalFeeLedger;
 }
 
