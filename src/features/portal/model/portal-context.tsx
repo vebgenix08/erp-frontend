@@ -11,6 +11,7 @@ const MY_PORTAL_CONTEXT_QUERY = `
         studentId registrationNumber fullName dateOfBirth gender phone email address
         guardianName guardianPhone guardianRelation className sectionName programName
         academicUnitType academicUnitName institutionName campusAddress campusContactEmail campusContactPhone curriculum affiliationName affiliationNumber
+        studySemesters { semesterId semesterNumber studyYear startDate endDate }
         currentAcademicYearId studyYears { id name studyYear }
         degree { batchName semesterNumber studyYear startDate endDate }
         rollNumber campusName academicYear

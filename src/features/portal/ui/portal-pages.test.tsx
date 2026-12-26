@@ -110,6 +110,34 @@ describe("Student and Parent screens", () => {
     expect(screen.getByText(/1:00 PM/)).toBeVisible();
     expect(screen.queryByText("Midterm")).toBeNull();
   });
+  it("shows only the enrolled semester choices and keeps current attendance as the default", () => {
+    const first = {
+      semesterId: "one",
+      semesterNumber: 1,
+      studyYear: 1,
+      startDate: "2026-06-01",
+      endDate: "2026-12-31",
+    };
+    const second = {
+      semesterId: "two",
+      semesterNumber: 2,
+      studyYear: 1,
+      startDate: "2027-01-01",
+      endDate: "2027-05-31",
+    };
+    student.degree = { ...second, batchName: "2026-2030" };
+    student.studySemesters = [second, first];
+    try {
+      render(<PortalAttendancePage audience="student" />);
+      expect(screen.getByRole("combobox", { name: "Semester" })).toHaveTextContent(
+        "Semester 2 / Year 1 (current)",
+      );
+      expect(screen.getByText("66.67%")).toBeVisible();
+    } finally {
+      delete student.degree;
+      delete student.studySemesters;
+    }
+  });
   it("shows course-level attendance with a separate recent register", () => {
     render(<PortalAttendancePage audience="parent" />);
     expect(screen.getByText("By course")).toBeVisible();

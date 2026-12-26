@@ -80,11 +80,13 @@ export async function graphqlClient<
           const code = firstError?.extensions?.code ?? firstError?.errorType;
           const rawMessage =
             firstError?.message ?? `GraphQL request failed with status ${response.status}`;
-          const retryableServiceFailure = isTransientServiceFailure(
-            code,
-            rawMessage,
-            response.status,
-          );
+          // AppSync can briefly serve the preceding schema during deployment.
+          // Only replay read-only operations, once, through the existing coordinator.
+          const staleSchema =
+            readOnly &&
+            /^Validation error of type (FieldUndefined|UnknownArgument):/.test(rawMessage);
+          const retryableServiceFailure =
+            staleSchema || isTransientServiceFailure(code, rawMessage, response.status);
           if (
             isSessionExpiredFailure({
               status: response.status,

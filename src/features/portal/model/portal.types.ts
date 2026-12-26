@@ -106,6 +106,13 @@ export interface PortalNotice {
 }
 
 export interface PortalStudentSummary {
+  studySemesters?: Array<{
+    semesterId: string;
+    semesterNumber: number;
+    studyYear: number;
+    startDate: string;
+    endDate: string;
+  }> | null;
   currentAcademicYearId?: string | null;
   studyYears?: Array<{ id: string; name: string; studyYear: number }> | null;
   degree?: {

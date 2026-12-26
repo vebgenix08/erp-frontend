@@ -6,6 +6,32 @@ import { SESSION_EXPIRED_EVENT } from "../auth/session-expiry";
 const token = "header.payload.signature";
 
 describe("graphql client reliability", () => {
+  it("retries a query against a stale schema once and never replays a mutation", async () => {
+    const missing = () =>
+      new Response(
+        JSON.stringify({
+          errors: [
+            {
+              message:
+                "Validation error of type FieldUndefined: Field 'studySemesters' is undefined",
+            },
+          ],
+        }),
+      );
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(missing)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { ready: true } })))
+      .mockImplementation(missing);
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(graphqlClient("query SemesterHistory { ready }")).resolves.toEqual({
+      ready: true,
+    });
+    await expect(graphqlClient("mutation SaveSemester { ready }")).rejects.toMatchObject({
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
   it("allows a response after 12 seconds and stops an uncertain write at 35 seconds without retry", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
