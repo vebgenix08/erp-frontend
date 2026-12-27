@@ -96,6 +96,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
   const [day, setDay] = useState(indiaToday);
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<Preview[]>();
+  const [selected, setSelected] = useState<string[]>([]);
   const [review, setReview] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -133,6 +134,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
   };
   const clear = () => {
     setRows(undefined);
+    setSelected([]);
     setReview("");
     setNotice("");
     setError("");
@@ -180,6 +182,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
   const preview = () =>
     run("preview", async () => {
       setRows(undefined);
+      setSelected([]);
       setReview("");
       const result = await graphqlClient<{ whatsAppPreview: Preview[] }, { input: typeof input }>(
         "query Preview($input:WhatsAppSelection!){whatsAppPreview(input:$input){key person recipient message ready sent}}",
@@ -197,8 +200,32 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
         { input, key: row.key },
       );
       setRows((old) => old?.map((item) => (item.key === row.key ? { ...item, sent: true } : item)));
+      setSelected((keys) => keys.filter((key) => key !== row.key));
       setReview("");
       setNotice("Queued for sending. Refresh recent activity to check the outcome.");
+      refresh();
+    });
+  const eligible = rows?.filter((row) => row.ready && !row.sent) ?? [];
+  const chosen = eligible.filter((r) => selected.includes(r.key));
+  const sendSelected = () =>
+    run("batch", async () => {
+      if (!connected || review !== "batch" || !chosen.length || chosen.length > 100) return;
+      const keys = chosen.map((row) => row.key);
+      const response = await graphqlClient<
+        { queueWhatsAppBatch: number },
+        { input: typeof input; keys: string[] }
+      >(
+        "mutation ScheduleMessages($input:WhatsAppSelection!,$keys:[ID!]!){queueWhatsAppBatch(input:$input,keys:$keys)}",
+        { input, keys },
+      );
+      setRows((current) =>
+        current?.map((row) => (keys.includes(row.key) ? { ...row, sent: true } : row)),
+      );
+      setNotice(
+        response.queueWhatsAppBatch + " scheduled. Refresh recent activity to see progress.",
+      );
+      setSelected([]);
+      setReview("");
       refresh();
     });
   const toggle = (enabled: boolean) =>
@@ -426,12 +453,91 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
                   : "No matching records for this date."}
               </p>
             )}
+            {connected && eligible.length > 1 && (
+              <section className="space-y-3 rounded-lg border bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="flex cursor-pointer items-center gap-2 font-semibold">
+                    <input
+                      className="size-4 accent-brand-600"
+                      type="checkbox"
+                      disabled={!!busy || review === "batch"}
+                      checked={chosen.length === Math.min(100, eligible.length)}
+                      onChange={(e) => {
+                        setReview("");
+                        setSelected(
+                          e.target.checked ? eligible.slice(0, 100).map((r) => r.key) : [],
+                        );
+                      }}
+                    />
+                    {eligible.length > 100
+                      ? "Select first 100 eligible messages"
+                      : "Select all eligible messages"}
+                  </label>
+                  {review !== "batch" && (
+                    <Button disabled={!chosen.length || !!busy} onClick={() => setReview("batch")}>
+                      Review selected ({chosen.length})
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600">
+                  Messages are released one at a time, about 12 seconds apart. Maximum 100 per
+                  batch.
+                </p>
+                {review === "batch" && (
+                  <div className="space-y-3">
+                    <h4 className="font-bold">
+                      Review {chosen.length} selected {chosen.length === 1 ? "message" : "messages"}
+                    </h4>
+                    <ul className="max-h-56 divide-y overflow-auto rounded-lg border bg-white p-3">
+                      {chosen.map((item) => (
+                        <li key={item.key} className="py-2">
+                          <strong>{item.person}</strong> {item.recipient}
+                          <p>{item.message}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p>
+                      Confirm that every selected recipient has agreed to receive these messages.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={!!busy} onClick={() => void sendSelected()}>
+                        {busy === "batch" ? "Scheduling..." : "Confirm and schedule"}
+                      </Button>
+                      <Button disabled={!!busy} variant="outline" onClick={() => setReview("")}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
             {rows?.map((row) => (
               <article
                 key={row.key}
                 className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_auto]"
               >
                 <div className="min-w-0 space-y-1 break-words">
+                  {connected && eligible.length > 1 && row.ready && !row.sent && (
+                    <input
+                      type="checkbox"
+                      disabled={
+                        !!busy ||
+                        review === "batch" ||
+                        (!selected.includes(row.key) && chosen.length >= 100)
+                      }
+                      aria-label={"Select message for " + row.person}
+                      className="mr-2 size-4 align-middle accent-brand-600"
+                      checked={selected.includes(row.key)}
+                      onChange={(e) => {
+                        setReview("");
+                        setSelected(
+                          e.target.checked
+                            ? [...selected, row.key]
+                            : selected.filter((k) => k !== row.key),
+                        );
+                      }}
+                    />
+                  )}
                   <strong>{row.person}</strong> {row.recipient}
                   <p className="text-slate-600">{row.message}</p>
                 </div>
@@ -442,6 +548,12 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
                     "Valid phone required"
                   ) : !connected ? (
                     "Link phone to send"
+                  ) : chosen.length ? (
+                    selected.includes(row.key) ? (
+                      "Selected"
+                    ) : (
+                      ""
+                    )
                   ) : review === row.key ? (
                     <div className="grid max-w-64 gap-2">
                       <span>Confirm the recipient has agreed to receive this message.</span>

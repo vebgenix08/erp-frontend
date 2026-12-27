@@ -70,3 +70,31 @@ it("requires review, applies the selected scope, and never queues by preview alo
   await waitFor(() => expect(screen.getByText("Already submitted")).toBeTruthy());
   expect(client.mock.calls[2]?.[1].key).toBe("one");
 });
+
+it("batches only the reviewed, eligible keys and resets selections when filters change", async () => {
+  const rows = [
+    { key: "a", person: "Anusha", ready: true },
+    { key: "b", person: "Aarav", ready: true },
+    { key: "c", person: "Avani", ready: false },
+    { key: "d", person: "Arjun", ready: true, sent: true },
+  ].map((row) => ({ ...row, recipient: "Ending 1234", message: "Attendance" }));
+  client
+    .mockResolvedValueOnce(link(true, "CONNECTED"))
+    .mockResolvedValueOnce({ whatsAppPreview: rows })
+    .mockResolvedValueOnce({ whatsAppPreview: rows })
+    .mockResolvedValueOnce({ queueWhatsAppBatch: 2 })
+    .mockResolvedValueOnce(link(true, "CONNECTED"));
+  render(<WhatsAppSettings />);
+  fireEvent.click(await screen.findByText("Preview messages"));
+  fireEvent.click(await screen.findByText("Select all eligible messages"));
+  fireEvent.click(screen.getByText("Daily absences"));
+  fireEvent.click(screen.getByText("Preview messages"));
+  expect(await screen.findByText("Review selected (0)")).toBeTruthy();
+  fireEvent.click(screen.getByText("Select all eligible messages"));
+  fireEvent.click(screen.getByText("Review selected (2)"));
+  expect(client).toHaveBeenCalledTimes(3);
+  fireEvent.click(screen.getByText("Confirm and schedule"));
+  await screen.findByText(/2 scheduled/);
+  expect(client.mock.calls[3]?.[1].keys).toEqual(["a", "b"]);
+  expect(client.mock.calls[3]?.[1].input.kind).toBe("ABSENCE");
+});
