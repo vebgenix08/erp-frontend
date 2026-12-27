@@ -1,0 +1,484 @@
+import { useEffect, useState } from "react";
+import { FileText, CalendarCheck, Cake, Smartphone, RefreshCw, Send } from "lucide-react";
+import { graphqlClient } from "../../../shared/api/graphql-client";
+import { Button } from "../../../shared/ui/button";
+import { Input } from "../../../shared/ui/input";
+import { useSelectedCampus } from "../model/selected-campus-provider";
+import { useSelectedAcademicYear } from "../model/selected-academic-year-provider";
+
+type Connection = {
+  enabled: boolean;
+  state: string;
+  available: boolean;
+  sender?: string;
+  code?: string;
+  expiresAt?: string;
+  deliveries: Array<{ kind: string; recipient: string; state: string; createdAt: string }>;
+};
+type Preview = {
+  key: string;
+  person: string;
+  recipient: string;
+  message: string;
+  ready: boolean;
+  sent: boolean;
+};
+const options = [
+  {
+    kind: "RECEIPT",
+    name: "Fee receipts",
+    icon: FileText,
+    help: "Successful payments on this date. Each message includes the student copy as a PDF.",
+  },
+  {
+    kind: "ABSENCE",
+    name: "Daily absences",
+    icon: CalendarCheck,
+    help: "One message per student with the sessions marked absent on this date.",
+  },
+  {
+    kind: "BIRTHDAY",
+    name: "Birthdays",
+    icon: Cake,
+    help: "Students and teachers with birthdays on this date.",
+  },
+] as const;
+const statusLabels: Record<string, string> = {
+  DISCONNECTED: "No phone linked",
+  CONNECTED: "Connected",
+  REQUESTED: "Requesting code",
+  PAIRING: "Waiting for phone",
+  RECONNECTING: "Reconnecting",
+  FAILED: "Connection failed",
+  DISCONNECTING: "Disconnecting",
+};
+const getLink = async () =>
+  (
+    await graphqlClient<{ whatsAppLink: Connection }, Record<string, never>>(
+      "query WhatsAppLink { whatsAppLink { enabled available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
+      {},
+      undefined,
+      { bypassCache: true },
+    )
+  ).whatsAppLink;
+const indiaToday = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
+const readable = (e: unknown) =>
+  e instanceof Error ? e.message : "Could not complete this request. Please try again.";
+const stamp = (d: string) =>
+  new Date(d).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  }) + " IST";
+
+export function WhatsAppSettings() {
+  const { selectedCampus } = useSelectedCampus();
+  const { selectedAcademicYear } = useSelectedAcademicYear();
+  if (!selectedCampus || !selectedAcademicYear)
+    return <p>Select a campus and academic year to review messages.</p>;
+  return (
+    <Messaging
+      key={selectedCampus.id + ":" + selectedAcademicYear.id}
+      campusId={selectedCampus.id}
+      academicYearId={selectedAcademicYear.id}
+    />
+  );
+}
+
+function Messaging({ campusId, academicYearId }: { campusId: string; academicYearId: string }) {
+  const [link, setLink] = useState<Connection>();
+  const [phone, setPhone] = useState("+91 ");
+  const [kind, setKind] = useState<(typeof options)[number]["kind"]>("RECEIPT");
+  const [day, setDay] = useState(indiaToday);
+  const [search, setSearch] = useState("");
+  const [rows, setRows] = useState<Preview[]>();
+  const [review, setReview] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState("");
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+      try {
+        const info = await getLink();
+        if (!live) return;
+        setLink(info);
+        if (
+          info.available &&
+          ["REQUESTED", "PAIRING", "RECONNECTING", "DISCONNECTING"].includes(info.state)
+        )
+          timer = setTimeout(() => void read(), 4500);
+      } catch (e) {
+        if (live) {
+          setLink(undefined);
+          setError(readable(e));
+        }
+      }
+    };
+    void read();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [revision]);
+  const refresh = () => {
+    setError("");
+    reload((n) => n + 1);
+  };
+  const clear = () => {
+    setRows(undefined);
+    setReview("");
+    setNotice("");
+    setError("");
+  };
+  const input = {
+    campusId,
+    academicYearId,
+    day,
+    kind,
+    ...(kind === "RECEIPT" && search.trim() ? { search: search.trim() } : {}),
+  };
+  const connected = link?.available && link.state === "CONNECTED";
+  async function run(action: string, fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(action);
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(readable(e));
+    } finally {
+      setBusy("");
+    }
+  }
+  const pair = () =>
+    run("pair", async () => {
+      await graphqlClient<{ connectWhatsApp: boolean }, { phone: string }>(
+        "mutation Pair($phone:String!){ connectWhatsApp(phone:$phone) }",
+        { phone: phone.trim() },
+      );
+      setPhone("+91 ");
+      refresh();
+    });
+  const disconnect = () =>
+    run("disconnect", async () => {
+      await graphqlClient<{ disconnectWhatsApp: boolean }, Record<string, never>>(
+        "mutation Unlink { disconnectWhatsApp }",
+        {},
+      );
+      setLink(undefined);
+      setReview("");
+      refresh();
+    });
+  const preview = () =>
+    run("preview", async () => {
+      setRows(undefined);
+      setReview("");
+      const result = await graphqlClient<{ whatsAppPreview: Preview[] }, { input: typeof input }>(
+        "query Preview($input:WhatsAppSelection!){whatsAppPreview(input:$input){key person recipient message ready sent}}",
+        { input },
+        undefined,
+        { bypassCache: true },
+      );
+      setRows(result.whatsAppPreview);
+    });
+  const send = (row: Preview) =>
+    run("send", async () => {
+      if (!connected || !row.ready || row.sent || review !== row.key) return;
+      await graphqlClient<{ queueWhatsApp: boolean }, { input: typeof input; key: string }>(
+        "mutation Queue($input:WhatsAppSelection!,$key:ID!){queueWhatsApp(input:$input,key:$key)}",
+        { input, key: row.key },
+      );
+      setRows((old) => old?.map((item) => (item.key === row.key ? { ...item, sent: true } : item)));
+      setReview("");
+      setNotice("Queued for sending. Refresh recent activity to check the outcome.");
+      refresh();
+    });
+  const toggle = (enabled: boolean) =>
+    run("module", async () => {
+      await graphqlClient<{ setWhatsAppEnabled: boolean }, { enabled: boolean }>(
+        "mutation SetWhatsAppEnabled($enabled:Boolean!){setWhatsAppEnabled(enabled:$enabled)}",
+        { enabled },
+      );
+      clear();
+      setLink(undefined);
+      setPhone("+91 ");
+      refresh();
+    });
+  const canPair = link && ["DISCONNECTED", "FAILED"].includes(link.state);
+  return (
+    <div className="space-y-5 text-sm">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 sm:p-5">
+        <div>
+          <h3 className="font-bold">WhatsApp messaging</h3>
+          <p className="mt-1 text-slate-600">
+            Allow tenant administrators to review and send messages across campuses.
+          </p>
+        </div>
+        {link ? (
+          <Button
+            variant={link.enabled ? "outline" : "default"}
+            disabled={!!busy}
+            onClick={() => (link.enabled ? setReview("disable") : void toggle(true))}
+          >
+            {link.enabled ? "Disable WhatsApp" : "Enable WhatsApp"}
+          </Button>
+        ) : error ? (
+          <Button variant="outline" onClick={refresh}>
+            Retry
+          </Button>
+        ) : (
+          <span role="status">Checking settings...</span>
+        )}
+        {review === "disable" && (
+          <div className="flex w-full flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-amber-950">
+            <p>Disable for all campuses? This disconnects the phone and cancels queued messages.</p>
+            <Button size="sm" disabled={!!busy} onClick={() => void toggle(false)}>
+              Confirm disable
+            </Button>
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setReview("")}>
+              Cancel
+            </Button>
+          </div>
+        )}
+      </section>
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">
+          {error}
+        </p>
+      )}
+      {link?.enabled && (
+        <>
+          <section className="space-y-3 rounded-xl border bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="flex items-center gap-2 font-bold">
+                <Smartphone size={18} /> Institution phone
+              </h3>
+              <Button variant="outline" size="sm" disabled={!!busy} onClick={refresh}>
+                <RefreshCw size={14} />
+                Refresh
+              </Button>
+            </div>
+            <p role="status" className={connected ? "text-emerald-700" : "text-slate-600"}>
+              {link
+                ? (statusLabels[link.state] ?? link.state)
+                : error
+                  ? "Connection unavailable"
+                  : "Checking connection..."}{" "}
+              {link?.sender}
+            </p>
+            {link && !link.available && (
+              <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
+                The connector is offline. You can still review messages.
+              </p>
+            )}
+            {canPair ? (
+              <form
+                className="space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void pair();
+                }}
+              >
+                <p className="text-slate-600">
+                  This development connector uses unofficial linked-device access. Use a dedicated
+                  number. WhatsApp may restrict the account.
+                </p>
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="grid gap-1 font-medium">
+                    Number with country code
+                    <Input
+                      value={phone}
+                      type="tel"
+                      autoComplete="off"
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      required
+                    />
+                  </label>
+                  <Button
+                    type="submit"
+                    disabled={
+                      !link.available ||
+                      !!busy ||
+                      !/^\+?[1-9]\d{7,14}$/.test(phone.replace(/[ ()-]/g, ""))
+                    }
+                  >
+                    {busy === "pair" ? "Requesting..." : "Get pairing code"}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              link && (
+                <>
+                  {link.code && link.expiresAt && Date.parse(link.expiresAt) > Date.now() && (
+                    <div className="rounded-lg bg-slate-50 p-4">
+                      <p>
+                        On your phone, open WhatsApp, then Linked devices. Choose Link a device and
+                        select Link with phone number instead.
+                      </p>
+                      <strong className="my-2 block font-mono text-2xl tracking-widest">
+                        {link.code}
+                      </strong>
+                      Expires {stamp(link.expiresAt)}
+                    </div>
+                  )}
+                  {link.state !== "DISCONNECTING" &&
+                    (review === "unlink" ? (
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span>Disconnect this institution phone and cancel queued messages?</span>
+                        <Button disabled={!!busy} onClick={disconnect}>
+                          Confirm disconnect
+                        </Button>
+                        <Button variant="outline" onClick={() => setReview("")}>
+                          Cancel
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!!busy}
+                        onClick={() => setReview("unlink")}
+                      >
+                        Disconnect
+                      </Button>
+                    ))}
+                </>
+              )
+            )}
+          </section>
+          <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap gap-2">
+              {options.map(({ kind: k, name, icon: Icon }) => (
+                <Button
+                  key={k}
+                  disabled={!!busy}
+                  aria-pressed={kind === k}
+                  variant={kind === k ? "default" : "outline"}
+                  onClick={() => {
+                    clear();
+                    setKind(k);
+                  }}
+                >
+                  <Icon size={16} />
+                  {name}
+                </Button>
+              ))}
+            </div>
+            <p className="text-slate-600">{options.find((o) => o.kind === kind)?.help}</p>
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void preview();
+              }}
+            >
+              <label className="grid gap-1 font-medium">
+                Date
+                <Input
+                  type="date"
+                  required
+                  value={day}
+                  disabled={!!busy}
+                  onChange={(e) => {
+                    clear();
+                    setDay(e.target.value);
+                  }}
+                />
+              </label>
+              {kind === "RECEIPT" && (
+                <label className="grid gap-1 font-medium">
+                  Receipt or student
+                  <Input
+                    value={search}
+                    disabled={!!busy}
+                    placeholder="All receipts"
+                    onChange={(e) => {
+                      clear();
+                      setSearch(e.target.value);
+                    }}
+                  />
+                </label>
+              )}
+              <Button disabled={!!busy || !day} type="submit">
+                {busy === "preview" ? "Loading..." : "Preview messages"}
+              </Button>
+            </form>
+            {notice && (
+              <p role="status" className="text-emerald-800">
+                {notice}
+              </p>
+            )}
+            {rows && (
+              <p role="status" className="text-slate-600">
+                {rows.length
+                  ? rows.length +
+                    " messages for review" +
+                    (rows.length >= 100 ? " (first 100)" : "")
+                  : "No matching records for this date."}
+              </p>
+            )}
+            {rows?.map((row) => (
+              <article
+                key={row.key}
+                className="grid gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_auto]"
+              >
+                <div className="min-w-0 space-y-1 break-words">
+                  <strong>{row.person}</strong> {row.recipient}
+                  <p className="text-slate-600">{row.message}</p>
+                </div>
+                <div className="self-center">
+                  {row.sent ? (
+                    "Already submitted"
+                  ) : !row.ready ? (
+                    "Valid phone required"
+                  ) : !connected ? (
+                    "Link phone to send"
+                  ) : review === row.key ? (
+                    <div className="grid max-w-64 gap-2">
+                      <span>Confirm the recipient has agreed to receive this message.</span>
+                      <Button disabled={!!busy} onClick={() => void send(row)}>
+                        Confirm and send
+                      </Button>
+                      <Button variant="outline" disabled={!!busy} onClick={() => setReview("")}>
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button variant="outline" disabled={!!busy} onClick={() => setReview(row.key)}>
+                      <Send size={14} />
+                      Review and send
+                    </Button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+          {!!link?.deliveries.length && (
+            <section className="rounded-xl border bg-white p-5">
+              <h3 className="mb-3 font-bold">Recent activity</h3>
+              {link.deliveries.map((d, i) => (
+                <div className="flex flex-wrap justify-between gap-2 border-t py-2" key={i}>
+                  <span>
+                    {options.find((o) => o.kind === d.kind)?.name} {d.recipient}
+                  </span>
+                  <span>
+                    {stamp(d.createdAt)} &middot; {d.state.toLowerCase()}
+                  </span>
+                </div>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

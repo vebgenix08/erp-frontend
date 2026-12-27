@@ -161,7 +161,15 @@ function Calendar(props: Props) {
       />
     );
   if (selected)
-    return <Students {...props} {...selected} years={years} close={() => setSelected(null)} />;
+    return (
+      <Students
+        {...props}
+        calendars={batches}
+        {...selected}
+        years={years}
+        close={() => setSelected(null)}
+      />
+    );
   const shown = batches.filter(
     (b) => filter === "all" || b.semesters.some((t) => t.academicYearId === filter),
   );
@@ -398,7 +406,14 @@ function Students({
   term,
   years,
   close,
-}: Props & { batch: Batch; term: Term; years: AcademicYear[]; close: () => void }) {
+  calendars,
+}: Props & {
+  calendars: Batch[];
+  batch: Batch;
+  term: Term;
+  years: AcademicYear[];
+  close: () => void;
+}) {
   const [page, setPage] = useState(1),
     [search, setSearch] = useState(""),
     [text, setText] = useState("");
@@ -409,11 +424,17 @@ function Students({
     [pending, setPending] = useState<Learner | null>(null),
     [section, setSection] = useState(""),
     [message, setMessage] = useState("");
+  const [chosen, setChosen] = useState<Learner[]>([]);
+  const [action, setAction] = useState("");
+  const [paused, setPaused] = useState(false);
+  const [target, setTarget] = useState("");
+  const [reason, setReason] = useState("");
+  const [progress, setProgress] = useState("");
   const [timeline, setTimeline] = useState<{ name: string; rows: Enrollment[] } | null>(null);
   useEffect(() => {
     let live = true;
     setData(null);
-    roster(program.campusId, term, page, search)
+    roster(program.campusId, term, page, search, paused)
       .then((result) => {
         if (live) {
           setError("");
@@ -426,9 +447,38 @@ function Students({
     return () => {
       live = false;
     };
-  }, [program.campusId, term, page, search, revision]);
+  }, [program.campusId, term, page, search, revision, paused]);
   const next = batch.semesters[term.semesterNumber];
-  const destination = pending?.enrollment.degree ? next : term;
+  const end = action === "BREAK" || action === "COMPLETE";
+  const custom = action === "REPEAT" || action === "RESUME";
+  const alternatives = calendars
+    .filter((b) => b.durationYears === batch.durationYears)
+    .flatMap((b) => b.semesters)
+    .filter(
+      (t) =>
+        t.startDate > term.endDate &&
+        (t.semesterNumber === term.semesterNumber ||
+          (action === "RESUME" && t.semesterNumber === term.semesterNumber + 1)),
+    )
+    .sort((x, y) => x.startDate.localeCompare(y.startDate));
+  const destination = custom
+    ? alternatives.find((t) => t.id === target)
+    : end
+      ? term
+      : pending?.enrollment.degree
+        ? next
+        : term;
+  function begin(student: Learner, kind = "", group: Learner[] = []) {
+    setMessage("");
+    setError("");
+    setAction(kind);
+    setReason("");
+    setTarget("");
+    setProgress("");
+    setChosen(group);
+    setSection(student.enrollment.degree ? "" : (student.enrollment.sectionId ?? ""));
+    setPending(student);
+  }
   const available = sections.filter(
     (s) => s.status === "ACTIVE" && s.classId === destination?.classId,
   );
@@ -440,30 +490,43 @@ function Students({
     if (!pending || !destination || busy) return;
     setBusy(true);
     setError("");
-    try {
-      await place(pending, program.campusId, batch, destination, section);
-      setMessage(
-        pending.name +
-          " · Semester " +
-          destination.semesterNumber +
-          " · " +
-          academicYear(destination.academicYearId) +
-          " saved.",
-      );
-      setPending(null);
-      setData(null);
-      if (data?.items.length === 1 && page > 1) setPage(page - 1);
-      setRevision((v) => v + 1);
-    } catch (e) {
-      setError(explain(e));
-    } finally {
-      setBusy(false);
+    const failures: string[] = [];
+    const queue = chosen.length ? chosen : [pending];
+    for (const [i, row] of queue.entries()) {
+      setProgress("Saving " + (i + 1) + " of " + queue.length);
+      try {
+        await place(
+          row,
+          program.campusId,
+          batch,
+          destination,
+          end ? (row.enrollment.sectionId ?? "") : section,
+          action,
+          reason,
+        );
+      } catch (e) {
+        failures.push(row.name + " - " + explain(e));
+      }
     }
+    setProgress("");
+    setBusy(false);
+    setMessage(
+      queue.length - failures.length + " of " + queue.length + " saved. " + failures.join(" "),
+    );
+    setChosen([]);
+    setPending(null);
+    setData(null);
+    setPage(1);
+    setRevision((v) => v + 1);
+    if (action === "BREAK") setPaused(true);
+    if (action === "RESUME") setPaused(false);
   }
   const goBack = () => {
     setError("");
-    if (pending) setPending(null);
-    else if (timeline) setTimeline(null);
+    if (pending) {
+      setPending(null);
+      setChosen([]);
+    } else if (timeline) setTimeline(null);
     else close();
   };
   return (
@@ -502,42 +565,152 @@ function Students({
             </div>
           ))}
         </>
-      ) : pending && destination ? (
+      ) : pending ? (
         <div className="space-y-4 rounded-xl border p-4">
-          <strong>
-            {pending.name} · {pending.registrationNumber}
-          </strong>
+          <h4 className="font-bold">
+            {action === "BREAK"
+              ? "Start study break"
+              : action === "COMPLETE"
+                ? "Record programme completion"
+                : action === "REPEAT"
+                  ? "Repeat semester"
+                  : action === "RESUME"
+                    ? "Resume studies"
+                    : pending.enrollment.degree
+                      ? "Review progression"
+                      : "Confirm admission batch"}
+          </h4>
           <p>
-            {pending.enrollment.degree ? "Advance to" : "Link to"}{" "}
-            {academicYear(destination.academicYearId)} · Year {destination.studyYear} · Semester{" "}
-            {destination.semesterNumber}
+            {chosen.length
+              ? chosen.map((x) => x.name).join(", ")
+              : pending.name + " / " + pending.registrationNumber}
           </p>
-          <p>
-            {classes.find((c) => c.id === destination.classId)?.name} ·{" "}
-            {format(destination.startDate)} – {format(destination.endDate)}
-          </p>
-          <Choice
-            title="Section"
-            value={section || "none"}
-            items={[{ id: "none", name: "No section" }, ...available]}
-            change={(v) => setSection(v === "none" ? "" : v)}
-          />
+          {custom &&
+            (alternatives.length ? (
+              <Choice
+                title="Teaching period"
+                value={target}
+                items={alternatives.map((t) => ({
+                  id: t.id,
+                  name:
+                    academicYear(t.academicYearId) +
+                    " / Semester " +
+                    t.semesterNumber +
+                    " / " +
+                    (classes.find((c) => c.id === t.classId)?.name ?? ""),
+                }))}
+                change={(id) => {
+                  setTarget(id);
+                  setSection("");
+                }}
+              />
+            ) : (
+              <p role="alert">Set up a later teaching calendar for this programme first.</p>
+            ))}
+          {destination && !end && (
+            <>
+              <p>
+                {academicYear(destination.academicYearId)} / Year {destination.studyYear} / Semester{" "}
+                {destination.semesterNumber}
+              </p>
+              <p>
+                {classes.find((c) => c.id === destination.classId)?.name} /{" "}
+                {format(destination.startDate)} to {format(destination.endDate)}
+              </p>
+              <Choice
+                title="Section"
+                value={section || "none"}
+                items={[{ id: "none", name: "No section" }, ...available]}
+                change={(v) => setSection(v === "none" ? "" : v)}
+              />
+            </>
+          )}
+          {action && (
+            <label className={label}>
+              Reason or approval reference
+              <Input
+                required
+                minLength={5}
+                maxLength={250}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          )}
           <p className="text-xs text-slate-600">
-            This replaces the active placement immediately. Check the fee mapping and target class
-            before proceeding. Previous records remain in enrolment history.
+            {end
+              ? "Removes the student from active class lists immediately. " +
+                (action === "COMPLETE"
+                  ? "Confirm that all graduation requirements have been approved."
+                  : "Use On break to resume later.")
+              : "The new class becomes active immediately. Confirm the section and fee mapping before continuing. The original batch and previous records are retained."}
           </p>
-          <Button disabled={busy} onClick={() => void save()}>
-            {busy ? "Saving…" : pending.enrollment.degree ? "Confirm progression" : "Confirm batch"}
+          <Button
+            disabled={busy || !destination || Boolean(action && reason.trim().length < 5)}
+            onClick={() => void save()}
+          >
+            {busy
+              ? progress
+              : action
+                ? "Confirm change"
+                : chosen.length
+                  ? "Confirm progression for " + chosen.length
+                  : pending.enrollment.degree
+                    ? "Confirm progression"
+                    : "Confirm batch"}
           </Button>
         </div>
       ) : (
         <>
+          {canAdvance && (
+            <div className={line}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPaused(!paused);
+                  setPage(1);
+                  setChosen([]);
+                  setMessage("");
+                }}
+              >
+                {paused ? "Active students" : "On break"}
+              </Button>
+              {next && !paused && data && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setChosen(
+                        chosen.length
+                          ? []
+                          : data.items.filter(
+                              (r) => r.enrollment.degree && r.enrollment.status === "ACTIVE",
+                            ),
+                      )
+                    }
+                  >
+                    {chosen.length ? "Clear selection" : "Select this page"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={!chosen.length}
+                    onClick={() => begin(chosen[0]!, "", chosen)}
+                  >
+                    Review progression ({chosen.length})
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
           <form
             className="flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               setPage(1);
               setSearch(text.trim());
+              setChosen([]);
               setRevision((v) => v + 1);
             }}
           >
@@ -553,14 +726,32 @@ function Students({
           {data && (
             <>
               <p className="text-xs text-slate-500">
-                {data.total} active students · {classes.find((c) => c.id === term.classId)?.name}
+                {data.total} {paused ? "inactive students" : "active students"} ·{" "}
+                {classes.find((c) => c.id === term.classId)?.name}
               </p>
               {data.items.map((row) => {
                 const linked = row.enrollment.degree;
                 return (
                   <div className={line + " border-t py-3"} key={row.id}>
                     <div>
-                      <strong>{row.name}</strong>
+                      <strong>
+                        {canAdvance && linked && next && !paused && (
+                          <input
+                            type="checkbox"
+                            aria-label={"Select " + row.name}
+                            checked={chosen.some((c) => c.id === row.id)}
+                            className="mr-2"
+                            onChange={(e) =>
+                              setChosen(
+                                e.target.checked
+                                  ? [...chosen, row]
+                                  : chosen.filter((c) => c.id !== row.id),
+                              )
+                            }
+                          />
+                        )}
+                        {row.name}
+                      </strong>
                       <p className="text-xs text-slate-600">
                         {row.registrationNumber} ·{" "}
                         {sections.find((s) => s.id === row.enrollment.sectionId)?.name ||
@@ -590,17 +781,42 @@ function Students({
                           History
                         </Button>
                       )}
-                      {canAdvance && (!linked || next) && (
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => {
-                            setSection(linked ? "" : (row.enrollment.sectionId ?? ""));
-                            setPending(row);
-                            setMessage("");
-                            setError("");
-                          }}
-                        >
+                      {canAdvance && linked && !paused && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => begin(row, "REPEAT")}
+                          >
+                            Repeat
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => begin(row, "BREAK")}
+                          >
+                            Study break
+                          </Button>
+                          {term.semesterNumber === batch.durationYears * 2 && (
+                            <Button
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => begin(row, "COMPLETE")}
+                            >
+                              Graduate
+                            </Button>
+                          )}
+                        </>
+                      )}
+                      {canAdvance && paused && linked && row.enrollment.status === "ON_BREAK" && (
+                        <Button size="sm" disabled={busy} onClick={() => begin(row, "RESUME")}>
+                          Resume
+                        </Button>
+                      )}
+                      {canAdvance && !paused && (!linked || next) && (
+                        <Button size="sm" disabled={busy} onClick={() => begin(row)}>
                           {linked ? "Advance to semester " + next?.semesterNumber : "Link batch"}
                         </Button>
                       )}
@@ -610,14 +826,24 @@ function Students({
               })}
               {data.totalPages > 1 && (
                 <div className={line}>
-                  <Button size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                  <Button
+                    size="sm"
+                    disabled={page === 1}
+                    onClick={() => {
+                      setChosen([]);
+                      setPage(page - 1);
+                    }}
+                  >
                     Previous
                   </Button>
                   {page} / {data.totalPages}
                   <Button
                     size="sm"
                     disabled={page >= data.totalPages}
-                    onClick={() => setPage(page + 1)}
+                    onClick={() => {
+                      setChosen([]);
+                      setPage(page + 1);
+                    }}
                   >
                     Next
                   </Button>

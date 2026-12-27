@@ -1,0 +1,72 @@
+import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { vi, expect, it, afterEach } from "vitest";
+import { WhatsAppSettings } from "./whatsapp-settings";
+const client = vi.hoisted(() => vi.fn());
+vi.mock("../../../shared/api/graphql-client", () => ({ graphqlClient: client }));
+vi.mock("../model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({ selectedCampus: { id: "campus" } }),
+}));
+vi.mock("../model/selected-academic-year-provider", () => ({
+  useSelectedAcademicYear: () => ({ selectedAcademicYear: { id: "year" } }),
+}));
+afterEach(() => {
+  cleanup();
+  client.mockReset();
+});
+function link(enabled: boolean, state = "DISCONNECTED") {
+  return { whatsAppLink: { enabled, available: true, state, deliveries: [] } };
+}
+it("keeps recipient data hidden until enabled, accepts a different country and asks before disabling", async () => {
+  client
+    .mockResolvedValueOnce(link(false))
+    .mockResolvedValueOnce({ setWhatsAppEnabled: true })
+    .mockResolvedValueOnce(link(true))
+    .mockResolvedValueOnce({ setWhatsAppEnabled: true })
+    .mockResolvedValueOnce(link(false));
+  render(<WhatsAppSettings />);
+  const enable = await screen.findByText("Enable WhatsApp");
+  expect(screen.queryByText("Preview messages")).toBeNull();
+  fireEvent.click(enable);
+  const phone = await screen.findByLabelText(/Number with country/);
+  expect((phone as HTMLInputElement).value.trim()).toBe("+91");
+  expect((screen.getByText("Get pairing code") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(phone, { target: { value: "+44 7700 900123" } });
+  expect((screen.getByText("Get pairing code") as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(screen.getByText("Disable WhatsApp"));
+  expect(client).toHaveBeenCalledTimes(3);
+  fireEvent.click(screen.getByText("Confirm disable"));
+  await screen.findByText("Enable WhatsApp");
+  expect(screen.queryByText("Preview messages")).toBeNull();
+  expect(client.mock.calls[3]?.[1]).toEqual({ enabled: false });
+});
+it("requires review, applies the selected scope, and never queues by preview alone", async () => {
+  client
+    .mockResolvedValueOnce(link(true, "CONNECTED"))
+    .mockResolvedValueOnce({
+      whatsAppPreview: [
+        {
+          key: "one",
+          person: "Anagha",
+          recipient: "Ending 1234",
+          message: "Birthday greeting",
+          ready: true,
+          sent: false,
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ queueWhatsApp: true })
+    .mockResolvedValueOnce(link(true, "CONNECTED"));
+  render(<WhatsAppSettings />);
+  fireEvent.click(await screen.findByText("Birthdays"));
+  fireEvent.click(screen.getByText("Preview messages"));
+  fireEvent.click(await screen.findByText("Review and send"));
+  expect(client).toHaveBeenCalledTimes(2);
+  expect(client.mock.calls[1]?.[1].input).toMatchObject({
+    campusId: "campus",
+    academicYearId: "year",
+    kind: "BIRTHDAY",
+  });
+  fireEvent.click(screen.getByText("Confirm and send"));
+  await waitFor(() => expect(screen.getByText("Already submitted")).toBeTruthy());
+  expect(client.mock.calls[2]?.[1].key).toBe("one");
+});

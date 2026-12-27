@@ -56,12 +56,18 @@ export async function saveYear(input: {
     )
   ).saveDegreeBatch;
 }
-export async function roster(campusId: string, term: Term, page: number, search: string) {
+export async function roster(
+  campusId: string,
+  term: Term,
+  page: number,
+  search: string,
+  paused = false,
+) {
   const filter = {
     campusId,
     academicYearId: term.academicYearId,
     classId: term.classId,
-    status: "ACTIVE",
+    status: paused ? "INACTIVE" : "ACTIVE",
     page,
     pageSize: 25,
     search,
@@ -96,16 +102,21 @@ export async function place(
   batch: Batch,
   term: Term,
   sectionId: string,
+  degreeAction?: string,
+  reason?: string,
 ) {
   const input = {
     campusId,
-    batchId: batch.id,
+    batchId: student.enrollment.degree?.batchId ?? batch.id,
+    ...(degreeAction ? { degreeAction } : {}),
     semesterNumber: term.semesterNumber,
     expectedEnrollmentId: student.enrollment.id,
     academicYearId: term.academicYearId,
     classId: term.classId,
     ...(sectionId ? { sectionId } : {}),
-    reason: student.enrollment.degree ? "Semester progression" : "Confirm admission batch",
+    reason:
+      reason?.trim() ||
+      (student.enrollment.degree ? "Semester progression" : "Confirm admission batch"),
   };
   await graphqlClient<
     { changeStudentEnrollment: { id: string } },

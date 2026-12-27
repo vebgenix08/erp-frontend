@@ -1,3 +1,4 @@
+import { DegreeStatement } from "../../examinations/ui/degree-statement";
 import { ResultStatement } from "../../examinations/ui/result-statement";
 import { PracticeList } from "./practice-list";
 import { BookOpenCheck, CalendarDays, ChevronDown, GraduationCap } from "lucide-react";
@@ -61,6 +62,27 @@ export function PortalResultsPage({ audience }: { audience: "parent" | "student"
         value={tab}
         onChange={setTab}
       />
+      {tab === "Results" && academic.unitType === "DEGREE" && results.length > 0 && (
+        <div className="flex justify-end">
+          <DegreeStatement
+            key={student.studentId}
+            name={student.fullName}
+            registration={student.registrationNumber}
+            origin={{
+              campus: student.campusName,
+              institutionName: student.institutionName,
+              address: student.campusAddress,
+              contactPhone: student.campusContactPhone,
+              contactEmail: student.campusContactEmail,
+              curriculum: student.curriculum,
+              affiliationName: student.affiliationName,
+              affiliationNumber: student.affiliationNumber,
+              programName: student.programName,
+            }}
+            source={{ results }}
+          />
+        </div>
+      )}
       {tab === "Results" ? (
         results.length ? (
           results.map((result, index) => (

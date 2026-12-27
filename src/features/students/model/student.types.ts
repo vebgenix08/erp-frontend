@@ -15,7 +15,7 @@ export interface StudentEnrollment {
   sectionId?: string;
   rollNumber?: string;
   isClassRepresentative?: boolean;
-  status: "ACTIVE" | "COMPLETED" | "CANCELLED";
+  status: "ACTIVE" | "COMPLETED" | "CANCELLED" | "ON_BREAK" | "INTERRUPTED" | "FINISHED";
   enrolledAt: string;
 }
 export interface Student {

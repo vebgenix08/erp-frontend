@@ -1,3 +1,5 @@
+import { WhatsAppSettings } from "./whatsapp-settings";
+import { useSession } from "../../session/model/session-provider";
 import { Bell, BellRing, Mail, MessageSquare, Save, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -36,7 +38,11 @@ export function NotificationPolicyManagement() {
   const [pushStatus, setPushStatus] = useState<PushNotificationStatus | null>(null);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
   const [testingPush, setTestingPush] = useState(false);
-  const [activeTab, setActiveTab] = useState<"POLICY" | "STAFF_INVITE" | "TWILIO">("POLICY");
+  const { session } = useSession();
+  const admin = ["TENANT_ADMIN", "ADMIN"].includes(session?.user.role ?? "");
+  const [activeTab, setActiveTab] = useState<"POLICY" | "STAFF_INVITE" | "TWILIO" | "WHATSAPP">(
+    "POLICY",
+  );
 
   const load = () => {
     setError(null);
@@ -95,18 +101,22 @@ export function NotificationPolicyManagement() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-900">
-            {activeTab === "TWILIO"
-              ? "Tenant messaging setup"
-              : activeTab === "STAFF_INVITE"
-                ? "Staff invitation email"
-                : "Notification Policy & Email Templates"}
+            {activeTab === "WHATSAPP"
+              ? "WhatsApp"
+              : activeTab === "TWILIO"
+                ? "Tenant messaging setup"
+                : activeTab === "STAFF_INVITE"
+                  ? "Staff invitation email"
+                  : "Notification Policy & Email Templates"}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {activeTab === "TWILIO"
-              ? "Set up this tenant’s SMS and WhatsApp provider and verify the connection."
-              : activeTab === "STAFF_INVITE"
-                ? "Review the email sent when institution staff receive an invitation."
-                : "Choose which business events create email notifications and preview automated email templates."}
+            {activeTab === "WHATSAPP"
+              ? "Link an institution phone and review individual messages before sending."
+              : activeTab === "TWILIO"
+                ? "Set up this tenant’s SMS and WhatsApp provider and verify the connection."
+                : activeTab === "STAFF_INVITE"
+                  ? "Review the email sent when institution staff receive an invitation."
+                  : "Choose which business events create email notifications and preview automated email templates."}
           </p>
         </div>
         {activeTab === "POLICY" && (
@@ -157,9 +167,25 @@ export function NotificationPolicyManagement() {
         >
           <MessageSquare size={15} /> Twilio messaging
         </button>
+        {admin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("WHATSAPP")}
+            className={cn(
+              "pb-2.5 transition-all border-b-2 cursor-pointer flex items-center gap-2",
+              activeTab === "WHATSAPP"
+                ? "border-brand-600 text-brand-700 font-extrabold"
+                : "border-transparent hover:text-slate-800",
+            )}
+          >
+            <MessageSquare size={15} /> WhatsApp
+          </button>
+        )}
       </div>
 
-      {activeTab === "STAFF_INVITE" ? (
+      {activeTab === "WHATSAPP" && admin ? (
+        <WhatsAppSettings />
+      ) : activeTab === "STAFF_INVITE" ? (
         <Card className="p-0 overflow-hidden border-slate-200">
           <CardHeader className="p-4 border-b border-slate-100 bg-slate-50 flex-row items-center justify-between">
             <CardTitle className="text-xs font-bold text-slate-900 flex items-center gap-2">

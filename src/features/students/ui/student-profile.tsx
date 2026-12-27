@@ -115,6 +115,7 @@ import type { StudentDocument } from "../../student-documents/model/student-docu
 import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
 import { hasSessionPermission } from "../../session/api/session.api";
+import { DegreeStatement } from "../../examinations/ui/degree-statement";
 import { useSession } from "../../session/model/session-provider";
 import { loadStudentProfileData } from "../lib/student-profile-data";
 import { StudentPaymentHistoryPanel } from "./student-payment-history-panel";
@@ -1483,7 +1484,23 @@ export function StudentProfile() {
           {/* Sub-Tab 2: Class & Section History Table */}
           {academicSubTab === "HISTORY" && student.enrollment.degree && (
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <h3 className="mb-3 text-sm font-bold">Semester history</h3>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">Semester history</h3>
+                {semesterHistory && (
+                  <DegreeStatement
+                    key={student.id}
+                    name={student.name}
+                    registration={student.registrationNumber}
+                    origin={{ campus: currentCampusName, programName: labels.program }}
+                    source={{
+                      studentId: student.id,
+                      history: semesterHistory,
+                      years: academicYears,
+                      manage: hasSessionPermission(session, "academics.examination.manage"),
+                    }}
+                  />
+                )}
+              </div>
               {semesterHistory === null ? (
                 <p role="status">{error ? "History unavailable" : "Loading history…"}</p>
               ) : !semesterHistory.length ? (
@@ -1530,6 +1547,12 @@ export function StudentProfile() {
                                 <Badge variant="success">Current</Badge>
                               ) : row.status === "COMPLETED" ? (
                                 "Completed"
+                              ) : row.status === "ON_BREAK" ? (
+                                "On break"
+                              ) : row.status === "INTERRUPTED" ? (
+                                "Interrupted"
+                              ) : row.status === "FINISHED" ? (
+                                "Graduated"
                               ) : (
                                 "Cancelled"
                               )}
