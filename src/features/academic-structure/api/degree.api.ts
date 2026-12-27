@@ -20,6 +20,7 @@ export type Enrollment = {
   academicYearId: string;
   classId: string;
   sectionId?: string;
+  rollNumber?: string;
   degree?: { batchId: string; batchName: string; semesterNumber: number; studyYear: number };
   status: string;
 };
@@ -30,7 +31,7 @@ export type Learner = {
   enrollment: Enrollment;
 };
 const enrollmentFields =
-  "id academicYearId classId sectionId status degree {batchId batchName semesterNumber studyYear}";
+  "id academicYearId classId sectionId rollNumber status degree {batchId batchName semesterNumber studyYear}";
 export async function degreeBatches(id: string) {
   return (
     await graphqlClient<{ degreeBatches: Batch[] }, { id: string }>(

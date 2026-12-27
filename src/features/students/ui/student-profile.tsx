@@ -1,4 +1,9 @@
 import {
+  history as loadDegreeHistory,
+  type Enrollment,
+} from "../../academic-structure/api/degree.api";
+import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
+import {
   ArrowLeft,
   Banknote,
   BookOpen,
@@ -188,6 +193,8 @@ export function StudentProfile() {
     session,
     "identity.student-access.reset-password",
   );
+  const { academicYears } = useSelectedAcademicYear();
+  const [semesterHistory, setSemesterHistory] = useState<Enrollment[] | null>(null);
   const [tab, setTab] = useState<Tab>("summary");
   const [academicSubTab, setAcademicSubTab] = useState<"SUBJECTS" | "HISTORY" | "DOCS">("SUBJECTS");
   const [student, setStudent] = useState<Student | null>(null);
@@ -268,6 +275,7 @@ export function StudentProfile() {
       setProfileDetailIssues([]);
       const record = await getStudent(studentId);
       loadedResources.current.clear();
+      setSemesterHistory(null);
       setAcademicProgress(null);
       setAcademicProgressLoading(false);
       setStudent(record);
@@ -418,6 +426,8 @@ export function StudentProfile() {
     }
     if (tab === "notes" || tab === "timeline") required.add("notes");
     if (tab === "academic" || tab === "timeline") required.add("transfers");
+    if (tab === "academic" && academicSubTab === "HISTORY" && student.enrollment.degree)
+      required.add("degreeHistory");
     const missing = [...required].filter((key) => !loadedResources.current.has(key));
     if (!missing.length) return;
     if (missing.includes("academicProgress")) setAcademicProgressLoading(true);
@@ -461,6 +471,9 @@ export function StudentProfile() {
       } else if (key === "notes") {
         const rows = await listStudentNotes(student.id);
         if (active) setNotes(rows);
+      } else if (key === "degreeHistory") {
+        const rows = await loadDegreeHistory(student.id);
+        if (active) setSemesterHistory(rows);
       } else if (key === "transfers") {
         const rows = await listCampusTransfers(student.id);
         if (active) setCampusTransfers(rows);
@@ -932,6 +945,13 @@ export function StudentProfile() {
               `${labels.academicClass}${labels.section !== "Not assigned" ? ` - ${labels.section}` : ""}`,
             ],
             ["Registration No.", student.registrationNumber || "Not assigned"],
+            ...(student.enrollment.degree
+              ? [
+                  ["Admission batch", student.enrollment.degree.batchName],
+                  ["Year of study", String(student.enrollment.degree.studyYear)],
+                  ["Semester", String(student.enrollment.degree.semesterNumber)],
+                ]
+              : []),
           ].map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-[10px] font-bold uppercase text-slate-400">{label}</dt>
@@ -1394,9 +1414,15 @@ export function StudentProfile() {
             </div>
             <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
               <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                Admission Type
+                {student.enrollment.degree ? "Batch and semester" : "Admission Type"}
               </span>
-              <strong className="text-xs font-black text-slate-900 block mt-0.5">Regular</strong>
+              <strong className="text-xs font-black text-slate-900 block mt-0.5">
+                {student.enrollment.degree
+                  ? student.enrollment.degree.batchName +
+                    " / Semester " +
+                    student.enrollment.degree.semesterNumber
+                  : "Regular"}
+              </strong>
             </div>
           </div>
 
@@ -1406,7 +1432,12 @@ export function StudentProfile() {
               {(
                 [
                   { id: "SUBJECTS", label: "Subjects" },
-                  { id: "HISTORY", label: "Class & Section History" },
+                  {
+                    id: "HISTORY",
+                    label: student.enrollment.degree
+                      ? "Semester History"
+                      : "Class & Section History",
+                  },
                   { id: "DOCS", label: "Academic Documents" },
                 ] as const
               ).map((sub) => (
@@ -1450,7 +1481,69 @@ export function StudentProfile() {
           )}
 
           {/* Sub-Tab 2: Class & Section History Table */}
-          {academicSubTab === "HISTORY" && (
+          {academicSubTab === "HISTORY" && student.enrollment.degree && (
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+              <h3 className="mb-3 text-sm font-bold">Semester history</h3>
+              {semesterHistory === null ? (
+                <p role="status">{error ? "History unavailable" : "Loading history…"}</p>
+              ) : !semesterHistory.length ? (
+                <p>No semester history recorded.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        {[
+                          "Batch",
+                          "Academic year",
+                          "Year of study",
+                          "Semester",
+                          "Class and section",
+                          "Roll No.",
+                          "Status",
+                        ].map((label) => (
+                          <TableHead key={label}>{label}</TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {semesterHistory.map((row) => {
+                        const year = academicYears.find((y) => y.id === row.academicYearId);
+                        const section = sections.find((s) => s.id === row.sectionId);
+                        const cls = classes.find((c) => c.id === row.classId);
+                        return (
+                          <TableRow key={row.id}>
+                            <TableCell>{row.degree?.batchName}</TableCell>
+                            <TableCell>
+                              {year
+                                ? year.startDate.slice(0, 4) + "–" + year.endDate.slice(0, 4)
+                                : "Unavailable"}
+                            </TableCell>
+                            <TableCell>{row.degree?.studyYear}</TableCell>
+                            <TableCell>{row.degree?.semesterNumber}</TableCell>
+                            <TableCell>
+                              {[cls?.name, section?.name].filter(Boolean).join(" / ") || "—"}
+                            </TableCell>
+                            <TableCell>{row.rollNumber || "—"}</TableCell>
+                            <TableCell>
+                              {row.status === "ACTIVE" ? (
+                                <Badge variant="success">Current</Badge>
+                              ) : row.status === "COMPLETED" ? (
+                                "Completed"
+                              ) : (
+                                "Cancelled"
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </div>
+          )}
+          {academicSubTab === "HISTORY" && !student.enrollment.degree && (
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs">
               <h3 className="text-xs font-extrabold text-slate-900">
                 Class & Section Enrollment History

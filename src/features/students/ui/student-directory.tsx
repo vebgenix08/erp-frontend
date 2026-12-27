@@ -13,15 +13,16 @@ import {
   UserMinus,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { listStudentPage, listStudents, type StudentPage } from "../api/students.api";
-import type { Student } from "../model/student.types";
+import type { DegreeOption, Student } from "../model/student.types";
 import { studentDetailPath } from "../model/student-routes";
 import {
   directoryPageNumbers,
+  degreeFilters,
   normalizeStudentSort,
   normalizeStudentStatus,
 } from "../model/student-directory";
@@ -62,6 +63,8 @@ type StudentColumnId =
   | "rollNumber"
   | "class"
   | "section"
+  | "batch"
+  | "semester"
   | "dateOfBirth"
   | "gender"
   | "phone"
@@ -82,6 +85,8 @@ const defaultStudentColumns: StudentColumnId[] = [
   "rollNumber",
   "class",
   "section",
+  "batch",
+  "semester",
   "dateOfBirth",
   "gender",
   "status",
@@ -91,6 +96,8 @@ const allStudentColumns: StudentColumnId[] = [
   "rollNumber",
   "class",
   "section",
+  "batch",
+  "semester",
   "dateOfBirth",
   "gender",
   "phone",
@@ -155,6 +162,16 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
+  const [terms, setTerms] = useState<DegreeOption[]>([]);
+  const requestVersion = useRef(0);
+  const scopeKey =
+    selectedCampus && selectedAcademicYear ? selectedCampus.id + "|" + selectedAcademicYear.id : "";
+  const cancelLoad = useCallback(() => {
+    requestVersion.current++;
+  }, []);
+  const previousScope = useRef(scopeKey);
+  const batchId = query.get("batch") ?? "";
+  const semester = query.get("semester") ?? "";
   const [sections, setSections] = useState<Section[]>([]);
   const search = query.get("search") ?? "";
   const [draftSearch, setDraftSearch] = useState(search);
@@ -180,7 +197,10 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
 
   const load = useCallback(async () => {
+    const request = ++requestVersion.current;
     if (!selectedCampus || !selectedAcademicYear) {
+      setStudents([]);
+      setTerms([]);
       setLoading(false);
       return;
     }
@@ -191,6 +211,8 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
         ...(status ? { status } : {}),
+        ...(batchId ? { batchId } : {}),
+        ...(semester ? { semesterNumber: Number(semester) } : {}),
         ...(classId ? { classId } : {}),
         ...(sectionId ? { sectionId } : {}),
         page,
@@ -199,15 +221,20 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
         sortDirection,
         ...(search ? { search } : {}),
       });
+      if (request !== requestVersion.current) return;
+      setTerms(result.degreeOptions ?? []);
       setStudents(result.items);
       setTotal(result.total);
       setOverall(result.overall);
     } catch (value) {
+      if (request !== requestVersion.current) return;
       setError(value instanceof Error ? value.message : "Unable to load students");
     } finally {
-      setLoading(false);
+      if (request === requestVersion.current) setLoading(false);
     }
   }, [
+    batchId,
+    semester,
     classId,
     page,
     pageSize,
@@ -221,11 +248,34 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
   ]);
 
   useEffect(() => {
+    if (scopeKey && !previousScope.current) previousScope.current = scopeKey;
+    if (scopeKey && previousScope.current !== scopeKey) {
+      previousScope.current = scopeKey;
+      setTerms([]);
+      setStudents([]);
+      if (batchId || semester) {
+        const next = new URLSearchParams(query);
+        for (const field of ["batch", "semester", "classId", "sectionId", "page"])
+          next.delete(field);
+        setQuery(next, { replace: true });
+        return;
+      }
+    }
     void load();
-  }, [load]);
+    return cancelLoad;
+  }, [load, scopeKey, batchId, semester, query, setQuery, cancelLoad]);
   useEffect(() => {
     setSelected(new Map());
-  }, [classId, search, sectionId, selectedCampus?.id, selectedAcademicYear?.id, status]);
+  }, [
+    batchId,
+    semester,
+    classId,
+    search,
+    sectionId,
+    selectedCampus?.id,
+    selectedAcademicYear?.id,
+    status,
+  ]);
   useEffect(() => {
     setDraftSearch(search);
   }, [search]);
@@ -233,19 +283,24 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
     saveColumnPreference(studentColumnPreferenceKey, selectedColumnIds);
   }, [selectedColumnIds]);
   useEffect(() => {
-    if (!selectedCampus) {
-      setClasses([]);
-      setSections([]);
-      return;
-    }
+    let active = true;
+    setClasses([]);
+    setSections([]);
+    if (!selectedCampus) return;
     void Promise.all([listClasses(selectedCampus.id), listSections(selectedCampus.id)])
       .then(([classRows, sectionRows]) => {
+        if (!active) return;
         setClasses(classRows.filter((item) => item.status === "ACTIVE"));
         setSections(sectionRows.filter((item) => item.status === "ACTIVE"));
       })
-      .catch((value) =>
-        setError(value instanceof Error ? value.message : "Unable to load class filters"),
+      .catch(
+        (value) =>
+          active &&
+          setError(value instanceof Error ? value.message : "Unable to load class filters"),
       );
+    return () => {
+      active = false;
+    };
   }, [selectedCampus]);
 
   const classNameById = useMemo(
@@ -260,6 +315,11 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
     () => (classId ? sections.filter((item) => item.classId === classId) : []),
     [classId, sections],
   );
+  const filters = useMemo(
+    () => degreeFilters(terms, batchId, semester, classNameById),
+    [terms, batchId, semester, classNameById],
+  );
+  const hasDegrees = terms.length > 0;
   const columnDefinitions = useMemo<StudentColumn[]>(
     () => [
       { id: "student", label: "Student", width: 24, sortField: "name", value: (item) => item.name },
@@ -282,6 +342,23 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
         value: (item) =>
           item.enrollment.sectionId ? (sectionNameById.get(item.enrollment.sectionId) ?? "-") : "-",
       },
+      ...(hasDegrees
+        ? [
+            {
+              id: "batch" as const,
+              label: "Batch",
+              width: 16,
+              value: (item: Student) => item.enrollment.degree?.batchName ?? "-",
+            },
+            {
+              id: "semester" as const,
+              label: "Semester",
+              width: 14,
+              value: (item: Student) =>
+                item.enrollment.degree ? String(item.enrollment.degree.semesterNumber) : "-",
+            },
+          ]
+        : []),
       {
         id: "dateOfBirth",
         label: "Date of Birth",
@@ -304,13 +381,13 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
         value: (item) => formatDate(item.updatedAt),
       },
     ],
-    [classNameById, sectionNameById],
+    [classNameById, sectionNameById, hasDegrees],
   );
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
-  const visibleColumns = useMemo(
-    () => columnDefinitions.filter((column) => visibleColumnIds.has(column.id)),
-    [columnDefinitions, visibleColumnIds],
-  );
+  const visibleColumns = useMemo(() => {
+    const visible = columnDefinitions.filter((column) => visibleColumnIds.has(column.id));
+    return visible.length ? visible : columnDefinitions.filter((c) => c.id === "student");
+  }, [columnDefinitions, visibleColumnIds]);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const pageNumbers = useMemo(() => directoryPageNumbers(page, totalPages), [page, totalPages]);
   const pageFullySelected = students.length > 0 && students.every((s) => selected.has(s.id));
@@ -348,7 +425,7 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
 
   function toggleColumn(id: StudentColumnId) {
     setSelectedColumnIds((current) => {
-      if (current.includes(id) && current.length === 1) return current;
+      if (current.includes(id) && visibleColumns.length === 1) return current;
       return current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
     });
   }
@@ -368,6 +445,8 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
         campusId: selectedCampus.id,
         academicYearId: selectedAcademicYear.id,
         ...(status ? { status } : {}),
+        ...(batchId ? { batchId } : {}),
+        ...(semester ? { semesterNumber: Number(semester) } : {}),
         ...(classId ? { classId } : {}),
         ...(sectionId ? { sectionId } : {}),
         ...(search ? { search } : {}),
@@ -648,6 +727,35 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
             />
           </form>
 
+          {(hasDegrees || batchId || semester) && (
+            <>
+              <ModernSelect
+                aria-label="Admission batch"
+                value={batchId}
+                onValueChange={(val) =>
+                  updateQuery({
+                    batch: val,
+                    semester: undefined,
+                    classId: undefined,
+                    sectionId: undefined,
+                  })
+                }
+                placeholder="All batches"
+                className="w-[164px]"
+                options={[{ label: "All batches", value: "" }, ...filters.batches]}
+              />
+              <ModernSelect
+                aria-label="Semester"
+                value={semester}
+                onValueChange={(val) =>
+                  updateQuery({ semester: val, classId: undefined, sectionId: undefined })
+                }
+                placeholder="All semesters"
+                className="w-[148px]"
+                options={[{ label: "All semesters", value: "" }, ...filters.semesters]}
+              />
+            </>
+          )}
           {/* Class Select */}
           <ModernSelect
             aria-label="Class"
@@ -657,7 +765,9 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
             className="w-[140px]"
             options={[
               { label: "All Classes", value: "" },
-              ...classes.map((item) => ({ label: item.name, value: item.id })),
+              ...classes
+                .filter((item) => !(batchId || semester) || filters.classIds.has(item.id))
+                .map((item) => ({ label: item.name, value: item.id })),
             ]}
           />
 
@@ -692,7 +802,7 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
           />
 
           {/* Clear Filters Button */}
-          {(search || classId || sectionId || status) && (
+          {(search || classId || sectionId || status || batchId || semester) && (
             <Button
               variant="outline"
               size="sm"
@@ -770,7 +880,7 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setSelectedColumnIds(columnDefinitions.map((column) => column.id))}
+                  onClick={() => setSelectedColumnIds([...allStudentColumns])}
                   className="h-8 text-xs"
                 >
                   Select all

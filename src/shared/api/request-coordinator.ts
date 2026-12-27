@@ -37,7 +37,7 @@ export interface CoordinatedRequestOptions {
   bypassCache?: boolean;
   signal?: AbortSignal;
   readOnly?: boolean;
-  fileRead?: boolean;
+  retryBusyRead?: boolean;
 }
 
 export async function coordinatedRequest<T>(
@@ -110,7 +110,7 @@ export async function coordinatedRequest<T>(
           !error.retryable ||
           isMaintenanceCode(error.code) ||
           (error.retryAt ?? 0) > Date.now() ||
-          failureCount >= (options.fileRead && [429, 503].includes(error.status ?? 0) ? 2 : 1)
+          failureCount >= (options.retryBusyRead && [429, 503].includes(error.status ?? 0) ? 2 : 1)
         )
           throw error;
         failureCount += 1;

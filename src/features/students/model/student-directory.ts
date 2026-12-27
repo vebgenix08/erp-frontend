@@ -1,5 +1,5 @@
 import type { StudentPage } from "../api/students.api";
-import type { Student } from "./student.types";
+import type { DegreeOption, Student } from "./student.types";
 
 const statuses = new Set<Student["status"]>(["ACTIVE", "INACTIVE", "GRADUATED", "TRANSFERRED"]);
 const sortFields = new Set<StudentPage["sortBy"]>(["name", "registrationNumber", "createdAt"]);
@@ -23,4 +23,33 @@ export function directoryPageNumbers(page: number, totalPages: number, windowSiz
   );
   const end = Math.min(safeTotal, start + windowSize - 1);
   return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
+
+export function degreeFilters(
+  terms: DegreeOption[],
+  batchId: string,
+  semester: string,
+  classes: Map<string, string>,
+) {
+  const batches = new Map<string, string>();
+  const semesters = new Set<number>();
+  const classIds = new Set<string>();
+  for (const t of terms) {
+    batches.set(t.batchId, t.batchName);
+    if (batchId && t.batchId !== batchId) continue;
+    semesters.add(t.semesterNumber);
+    if (!semester || String(t.semesterNumber) === semester) classIds.add(t.classId);
+  }
+  return {
+    batches: [...batches].map(([value, name]) => {
+      const duplicate = [...batches.values()].filter((v) => v === name).length > 1;
+      const current = terms.find((t) => t.batchId === value);
+      const label = duplicate && current && classes.get(current.classId);
+      return { value, label: label ? name + " / " + label : name };
+    }),
+    semesters: [...semesters]
+      .sort((a, b) => a - b)
+      .map((n) => ({ value: String(n), label: "Semester " + n })),
+    classIds,
+  };
 }

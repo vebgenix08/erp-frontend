@@ -1,4 +1,12 @@
+export type DegreeOption = {
+  batchId: string;
+  batchName: string;
+  semesterNumber: number;
+  studyYear: number;
+  classId: string;
+};
 export interface StudentEnrollment {
+  degree?: Omit<DegreeOption, "classId"> | null;
   id: string;
   campusId: string;
   academicYearId: string;

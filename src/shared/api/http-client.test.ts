@@ -11,6 +11,30 @@ describe("httpClient", () => {
     vi.unstubAllGlobals();
   });
 
+  it("recovers a session read after two brief busy responses", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(httpClient("/session/me")).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("never replays a session write when the service is busy", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(httpClient("/session/select-tenant", { method: "POST" })).rejects.toMatchObject({
+      status: 503,
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("isolates session responses by authentication headers", async () => {
     const fetchMock = vi
       .fn()

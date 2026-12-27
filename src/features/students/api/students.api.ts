@@ -1,13 +1,15 @@
 import { graphqlClient } from "../../../shared/api/graphql-client";
-import type { Student } from "../model/student.types";
+import type { DegreeOption, Student } from "../model/student.types";
 
 const fields =
-  "id admissionApplicationId registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt }";
+  "id admissionApplicationId registrationNumber name dateOfBirth gender phone email address status createdAt updatedAt guardian { name phone relation } enrollment { id campusId academicYearId programId classId sectionId rollNumber isClassRepresentative status enrolledAt degree {batchId batchName semesterNumber studyYear} }";
 export async function listStudents(filter: {
   campusId?: string;
   academicYearId?: string;
   classId?: string;
   sectionId?: string;
+  batchId?: string;
+  semesterNumber?: number;
   status?: Student["status"];
   search?: string;
   limit?: number;
@@ -21,6 +23,7 @@ export async function listStudents(filter: {
   ).students;
 }
 export interface StudentPage {
+  degreeOptions?: DegreeOption[] | null;
   items: Student[];
   overall: {
     total: number;
@@ -40,6 +43,8 @@ export interface StudentPageFilter {
   academicYearId?: string;
   classId?: string;
   sectionId?: string;
+  batchId?: string;
+  semesterNumber?: number;
   status?: Student["status"];
   search?: string;
   page: number;
@@ -85,7 +90,7 @@ export async function listStudentPage(
 ) {
   return (
     await graphqlClient<{ studentPage: StudentPage }, { filter: StudentPageFilter }>(
-      `query StudentPage($filter: StudentFilter) { studentPage(filter:$filter) { items { ${fields} } overall { total active inactive missingSection } page pageSize total totalPages sortBy sortDirection } }`,
+      `query StudentPage($filter: StudentFilter) { studentPage(filter:$filter) { degreeOptions {batchId batchName semesterNumber studyYear classId} items { ${fields} } overall { total active inactive missingSection } page pageSize total totalPages sortBy sortDirection } }`,
       { filter },
       undefined,
       options.bypassCache ? { cacheTimeMs: 0, bypassCache: true } : undefined,
