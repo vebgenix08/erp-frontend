@@ -98,3 +98,43 @@ it("batches only the reviewed, eligible keys and resets selections when filters 
   expect(client.mock.calls[3]?.[1].keys).toEqual(["a", "b"]);
   expect(client.mock.calls[3]?.[1].input.kind).toBe("ABSENCE");
 });
+
+it("requires confirmation to opt in, keeps birthday wishes manual and persists independent settings", async () => {
+  const enabled = {
+    whatsAppLink: { ...link(true).whatsAppLink, autoReceipts: true, autoAbsences: false },
+  };
+  client
+    .mockResolvedValueOnce(link(true))
+    .mockResolvedValueOnce({ setWhatsAppAutomation: true })
+    .mockResolvedValueOnce(enabled)
+    .mockResolvedValueOnce({ setWhatsAppAutomation: true })
+    .mockResolvedValueOnce(link(true));
+  render(<WhatsAppSettings />);
+  const receipt = await screen.findByRole("switch", { name: "Payment receipts" });
+  expect(screen.getAllByRole("switch")).toHaveLength(2);
+  fireEvent.click(receipt);
+  const save = screen.getByText("Save preferences") as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText(/Parents have agreed/));
+  fireEvent.click(save);
+  await screen.findByText(/Saved. Link the institution phone/);
+  expect(client.mock.calls[1]?.[1]).toEqual({ receipts: true, absences: false });
+  fireEvent.click(screen.getByRole("switch", { name: "Payment receipts" }));
+  expect(screen.queryByLabelText(/Parents have agreed/)).toBeNull();
+  fireEvent.click(screen.getByText("Save preferences"));
+  await screen.findByText("Automatic messages are off.");
+  expect(client.mock.calls[3]?.[1]).toEqual({ receipts: false, absences: false });
+});
+it("keeps an unsuccessful attendance opt-in editable and never sends messages from settings", async () => {
+  client
+    .mockResolvedValueOnce(link(true, "CONNECTED"))
+    .mockRejectedValueOnce(new Error("Try again later"));
+  render(<WhatsAppSettings />);
+  fireEvent.click(await screen.findByRole("switch", { name: "Absence alerts" }));
+  fireEvent.click(screen.getByLabelText(/Parents have agreed/));
+  fireEvent.click(screen.getByText("Save preferences"));
+  await screen.findByText("Try again later");
+  expect(client.mock.calls[1]?.[1]).toEqual({ receipts: false, absences: true });
+  expect(client).toHaveBeenCalledTimes(2);
+  expect((screen.getByText("Save preferences") as HTMLButtonElement).disabled).toBe(false);
+});

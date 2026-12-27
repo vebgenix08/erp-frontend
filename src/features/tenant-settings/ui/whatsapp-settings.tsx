@@ -10,6 +10,8 @@ type Connection = {
   enabled: boolean;
   state: string;
   available: boolean;
+  autoReceipts: boolean;
+  autoAbsences: boolean;
   sender?: string;
   code?: string;
   expiresAt?: string;
@@ -55,7 +57,7 @@ const statusLabels: Record<string, string> = {
 const getLink = async () =>
   (
     await graphqlClient<{ whatsAppLink: Connection }, Record<string, never>>(
-      "query WhatsAppLink { whatsAppLink { enabled available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
+      "query WhatsAppLink { whatsAppLink { enabled autoReceipts autoAbsences available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
       {},
       undefined,
       { bypassCache: true },
@@ -382,7 +384,18 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
               )
             )}
           </section>
+          <ParentNotifications
+            key={String(!!link.autoReceipts) + String(!!link.autoAbsences)}
+            link={link}
+            disabled={!!busy || link.state === "DISCONNECTING"}
+            onSaved={(receipts, absences) => {
+              setLink({ ...link, autoReceipts: receipts, autoAbsences: absences });
+              setReview("");
+              refresh();
+            }}
+          />
           <section className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
+            <h3 className="font-bold">Review and send manually</h3>
             <div className="flex flex-wrap gap-2">
               {options.map(({ kind: k, name, icon: Icon }) => (
                 <Button
@@ -545,7 +558,11 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
                   {row.sent ? (
                     "Already submitted"
                   ) : !row.ready ? (
-                    "Valid phone required"
+                    kind === "BIRTHDAY" ? (
+                      "Valid phone required"
+                    ) : (
+                      "Parent phone required"
+                    )
                   ) : !connected ? (
                     "Link phone to send"
                   ) : chosen.length ? (
@@ -592,5 +609,141 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
         </>
       )}
     </div>
+  );
+}
+
+const parentOptions = [
+  {
+    id: "receipts",
+    title: "Payment receipts",
+    detail: "Send the receipt PDF for every full or partial payment made at the office or online.",
+  },
+  {
+    id: "absences",
+    title: "Absence alerts",
+    detail:
+      "Send one alert per student per campus each day, after the first absence is submitted. Drafts are skipped.",
+  },
+] as const;
+
+function ParentNotifications({
+  link,
+  disabled,
+  onSaved,
+}: {
+  link: Connection;
+  disabled: boolean;
+  onSaved: (receipts: boolean, absences: boolean) => void;
+}) {
+  const [values, setValues] = useState({
+    receipts: !!link.autoReceipts,
+    absences: !!link.autoAbsences,
+  });
+  const [consent, setConsent] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const changed =
+    values.receipts !== !!link.autoReceipts || values.absences !== !!link.autoAbsences;
+  const needsConsent =
+    (values.receipts && !link.autoReceipts) || (values.absences && !link.autoAbsences);
+  const connected = link.available && link.state === "CONNECTED";
+  const locked = disabled || saving;
+  const save = async () => {
+    if (locked || !changed || (needsConsent && !consent)) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await graphqlClient<{ setWhatsAppAutomation: boolean }, typeof values>(
+        "mutation SaveParentMessages($receipts:Boolean!,$absences:Boolean!){setWhatsAppAutomation(receipts:$receipts,absences:$absences)}",
+        values,
+      );
+      if (!response.setWhatsAppAutomation)
+        throw new Error("Could not save notification settings. Try again.");
+      onSaved(values.receipts, values.absences);
+    } catch (e) {
+      setError(readable(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <section
+      aria-labelledby="auto-heading"
+      className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5"
+    >
+      <h3 id="auto-heading" className="font-bold">
+        Automatic parent messages
+      </h3>
+      <p className="mt-1 text-slate-600">
+        All campuses &middot; Only the registered parent or guardian number is used.
+      </p>
+      <div className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+        {parentOptions.map(({ id, title, detail }) => (
+          <label key={id} className="flex cursor-pointer items-center justify-between gap-4 py-3">
+            <span className="min-w-0">
+              <span className="block font-semibold">{title}</span>
+              <span className="mt-1 block text-sm text-slate-600" id={"detail-" + id}>
+                {detail}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={title}
+              aria-describedby={"detail-" + id}
+              className="peer sr-only"
+              disabled={locked}
+              checked={values[id]}
+              onChange={() => {
+                setValues({ ...values, [id]: !values[id] });
+                setConsent(false);
+                setError("");
+              }}
+            />
+            <span
+              aria-hidden="true"
+              className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-1 after:top-1 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:bg-brand-600 peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50 motion-reduce:transition-none motion-reduce:after:transition-none"
+            />
+          </label>
+        ))}
+      </div>
+      {needsConsent && (
+        <label className="mt-4 flex items-start gap-2 text-slate-700">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-brand-600"
+            checked={consent}
+            disabled={locked}
+            onChange={(e) => setConsent(e.target.checked)}
+          />
+          Parents have agreed to receive these WhatsApp messages.
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="mt-3 text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="min-w-0 flex-1 basis-48 text-sm text-slate-600">
+          {changed
+            ? "Unsaved changes"
+            : !link.autoReceipts && !link.autoAbsences
+              ? "Automatic messages are off."
+              : connected
+                ? "Saved. New records will trigger messages."
+                : "Saved. Link the institution phone and keep the connector online to send messages."}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          aria-busy={saving}
+          disabled={locked || !changed || (needsConsent && !consent)}
+          onClick={() => void save()}
+        >
+          {saving ? "Saving..." : "Save preferences"}
+        </Button>
+      </div>
+    </section>
   );
 }
