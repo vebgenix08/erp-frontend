@@ -236,16 +236,18 @@ export function DegreeStatement({
                         <tbody>
                           {g.courses.map((c, j) => (
                             <tr key={j}>
-                              <td>
+                              <td data-title="Course">
                                 {c.subjectName}
                                 {c.courseCode && <div className="text-xs">{c.courseCode}</div>}
                               </td>
-                              <td>{c.credits ?? "\u2014"}</td>
-                              <td>{c.status === "WITHHELD" ? "\u2014" : (c.grade ?? "\u2014")}</td>
-                              <td>
+                              <td data-title="Credits">{c.credits ?? "\u2014"}</td>
+                              <td data-title="Grade">
+                                {c.status === "WITHHELD" ? "\u2014" : (c.grade ?? "\u2014")}
+                              </td>
+                              <td data-title="Points">
                                 {c.status === "WITHHELD" ? "\u2014" : (c.gradePoint ?? "\u2014")}
                               </td>
-                              <td>
+                              <td data-title="Result">
                                 {c.status.replaceAll("_", " ")}
                                 {"eligible" in c && c.eligible && (
                                   <div className="mt-1 print:hidden">

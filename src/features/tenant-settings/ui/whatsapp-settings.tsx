@@ -421,7 +421,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
               <p role="status" className="text-slate-600">
                 {rows.length
                   ? rows.length +
-                    " messages for review" +
+                    (rows.length === 1 ? " message for review" : " messages for review") +
                     (rows.length >= 100 ? " (first 100)" : "")
                   : "No matching records for this date."}
               </p>

@@ -40,6 +40,14 @@ type Props = {
   canRead: boolean;
   canAdvance: boolean;
 };
+const entryLabel = (e?: string | null) =>
+  e === "RESUME"
+    ? "Resumed after a break"
+    : e === "REPEAT"
+      ? "Repeating semester"
+      : e === "DEFERRED"
+        ? "Deferred entry"
+        : "";
 const batchLabel = (batch: Batch) => batch.admissionYear + "–" + batch.graduationYear;
 const yearLabel = (year: AcademicYear) =>
   year.startDate.slice(0, 4) + "–" + year.endDate.slice(0, 4);
@@ -424,6 +432,7 @@ function Students({
     [pending, setPending] = useState<Learner | null>(null),
     [section, setSection] = useState(""),
     [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const [chosen, setChosen] = useState<Learner[]>([]);
   const [action, setAction] = useState("");
   const [paused, setPaused] = useState(false);
@@ -510,6 +519,7 @@ function Students({
     }
     setProgress("");
     setBusy(false);
+    setFailed(failures.length > 0);
     setMessage(
       queue.length - failures.length + " of " + queue.length + " saved. " + failures.join(" "),
     );
@@ -518,8 +528,8 @@ function Students({
     setData(null);
     setPage(1);
     setRevision((v) => v + 1);
-    if (action === "BREAK") setPaused(true);
-    if (action === "RESUME") setPaused(false);
+    if (!failures.length && action === "BREAK") setPaused(true);
+    if (!failures.length && action === "RESUME") setPaused(false);
   }
   const goBack = () => {
     setError("");
@@ -535,8 +545,7 @@ function Students({
         {pending || timeline ? "Back to students" : "Back to batches"}
       </Button>
       <h3 className="font-bold">
-        Batch {batchLabel(batch)} · {academicYear(term.academicYearId)} · Semester{" "}
-        {term.semesterNumber}
+        Teaching calendar {academicYear(term.academicYearId)} · Semester {term.semesterNumber}
       </h3>
       {error && (
         <p role="alert" className="text-red-700">
@@ -544,7 +553,10 @@ function Students({
         </p>
       )}
       {message && (
-        <p role="status" className="text-emerald-700">
+        <p
+          role={failed ? "alert" : "status"}
+          className={failed ? "text-red-700" : "text-emerald-700"}
+        >
           {message}
         </p>
       )}
@@ -561,7 +573,16 @@ function Students({
                 {classes.find((c) => c.id === e.classId)?.name}{" "}
                 {sections.find((s) => s.id === e.sectionId)?.name}
               </span>
-              <strong>{e.status}</strong>
+              <strong>
+                {e.status === "ON_BREAK"
+                  ? "On break"
+                  : e.status === "FINISHED"
+                    ? "Graduated"
+                    : e.status.slice(0, 1) + e.status.slice(1).toLowerCase()}
+                {entryLabel(e.degree?.entry) && (
+                  <span className="ml-2 font-normal">{entryLabel(e.degree?.entry)}</span>
+                )}
+              </strong>
             </div>
           ))}
         </>
@@ -676,32 +697,36 @@ function Students({
               >
                 {paused ? "Active students" : "On break"}
               </Button>
-              {next && !paused && data && (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setChosen(
-                        chosen.length
-                          ? []
-                          : data.items.filter(
-                              (r) => r.enrollment.degree && r.enrollment.status === "ACTIVE",
-                            ),
-                      )
-                    }
-                  >
-                    {chosen.length ? "Clear selection" : "Select this page"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={!chosen.length}
-                    onClick={() => begin(chosen[0]!, "", chosen)}
-                  >
-                    Review progression ({chosen.length})
-                  </Button>
-                </div>
-              )}
+              {next &&
+                !paused &&
+                data?.items.some(
+                  (row) => row.enrollment.degree && row.enrollment.status === "ACTIVE",
+                ) && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setChosen(
+                          chosen.length
+                            ? []
+                            : data.items.filter(
+                                (r) => r.enrollment.degree && r.enrollment.status === "ACTIVE",
+                              ),
+                        )
+                      }
+                    >
+                      {chosen.length ? "Clear selection" : "Select this page"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={!chosen.length}
+                      onClick={() => begin(chosen[0]!, "", chosen)}
+                    >
+                      Review progression ({chosen.length})
+                    </Button>
+                  </div>
+                )}
             </div>
           )}
           <form
@@ -726,9 +751,25 @@ function Students({
           {data && (
             <>
               <p className="text-xs text-slate-500">
-                {data.total} {paused ? "inactive students" : "active students"} ·{" "}
-                {classes.find((c) => c.id === term.classId)?.name}
+                {data.total}{" "}
+                {paused
+                  ? data.total === 1
+                    ? "student on break"
+                    : "students on break"
+                  : data.total === 1
+                    ? "active student"
+                    : "active students"}{" "}
+                · {classes.find((c) => c.id === term.classId)?.name}
               </p>
+              {data.total === 0 && (
+                <p className="rounded-lg border border-dashed p-4 text-center text-slate-600">
+                  {search
+                    ? "No students matched your search."
+                    : paused
+                      ? "No students on a study break."
+                      : "No active students in this semester."}
+                </p>
+              )}
               {data.items.map((row) => {
                 const linked = row.enrollment.degree;
                 return (
@@ -756,8 +797,16 @@ function Students({
                         {row.registrationNumber} ·{" "}
                         {sections.find((s) => s.id === row.enrollment.sectionId)?.name ||
                           "No section"}{" "}
-                        · {linked?.batchName ?? "Batch confirmation required"}
+                        ·{" "}
+                        {linked
+                          ? "Admission batch " + linked.batchName
+                          : "Batch confirmation required"}
                       </p>
+                      {entryLabel(linked?.entry) && (
+                        <span className="text-xs font-semibold text-brand-700">
+                          {entryLabel(linked?.entry)}
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {linked && (

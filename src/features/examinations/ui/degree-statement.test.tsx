@@ -74,6 +74,13 @@ it("uses the family data without an admin request and suppresses withheld grades
   );
   fireEvent.click(screen.getByText("Consolidated record"));
   await screen.findByText("MA101");
+  expect(screen.getAllByRole("cell").map((cell) => cell.getAttribute("data-title"))).toEqual([
+    "Course",
+    "Credits",
+    "Grade",
+    "Points",
+    "Result",
+  ]);
   expect(screen.queryByText("A+")).toBeNull();
   expect(screen.queryByText("Register backlog")).toBeNull();
   expect(client).toHaveBeenCalledTimes(0);
