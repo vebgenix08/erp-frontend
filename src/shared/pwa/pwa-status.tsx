@@ -2,7 +2,11 @@ import { LoaderCircle, RefreshCw, X } from "lucide-react";
 import { ConnectionNotice, useOnline } from "../ui/offline-screen";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
-import { PWA_UPDATE_CHECK_INTERVAL_MS, watchRequestedUpdate } from "./pwa-update";
+import {
+  PWA_UPDATE_CHECK_INTERVAL_MS,
+  watchRequestedUpdate,
+  runningLatestDocument,
+} from "./pwa-update";
 
 interface PwaStatusProps {
   onUpdateAvailabilityChange?: (available: boolean) => void;
@@ -16,37 +20,47 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const updateServiceWorker = useRef<UpdateServiceWorker | null>(null);
   const stopUpdateChecks = useRef<(() => void) | null>(null);
   const requestedUpdate = useRef<ReturnType<typeof watchRequestedUpdate> | null>(null);
-  const activatedInAnotherTab = useRef(false);
+  const activatedUpdate = useRef(false);
+  const serviceWorkerRegistration = useRef<ServiceWorkerRegistration | undefined>(undefined);
   const dismissedUpdate = useRef(false);
 
   useEffect(() => {
+    let disposed = false;
     if (import.meta.env.PROD) {
       updateServiceWorker.current = registerPwaServiceWorker({
         immediate: true,
         onNeedReload: () => requestedUpdate.current?.controllerChanged(),
         onNeedRefresh: () => {
-          if (!dismissedUpdate.current) setNeedsRefresh(true);
+          if (!disposed && !dismissedUpdate.current) setNeedsRefresh(true);
         },
         onRegisteredSW: (_serviceWorkerUrl, registration) => {
-          if (!registration) return;
+          if (!registration || disposed) return;
+          stopUpdateChecks.current?.();
+          serviceWorkerRegistration.current = registration;
+          let previousController = navigator.serviceWorker.controller;
+          let installing: ServiceWorker | null = null;
 
           const showWaitingUpdate = () => {
             if (
+              !disposed &&
               registration.waiting &&
               navigator.serviceWorker.controller &&
               !dismissedUpdate.current
             )
               setNeedsRefresh(true);
           };
+          const checkInstall = () => {
+            if (installing?.state === "installed") showWaitingUpdate();
+          };
           const onUpdateFound = () => {
             const worker = registration.installing;
-            if (!worker) return;
+            if (!worker || worker === installing) return;
+            installing?.removeEventListener("statechange", checkInstall);
+            installing = worker;
             dismissedUpdate.current = false;
-            activatedInAnotherTab.current = false;
-            worker.addEventListener("statechange", () => {
-              if (worker.state === "installed" && navigator.serviceWorker.controller)
-                setNeedsRefresh(true);
-            });
+            activatedUpdate.current = false;
+            worker.addEventListener("statechange", checkInstall);
+            checkInstall();
           };
           const checkForUpdate = async () => {
             if (!navigator.onLine || document.visibilityState !== "visible") return;
@@ -59,9 +73,26 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           };
           showWaitingUpdate();
           const rememberActivation = () => {
-            if (!requestedUpdate.current && !registration.waiting)
-              activatedInAnotherTab.current = true;
+            const controller = navigator.serviceWorker.controller;
+            const hadController = !!previousController;
+            previousController = controller;
+            if (!controller || !hadController || requestedUpdate.current) return;
+            activatedUpdate.current = true;
+            // A tab opened during rollout may already be running the new entry script.
+            void runningLatestDocument().then((latest) => {
+              if (
+                disposed ||
+                controller !== navigator.serviceWorker.controller ||
+                requestedUpdate.current
+              )
+                return;
+              if (!registration.waiting) {
+                setNeedsRefresh(!latest && !dismissedUpdate.current);
+                if (!latest) setUpdateFailed(false);
+              }
+            });
           };
+          onUpdateFound();
           navigator.serviceWorker.addEventListener?.("controllerchange", rememberActivation);
           registration.addEventListener("updatefound", onUpdateFound);
           const interval = window.setInterval(checkForUpdate, PWA_UPDATE_CHECK_INTERVAL_MS);
@@ -70,6 +101,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           window.addEventListener("pageshow", checkForUpdate);
           document.addEventListener("visibilitychange", checkForUpdate);
           stopUpdateChecks.current = () => {
+            installing?.removeEventListener("statechange", checkInstall);
             window.clearInterval(interval);
             navigator.serviceWorker.removeEventListener?.("controllerchange", rememberActivation);
             window.removeEventListener("online", checkForUpdate);
@@ -84,6 +116,8 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
     }
 
     return () => {
+      disposed = true;
+      serviceWorkerRegistration.current = undefined;
       requestedUpdate.current?.cancel();
       requestedUpdate.current = null;
       stopUpdateChecks.current?.();
@@ -114,7 +148,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const updateApplication = () => {
     const activateUpdate = updateServiceWorker.current;
     if (!activateUpdate || isUpdating) return;
-    if (activatedInAnotherTab.current) {
+    if (activatedUpdate.current && !serviceWorkerRegistration.current?.waiting) {
       window.location.reload();
       return;
     }
@@ -136,7 +170,12 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
       },
     );
     requestedUpdate.current = request;
-    void Promise.resolve(activateUpdate(true)).catch(() => {
+    const activate = async () => {
+      const waiting = serviceWorkerRegistration.current?.waiting;
+      if (waiting?.postMessage) waiting.postMessage({ type: "SKIP_WAITING" });
+      else await activateUpdate(true);
+    };
+    void activate().catch(() => {
       if (requestedUpdate.current !== request) return;
       request.cancel();
       requestedUpdate.current = null;

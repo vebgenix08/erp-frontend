@@ -162,11 +162,17 @@ export function planSections(
   to: SectionChoice[],
   mode: string,
   repeat: string[],
+  existing: ReadonlyMap<string, number> = new Map(),
 ) {
   const allocated = new Map<string, string>();
   const missing: string[] = [];
   const sorted = [...to].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  let n = 0;
+  const sizes = sorted.map((section) => ({
+    id: section.id,
+    name: section.name,
+    existing: existing.get(section.id) ?? 0,
+    added: 0,
+  }));
   for (const student of students) {
     if (repeat.includes(student.id)) {
       allocated.set(student.id, "");
@@ -178,9 +184,72 @@ export function planSections(
       const match = name ? to.filter((s) => sectionKey(s.name) === sectionKey(name)) : [];
       id = match.length === 1 ? match[0]!.id : "";
     }
-    if (mode === "mixed") id = sorted.length >= 2 ? sorted[n++ % sorted.length]!.id : "";
+    if (mode === "mixed") {
+      if (sizes.length < 2) id = "";
+      else {
+        // Deterministic ties keep the preview stable from review to submission.
+        const smallest = sizes.reduce((a, b) =>
+          a.existing + a.added <= b.existing + b.added ? a : b,
+        );
+        smallest.added++;
+        id = smallest.id;
+      }
+    }
     if (mode && !to.some((s) => s.id === id)) missing.push(student.name);
     allocated.set(student.id, id);
   }
-  return { allocated, missing };
+  return { allocated, missing, sizes };
+}
+
+type Occupant = { id: string; enrollment: { sectionId?: string | null } };
+export function countSections(students: Occupant[]) {
+  const counts = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const row of students) {
+    if (seen.has(row.id)) continue;
+    seen.add(row.id);
+    const id = row.enrollment.sectionId;
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+export function sameSizes(
+  sections: SectionChoice[],
+  left: ReadonlyMap<string, number>,
+  right: ReadonlyMap<string, number>,
+) {
+  return sections.every((section) => (left.get(section.id) ?? 0) === (right.get(section.id) ?? 0));
+}
+export async function destinationSizes(campusId: string, academicYearId: string, classId: string) {
+  const students: Occupant[] = [];
+  let expected: number | undefined;
+  for (let page = 1; ; page++) {
+    const filter = {
+      campusId,
+      academicYearId,
+      classId,
+      status: "ACTIVE",
+      sortBy: "name",
+      sortDirection: "ASC",
+      page,
+      pageSize: 100,
+    };
+    const { studentPage: result } = await graphqlClient<
+      { studentPage: { items: Occupant[]; totalPages: number; total: number } },
+      { filter: typeof filter }
+    >(
+      "query DestinationSections($filter:StudentFilter){studentPage(filter:$filter){items{id enrollment{sectionId}} total totalPages}}",
+      { filter },
+      undefined,
+      { bypassCache: true },
+    );
+    expected ??= result.total;
+    if (result.total !== expected || (!result.items.length && page < result.totalPages))
+      throw new Error("The class roster changed. Refresh the section counts.");
+    students.push(...result.items);
+    if (page >= result.totalPages) break;
+  }
+  if (new Set(students.map((s) => s.id)).size !== expected)
+    throw new Error("The class roster changed. Refresh the section counts.");
+  return countSections(students);
 }

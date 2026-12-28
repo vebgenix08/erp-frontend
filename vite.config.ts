@@ -73,16 +73,25 @@ export default defineConfig(({ command, mode }) => {
           importScripts: ["push-notifications.js"],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
-          navigateFallback: "/index.html",
+          // Refresh uses the live document. The precached shell remains the offline fallback.
+          navigateFallback: null,
+          directoryIndex: null,
+          // Activate without closing every tab. The React prompt controls each page reload.
+          skipWaiting: true,
           globPatterns: ["**/*.{js,css,html,ico,jpg,jpeg,png,svg,webp,woff2}"],
           globIgnores: [
-            "**/vebgenix-portal-v2.jpg",
+            "**/vebgenix-sign-in-*.jpg",
             "**/exceljs*.js",
             "**/jspdf*.js",
             "**/html2canvas*.js",
             "**/purify*.js",
           ],
           runtimeCaching: [
+            {
+              urlPattern: ({ request, sameOrigin }) => sameOrigin && request.mode === "navigate",
+              handler: "NetworkOnly",
+              options: { precacheFallback: { fallbackURL: "/index.html" } },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: "StaleWhileRevalidate",

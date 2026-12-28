@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PwaStatus } from "./pwa-status";
 import {
   PWA_UPDATE_CHECK_INTERVAL_MS,
+  runningLatestDocument,
   scheduleUpdateReloadFallback,
   UPDATE_RELOAD_FALLBACK_MS,
   watchRequestedUpdate,
@@ -225,5 +226,70 @@ describe("PwaStatus", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(fallback).toHaveBeenCalledOnce();
     vi.useRealTimers();
+  });
+});
+
+describe("Live app updates", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    document.querySelectorAll("[data-entry-test]").forEach((node) => node.remove());
+  });
+  function entry() {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = "/assets/index-old.js";
+    script.dataset.entryTest = "yes";
+    document.head.append(script);
+  }
+  it("compares only the entry script without reloading a tab that already has the latest build", async () => {
+    entry();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('<script type="module" src="/assets/index-old.js"></script>'),
+      )
+      .mockResolvedValueOnce(
+        new Response('<script type="module" src="/assets/index-new.js"></script>'),
+      )
+      .mockRejectedValueOnce(new Error("Offline"));
+    vi.stubGlobal("fetch", fetch);
+    expect(await runningLatestDocument()).toBe(true);
+    expect(await runningLatestDocument()).toBe(false);
+    expect(await runningLatestDocument()).toBe(false);
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+  it("offers a reload on background activation without interrupting work or prompting on first install", async () => {
+    vi.stubEnv("PROD", true);
+    const workers = Object.assign(new EventTarget(), { controller: null as object | null });
+    const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: workers });
+    try {
+      const registration = Object.assign(new EventTarget(), {
+        waiting: null,
+        update: vi.fn().mockResolvedValue(null),
+      });
+      vi.mocked(registerPwaServiceWorker).mockImplementation((options) => {
+        options?.onRegisteredSW?.("/sw.js", registration as unknown as ServiceWorkerRegistration);
+        return vi.fn();
+      });
+      render(<PwaStatus />);
+      const activate = async () => {
+        await act(async () => {
+          workers.controller = {};
+          workers.dispatchEvent(new Event("controllerchange"));
+        });
+      };
+      await activate();
+      expect(screen.queryByText("Application update available")).not.toBeInTheDocument();
+      await activate();
+      expect(screen.getByRole("button", { name: "Update now" })).toBeEnabled();
+    } finally {
+      cleanup();
+      if (original) Object.defineProperty(navigator, "serviceWorker", original);
+      else Reflect.deleteProperty(navigator, "serviceWorker");
+    }
   });
 });

@@ -32,3 +32,22 @@ export function watchRequestedUpdate(
   workers?.addEventListener?.("controllerchange", controllerChanged);
   return { cancel, controllerChanged };
 }
+
+export async function runningLatestDocument() {
+  const selector = 'script[type="module"][src]';
+  const entry = document.querySelector<HTMLScriptElement>(selector)?.getAttribute("src");
+  if (!entry) return false;
+  try {
+    const response = await fetch("/index.html?check-update", {
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return false;
+    const template = document.createElement("template");
+    template.innerHTML = await response.text();
+    return template.content.querySelector(selector)?.getAttribute("src") === entry;
+  } catch {
+    // The worker is already active. Offer an explicit reload when the connection returns.
+    return false;
+  }
+}

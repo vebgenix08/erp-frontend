@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from "vitest";
 import {
   feesThrough,
   planSections,
+  destinationSizes,
+  countSections,
+  sameSizes,
   studentCharges,
   nextYear,
   yearLabel,
@@ -160,5 +163,107 @@ describe("Placement decisions", () => {
     expect(mock.mock.calls[1]?.[1]).toMatchObject({
       filter: { studentIds: ["100"], payableOnly: true },
     });
+  });
+});
+
+describe("Mixing students into existing classes", () => {
+  const sections = [
+    { id: "b", name: "B" },
+    { id: "a", name: "A" },
+  ];
+  const incoming = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      name: String(i),
+      enrollment: { id: String(i) },
+    }));
+  it("fills the smaller section first and leaves students who repeat out of the mix", () => {
+    const counts = new Map([
+      ["a", 32],
+      ["b", 26],
+      ["inactive", 1],
+    ]);
+    const plan = planSections(incoming(9), [], sections, "mixed", ["1"], counts);
+    expect([...plan.allocated.values()]).toEqual(["b", "", "b", "b", "b", "b", "b", "a", "b"]);
+    expect(plan.sizes.map((s) => [s.existing, s.added])).toEqual([
+      [32, 1],
+      [26, 7],
+    ]);
+    expect(counts.get("a")).toBe(32);
+  });
+  it("does not move existing students when the selected group cannot even out the roster", () => {
+    const { sizes } = planSections(incoming(4), [], sections, "mixed", [], new Map([["a", 22]]));
+    expect(sizes.map((s) => s.added)).toEqual([0, 4]);
+  });
+  it("breaks ties consistently with three sections for a large intake", () => {
+    const plan = planSections(
+      incoming(151),
+      [],
+      [...sections, { id: "c", name: "C" }],
+      "mixed",
+      [],
+      new Map([
+        ["a", 4],
+        ["c", 2],
+      ]),
+    );
+    expect(plan.sizes.map((s) => s.existing + s.added)).toEqual([53, 52, 52]);
+  });
+  it("counts only assigned students once and detects changes in active section totals", () => {
+    const rows = [
+      { id: "1", enrollment: { sectionId: "a" } },
+      { id: "2", enrollment: { sectionId: null } },
+    ];
+    const counts = countSections([...rows, ...rows]);
+    expect([...counts]).toEqual([["a", 1]]);
+    expect(sameSizes(sections, counts, new Map([["b", 1]]))).toBe(false);
+    expect(
+      sameSizes(
+        sections,
+        counts,
+        new Map([
+          ["a", 1],
+          ["b", 0],
+          ["inactive", 25],
+        ]),
+      ),
+    ).toBe(true);
+  });
+  it("reads all pages of the active destination year and class without the source section filter", async () => {
+    const mock = vi.mocked(graphqlClient);
+    mock.mockReset();
+    const students = Array.from({ length: 103 }, (_, id) => ({
+      id: String(id),
+      enrollment: { sectionId: id < 10 ? "a" : "b" },
+    }));
+    for (const items of [students.slice(0, 100), students.slice(100)])
+      mock.mockResolvedValueOnce({ studentPage: { items, total: 103, totalPages: 2 } });
+    expect([...(await destinationSizes("north", "2027", "two"))]).toEqual([
+      ["a", 10],
+      ["b", 93],
+    ]);
+    expect(mock.mock.calls[1]?.[1]).toEqual({
+      filter: {
+        campusId: "north",
+        academicYearId: "2027",
+        classId: "two",
+        status: "ACTIVE",
+        sortBy: "name",
+        sortDirection: "ASC",
+        page: 2,
+        pageSize: 100,
+      },
+    });
+    expect(mock.mock.calls[1]?.[3]).toEqual({ bypassCache: true });
+  });
+  it("rejects incomplete or changing rosters instead of assuming missing students are zero", async () => {
+    const mock = vi.mocked(graphqlClient);
+    mock.mockReset();
+    mock.mockResolvedValueOnce({ studentPage: { items: [], total: 3, totalPages: 1 } });
+    await expect(destinationSizes("north", "2027", "two")).rejects.toThrow(/roster changed/);
+    mock
+      .mockResolvedValueOnce({ studentPage: { items: incoming(1), total: 2, totalPages: 2 } })
+      .mockResolvedValueOnce({ studentPage: { items: incoming(1), total: 3, totalPages: 2 } });
+    await expect(destinationSizes("north", "2027", "two")).rejects.toThrow(/roster changed/);
   });
 });

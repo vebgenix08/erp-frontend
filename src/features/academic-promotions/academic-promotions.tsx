@@ -42,6 +42,9 @@ import {
   studentCharges,
   feesThrough,
   planSections,
+  countSections,
+  destinationSizes,
+  sameSizes,
   money,
   placementFee,
   type Candidate,
@@ -314,6 +317,33 @@ function Group({
   const [review, setReview] = useState(false),
     [confirmed, setConfirmed] = useState(false),
     [results, setResults] = useState<Record<string, RunResult>>({});
+  const mixed = destSection === "mixed";
+  const classToCount = outcome === "REPEAT" ? current : dest;
+  const balanceKey =
+    mixed && classToCount ? [destinationCampus, target, classToCount].join("/") : undefined;
+  const [snapshot, setSnapshot] = useState<{ key: string; counts: Map<string, number> }>();
+  const [sizeIssue, setSizeIssue] = useState("");
+  const [countVersion, refreshCounts] = useState(0);
+  const counts = balanceKey && snapshot?.key === balanceKey ? snapshot.counts : undefined;
+  useEffect(() => {
+    setSizeIssue("");
+    setSnapshot(undefined);
+    if (!balanceKey) return;
+    let active = true;
+    void destinationSizes(destinationCampus, target, classToCount)
+      .then((value) => {
+        if (active) setSnapshot({ key: balanceKey, counts: value });
+      })
+      .catch(() => {
+        if (active)
+          setSizeIssue(
+            "Unable to check existing enrolments. Refresh the counts before mixing sections.",
+          );
+      });
+    return () => {
+      active = false;
+    };
+  }, [destinationCampus, target, classToCount, balanceKey, countVersion]);
   const stop = useRef(false);
   useEffect(() => {
     stop.current = false;
@@ -370,18 +400,23 @@ function Group({
   const targetClass = destinations.find((c) => c.id === (outcome === "REPEAT" ? current : dest));
   const targetLabel = targetClass && academicClassOptionLabel(targetClass);
   const sections = (destinationSetup?.sections ?? []).filter((s) => s.classId === targetClass?.id);
-  const { allocated, missing } = planSections(
+  const { allocated, missing, sizes } = planSections(
     selected,
     setup.sections,
     sections,
     destSection,
     repeats,
+    counts,
   );
   const classFor = (id: string) => (repeats.includes(id) ? original : targetClass);
   const sectionFor = (id: string) =>
     sections.find((s) => s.id === allocated.get(id))?.name ?? noSection;
   const variable = destSection === "mixed" || destSection === "same" || repeats.length > 0;
-  const blocked = !!missing.length || (!fees && dues === "hold") || !!(cross && !allowCross);
+  const blocked =
+    (mixed && !counts) ||
+    !!missing.length ||
+    (!fees && dues === "hold") ||
+    !!(cross && !allowCross);
   const mapped = targetClass && placementFee(destinationSetup?.config, targetClass, destSection);
   const sectionName = (id?: string) => setup.sections.find((s) => s.id === id)?.name ?? noSection;
   const completed = Object.values(results).filter((r) => r.ok).length;
@@ -425,6 +460,25 @@ function Group({
           return;
         }
       }
+      if (mixed && balanceKey && counts) {
+        const latest = await destinationSizes(destinationCampus, target, classToCount).catch(
+          () => undefined,
+        );
+        if (stop.current) return;
+        if (!latest) {
+          setSnapshot(undefined);
+          setSizeIssue("Could not recheck section counts. No students were moved.");
+          return;
+        }
+        if (!sameSizes(sections, counts, latest)) {
+          setSnapshot({ key: balanceKey, counts: latest });
+          setSizeIssue(
+            "Section sizes changed. No students were moved. Review the updated assignments.",
+          );
+          return;
+        }
+        setSizeIssue("");
+      }
       for (const s of selected) {
         if (stop.current) break;
         try {
@@ -464,6 +518,8 @@ function Group({
           problems = 0;
         for (const [classId, ids] of moved) {
           const rosterAfter = await roster(destinationCampus, target, classId);
+          if (balanceKey && classId === classToCount && !stop.current)
+            setSnapshot({ key: balanceKey, counts: countSections(rosterAfter) });
           for (const id of ids) {
             const matches = rosterAfter.filter((r) => r.id === id);
             if (
@@ -486,6 +542,7 @@ function Group({
         );
       }
     } catch {
+      if (mixed) refreshCounts((v) => v + 1);
       setRunMessage(
         "Could not verify the destination roster. Check Student Directory before retrying.",
       );
@@ -612,11 +669,38 @@ function Group({
             or assign later.
           </p>
         )}
-        {destSection === "mixed" && (
-          <p className="text-sm text-slate-600">
-            Selected students will be distributed evenly across active sections, without counting
-            students already enrolled.
-          </p>
+        {mixed && (
+          <div className="space-y-2" aria-live="polite">
+            {sizeIssue && (
+              <p className="text-sm text-amber-800" role="alert">
+                {sizeIssue}{" "}
+                {!counts && (
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    onClick={() => refreshCounts((v) => v + 1)}
+                  >
+                    Retry
+                  </button>
+                )}
+              </p>
+            )}
+            {busy ? (
+              <p className="text-sm text-slate-600">Checking and saving placements...</p>
+            ) : counts ? (
+              <>
+                <p className="text-sm text-slate-600">
+                  Each student joins the smallest active section in {endLabel}. Students already
+                  enrolled keep their sections.
+                </p>
+                <SectionSummary sizes={sizes} />
+              </>
+            ) : (
+              !sizeIssue && (
+                <p className="text-sm text-slate-600">Counting students in each section...</p>
+              )
+            )}
+          </div>
         )}
         {!cross && !destinations.length && (
           <p className="text-sm text-amber-800">
@@ -870,6 +954,7 @@ function Group({
               <span className="font-semibold">Placement reason</span> {reason.trim()}
             </p>
           )}
+          {mixed && counts && <SectionSummary sizes={sizes} />}
           <div className="max-h-48 divide-y overflow-y-auto rounded-lg border">
             {selected.map((s) => (
               <div key={s.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
@@ -930,12 +1015,35 @@ function Group({
             <Button variant="outline" onClick={() => setReview(false)}>
               Back
             </Button>
-            <Button disabled={!confirmed || busy} onClick={() => void apply()}>
+            <Button disabled={!confirmed || busy || blocked} onClick={() => void apply()}>
               Confirm {selected.length} {selected.length === 1 ? "placement" : "placements"}
             </Button>
           </div>
         </div>
       </Modal>
+    </div>
+  );
+}
+
+function SectionSummary({ sizes }: { sizes: ReturnType<typeof planSections>["sizes"] }) {
+  return (
+    <div
+      className={
+        sizes.length > 2 ? "grid gap-2 sm:grid-cols-2 lg:grid-cols-3" : "grid gap-2 sm:grid-cols-2"
+      }
+    >
+      {sizes.map((s) => (
+        <div key={s.id} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+          <div className="flex items-center justify-between gap-3 text-sm font-semibold text-slate-900">
+            <span className="break-words">{s.name.replace(/^(?!section\b)/i, "Section ")}</span>
+            <span className="shrink-0 tabular-nums">{s.existing + s.added} total</span>
+          </div>
+          <p className="mt-0.5 text-xs tabular-nums text-slate-600">
+            {s.existing} enrolled +{" "}
+            <span className="font-semibold text-blue-700">{s.added} incoming</span>
+          </p>
+        </div>
+      ))}
     </div>
   );
 }
