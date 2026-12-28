@@ -1,3 +1,4 @@
+import { TransferCredit } from "../../finance/ui/transfer-credit";
 import { ModernSelect } from "../../../shared/ui/select";
 import { getEnrollmentHistory, type PlacementHistory } from "../api/students.api";
 import {
@@ -561,9 +562,11 @@ export function StudentProfile() {
         (result, order) => ({
           total: result.total + order.totalMinor,
           paid: result.paid + order.paidMinor,
+          credit: result.credit + (order.transferCreditMinor ?? 0),
+          residual: result.residual + (order.residualTransferCreditMinor ?? 0),
           balance: result.balance + order.balanceMinor,
         }),
-        { total: 0, paid: 0, balance: 0 },
+        { total: 0, paid: 0, credit: 0, residual: 0, balance: 0 },
       ),
     [orders],
   );
@@ -1230,6 +1233,7 @@ export function StudentProfile() {
                   <div className="p-2.5 rounded-lg bg-brand-50 text-brand-900">
                     <span className="text-[10px] font-bold block text-brand-700">Total Paid</span>
                     <strong className="text-xs font-black">{feeSummaryValue(totals.paid)}</strong>
+                    <TransferCredit minor={totals.credit} residual={totals.residual} />
                   </div>
                   <div className="p-2.5 rounded-lg bg-amber-50 text-amber-900">
                     <span className="text-[10px] font-bold block text-amber-700">Balance Due</span>
@@ -1979,6 +1983,7 @@ export function StudentProfile() {
                 <strong className="text-sm font-black text-emerald-600 block mt-0.5">
                   {feeSummaryValue(totals.paid)}
                 </strong>
+                <TransferCredit minor={totals.credit} residual={totals.residual} />
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">
@@ -2019,7 +2024,9 @@ export function StudentProfile() {
                       {[
                         academicYears.find((y) => y.id === order.academicYearId)?.name,
                         classes.find((c) => c.id === order.classId)?.name,
-                        sections.find((s) => s.id === order.sectionId)?.name,
+                        sections
+                          .find((s) => s.id === order.sectionId)
+                          ?.name.replace(/^(?!section\b)/i, "Section "),
                         order.structureName,
                       ]
                         .filter(Boolean)
@@ -2078,6 +2085,10 @@ export function StudentProfile() {
                         </TableCell>
                         <TableCell className="font-semibold text-emerald-700">
                           {money(order.paidMinor)}
+                          <TransferCredit
+                            minor={order.transferCreditMinor}
+                            residual={order.residualTransferCreditMinor}
+                          />
                         </TableCell>
                         <TableCell className="font-semibold text-amber-700">
                           {money(order.balanceMinor)}

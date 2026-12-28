@@ -15,7 +15,7 @@ import type {
 } from "../model/finance-operations.types";
 
 const orderFields =
-  "id orderNumber sourceType sourceId note studentId studentName registrationNumber enrollmentId campusId academicYearId programId classId sectionId structureCode structureName scheduleCode scheduleName collectionPolicy currency totalMinor paidMinor balanceMinor status createdAt updatedAt charges { id feeHeadId feeHeadCode label refundable sequence amountMinor paidMinor balanceMinor }";
+  "id orderNumber sourceType sourceId note studentId studentName registrationNumber enrollmentId campusId academicYearId programId classId sectionId structureCode structureName scheduleCode scheduleName collectionPolicy currency totalMinor paidMinor balanceMinor transferCreditMinor residualTransferCreditMinor status createdAt updatedAt charges { id feeHeadId feeHeadCode label refundable sequence amountMinor paidMinor balanceMinor creditMinor }";
 const paymentFields =
   "id campusId academicYearId studentId studentName receiptNumber amountMinor reversedMinor currency method reference note status paidAt createdAt classSection collectedByName allocations { feeOrderId label amountMinor chargeAllocations { chargeId feeHeadId label amountMinor } }";
 const adjustmentFields =

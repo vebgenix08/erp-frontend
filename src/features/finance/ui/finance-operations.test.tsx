@@ -151,6 +151,30 @@ describe("fee collection fee-order visibility", () => {
 
   afterEach(cleanup);
 
+  it("shows a campus transfer credit separately from the amount collected here", async () => {
+    financeApi.listFeeOrderPage.mockResolvedValue({
+      items: [
+        { ...feeOrder("credited", "Niyati Joshi", "OPEN", 0, 90000), transferCreditMinor: 10000 },
+      ],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+    window.localStorage.setItem(
+      "vebgenix.finance.outstanding.columns.v3",
+      JSON.stringify(["student", "class", "paid", "balance"]),
+    );
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="outstanding" />
+      </MemoryRouter>,
+    );
+    const row = (await screen.findByText("Niyati Joshi")).closest("tr")!;
+    expect(within(row).getByText(/Transfer credit/).textContent).toContain("100.00");
+    expect(within(row).getByText(/900\.00/)).toBeTruthy();
+    expect(within(row).getByText(/^\D*0\.00$/)).toBeTruthy();
+  });
+
   it("shows paid orders alongside open and partial orders without offering another collection", async () => {
     render(
       <MemoryRouter>

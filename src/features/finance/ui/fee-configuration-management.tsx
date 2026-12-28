@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
+import { academicClassOptionLabel } from "../../academic-structure/model/class-options";
+import {
+  listClassesWithProgramContext,
+  listClasses,
+  listSections,
+} from "../../academic-structure/api/academic-structure.api";
 import type {
   AcademicClass,
   Section,
@@ -148,11 +153,15 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     setLoading(true);
     setError(null);
     try {
-      const [config, campusClasses] = await Promise.all([
+      const [config, campusClasses, campusSections] = await Promise.all([
         getFeeConfiguration({ campusId, academicYearId }),
-        tab === "mappings" ? listClasses(campusId) : Promise.resolve([] as AcademicClass[]),
+        tab === "mappings"
+          ? listClassesWithProgramContext(campusId)
+          : Promise.resolve([] as AcademicClass[]),
+        tab === "mappings" ? listSections(campusId) : Promise.resolve([] as Section[]),
       ]);
       setData(config);
+      setSections(campusSections);
       setClasses(campusClasses.filter((item) => item.status === "ACTIVE"));
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to load finance setup");
@@ -165,18 +174,9 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (!campusId || !classId) {
-      setSections([]);
-      setSectionId("");
-      return;
-    }
-    listSections(campusId)
-      .then((items) =>
-        setSections(items.filter((item) => item.status === "ACTIVE" && item.classId === classId)),
-      )
-      .catch(() => setSections([]));
-  }, [campusId, classId]);
+  const classSections = sections.filter(
+    (section) => section.status === "ACTIVE" && section.classId === classId,
+  );
 
   useEffect(() => {
     if (!yearCopyOpen || !campusId || !sourceYearId || sourceYearId === academicYearId) {
@@ -235,7 +235,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
     const headMap = new Map(data.feeHeads.map((item) => [item.id, item.name]));
     const scheduleMap = new Map(data.schedules.map((item) => [item.id, item.name]));
     const structureMap = new Map(data.structures.map((item) => [item.id, item.name]));
-    const classMap = new Map(classes.map((item) => [item.id, item.name]));
+    const classMap = new Map(classes.map((item) => [item.id, academicClassOptionLabel(item)]));
     const sectionMap = new Map(sections.map((item) => [item.id, item.name]));
     return {
       heads: headMap,
@@ -412,6 +412,11 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       if (tab === "mappings") {
         if (!structureId || !scheduleId || !classId)
           throw new Error("Structure, schedule, and class are required");
+        if (
+          !classes.some((item) => item.id === classId) ||
+          (sectionId && !classSections.some((item) => item.id === sectionId))
+        )
+          throw new Error("Select an active class and a matching section.");
         await createFeeMapping({
           campusId,
           academicYearId,
@@ -1001,12 +1006,15 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
                   <select
                     id="map-class"
                     value={classId}
-                    onChange={(e) => setClassId(e.target.value)}
+                    onChange={(e) => {
+                      setClassId(e.target.value);
+                      setSectionId("");
+                    }}
                     className="flex h-8 w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-600"
                   >
                     {classes.map((cls) => (
                       <option key={cls.id} value={cls.id}>
-                        {cls.name}
+                        {academicClassOptionLabel(cls)}
                       </option>
                     ))}
                   </select>
@@ -1020,9 +1028,9 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
                     className="flex h-8 w-full rounded border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-brand-600"
                   >
                     <option value="">All sections</option>
-                    {sections.map((sec) => (
+                    {classSections.map((sec) => (
                       <option key={sec.id} value={sec.id}>
-                        Section {sec.name}
+                        {/^section\b/i.test(sec.name) ? sec.name : "Section " + sec.name}
                       </option>
                     ))}
                   </select>

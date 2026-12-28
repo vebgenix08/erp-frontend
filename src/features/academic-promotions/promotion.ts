@@ -18,6 +18,7 @@ export type Charge = {
   status: string;
   sourceType: string;
   paidMinor: number;
+  transferCreditMinor?: number;
   balanceMinor: number;
   totalMinor: number;
 };
@@ -103,7 +104,7 @@ export async function balances(scope: {
       { feeOrderPage: { items: Charge[]; total: number } },
       { filter: typeof filter }
     >(
-      "query PlacementBalances($filter:FeeOrderFilter){feeOrderPage(filter:$filter){items{studentId academicYearId classId sectionId status sourceType paidMinor balanceMinor totalMinor} total}}",
+      "query PlacementBalances($filter:FeeOrderFilter){feeOrderPage(filter:$filter){items{studentId academicYearId classId sectionId status sourceType paidMinor transferCreditMinor balanceMinor totalMinor} total}}",
       { filter },
       undefined,
       { bypassCache: true },
@@ -115,10 +116,11 @@ export async function balances(scope: {
   return rows.filter((row) => row.status !== "CANCELLED" && row.status !== "CLOSED");
 }
 export function feeSummary(rows: Charge[]) {
-  const result = new Map<string, { paid: number; due: number; annual?: number }>();
+  const result = new Map<string, { paid: number; credit?: number; due: number; annual?: number }>();
   for (const row of rows) {
     const line = result.get(row.studentId) ?? { paid: 0, due: 0 };
     line.paid += row.paidMinor;
+    if (row.transferCreditMinor) line.credit = (line.credit ?? 0) + row.transferCreditMinor;
     line.due += row.balanceMinor;
     if (row.sourceType === "ANNUAL") line.annual = row.totalMinor;
     result.set(row.studentId, line);

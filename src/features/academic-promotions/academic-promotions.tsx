@@ -1,3 +1,4 @@
+import { TransferCredit } from "../finance/ui/transfer-credit";
 import { isNextClass } from "./study-level";
 import { useState, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
@@ -529,6 +530,7 @@ function Group({
                   {readFees && (
                     <>
                       <TableCell className="text-right tabular-nums">
+                        <TransferCredit minor={balance?.credit} />
                         {balance ? money(balance.paid) : "—"}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">

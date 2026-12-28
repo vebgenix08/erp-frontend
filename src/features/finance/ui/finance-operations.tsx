@@ -1,3 +1,4 @@
+import { TransferCredit } from "./transfer-credit";
 import {
   Banknote,
   Columns3,
@@ -752,7 +753,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       const rows =
         exportScope === "SELECTED" ? [...selectedOrders.values()] : await getFilteredFeeOrders();
       if (!rows.length) throw new Error("No fee records are available to export");
-      const columns = (
+      const columns: Array<ExportColumn<FeeOrder> & { id: OrderColumnId | "transferCredit" }> = (
         [
           {
             id: "student",
@@ -788,6 +789,22 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           { id: "status", header: "Status", value: (row: FeeOrder) => row.status, width: 16 },
         ] satisfies Array<ExportColumn<FeeOrder> & { id: OrderColumnId }>
       ).filter((column) => visibleColumnIds.has(column.id));
+      if (
+        rows.some((order) => order.transferCreditMinor) &&
+        (visibleColumnIds.has("paid") || visibleColumnIds.has("balance"))
+      ) {
+        const position = columns.findIndex((column) => column.id === "paid");
+        columns.splice(
+          position >= 0 ? position + 1 : columns.findIndex((column) => column.id === "balance"),
+          0,
+          {
+            id: "transferCredit",
+            header: "Transfer credit",
+            value: (row) => (row.transferCreditMinor ?? 0) / 100,
+            width: 18,
+          },
+        );
+      }
       const suffix = exportScope === "SELECTED" ? "selected" : "filtered";
       if (format === "XLSX")
         await exportRowsToExcel(`fee-records-${suffix}`, "Fee Records", columns, rows);
@@ -1649,6 +1666,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
             <div>
               <span className="block text-xs text-slate-500">Total paid</span>
               <strong className="text-slate-900">{money(selected?.paidMinor ?? 0)}</strong>
+              <TransferCredit
+                minor={selected?.transferCreditMinor}
+                residual={selected?.residualTransferCreditMinor}
+              />
             </div>
             <div>
               <span className="block text-xs text-slate-500">Balance</span>
@@ -1832,7 +1853,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                     <TableRow key={charge.id}>
                       <TableCell className="font-semibold">{charge.label}</TableCell>
                       <TableCell>{money(charge.amountMinor)}</TableCell>
-                      <TableCell>{money(charge.paidMinor)}</TableCell>
+                      <TableCell>
+                        {money(charge.paidMinor)}
+                        <TransferCredit minor={charge.creditMinor} />
+                      </TableCell>
                       <TableCell>{money(charge.balanceMinor)}</TableCell>
                       <TableCell>
                         {adjustAllocation ? (
@@ -2287,11 +2311,23 @@ function OrderTable({
                   </TableCell>
                 )}
                 {visibleColumns.has("paid") && (
-                  <TableCell className="text-slate-650 text-sm">{money(order.paidMinor)}</TableCell>
+                  <TableCell className="text-slate-650 text-sm">
+                    {money(order.paidMinor)}
+                    <TransferCredit
+                      minor={order.transferCreditMinor}
+                      residual={order.residualTransferCreditMinor}
+                    />
+                  </TableCell>
                 )}
                 {visibleColumns.has("balance") && (
                   <TableCell>
                     <strong className="text-slate-900">{money(order.balanceMinor)}</strong>
+                    {!visibleColumns.has("paid") && (
+                      <TransferCredit
+                        minor={order.transferCreditMinor}
+                        residual={order.residualTransferCreditMinor}
+                      />
+                    )}
                   </TableCell>
                 )}
                 {visibleColumns.has("status") && (

@@ -18,6 +18,7 @@ const financeApi = vi.hoisted(() => ({
 vi.mock("../api/fee-configuration.api", () => financeApi);
 vi.mock("../../academic-structure/api/academic-structure.api", () => ({
   listClasses: vi.fn(),
+  listClassesWithProgramContext: (campusId: string) => listClasses(campusId),
   listSections: vi.fn(),
 }));
 vi.mock("../../tenant-settings/model/selected-campus-provider", () => ({
@@ -219,6 +220,41 @@ describe("fee structure duplication", () => {
 
     expect(financeApi.createFeeStructure).not.toHaveBeenCalled();
     expect(sourceStructure.name).toBe("Grade 5 Annual Fees");
+  });
+
+  it("resets a section selection when changing a mapping to another class", async () => {
+    const [first] = await listClasses("campus_1");
+    const [section] = await listSections("campus_1");
+    vi.mocked(listClasses).mockResolvedValue([
+      first!,
+      { ...first!, id: "class_6", code: "G6", name: "Grade 6" },
+    ]);
+    vi.mocked(listSections).mockResolvedValue([{ ...section!, name: "Section A" }]);
+    financeApi.getFeeConfiguration.mockResolvedValue({
+      feeHeads: [],
+      schedules: [previousYearSchedule],
+      structures: [sourceStructure],
+      mappings: [],
+    });
+    render(
+      <MemoryRouter>
+        <FeeConfigurationManagement tab="mappings" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Add mapping" }));
+    const field = screen.getByLabelText("Section (optional)");
+    expect(screen.getByRole("option", { name: "Section A" })).toBeTruthy();
+    fireEvent.change(field, { target: { value: "section_a" } });
+    expect(field).toHaveValue("section_a");
+    fireEvent.change(screen.getByLabelText("Academic class"), { target: { value: "class_6" } });
+    expect(field).toHaveValue("");
+    expect(screen.queryByRole("option", { name: "Section A" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
+    await waitFor(() =>
+      expect(financeApi.createFeeMapping).toHaveBeenCalledWith(
+        expect.objectContaining({ target: { classId: "class_6" } }),
+      ),
+    );
   });
 
   it("allows mapping a class fee schedule before students are promoted", async () => {
