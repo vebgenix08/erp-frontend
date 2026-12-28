@@ -72,7 +72,7 @@ export default defineConfig(({ command, mode }) => {
           navigateFallback: "/index.html",
           globPatterns: ["**/*.{js,css,html,ico,jpg,jpeg,png,svg,webp,woff2}"],
           globIgnores: [
-            "**/portal-preview.png",
+            "**/vebgenix-portal-v2.jpg",
             "**/exceljs*.js",
             "**/jspdf*.js",
             "**/html2canvas*.js",

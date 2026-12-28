@@ -223,7 +223,6 @@ const reportCatalog: AdminReportDefinition[] = [
     ["Push Notification Report", "Push delivery events are not exposed yet."],
     ["Email Delivery Report", "Email delivery events are not exposed yet."],
     ["SMS Delivery Report", "SMS delivery is not integrated yet."],
-    ["WhatsApp Delivery Report", "WhatsApp delivery is not integrated yet."],
     ["Failed Notification Report", "Notification delivery events are not exposed yet."],
     "Communication Preference Report",
     ["Parent Communication History", "Parent communication history is not recorded yet."],

@@ -7,6 +7,7 @@ import { useSelectedCampus } from "../model/selected-campus-provider";
 import { useSelectedAcademicYear } from "../model/selected-academic-year-provider";
 
 type Connection = {
+  permitted: boolean;
   enabled: boolean;
   state: string;
   available: boolean;
@@ -57,7 +58,7 @@ const statusLabels: Record<string, string> = {
 const getLink = async () =>
   (
     await graphqlClient<{ whatsAppLink: Connection }, Record<string, never>>(
-      "query WhatsAppLink { whatsAppLink { enabled autoReceipts autoAbsences available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
+      "query WhatsAppLink { whatsAppLink { permitted enabled autoReceipts autoAbsences available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
       {},
       undefined,
       { bypassCache: true },
@@ -77,13 +78,15 @@ const stamp = (d: string) =>
     timeZone: "Asia/Kolkata",
   }) + " IST";
 
-export function WhatsAppSettings() {
+type AccessProps = { onAccess?: (access: Pick<Connection, "permitted" | "enabled">) => void };
+export function WhatsAppSettings({ onAccess }: AccessProps) {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
   if (!selectedCampus || !selectedAcademicYear)
     return <p>Select a campus and academic year to review messages.</p>;
   return (
     <Messaging
+      {...(onAccess ? { onAccess } : {})}
       key={selectedCampus.id + ":" + selectedAcademicYear.id}
       campusId={selectedCampus.id}
       academicYearId={selectedAcademicYear.id}
@@ -91,7 +94,11 @@ export function WhatsAppSettings() {
   );
 }
 
-function Messaging({ campusId, academicYearId }: { campusId: string; academicYearId: string }) {
+function Messaging({
+  campusId,
+  academicYearId,
+  onAccess,
+}: AccessProps & { campusId: string; academicYearId: string }) {
   const [link, setLink] = useState<Connection>();
   const [phone, setPhone] = useState("+91 ");
   const [kind, setKind] = useState<(typeof options)[number]["kind"]>("RECEIPT");
@@ -111,6 +118,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
       try {
         const info = await getLink();
         if (!live) return;
+        onAccess?.({ permitted: info.permitted, enabled: info.enabled });
         setLink(info);
         if (
           info.available &&
@@ -129,7 +137,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
       live = false;
       clearTimeout(timer);
     };
-  }, [revision]);
+  }, [revision, onAccess]);
   const refresh = () => {
     setError("");
     reload((n) => n + 1);
@@ -241,6 +249,7 @@ function Messaging({ campusId, academicYearId }: { campusId: string; academicYea
       setPhone("+91 ");
       refresh();
     });
+  if (link && !link.permitted) return null;
   const canPair = link && ["DISCONNECTED", "FAILED"].includes(link.state);
   return (
     <div className="space-y-5 text-sm">

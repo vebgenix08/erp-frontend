@@ -14,6 +14,8 @@ export async function listPlatformEntitlements(tenantId?: string) {
   >(
     `query TenantEntitlements($tenantId: ID) { tenantEntitlements(tenantId: $tenantId) { ${fields} } }`,
     { tenantId: tenantId ?? null },
+    undefined,
+    { bypassCache: true },
   );
   return result.tenantEntitlements;
 }

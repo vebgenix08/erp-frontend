@@ -105,7 +105,7 @@ function ChannelSettings({
             autoComplete="off"
           />
           <p className="text-[11px] leading-4 text-slate-500">
-            Enter an E.164 number. For WhatsApp, the number must be enabled as a WhatsApp sender.
+            Enter a number with its country code.{isWhatsapp && " Use an approved WhatsApp sender."}
           </p>
         </div>
         {isWhatsapp && (
@@ -129,7 +129,11 @@ function ChannelSettings({
   );
 }
 
-export function TwilioMessagingSettings() {
+export function TwilioMessagingSettings({
+  whatsAppEnabled = false,
+}: {
+  whatsAppEnabled?: boolean;
+}) {
   const [integration, setIntegration] = useState<TwilioMessagingIntegration | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -178,7 +182,7 @@ export function TwilioMessagingSettings() {
         ...(apiKeySid.trim() ? { apiKeySid: apiKeySid.trim() } : {}),
         ...(apiKeySecret ? { apiKeySecret } : {}),
         sms: channelInput(sms),
-        whatsapp: channelInput(whatsapp),
+        whatsapp: channelInput(whatsAppEnabled ? whatsapp : disabledChannel),
       });
       setIntegration(result);
       setApiKeySid("");
@@ -294,8 +298,8 @@ export function TwilioMessagingSettings() {
         <div>
           <h3 className="text-lg font-bold text-slate-900">Twilio messaging</h3>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
-            Configure SMS and WhatsApp for this tenant. Credentials and settings are isolated by
-            environment; Development and Production each need their own configuration.
+            Configure {whatsAppEnabled ? "SMS and WhatsApp" : "SMS"} for this tenant. Development
+            and Production each need their own configuration.
           </p>
         </div>
         <Badge variant={integration?.configured ? "brand" : "secondary"}>
@@ -375,7 +379,9 @@ export function TwilioMessagingSettings() {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <ChannelSettings channel="SMS" value={sms} onChange={setSms} />
-        <ChannelSettings channel="WHATSAPP" value={whatsapp} onChange={setWhatsapp} />
+        {whatsAppEnabled && (
+          <ChannelSettings channel="WHATSAPP" value={whatsapp} onChange={setWhatsapp} />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -393,39 +399,41 @@ export function TwilioMessagingSettings() {
           <p className="text-xs leading-5 text-slate-500">
             Connection check validates credentials and the selected Messaging Service; it does not
             send a message. A test message does send to the number you enter and may incur Twilio
-            charges. WhatsApp Sandbox recipients must first join the Sandbox.
+            charges.{whatsAppEnabled && " WhatsApp Sandbox recipients must first join the Sandbox."}
           </p>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid gap-3 sm:grid-cols-2">
-            {(["SMS", "WHATSAPP"] as const).map((channel) => (
-              <div
-                key={channel}
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3"
-              >
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">{channelName(channel)}</p>
-                  <p className="text-xs text-slate-500">
-                    {integration?.lastVerifiedChannel === channel && integration.lastVerifiedAt
-                      ? `Last checked ${new Date(integration.lastVerifiedAt).toLocaleString()}`
-                      : "Not checked yet"}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={
-                    !credentialReady ||
-                    hasUnsavedChanges ||
-                    !(channel === "SMS" ? sms.enabled : whatsapp.enabled) ||
-                    testingChannel !== null
-                  }
-                  onClick={() => void checkConnection(channel)}
+            {(["SMS", "WHATSAPP"] as const)
+              .filter((channel) => channel === "SMS" || whatsAppEnabled)
+              .map((channel) => (
+                <div
+                  key={channel}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 p-3"
                 >
-                  {testingChannel === channel ? "Checking…" : "Check connection"}
-                </Button>
-              </div>
-            ))}
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">{channelName(channel)}</p>
+                    <p className="text-xs text-slate-500">
+                      {integration?.lastVerifiedChannel === channel && integration.lastVerifiedAt
+                        ? `Last checked ${new Date(integration.lastVerifiedAt).toLocaleString()}`
+                        : "Not checked yet"}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={
+                      !credentialReady ||
+                      hasUnsavedChanges ||
+                      !(channel === "SMS" ? sms.enabled : whatsapp.enabled) ||
+                      testingChannel !== null
+                    }
+                    onClick={() => void checkConnection(channel)}
+                  >
+                    {testingChannel === channel ? "Checking…" : "Check connection"}
+                  </Button>
+                </div>
+              ))}
           </div>
 
           <div className="grid gap-4 border-t border-slate-100 pt-5 md:grid-cols-3">
@@ -438,7 +446,7 @@ export function TwilioMessagingSettings() {
                 className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               >
                 <option value="SMS">SMS</option>
-                <option value="WHATSAPP">WhatsApp</option>
+                {whatsAppEnabled && <option value="WHATSAPP">WhatsApp</option>}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -462,7 +470,7 @@ export function TwilioMessagingSettings() {
                 autoComplete="off"
               />
             </div>
-            {testChannel === "WHATSAPP" && whatsapp.contentTemplateSid && (
+            {whatsAppEnabled && testChannel === "WHATSAPP" && whatsapp.contentTemplateSid && (
               <div className="space-y-1.5 md:col-span-3">
                 <Label htmlFor="twilio-test-variables">Template variables (JSON, optional)</Label>
                 <Input

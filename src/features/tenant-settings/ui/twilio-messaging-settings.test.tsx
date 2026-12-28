@@ -52,6 +52,15 @@ describe("tenant Twilio settings", () => {
     });
   });
 
+  it("keeps SMS available but hides WhatsApp unless enabled by the tenant", async () => {
+    const { rerender } = render(<TwilioMessagingSettings />);
+    await screen.findByText("Development");
+    expect(screen.queryByRole("option", { name: "WhatsApp" })).toBeNull();
+    expect(screen.getByRole("option", { name: "SMS" })).toBeInTheDocument();
+    rerender(<TwilioMessagingSettings whatsAppEnabled />);
+    expect(screen.getByRole("option", { name: "WhatsApp" })).toBeInTheDocument();
+  });
+
   it("saves per-tenant credentials, clears the secret field, and checks the selected channel", async () => {
     render(<TwilioMessagingSettings />);
     expect(await screen.findByText("Development")).toBeInTheDocument();

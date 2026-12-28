@@ -1,7 +1,8 @@
+import { graphqlClient } from "../../../shared/api/graphql-client";
 import { WhatsAppSettings } from "./whatsapp-settings";
 import { useSession } from "../../session/model/session-provider";
 import { Bell, BellRing, Mail, MessageSquare, Save, Send } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { getNotificationPolicy, saveNotificationPolicy } from "../api/settings.api";
 import type { NotificationPolicy } from "../model/settings.types";
@@ -44,6 +45,40 @@ export function NotificationPolicyManagement() {
     "POLICY",
   );
 
+  const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
+  const [access, setAccess] = useState({ permitted: false, enabled: false });
+  const updateAccess = useCallback((next: { permitted: boolean; enabled: boolean }) => {
+    setAccess(next);
+    if (!next.permitted) setActiveTab((tab) => (tab === "WHATSAPP" ? "POLICY" : tab));
+  }, []);
+  useEffect(() => {
+    if (!admin || !tenantId) return;
+    let sequence = 0;
+    const refresh = async () => {
+      const order = ++sequence;
+      try {
+        const { whatsAppLink } = await graphqlClient<
+          { whatsAppLink: { permitted: boolean; enabled: boolean } },
+          Record<string, never>
+        >("query WhatsAppAccess { whatsAppLink { permitted enabled } }", {}, undefined, {
+          bypassCache: true,
+        });
+        if (order !== sequence) return;
+        updateAccess(whatsAppLink);
+      } catch {
+        if (order !== sequence) return;
+        updateAccess({ permitted: false, enabled: false });
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      sequence++;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [admin, tenantId, updateAccess]);
+  const showWhatsApp = admin && !!tenantId && access.permitted;
+  const whatsAppEnabled = showWhatsApp && access.enabled;
   const load = () => {
     setError(null);
     getNotificationPolicy()
@@ -113,7 +148,7 @@ export function NotificationPolicyManagement() {
             {activeTab === "WHATSAPP"
               ? "Link an institution phone and review individual messages before sending."
               : activeTab === "TWILIO"
-                ? "Set up this tenant’s SMS and WhatsApp provider and verify the connection."
+                ? "Configure the messaging provider and verify the connection."
                 : activeTab === "STAFF_INVITE"
                   ? "Review the email sent when institution staff receive an invitation."
                   : "Choose which business events create email notifications and preview automated email templates."}
@@ -167,7 +202,7 @@ export function NotificationPolicyManagement() {
         >
           <MessageSquare size={15} /> Twilio messaging
         </button>
-        {admin && (
+        {showWhatsApp && (
           <button
             type="button"
             onClick={() => setActiveTab("WHATSAPP")}
@@ -183,8 +218,8 @@ export function NotificationPolicyManagement() {
         )}
       </div>
 
-      {activeTab === "WHATSAPP" && admin ? (
-        <WhatsAppSettings />
+      {activeTab === "WHATSAPP" && showWhatsApp ? (
+        <WhatsAppSettings onAccess={updateAccess} />
       ) : activeTab === "STAFF_INVITE" ? (
         <Card className="p-0 overflow-hidden border-slate-200">
           <CardHeader className="p-4 border-b border-slate-100 bg-slate-50 flex-row items-center justify-between">
@@ -201,7 +236,7 @@ export function NotificationPolicyManagement() {
           </CardContent>
         </Card>
       ) : activeTab === "TWILIO" ? (
-        <TwilioMessagingSettings />
+        <TwilioMessagingSettings key={String(whatsAppEnabled)} whatsAppEnabled={whatsAppEnabled} />
       ) : (
         <>
           {error && (

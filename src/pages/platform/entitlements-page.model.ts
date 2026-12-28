@@ -11,14 +11,19 @@ export interface VisibleTenantCapability {
   blockedReason: string;
 }
 
-export function tenantCapabilityIsEnabled(entitlement: PlatformEntitlement | undefined) {
+export function tenantCapabilityIsEnabled(
+  entitlement: PlatformEntitlement | undefined,
+  code = entitlement?.featureCode,
+) {
+  if (code === "WHATSAPP") return entitlement?.status === "ENABLED";
   return entitlement?.status !== "DISABLED";
 }
 
 export function getNextTenantCapabilityStatus(
   entitlement: PlatformEntitlement | undefined,
+  code = entitlement?.featureCode,
 ): PlatformEntitlement["status"] {
-  return entitlement?.status === "DISABLED" ? "ENABLED" : "DISABLED";
+  return tenantCapabilityIsEnabled(entitlement, code) ? "DISABLED" : "ENABLED";
 }
 
 export function buildVisibleTenantCapabilities(
@@ -31,7 +36,8 @@ export function buildVisibleTenantCapabilities(
       .filter((entitlement) => entitlement.tenantId === tenantId)
       .map((entitlement) => [entitlement.featureCode, entitlement]),
   );
-  const isEnabled = (code: string) => tenantCapabilityIsEnabled(selectedEntitlements.get(code));
+  const isEnabled = (code: string) =>
+    tenantCapabilityIsEnabled(selectedEntitlements.get(code), code);
 
   return capabilities.map((capability) => {
     const entitlement = selectedEntitlements.get(capability.code);
@@ -57,7 +63,7 @@ export function buildVisibleTenantCapabilities(
       capability,
       entitlement,
       isEnabled: enabled,
-      statusLabel: entitlement?.status ?? "ENABLED BY DEFAULT",
+      statusLabel: entitlement?.status ?? (enabled ? "ENABLED BY DEFAULT" : "OFF BY DEFAULT"),
       blockedReason,
     };
   });

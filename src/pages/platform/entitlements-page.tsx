@@ -35,10 +35,13 @@ export function PlatformEntitlementsPage() {
     setError(null);
     void Promise.all([listTenants(), listTenantCapabilityCatalog(), listPlatformEntitlements()])
       .then(([t, catalog, e]) => {
-        setTenants(t.filter((x) => !x.deletedAt));
+        const active = t.filter((x) => !x.deletedAt);
+        setTenants(active);
         setCapabilities(catalog);
         setItems(e);
-        setSelected((current) => current || t[0]?.id || "");
+        setSelected((current) =>
+          active.some((row) => row.id === current) ? current : active[0]?.id || "",
+        );
       })
       .catch((e) => setError(e instanceof Error ? e.message : "Unable to load entitlements"))
       .finally(() => setLoading(false));
@@ -51,12 +54,13 @@ export function PlatformEntitlementsPage() {
   }, [capabilities, items, selected]);
 
   async function toggle(featureCode: string, current?: PlatformEntitlement) {
+    setError(null);
     setBusy(featureCode);
     try {
       const updated = await setPlatformEntitlement({
         tenantId: selected,
         featureCode,
-        status: getNextTenantCapabilityStatus(current),
+        status: getNextTenantCapabilityStatus(current, featureCode),
       });
       setItems((values) => [...values.filter((x) => x.id !== updated.id), updated]);
     } catch (e) {
@@ -76,8 +80,8 @@ export function PlatformEntitlementsPage() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Tenant capabilities</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Unsaved capabilities are enabled by default. Turn off only the modules this tenant
-            should not access.
+            Select a tenant to manage access. WhatsApp starts off. Grant access here, then the
+            tenant administrator can enable it in Notifications.
           </p>
         </div>
       </header>
@@ -97,6 +101,7 @@ export function PlatformEntitlementsPage() {
           <Label htmlFor="tenant-select">Tenant</Label>
           <select
             id="tenant-select"
+            disabled={!!busy}
             value={selected}
             onChange={(e) => setSelected(e.target.value)}
             className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
@@ -125,7 +130,7 @@ export function PlatformEntitlementsPage() {
                   </span>
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <strong className="text-sm font-bold text-slate-805">
+                      <strong className="text-sm font-bold text-slate-800">
                         {capability.name}
                       </strong>
                       <Badge variant={isEnabled ? "success" : "secondary"}>{statusLabel}</Badge>
@@ -133,21 +138,16 @@ export function PlatformEntitlementsPage() {
                     <p className="text-xs text-slate-500 leading-normal">
                       {capability.description}
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-slate-450 font-medium">
-                      <code className="bg-slate-105 px-1 rounded font-mono">{capability.code}</code>
-                      <span>·</span>
-                      <span>Owner: {capability.owner}</span>
-                      <span>·</span>
-                      <span>Design sections: {capability.designSections.join(", ")}</span>
-                      {capability.dependencies.length > 0 && (
-                        <>
-                          <span>·</span>
-                          <span className="text-amber-600">
-                            Requires: {capability.dependencies.join(", ")}
-                          </span>
-                        </>
-                      )}
-                    </div>
+                    {capability.dependencies.length > 0 && (
+                      <p className="text-xs text-slate-500">
+                        Requires{" "}
+                        {capability.dependencies
+                          .map(
+                            (code) => capabilities.find((item) => item.code === code)?.name ?? code,
+                          )
+                          .join(", ")}
+                      </p>
+                    )}
                     {blockedReason && (
                       <p className="text-[10px] font-semibold text-rose-500 mt-1">
                         {blockedReason}
@@ -161,14 +161,15 @@ export function PlatformEntitlementsPage() {
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
-                      disabled={!selected || busy === capability.code || Boolean(blockedReason)}
+                      aria-label={capability.name}
+                      disabled={!selected || !!busy || Boolean(blockedReason)}
                       checked={isEnabled}
                       onChange={() => void toggle(capability.code, entitlement)}
                       className="sr-only peer"
                     />
                     <div
                       className={cn(
-                        "w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-600",
+                        "w-9 h-5 bg-slate-200 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-accent-600",
                         (busy === capability.code || Boolean(blockedReason)) &&
                           "opacity-50 cursor-not-allowed",
                       )}

@@ -90,3 +90,34 @@ describe("platform tenant entitlement defaults", () => {
     ).toBe("DISABLED");
   });
 });
+
+it("keeps WhatsApp off until the selected tenant has a grant", () => {
+  const catalog = [
+    ...capabilities,
+    {
+      code: "WHATSAPP",
+      name: "WhatsApp",
+      description: "Messages",
+      owner: "comms-service",
+      designSections: [],
+      dependencies: ["COMMUNICATIONS"],
+    },
+  ];
+  const rows = [entitlement("other", "WHATSAPP", "ENABLED")];
+  const find = () =>
+    buildVisibleTenantCapabilities(catalog, rows, "north").find(
+      (item) => item.capability.code === "WHATSAPP",
+    );
+  expect(find()).toMatchObject({
+    isEnabled: false,
+    statusLabel: "OFF BY DEFAULT",
+    blockedReason: "",
+  });
+  expect(getNextTenantCapabilityStatus(undefined, "WHATSAPP")).toBe("ENABLED");
+  rows.push(entitlement("north", "COMMUNICATIONS", "DISABLED"));
+  expect(find()?.blockedReason).toContain("COMMUNICATIONS");
+  rows.pop();
+  rows.push(entitlement("north", "WHATSAPP", "ENABLED"));
+  expect(find()?.isEnabled).toBe(true);
+  expect(getNextTenantCapabilityStatus(find()?.entitlement, "WHATSAPP")).toBe("DISABLED");
+});

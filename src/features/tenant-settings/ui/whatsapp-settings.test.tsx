@@ -14,7 +14,7 @@ afterEach(() => {
   client.mockReset();
 });
 function link(enabled: boolean, state = "DISCONNECTED") {
-  return { whatsAppLink: { enabled, available: true, state, deliveries: [] } };
+  return { whatsAppLink: { permitted: true, enabled, available: true, state, deliveries: [] } };
 }
 it("keeps recipient data hidden until enabled, accepts a different country and asks before disabling", async () => {
   client
@@ -137,4 +137,12 @@ it("keeps an unsuccessful attendance opt-in editable and never sends messages fr
   expect(client.mock.calls[1]?.[1]).toEqual({ receipts: false, absences: true });
   expect(client).toHaveBeenCalledTimes(2);
   expect((screen.getByText("Save preferences") as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("removes the tenant toggle if access is revoked while opening the tab", async () => {
+  const onAccess = vi.fn();
+  client.mockResolvedValueOnce({ whatsAppLink: { ...link(false).whatsAppLink, permitted: false } });
+  render(<WhatsAppSettings onAccess={onAccess} />);
+  await waitFor(() => expect(onAccess).toHaveBeenCalledWith({ permitted: false, enabled: false }));
+  expect(screen.queryByText("Enable WhatsApp")).toBeNull();
 });
