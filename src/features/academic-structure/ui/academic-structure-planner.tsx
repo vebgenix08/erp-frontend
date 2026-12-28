@@ -1,3 +1,4 @@
+import { levelChoices, levelName } from "../../academic-promotions/study-level";
 import { ArrowLeft, ArrowRight, Check, Plus, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Modal } from "../../../shared/ui/modal";
@@ -25,7 +26,7 @@ const SCHOOL_PLAN: PlanRow[] = [
   { id: "high", program: "High School", classes: "Class 8, Class 9, Class 10" },
 ];
 const COLLEGE_PLAN: PlanRow[] = [
-  { id: "pre-university", program: "Pre-University College", classes: "1st Year, 2nd Year" },
+  { id: "pre-university", program: "Pre-University College", classes: "I PUC, II PUC" },
 ];
 const DEGREE_SUGGESTIONS = ["B.Com", "B.Sc", "B.A", "BBA", "BCA"];
 const DEGREE_CLASSES = "Semester 1, Semester 2, Semester 3, Semester 4, Semester 5, Semester 6";
@@ -74,6 +75,7 @@ export function AcademicStructurePlanner({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const levels = levelChoices(academicUnitType);
   const plannedClasses = useMemo(
     () =>
       plan.reduce(
@@ -155,7 +157,7 @@ export function AcademicStructurePlanner({
         }
         const existing = classes
           .filter((item) => item.programId === program.id)
-          .map((item) => item.name.toLowerCase());
+          .map((item) => (levelName(academicUnitType, item.name) ?? item.name).toLowerCase());
         for (const className of row.classNames) {
           if (!existing.includes(className.toLowerCase())) {
             await createClass({ campusId, programId: program.id, name: className });
@@ -328,13 +330,41 @@ export function AcademicStructurePlanner({
                             : "Semesters"}
                     </Badge>
                   </div>
-                  <textarea
-                    rows={2}
-                    value={row.classes}
-                    onChange={(e) => patch(row.id, { classes: e.target.value })}
-                    placeholder="Comma separated lists, e.g. Class 1, Class 2"
-                    className="flex w-full rounded-md border border-slate-205 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-accent-600 resize-none font-mono"
-                  />
+                  {levels ? (
+                    <div className="flex flex-wrap gap-2">
+                      {levels.map((level) => {
+                        const names = row.classes.split(",").map((v) => v.trim());
+                        const checked = names.includes(level);
+                        return (
+                          <label
+                            key={level}
+                            className="inline-flex items-center gap-2 rounded-md border bg-white p-2 text-xs"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                patch(row.id, {
+                                  classes: levels
+                                    .filter((n) => (n === level ? !checked : names.includes(n)))
+                                    .join(", "),
+                                })
+                              }
+                            />
+                            {level}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <textarea
+                      rows={2}
+                      value={row.classes}
+                      onChange={(e) => patch(row.id, { classes: e.target.value })}
+                      placeholder="Comma separated lists, e.g. Class 1, Class 2"
+                      className="flex w-full rounded-md border border-slate-205 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-accent-600 resize-none font-mono"
+                    />
+                  )}
                 </div>
               ))}
             </div>

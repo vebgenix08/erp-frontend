@@ -1,5 +1,6 @@
 import { TransferCredit } from "../finance/ui/transfer-credit";
-import { isNextClass } from "./study-level";
+import { formatAppDate } from "../../shared/lib/date-format";
+import { isNextClass, studyLevel } from "./study-level";
 import { useState, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -37,8 +38,10 @@ import {
   nextYear,
   yearLabel,
   roster,
-  balances,
   feeSummary,
+  studentCharges,
+  feesThrough,
+  planSections,
   money,
   placementFee,
   type Candidate,
@@ -72,7 +75,19 @@ async function structure(campusId: string, yearId: string, readSetup: boolean) {
     classes.filter((c) => c.status === "ACTIVE" && eligible.some((p) => p.id === c.programId)),
     eligible,
   );
-  return { choices, sections: sections.filter((s) => s.status === "ACTIVE"), config };
+  const idsFor = (type: string) =>
+    new Set(
+      eligible
+        .filter((p) => units.some((u) => u.id === p.academicUnitId && u.type === type))
+        .map((p) => p.id),
+    );
+  return {
+    schoolPrograms: idsFor("SCHOOL"),
+    puPrograms: idsFor("PU"),
+    choices,
+    sections: sections.filter((s) => s.status === "ACTIVE"),
+    config,
+  };
 }
 type Setup = Awaited<ReturnType<typeof structure>>;
 export function AcademicPromotions() {
@@ -95,10 +110,20 @@ export function AcademicPromotions() {
           <p className="mt-1 text-sm text-slate-600">{selectedCampus?.name} · School and PU</p>
         </div>
         {source && target && (
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold">
-            {yearLabel(source)}
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold">
+            <span>
+              {yearLabel(source)}
+              <small className="block text-slate-500">
+                {formatAppDate(source.startDate)} – {formatAppDate(source.endDate)}
+              </small>
+            </span>
             <ArrowRight size={16} className="text-slate-400" />
-            {yearLabel(target)}
+            <span>
+              {yearLabel(target)}
+              <small className="block text-slate-500">
+                {formatAppDate(target.startDate)} – {formatAppDate(target.endDate)}
+              </small>
+            </span>
             {target.status === "DRAFT" && (
               <span className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800">Draft</span>
             )}
@@ -232,6 +257,7 @@ function Group({
   source,
   target,
   readFees,
+  readSetup,
   startLabel,
   endLabel,
   setup,
@@ -247,7 +273,33 @@ function Group({
   setBusy: (v: boolean) => void;
 }) {
   const navigate = useNavigate();
-  const { selectAcademicYear } = useSelectedAcademicYear();
+  const { selectAcademicYear, academicYears } = useSelectedAcademicYear();
+  const { session } = useSession();
+  const { campuses, selectCampus } = useSelectedCampus();
+  const [destinationCampus, setDestinationCampus] = useState(campusId);
+  const [external, setExternal] = useState<Setup>();
+  const [campusError, setCampusError] = useState("");
+  const [repeats, setRepeats] = useState<string[]>([]);
+  const [dues, setDues] = useState("include");
+  const [attempt, retryCampus] = useState(0);
+  const [runMessage, setRunMessage] = useState("");
+  const cross = destinationCampus !== campusId;
+  const destinationSetup = cross ? external : setup;
+  const campusName = campuses.find((c) => c.id === destinationCampus)?.name;
+  useEffect(() => {
+    if (!cross) return;
+    let active = true;
+    void structure(destinationCampus, target, readSetup)
+      .then((value) => {
+        if (active) setExternal(value);
+      })
+      .catch((e) => {
+        if (active) setCampusError(friendlyApiMessage(e));
+      });
+    return () => {
+      active = false;
+    };
+  }, [destinationCampus, cross, target, readSetup, attempt]);
   const [checkingOrders, setCheckingOrders] = useState(false);
   const [students, setStudents] = useState<Candidate[]>(),
     [problem, setProblem] = useState(""),
@@ -267,23 +319,18 @@ function Group({
     stop.current = false;
     let active = true;
     const request = async () => {
-      const loadFees = (academicYearId: string, classId?: string) =>
-        readFees
-          ? balances({ campusId, academicYearId, ...(classId ? { classId } : {}) })
-              .then(feeSummary)
-              .catch(() => undefined)
-          : undefined;
-      const [rows, previous, next] = await Promise.all([
-        roster(campusId, source, current),
-        loadFees(source, current),
-        loadFees(target),
-      ]);
+      const rows = (await roster(campusId, source, current)).filter(
+        (r) => !section || (r.enrollment.sectionId || "pending") === section,
+      );
+      const charges = readFees
+        ? await studentCharges(rows.map((s) => s.id)).catch(() => undefined)
+        : undefined;
+      const previous = charges && feesThrough(charges, academicYears, source);
+      const next = charges && feeSummary(charges.filter((r) => r.academicYearId === target));
       if (!active) return;
       setFees(previous);
       setExisting(next);
-      setStudents(
-        rows.filter((r) => !section || (r.enrollment.sectionId || "pending") === section),
-      );
+      setStudents(rows);
     };
     void request().catch((e) => {
       if (active) setProblem(friendlyApiMessage(e));
@@ -292,10 +339,13 @@ function Group({
       active = false;
       stop.current = true;
     };
-  }, [campusId, current, section, source, target, readFees]);
+  }, [campusId, current, section, source, target, readFees, academicYears]);
   if (problem) return <ErrorState message={problem} />;
   if (!students) return <LoadingState label="Checking students and fee balances" />;
-  const selected = students.filter((s) => ids.includes(s.id) && !results[s.id]?.ok);
+  const requested = students.filter((s) => ids.includes(s.id) && !results[s.id]?.ok);
+  const held = (id: string) => dues === "hold" && (fees?.get(id)?.due ?? 0) > 0;
+  const selected = requested.filter((s) => !held(s.id));
+  const heldCount = requested.length - selected.length;
   const shown = students.filter((s) =>
     (s.name + " " + (s.enrollment.rollNumber || ""))
       .toLowerCase()
@@ -304,21 +354,47 @@ function Group({
   const selectable = shown.filter((s) => !results[s.id]?.ok);
   const all = !!selectable.length && selectable.every((s) => ids.includes(s.id));
   const original = setup.choices.find((c) => c.id === current);
-  const destinations = setup.choices.filter((c) =>
-    outcome === "REPEAT"
-      ? c.id === current
-      : c.id !== current && (outcome === "CUSTOM" || isNextClass(original?.name ?? "", c.name)),
-  );
+  const allowCross =
+    outcome === "PROMOTE" &&
+    original &&
+    studyLevel(original.name) === 10 &&
+    setup.schoolPrograms.has(original.programId) &&
+    hasSessionPermission(session, "academics.campus-transfer.create");
+  const destinations = (destinationSetup?.choices ?? [])
+    .filter((c) => !cross || destinationSetup?.puPrograms.has(c.programId))
+    .filter((c) =>
+      outcome === "REPEAT"
+        ? c.id === current
+        : c.id !== current && (outcome === "CUSTOM" || isNextClass(original?.name ?? "", c.name)),
+    );
   const targetClass = destinations.find((c) => c.id === (outcome === "REPEAT" ? current : dest));
   const targetLabel = targetClass && academicClassOptionLabel(targetClass);
-  const sections = setup.sections.filter((s) => s.classId === targetClass?.id);
-  const mapped = targetClass && placementFee(setup.config, targetClass, destSection);
+  const sections = (destinationSetup?.sections ?? []).filter((s) => s.classId === targetClass?.id);
+  const { allocated, missing } = planSections(
+    selected,
+    setup.sections,
+    sections,
+    destSection,
+    repeats,
+  );
+  const classFor = (id: string) => (repeats.includes(id) ? original : targetClass);
+  const sectionFor = (id: string) =>
+    sections.find((s) => s.id === allocated.get(id))?.name ?? noSection;
+  const variable = destSection === "mixed" || destSection === "same" || repeats.length > 0;
+  const blocked = !!missing.length || (!fees && dues === "hold") || !!(cross && !allowCross);
+  const mapped = targetClass && placementFee(destinationSetup?.config, targetClass, destSection);
   const sectionName = (id?: string) => setup.sections.find((s) => s.id === id)?.name ?? noSection;
   const completed = Object.values(results).filter((r) => r.ok).length;
   const refreshOrders = async () => {
     setCheckingOrders(true);
     try {
-      setExisting(feeSummary(await balances({ campusId, academicYearId: target })));
+      setExisting(
+        feeSummary(
+          (await studentCharges(students.map((s) => s.id))).filter(
+            (r) => r.academicYearId === target,
+          ),
+        ),
+      );
     } catch {
       setExisting(undefined);
     } finally {
@@ -326,31 +402,55 @@ function Group({
     }
   };
   const apply = async () => {
-    if (!targetClass || !confirmed || !selected.length || busy) return;
+    if (!targetClass || !confirmed || !selected.length || busy || blocked) return;
     setReview(false);
     setQuery("");
     setBusy(true);
+    setRunMessage("");
     setConfirmed(false);
+    const moved = new Map<string, string[]>();
     try {
+      if (dues === "hold") {
+        const charges = await studentCharges(students.map((s) => s.id)).catch(() => undefined);
+        if (!charges) {
+          setRunMessage("Could not recheck pending fees. No placements were submitted.");
+          return;
+        }
+        const latest = feesThrough(charges, academicYears, source);
+        setFees(latest);
+        if (requested.some((s) => held(s.id) !== (latest.get(s.id)?.due ?? 0) > 0)) {
+          setRunMessage(
+            "Fee balances changed. Review the selection again before placing students.",
+          );
+          return;
+        }
+      }
       for (const s of selected) {
         if (stop.current) break;
         try {
+          const nextClass = classFor(s.id)!;
+          const assigned = allocated.get(s.id);
+          const decision = repeats.includes(s.id) ? "REPEAT" : outcome;
           await changeStudentEnrollment(s.id, {
             expectedEnrollmentId: s.enrollment.id,
             academicYearId: target,
-            campusId,
-            classId: targetClass.id,
-            ...(destSection ? { sectionId: destSection } : {}),
-            promotionOutcome: outcome,
+            campusId: destinationCampus,
+            classId: nextClass.id,
+            ...(assigned ? { sectionId: assigned } : {}),
+            promotionOutcome: decision,
             academicApprovalConfirmed: true,
             reason:
               reason.trim() ||
-              (outcome === "REPEAT" ? "Repeat approved for " : "Promotion approved for ") +
+              (decision === "REPEAT" ? "Repeat approved for " : "Promotion approved for ") +
                 endLabel,
           });
+          moved.set(nextClass.id, [...(moved.get(nextClass.id) ?? []), s.id]);
           setResults((prev) => ({
             ...prev,
-            [s.id]: { ok: true, message: targetLabel + " · " + sectionName(destSection) },
+            [s.id]: {
+              ok: true,
+              message: academicClassOptionLabel(nextClass) + " / " + sectionFor(s.id),
+            },
           }));
         } catch (e) {
           setResults((prev) => ({
@@ -359,6 +459,36 @@ function Group({
           }));
         }
       }
+      if (!stop.current && moved.size) {
+        let checked = 0,
+          problems = 0;
+        for (const [classId, ids] of moved) {
+          const rosterAfter = await roster(destinationCampus, target, classId);
+          for (const id of ids) {
+            const matches = rosterAfter.filter((r) => r.id === id);
+            if (
+              matches.length !== 1 ||
+              (matches[0]!.enrollment.sectionId || "") !== allocated.get(id)
+            )
+              problems++;
+            checked++;
+          }
+        }
+        setRunMessage(
+          problems
+            ? String(problems) +
+                (problems === 1 ? " placement needs" : " placements need") +
+                " review in the destination directory."
+            : "Verified " +
+                checked +
+                (checked === 1 ? " placement" : " placements") +
+                " in the destination roster.",
+        );
+      }
+    } catch {
+      setRunMessage(
+        "Could not verify the destination roster. Check Student Directory before retrying.",
+      );
     } finally {
       setBusy(false);
     }
@@ -371,10 +501,14 @@ function Group({
             Decision
             <ModernSelect
               aria-label="Decision"
-              disabled={busy}
+              disabled={busy || (cross && completed > 0)}
               value={outcome}
               onValueChange={(v) => {
                 setOutcome(v as Outcome);
+                setRepeats([]);
+                setDestinationCampus(campusId);
+                setExternal(undefined);
+                setCampusError("");
                 setDest("");
                 setDestSection("");
                 setReason("");
@@ -382,6 +516,25 @@ function Group({
               options={outcomes}
             />
           </label>
+          {allowCross && (
+            <label className={field}>
+              Destination campus
+              <ModernSelect
+                aria-label="Destination campus"
+                value={destinationCampus}
+                disabled={busy || completed > 0}
+                options={campuses.map(option)}
+                onValueChange={(v) => {
+                  setDestinationCampus(v);
+                  setDest("");
+                  setDestSection("");
+                  setRepeats([]);
+                  setExternal(undefined);
+                  setCampusError("");
+                }}
+              />
+            </label>
+          )}
           <label className={field}>
             Class for {endLabel}
             <ModernSelect
@@ -406,14 +559,70 @@ function Group({
               value={destSection}
               disabled={busy || !targetClass}
               onValueChange={setDestSection}
-              options={[{ value: "", label: "Assign later" }, ...sections.map(option)]}
+              options={[
+                { value: "", label: "Assign later" },
+                ...(sections.length ? [{ value: "same", label: "Keep same section" }] : []),
+                ...(sections.length > 1 ? [{ value: "mixed", label: "Mix across sections" }] : []),
+                ...sections.map(option),
+              ]}
             />
           </label>
+          {readFees && (
+            <label className={field}>
+              Students with pending fees
+              <ModernSelect
+                aria-label="Students with pending fees"
+                disabled={busy || !fees}
+                value={dues}
+                options={[
+                  { value: "include", label: "Allow with dues" },
+                  { value: "hold", label: "Hold until paid" },
+                ]}
+                onValueChange={setDues}
+              />
+            </label>
+          )}
         </div>
-        {!destinations.length && (
+        {campusError && (
+          <p role="alert" className="text-sm text-red-700">
+            {campusError}{" "}
+            <button
+              className="font-semibold underline"
+              onClick={() => {
+                setCampusError("");
+                retryCampus((n) => n + 1);
+              }}
+            >
+              Retry campus setup
+            </button>
+          </p>
+        )}
+        {cross && !destinationSetup && !campusError && <p>Checking active PU classes...</p>}
+        {cross && destinationSetup && (
+          <p className="text-sm text-slate-600">
+            {destinations.length
+              ? "Class 10 to I PUC. Original fees stay with the school."
+              : "No active first-year PU class is available at this campus."}
+          </p>
+        )}
+        {!!missing.length && (
+          <p role="alert" className="text-sm text-amber-800">
+            No matching section for {missing.slice(0, 2).join(", ")}
+            {missing.length > 2 ? " and " + (missing.length - 2) + " more" : ""}. Choose a section
+            or assign later.
+          </p>
+        )}
+        {destSection === "mixed" && (
+          <p className="text-sm text-slate-600">
+            Selected students will be distributed evenly across active sections, without counting
+            students already enrolled.
+          </p>
+        )}
+        {!cross && !destinations.length && (
           <p className="text-sm text-amber-800">
-            No next level was found. Check Class Setup or choose Custom placement for an approved
-            exception.
+            {allowCross
+              ? "Select a campus with an active first-year PU class, or check Class Setup."
+              : "No next level was found. Check Class Setup or choose Custom placement for an approved exception."}
           </p>
         )}
         {outcome === "CUSTOM" && (
@@ -428,7 +637,7 @@ function Group({
             />
           </label>
         )}
-        {targetClass && (
+        {targetClass && !variable && (
           <div
             className={
               "rounded-lg px-3 py-2 text-sm " +
@@ -455,6 +664,7 @@ function Group({
             onChange={(e) => setQuery(e.target.value)}
           />
           <span aria-live="polite" className="text-sm text-slate-600">
+            {heldCount > 0 && heldCount + " held / "}
             {selected.length} selected · {completed} moved
           </span>
           {completed > 0 && readFees && (
@@ -471,6 +681,7 @@ function Group({
             className="ml-auto"
             disabled={
               busy ||
+              blocked ||
               !selected.length ||
               !targetClass ||
               (outcome === "CUSTOM" && reason.trim().length < 5)
@@ -512,8 +723,8 @@ function Group({
               <TableHead>Current section</TableHead>
               {readFees && (
                 <>
-                  <TableHead className="text-right">Paid · {startLabel}</TableHead>
-                  <TableHead className="text-right">Due · {startLabel}</TableHead>
+                  <TableHead className="text-right">Paid through {startLabel}</TableHead>
+                  <TableHead className="text-right">Due through {startLabel}</TableHead>
                   <TableHead className="text-right">Order · {endLabel}</TableHead>
                 </>
               )}
@@ -573,7 +784,27 @@ function Group({
                     </>
                   )}
                   <TableCell>
-                    {result ? (
+                    {outcome === "PROMOTE" && !cross && !result?.ok && (
+                      <label className="mb-1 flex items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          disabled={busy}
+                          checked={repeats.includes(s.id)}
+                          onChange={(e) => {
+                            setRepeats(
+                              e.target.checked
+                                ? [...repeats, s.id]
+                                : repeats.filter((id) => id !== s.id),
+                            );
+                            if (!ids.includes(s.id)) setIds([...ids, s.id]);
+                          }}
+                        />
+                        Repeat without section
+                      </label>
+                    )}
+                    {held(s.id) && !result?.ok ? (
+                      <span className="text-amber-800">Held for fees</span>
+                    ) : result ? (
                       <span
                         role="status"
                         className={
@@ -599,6 +830,11 @@ function Group({
             No active students match these filters.
           </p>
         )}
+        {runMessage && (
+          <p role="status" className="border-t p-4 text-sm">
+            {runMessage}
+          </p>
+        )}
         {completed > 0 && (
           <p className="border-t p-4 text-sm text-slate-600">
             Placements saved. Annual orders are processed separately.{" "}
@@ -606,6 +842,7 @@ function Group({
               type="button"
               disabled={busy}
               onClick={() => {
+                if (cross) selectCampus(destinationCampus);
                 selectAcademicYear(target);
                 navigate("/admin/students");
               }}
@@ -625,7 +862,8 @@ function Group({
         <div className="space-y-4 text-sm text-slate-700">
           <p className="font-semibold text-slate-900">
             {outcomes.find((o) => o.value === outcome)?.label} · {targetLabel} ·{" "}
-            {sectionName(destSection)}
+            {variable ? "Individual placements" : sectionFor(selected[0]?.id ?? "")}
+            {cross && " / " + campusName}
           </p>
           {outcome === "CUSTOM" && (
             <p className="break-words">
@@ -637,6 +875,24 @@ function Group({
               <div key={s.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
                 <span>
                   {s.name}
+                  <span className="block text-xs text-slate-600">
+                    {repeats.includes(s.id) ? "Repeat / " : ""}
+                    {classFor(s.id)?.name} / {sectionFor(s.id)}
+                  </span>
+                  {readSetup && classFor(s.id) && existing?.get(s.id)?.annual == null && (
+                    <span className="block text-xs">
+                      {(() => {
+                        const amount = placementFee(
+                          destinationSetup?.config,
+                          classFor(s.id)!,
+                          allocated.get(s.id) ?? "",
+                        );
+                        return amount == null
+                          ? "Verify fee mapping"
+                          : "Annual fee " + money(amount);
+                      })()}
+                    </span>
+                  )}
                   {existing?.get(s.id)?.annual != null && (
                     <span className="block text-xs text-blue-700">
                       Existing {endLabel} order retained
@@ -653,9 +909,12 @@ function Group({
           </div>
           <p>
             Placements change immediately. Previous dues stay with the original class and year.{" "}
-            {mapped == null
-              ? "Check annual fee setup with Finance."
-              : "New annual orders are " + money(mapped) + " each."}
+            {heldCount > 0 && String(heldCount) + " held for fees will stay in the current year. "}
+            {variable
+              ? ""
+              : mapped == null
+                ? "Check annual fee setup with Finance."
+                : "New annual orders are " + money(mapped) + " each."}
           </p>
           <label className="flex items-start gap-3">
             <input

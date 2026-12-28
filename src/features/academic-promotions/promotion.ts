@@ -96,6 +96,8 @@ export async function balances(scope: {
   academicYearId?: string;
   classId?: string;
   studentId?: string;
+  studentIds?: string[];
+  payableOnly?: boolean;
 }) {
   const rows: Charge[] = [];
   for (let offset = 0; ; ) {
@@ -126,4 +128,59 @@ export function feeSummary(rows: Charge[]) {
     result.set(row.studentId, line);
   }
   return result;
+}
+
+export async function studentCharges(ids: string[], payableOnly = false) {
+  const rows: Charge[] = [];
+  const unique = Array.from(new Set(ids));
+  for (let start = 0; start < unique.length; start += 100) {
+    rows.push(
+      ...(await balances({
+        studentIds: unique.slice(start, start + 100),
+        ...(payableOnly ? { payableOnly: true } : {}),
+      })),
+    );
+  }
+  return rows;
+}
+export function feesThrough(rows: Charge[], years: AcademicYear[], source: string) {
+  const start = years.find((y) => y.id === source)?.startDate;
+  const included = new Set(years.filter((y) => start && y.startDate <= start).map((y) => y.id));
+  included.add(source);
+  return feeSummary(rows.filter((r) => included.has(r.academicYearId)));
+}
+type SectionChoice = { id: string; name: string };
+const sectionKey = (name: string) =>
+  name
+    .toLowerCase()
+    .trim()
+    .replace(/^section[\s-]+/, "")
+    .trim();
+export function planSections(
+  students: Candidate[],
+  from: SectionChoice[],
+  to: SectionChoice[],
+  mode: string,
+  repeat: string[],
+) {
+  const allocated = new Map<string, string>();
+  const missing: string[] = [];
+  const sorted = [...to].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  let n = 0;
+  for (const student of students) {
+    if (repeat.includes(student.id)) {
+      allocated.set(student.id, "");
+      continue;
+    }
+    let id = mode;
+    if (mode === "same") {
+      const name = from.find((s) => s.id === student.enrollment.sectionId)?.name;
+      const match = name ? to.filter((s) => sectionKey(s.name) === sectionKey(name)) : [];
+      id = match.length === 1 ? match[0]!.id : "";
+    }
+    if (mode === "mixed") id = sorted.length >= 2 ? sorted[n++ % sorted.length]!.id : "";
+    if (mode && !to.some((s) => s.id === id)) missing.push(student.name);
+    allocated.set(student.id, id);
+  }
+  return { allocated, missing };
 }

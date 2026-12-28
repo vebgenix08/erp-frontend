@@ -138,9 +138,7 @@ export function PlatformLayout() {
               </Avatar>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-white">{userName}</p>
-                <p className="truncate text-[10px] text-slate-400 font-mono">
-                  {session?.user.email ?? "Platform administrator"}
-                </p>
+                <p className="truncate text-[10px] text-slate-400 font-mono">Super Admin</p>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>

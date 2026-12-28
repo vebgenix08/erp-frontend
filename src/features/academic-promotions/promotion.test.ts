@@ -1,6 +1,16 @@
 import { describe, it, expect, vi } from "vitest";
-import { nextYear, yearLabel, feeSummary, roster, placementFee, type Charge } from "./promotion";
-import { isNextClass } from "./study-level";
+import {
+  feesThrough,
+  planSections,
+  studentCharges,
+  nextYear,
+  yearLabel,
+  feeSummary,
+  roster,
+  placementFee,
+  type Charge,
+} from "./promotion";
+import { isNextClass, levelName } from "./study-level";
 import { graphqlClient } from "../../shared/api/graphql-client";
 import type { AcademicYear } from "../tenant-settings/model/settings.types";
 import type { AcademicClass } from "../academic-structure/model/academic-structure.types";
@@ -82,5 +92,73 @@ describe("Academic promotion", () => {
       })
       .mockResolvedValueOnce({ studentPage: { items: [{ id: 99 }, { id: 100 }], totalPages: 2 } });
     expect(await roster("north", "2026", "one")).toHaveLength(101);
+  });
+});
+
+describe("Placement decisions", () => {
+  const students = ["a", "b", "c", "d"].map((id) => ({
+    id,
+    name: id,
+    enrollment: { id, sectionId: "old" },
+  }));
+  const from = [{ id: "old", name: "Section A" }],
+    to = [
+      { id: "b", name: "B" },
+      { id: "a", name: "A" },
+    ];
+  it("matches old section names and flags missing or ambiguous matches", () => {
+    expect([...planSections(students, from, to, "same", []).allocated.values()]).toEqual([
+      "a",
+      "a",
+      "a",
+      "a",
+    ]);
+    expect(planSections(students, from, to.slice(0, 1), "same", ["d"]).missing).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(planSections(students, from, [...to, ...to], "same", []).missing).toHaveLength(4);
+  });
+  it("leaves repeats unassigned and mixes only the remaining students", () => {
+    expect([...planSections(students, from, to, "mixed", ["b"]).allocated.values()]).toEqual([
+      "a",
+      "",
+      "b",
+      "a",
+    ]);
+    expect([...planSections(students, from, to, "b", ["a"]).allocated.values()]).toEqual([
+      "",
+      "b",
+      "b",
+      "b",
+    ]);
+  });
+  it("uses school and PU levels without limiting degree names", () => {
+    expect(levelName("SCHOOL", "Grade 10")).toBe("Class 10");
+    expect(levelName("PU", "1st Year")).toBe("I PUC");
+    expect(levelName("SCHOOL", "Class 22")).toBeUndefined();
+    expect(levelName("PU", "Grade 4")).toBeUndefined();
+    expect(levelName("DEGREE", "BSc Physics")).toBe("BSc Physics");
+  });
+  it("keeps previous balances and excludes future charges", () => {
+    const rows = ["2025", "2026", "2027"].map(
+      (academicYearId) =>
+        ({ studentId: "a", academicYearId, paidMinor: 50, balanceMinor: 100 }) as Charge,
+    );
+    expect(feesThrough(rows, [year(2025), year(2026), year(2027)], "2026").get("a")).toMatchObject({
+      paid: 100,
+      due: 200,
+    });
+  });
+  it("loads fees once per 100 distinct students", async () => {
+    const mock = vi.mocked(graphqlClient);
+    mock.mockReset();
+    mock.mockResolvedValue({ feeOrderPage: { items: [], total: 0 } });
+    await studentCharges(["0", ...Array.from({ length: 101 }, (_, i) => String(i))], true);
+    expect(mock).toHaveBeenCalledTimes(2);
+    expect(mock.mock.calls[1]?.[1]).toMatchObject({
+      filter: { studentIds: ["100"], payableOnly: true },
+    });
   });
 });

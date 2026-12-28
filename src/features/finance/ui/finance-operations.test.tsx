@@ -303,7 +303,7 @@ describe("fee collection fee-order visibility", () => {
     );
 
     const paymentDialog = await screen.findByRole("dialog");
-    expect(within(paymentDialog).getByText("Open Student · REG-open")).toBeTruthy();
+    expect(within(paymentDialog).getByText("Open Student · REG-open · 2026-27")).toBeTruthy();
     expect(financeApi.listFeeOrderPage).toHaveBeenCalledWith(
       expect.objectContaining({
         studentId: "student-open",

@@ -405,7 +405,7 @@ function TenantWorkspace() {
                   <SidebarGroup
                     categoryLabel="Admissions"
                     links={visibleAdmissionsLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/admissions")}
+                    defaultOpen
                   />
                 ) : null}
 
@@ -413,10 +413,7 @@ function TenantWorkspace() {
                   <SidebarGroup
                     categoryLabel="Students & staff"
                     links={visiblePeopleLinks}
-                    defaultOpen={
-                      location.pathname.startsWith("/admin/staff") ||
-                      location.pathname.startsWith("/admin/students")
-                    }
+                    defaultOpen
                   />
                 ) : null}
 
@@ -424,7 +421,7 @@ function TenantWorkspace() {
                   <SidebarGroup
                     categoryLabel="Academic operations"
                     links={visibleAcademicOperationsLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/student-documents")}
+                    defaultOpen
                   />
                 ) : null}
 
@@ -432,19 +429,12 @@ function TenantWorkspace() {
                   <SidebarGroup
                     categoryLabel="Examinations & assessments"
                     links={visibleExamLinks}
-                    defaultOpen={
-                      location.pathname.startsWith("/admin/exams") ||
-                      location.pathname.startsWith("/admin/examinations")
-                    }
+                    defaultOpen
                   />
                 ) : null}
 
                 {financeEnabled && visibleFinanceLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Finance"
-                    links={visibleFinanceLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/finance")}
-                  />
+                  <SidebarGroup categoryLabel="Finance" links={visibleFinanceLinks} defaultOpen />
                 ) : null}
 
                 <SidebarGroup
@@ -455,22 +445,10 @@ function TenantWorkspace() {
                     ...visibleAdministrationLinks,
                     ...visibleAccessLinks,
                   ]}
-                  defaultOpen={
-                    location.pathname.startsWith("/admin/setup/campuses") ||
-                    location.pathname.startsWith("/admin/setup/academic") ||
-                    location.pathname.startsWith("/admin/academics") ||
-                    location.pathname.startsWith("/admin/setup/numbering") ||
-                    location.pathname.startsWith("/admin/setup/templates") ||
-                    location.pathname.startsWith("/admin/setup/notifications") ||
-                    location.pathname.startsWith("/admin/access")
-                  }
+                  defaultOpen
                 />
                 {visibleReportLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Reports"
-                    links={visibleReportLinks}
-                    defaultOpen={location.pathname.startsWith("/admin/reports")}
-                  />
+                  <SidebarGroup categoryLabel="Reports" links={visibleReportLinks} defaultOpen />
                 ) : null}
               </div>
             )}
@@ -489,7 +467,9 @@ function TenantWorkspace() {
               </Avatar>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-white leading-none">{userName}</p>
-                <p className="truncate text-xs text-slate-400 font-mono mt-0.5">{userEmail}</p>
+                <p className="truncate text-xs text-slate-400 mt-0.5">
+                  {isExamCoordinator ? "Exam Coordinator" : "Admin"}
+                </p>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>

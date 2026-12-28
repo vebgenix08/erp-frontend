@@ -267,6 +267,7 @@ export async function changeStudentEnrollment(
     expectedEnrollmentId?: string;
     promotionOutcome?: "PROMOTE" | "REPEAT" | "CUSTOM";
     academicApprovalConfirmed?: boolean;
+    withdraw?: boolean;
     campusId: string;
     academicYearId: string;
     classId: string;

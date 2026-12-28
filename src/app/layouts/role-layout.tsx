@@ -348,7 +348,7 @@ function RoleWorkspace() {
               </Avatar>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-white">{userName}</p>
-                <p className="truncate text-xs text-slate-400">{session?.user.email}</p>
+                <p className="truncate text-xs text-slate-400">{portal.label}</p>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>

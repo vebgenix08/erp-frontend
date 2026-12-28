@@ -18,21 +18,24 @@ const mappingFields =
   "id campusId academicYearId structureId scheduleId status target { programId classId sectionId }";
 const allFields = `feeHeads { ${headFields} } schedules { ${scheduleFields} } structures { ${structureFields} } mappings { ${mappingFields} }`;
 
-export async function getFeeConfiguration(scope: {
-  campusId: string;
-  academicYearId: string;
-}): Promise<FeeConfiguration>;
+export async function getFeeConfiguration(
+  scope: {
+    campusId: string;
+    academicYearId: string;
+  },
+  fresh?: boolean,
+): Promise<FeeConfiguration>;
 export async function getFeeConfiguration(
   campusId: string,
   academicYearId: string,
 ): Promise<FeeConfiguration>;
 export async function getFeeConfiguration(
   campusIdOrScope: string | { campusId: string; academicYearId: string },
-  academicYearId?: string,
+  academicYearId?: string | boolean,
 ): Promise<FeeConfiguration> {
   const scope =
     typeof campusIdOrScope === "string"
-      ? { campusId: campusIdOrScope, academicYearId: academicYearId! }
+      ? { campusId: campusIdOrScope, academicYearId: String(academicYearId) }
       : campusIdOrScope;
   return (
     await graphqlClient<
@@ -45,6 +48,7 @@ export async function getFeeConfiguration(
       {
         cacheKey: `fee-configuration:${scope.campusId}:${scope.academicYearId}`,
         cacheTimeMs: 60_000,
+        bypassCache: academicYearId === true,
       },
     )
   ).feeConfiguration;

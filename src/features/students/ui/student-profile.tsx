@@ -119,6 +119,8 @@ import { listTenantTemplates } from "../../tenant-settings/api/settings.api";
 import type { Campus } from "../../tenant-settings/model/settings.types";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { DegreeStatement } from "../../examinations/ui/degree-statement";
+import { friendlyApiMessage } from "../../../shared/api/api-error";
+import { yearLabel } from "../../academic-promotions/promotion";
 import { useSession } from "../../session/model/session-provider";
 import { loadStudentProfileData } from "../lib/student-profile-data";
 import { StudentPaymentHistoryPanel } from "./student-payment-history-panel";
@@ -182,7 +184,7 @@ export function StudentProfile() {
   const [pastLabels, setPastLabels] = useState(new Map<string, string>());
   const [previousDues, setPreviousDues] = useState<FeeOrder[]>([]);
   const campusVersion = useRef(0);
-  const canChangeEnrollment = hasSessionPermission(session, "academics.enrollment.create");
+  const canEnroll = hasSessionPermission(session, "academics.enrollment.create");
   const canReadStudentAccess = hasSessionPermission(session, "identity.student-access.read");
   const canReadStudentFiles = hasSessionPermission(session, "storage.files.read");
   const canReadPrograms = hasSessionPermission(session, "academics.programs.read");
@@ -208,6 +210,17 @@ export function StudentProfile() {
   const [tab, setTab] = useState<Tab>("summary");
   const [academicSubTab, setAcademicSubTab] = useState<"SUBJECTS" | "HISTORY" | "DOCS">("SUBJECTS");
   const [student, setStudent] = useState<Student | null>(null);
+  const canChangeEnrollment =
+    canEnroll && student?.status === "ACTIVE" && student.enrollment.status === "ACTIVE";
+  const canCollectFees = hasSessionPermission(session, "finance.payment.collect");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [exitReason, setExitReason] = useState("");
+  const [exitError, setExitError] = useState("");
+  const [exitBusy, setExitBusy] = useState(false);
+  const yearName = (id: string) => {
+    const y = academicYears.find((year) => year.id === id);
+    return y ? yearLabel(y) : undefined;
+  };
   const [profilePhotoUrl, setProfilePhotoUrl] = useState("");
   const [portalAccess, setPortalAccess] = useState<StudentPortalAccess | null>(null);
   const [portalAction, setPortalAction] = useState<"STUDENT" | "PARENT" | null>(null);
@@ -354,6 +367,7 @@ export function StudentProfile() {
       setOrders(
         profileData.feeOrders.filter(
           (row) =>
+            row.campusId === record.enrollment.campusId &&
             row.academicYearId === record.enrollment.academicYearId &&
             !["CLOSED", "CANCELLED"].includes(row.status),
         ),
@@ -361,7 +375,8 @@ export function StudentProfile() {
       setPreviousDues(
         profileData.feeOrders.filter(
           (row) =>
-            row.academicYearId !== record.enrollment.academicYearId &&
+            (row.campusId !== record.enrollment.campusId ||
+              row.academicYearId !== record.enrollment.academicYearId) &&
             row.balanceMinor > 0 &&
             ["OPEN", "PARTIALLY_PAID"].includes(row.status),
         ),
@@ -453,7 +468,11 @@ export function StudentProfile() {
     }
     if (tab === "notes" || tab === "timeline") required.add("notes");
     if (canReadTransfers && (tab === "academic" || tab === "timeline")) required.add("transfers");
-    if (tab === "academic" && academicSubTab === "HISTORY" && !student.enrollment.degree)
+    if (
+      ((tab === "academic" && academicSubTab === "HISTORY") ||
+        (tab === "finance" && previousDues.length > 0)) &&
+      !student.enrollment.degree
+    )
       required.add("placements");
     if (tab === "academic" && academicSubTab === "HISTORY" && student.enrollment.degree)
       required.add("degreeHistory");
@@ -554,8 +573,24 @@ export function StudentProfile() {
     student,
     tab,
     tabDataRetry,
+    previousDues.length,
   ]);
 
+  function priorSection(order: FeeOrder) {
+    const history = placements?.find(
+      (e) =>
+        e.academicYearId === order.academicYearId &&
+        e.campusId === order.campusId &&
+        e.classId === order.classId,
+    );
+    // The annual order can predate section assignment. Show the last placement for that class and year.
+    const id = history ? history.sectionId : order.sectionId;
+    if (!id) return history ? "Section unassigned" : undefined;
+    return (sections.find((s) => s.id === id)?.name ?? pastLabels.get(id))?.replace(
+      /^(?!section\b)/i,
+      "Section ",
+    );
+  }
   const totals = useMemo(
     () =>
       orders.reduce(
@@ -873,6 +908,19 @@ export function StudentProfile() {
     icon: LucideIcon;
     action: () => void;
   }> = [
+    ...(canChangeEnrollment && canUpdateStudent
+      ? [
+          {
+            label: "Withdraw student",
+            icon: GraduationCap,
+            action: () => {
+              setExitReason("");
+              setExitError("");
+              setWithdrawing(true);
+            },
+          },
+        ]
+      : []),
     ...(canChangeEnrollment
       ? [{ label: "Change class or campus", icon: GraduationCap, action: beginEnrollmentChange }]
       : []),
@@ -1663,10 +1711,7 @@ export function StudentProfile() {
                   <TableBody>
                     {placements.map((row) => (
                       <TableRow key={row.id}>
-                        <TableCell>
-                          {academicYears.find((y) => y.id === row.academicYearId)?.name ??
-                            "Unavailable"}
-                        </TableCell>
+                        <TableCell>{yearName(row.academicYearId) ?? "Unavailable"}</TableCell>
                         <TableCell>
                           {campuses.find((c) => c.id === row.campusId)?.name ?? "Unavailable"}
                         </TableCell>
@@ -2022,17 +2067,24 @@ export function StudentProfile() {
                   <div className="flex flex-wrap items-center justify-between gap-2" key={order.id}>
                     <span>
                       {[
-                        academicYears.find((y) => y.id === order.academicYearId)?.name,
-                        classes.find((c) => c.id === order.classId)?.name,
-                        sections
-                          .find((s) => s.id === order.sectionId)
-                          ?.name.replace(/^(?!section\b)/i, "Section "),
+                        yearName(order.academicYearId),
+                        order.campusId !== student.enrollment.campusId
+                          ? campuses.find((c) => c.id === order.campusId)?.name
+                          : null,
+                        classes.find((c) => c.id === order.classId)?.name ??
+                          pastLabels.get(order.classId),
+                        priorSection(order),
                         order.structureName,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                     <strong>{money(order.balanceMinor)}</strong>
+                    {canCollectFees && (
+                      <Button variant="outline" onClick={() => beginCollection(order)}>
+                        Collect previous dues
+                      </Button>
+                    )}
                   </div>
                 ))}
                 <p className="text-xs">
@@ -2836,6 +2888,79 @@ export function StudentProfile() {
         )}
       </Modal>
 
+      <Modal
+        open={withdrawing}
+        onClose={() => {
+          if (!exitBusy) setWithdrawing(false);
+        }}
+        title="Withdraw student"
+        description={student.name}
+      >
+        <div className="space-y-4 text-sm text-slate-700">
+          <p>
+            This ends the active enrolment and marks the student inactive. Academic history, fees
+            and receipts are retained. Outstanding fees remain payable.
+          </p>
+          <label className="grid gap-2 font-semibold">
+            Reason for leaving
+            <textarea
+              className="min-h-24 rounded-lg border border-slate-300 p-3 font-normal focus:border-blue-600"
+              value={exitReason}
+              onChange={(e) => setExitReason(e.target.value)}
+              disabled={exitBusy}
+              maxLength={250}
+              placeholder="Enter at least 5 characters"
+            />
+          </label>
+          {exitError && (
+            <p role="alert" className="text-red-700">
+              {exitError}
+            </p>
+          )}
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" disabled={exitBusy} onClick={() => setWithdrawing(false)}>
+              Cancel
+            </Button>
+            <Button
+              className="bg-red-700 text-white hover:bg-red-800"
+              disabled={
+                exitBusy ||
+                exitReason.trim().length < 5 ||
+                !canChangeEnrollment ||
+                !canUpdateStudent
+              }
+              onClick={async () => {
+                if (exitBusy) return;
+                setExitBusy(true);
+                setExitError("");
+                try {
+                  const e = student.enrollment;
+                  const updated = await changeStudentEnrollment(student.id, {
+                    campusId: e.campusId,
+                    academicYearId: e.academicYearId,
+                    classId: e.classId,
+                    ...(e.sectionId ? { sectionId: e.sectionId } : {}),
+                    expectedEnrollmentId: e.id,
+                    withdraw: true,
+                    reason: exitReason.trim(),
+                  });
+                  loadedResources.current.delete("placements");
+                  setPlacements(null);
+                  setStudent(updated);
+                  setWithdrawing(false);
+                  await load();
+                } catch (e) {
+                  setExitError(friendlyApiMessage(e));
+                } finally {
+                  setExitBusy(false);
+                }
+              }}
+            >
+              {exitBusy ? "Withdrawing..." : "Confirm withdrawal"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
       {/* Change Enrollment Assignment Modal */}
       <Modal
         open={editingEnrollment}

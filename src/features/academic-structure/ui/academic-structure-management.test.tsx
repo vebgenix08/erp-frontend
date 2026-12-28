@@ -260,16 +260,17 @@ describe("AcademicStructureManagement", () => {
     const classDialog = within(screen.getByRole("dialog", { name: "Add class, year or semester" }));
     await user.click(classDialog.getByRole("combobox", { name: "Program or level" }));
     await user.click(await screen.findByRole("option", { name: "Higher Secondary" }));
-    await user.type(classDialog.getByLabelText("Name"), "Grade 11");
+    await user.click(classDialog.getByRole("combobox", { name: "Name" }));
+    await user.click(await screen.findByRole("option", { name: "Class 11" }));
     await user.click(classDialog.getByRole("button", { name: "Create" }));
     await waitFor(() =>
       expect(createClass).toHaveBeenCalledWith({
         campusId: "campus-1",
         programId: "program-2",
-        name: "Grade 11",
+        name: "Class 11",
       }),
     );
-    expect(await screen.findByText("Grade 11")).toBeInTheDocument();
+    expect(await screen.findByText("Class 11")).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: "Add section" })[1]!);
     const sectionDialog = within(screen.getByRole("dialog", { name: "Add section" }));
@@ -277,8 +278,8 @@ describe("AcademicStructureManagement", () => {
       name: "Class, year or semester",
     });
     await user.click(classSelect);
-    expect(await screen.findByRole("option", { name: "Grade 11" })).toBeVisible();
-    await user.click(screen.getByRole("option", { name: "Grade 11" }));
+    expect(await screen.findByRole("option", { name: "Class 11" })).toBeVisible();
+    await user.click(screen.getByRole("option", { name: "Class 11" }));
     await user.type(sectionDialog.getByLabelText("Name"), "Section B");
     await user.click(sectionDialog.getByRole("button", { name: "Create" }));
     await waitFor(() =>

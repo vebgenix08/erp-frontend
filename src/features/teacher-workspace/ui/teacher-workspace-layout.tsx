@@ -345,7 +345,7 @@ function TeacherWorkspaceShell() {
               : responsibilityTypes.has("PROGRAM_COORDINATOR") ||
                   roleCodes.has("ACADEMIC_COORDINATOR")
                 ? "Academic Coordinator"
-                : responsibilityTypes.has("CLASS_TEACHER")
+                : responsibilityTypes.has("CLASS_TEACHER") || roleCodes.has("CLASS_TEACHER")
                   ? "Class Teacher"
                   : responsibilityTypes.has("MENTOR")
                     ? "Mentor"

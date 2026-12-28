@@ -44,6 +44,9 @@ import type {
   FeeSchedulePattern,
   FeeStructure,
 } from "../model/fee-configuration.types";
+import { FeeYearCopy } from "./fee-year-copy";
+import { scheduleName } from "../model/year-copy";
+import { yearLabel } from "../../academic-promotions/promotion";
 import { suggestFeeStructureCopyName } from "../model/fee-structure-copy-name";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
@@ -115,6 +118,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
   const [error, setError] = useState<string | null>(null);
 
   const [open, setOpen] = useState(false);
+  const [copiedYear, setCopiedYear] = useState("");
   const [yearCopyOpen, setYearCopyOpen] = useState(false);
   const [sourceYearId, setSourceYearId] = useState("");
   const [sourceConfiguration, setSourceConfiguration] = useState<FeeConfiguration>(empty);
@@ -146,7 +150,15 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
 
   const campusId = selectedCampus?.id;
   const academicYearId = selectedAcademicYear?.id;
-  const sourceAcademicYears = academicYears.filter((year) => year.id !== academicYearId);
+  const sourceAcademicYears = academicYears
+    .filter(
+      (year) =>
+        year.id !== academicYearId &&
+        (!selectedAcademicYear?.startDate ||
+          !year.startDate ||
+          year.startDate < selectedAcademicYear.startDate),
+    )
+    .sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""));
 
   const load = useCallback(async () => {
     if (!campusId || !academicYearId) return;
@@ -373,11 +385,11 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
           const copiedSchedules = new Map<string, string>();
           try {
             for (const sourceSchedule of copySchedules) {
-              const baseName = sourceSchedule.name.replace(/^copy of\s+/i, "").trim();
-              const copiedName =
-                sourceSchedule.pattern === "ANNUAL"
-                  ? `Annual Fee Schedule ${selectedAcademicYear.name}`
-                  : `${baseName} ${selectedAcademicYear.name}`;
+              const copiedName = scheduleName(
+                sourceSchedule,
+                academicYears.find((y) => y.id === sourceYearId)?.name ?? "",
+                yearLabel(selectedAcademicYear),
+              );
               const existingCopy = data.schedules.find(
                 (schedule) =>
                   schedule.status === "ACTIVE" &&
@@ -496,7 +508,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
         <div>
           <h2 className="text-base font-bold text-slate-900">Fee setup</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            {selectedCampus.name} · {selectedAcademicYear.name} context.
+            {selectedCampus.name} · {yearLabel(selectedAcademicYear)}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -505,6 +517,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
               size="sm"
               variant="outline"
               onClick={() => {
+                setCopiedYear("");
                 setSourceYearId(sourceAcademicYears[0]!.id);
                 setSourceStructuresError(null);
                 setYearCopyOpen(true);
@@ -535,6 +548,12 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
         </div>
       </header>
 
+      {copiedYear === selectedCampus.id + selectedAcademicYear.id && (
+        <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+          Fee setup copied to {yearLabel(selectedAcademicYear)}. Review the active mappings before
+          promotion.
+        </p>
+      )}
       {error && (
         <div
           role="alert"
@@ -1077,7 +1096,11 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
         <Modal
           open={yearCopyOpen}
           title="Copy fee setup from another year"
-          description={`Choose a source structure to copy its fee amounts and collection schedule into ${selectedAcademicYear.name}. Class mappings remain a separate setup step and can be configured before student promotion. Students promoted later will receive fee orders from the active mapping. Existing payment history is never copied.`}
+          description={
+            "Copy the full active setup or select a single structure and schedule for " +
+            yearLabel(selectedAcademicYear) +
+            ". Single copies leave class mappings unchanged."
+          }
           onClose={() => !busy && setYearCopyOpen(false)}
         >
           <div className="space-y-3">
@@ -1085,13 +1108,14 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
               <Label htmlFor="copy-source-year">Source academic year</Label>
               <select
                 id="copy-source-year"
+                disabled={busy}
                 value={sourceYearId}
                 onChange={(event) => setSourceYearId(event.target.value)}
                 className="flex h-9 w-full rounded border border-slate-200 bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-brand-600"
               >
                 {sourceAcademicYears.map((year) => (
                   <option key={year.id} value={year.id}>
-                    {year.name}
+                    {yearLabel(year)}
                   </option>
                 ))}
               </select>
@@ -1106,61 +1130,82 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
             )}
             {sourceStructuresLoading ? (
               <LoadingState label="Loading source fee structures" />
-            ) : sourceStructures.length ? (
-              <ul className="divide-y divide-slate-200 rounded border border-slate-200">
-                {sourceStructures.map((structure) => {
-                  const details = yearCopyDetails(structure);
-                  const classNames = new Map(sourceClasses.map((item) => [item.id, item.name]));
-                  const sectionNames = new Map(sourceSections.map((item) => [item.id, item.name]));
-                  return (
-                    <li key={structure.id} className="space-y-2 p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {structure.name}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {structure.components.length} fee heads ·{" "}
-                            {money(structure.totalAmountMinor)}
-                            {` · ${details.schedules.length} schedule${details.schedules.length === 1 ? "" : "s"}`}
-                            {` · ${details.mappings.length} source class mapping${details.mappings.length === 1 ? "" : "s"} (not copied)`}
-                          </p>
+            ) : sourceStructures.length &&
+              sourceAcademicYears.some((y) => y.id === sourceYearId) ? (
+              <>
+                <FeeYearCopy
+                  key={selectedCampus.id + selectedAcademicYear.id + sourceYearId}
+                  academicYearId={selectedAcademicYear.id}
+                  campusId={selectedCampus.id}
+                  from={yearLabel(sourceAcademicYears.find((y) => y.id === sourceYearId)!)}
+                  to={yearLabel(selectedAcademicYear)}
+                  sourceId={sourceYearId}
+                  busy={busy}
+                  setBusy={setBusy}
+                  done={() => {
+                    setYearCopyOpen(false);
+                    setCopiedYear(selectedCampus.id + selectedAcademicYear.id);
+                    void load();
+                  }}
+                />
+                <h3 className="text-sm font-semibold">Or copy one structure without mappings</h3>
+                <ul className="divide-y divide-slate-200 rounded border border-slate-200">
+                  {sourceStructures.map((structure) => {
+                    const details = yearCopyDetails(structure);
+                    const classNames = new Map(sourceClasses.map((item) => [item.id, item.name]));
+                    const sectionNames = new Map(
+                      sourceSections.map((item) => [item.id, item.name]),
+                    );
+                    return (
+                      <li key={structure.id} className="space-y-2 p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {structure.name}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {structure.components.length} fee heads ·{" "}
+                              {money(structure.totalAmountMinor)}
+                              {` · ${details.schedules.length} schedule${details.schedules.length === 1 ? "" : "s"}`}
+                              {` · ${details.mappings.length} source class mapping${details.mappings.length === 1 ? "" : "s"} (not copied)`}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy || details.issues.length > 0}
+                            onClick={() => {
+                              setYearCopyOpen(false);
+                              beginStructureDuplicate(structure, {
+                                schedules: details.schedules,
+                              });
+                            }}
+                          >
+                            <Copy size={14} />
+                            Copy fee structure and schedule
+                          </Button>
                         </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={details.issues.length > 0}
-                          onClick={() => {
-                            setYearCopyOpen(false);
-                            beginStructureDuplicate(structure, {
-                              schedules: details.schedules,
-                            });
-                          }}
-                        >
-                          <Copy size={14} />
-                          Copy fee structure and schedule
-                        </Button>
-                      </div>
-                      {details.issues.length ? (
-                        <p className="text-xs text-amber-700">{details.issues.join(" ")}</p>
-                      ) : (
-                        <ul className="space-y-1 text-xs text-slate-600">
-                          {details.mappings.map((mapping) => (
-                            <li key={mapping.id}>
-                              {classNames.get(mapping.target.classId) ?? "Unavailable class"}
-                              {mapping.target.sectionId
-                                ? ` · ${sectionNames.get(mapping.target.sectionId) ?? "Unavailable section"}`
-                                : " · All sections"}
-                              {` · ${details.schedules.find((schedule) => schedule.id === mapping.scheduleId)?.name ?? "Unavailable schedule"}`}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {details.issues.length ? (
+                          <p className="text-xs text-amber-700">{details.issues.join(" ")}</p>
+                        ) : (
+                          <ul className="space-y-1 text-xs text-slate-600">
+                            {details.mappings.map((mapping) => (
+                              <li key={mapping.id}>
+                                {classNames.get(mapping.target.classId) ?? "Unavailable class"}
+                                {mapping.target.sectionId
+                                  ? ` · ${sectionNames.get(mapping.target.sectionId) ?? "Unavailable section"}`
+                                  : " · All sections"}
+                                {` · ${details.schedules.find((schedule) => schedule.id === mapping.scheduleId)?.name ?? "Unavailable schedule"}`}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             ) : !sourceStructuresError ? (
               <EmptyState
                 title="No active fee structures in this year"

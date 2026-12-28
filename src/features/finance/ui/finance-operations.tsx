@@ -23,6 +23,7 @@ import {
 } from "../../../shared/lib/tabular-export";
 import { loadColumnPreference, saveColumnPreference } from "../../../shared/lib/column-preferences";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
+import { yearLabel } from "../../academic-promotions/promotion";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import {
   collectFinancePayment,
@@ -291,8 +292,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const canVoidPayments = hasSessionPermission(session, "finance.payment.void");
   const canRefundPayments = hasSessionPermission(session, "finance.payment.refund");
   const canCorrectPayments = canVoidPayments || canRefundPayments;
-  const { selectedCampus } = useSelectedCampus();
-  const { selectedAcademicYear } = useSelectedAcademicYear();
+  const { selectedCampus, campuses = [] } = useSelectedCampus();
+  const { selectedAcademicYear, academicYears = [] } = useSelectedAcademicYear();
   const selectedCampusId = selectedCampus?.id;
   const selectedAcademicYearId = selectedAcademicYear?.id;
   const [orders, setOrders] = useState<FeeOrder[]>([]);
@@ -359,6 +360,16 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const viewingPayments = mode === "collections" && collectionTab !== "collect";
   const viewingReferences = mode === "collections" && collectionTab === "references";
   const viewingReceipts = mode === "receipts" || viewingPayments;
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const allPending = pendingOnly && !studentId && !sourceId && !viewingReceipts;
+  const labelForYear = (id: string) => {
+    const year = academicYears.find((y) => y.id === id);
+    return year
+      ? yearLabel(year)
+      : selectedAcademicYear?.id === id
+        ? yearLabel(selectedAcademicYear)
+        : "Year unavailable";
+  };
   const readOnlyNotice =
     mode === "collections" && collectionTab === "collect" && !canCollectPayments
       ? "You can review fee orders, paid amounts, and balances. Collecting a payment is not permitted for your account. Ask your institution administrator to enable payment collection if you need it."
@@ -497,7 +508,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       } else {
         const result = await listFeeOrderPage({
           campusId,
-          academicYearId,
+          ...(allPending ? { payableOnly: true } : { academicYearId }),
           ...(classId ? { classId } : {}),
           ...(studentId ? { studentId } : {}),
           ...(orderStatus ? { status: orderStatus } : {}),
@@ -531,6 +542,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     viewingPayments,
     viewingReferences,
     orderStatus,
+    allPending,
     sourceType,
     sourceId,
     page,
@@ -596,14 +608,23 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [collectionTab, mode]);
 
   useEffect(() => {
-    if (!selectedCampusId || mode === "receipts") {
+    const id = studentCampusId || selectedCampusId;
+    let current = true;
+    if (!id || mode === "receipts") {
       setClasses([]);
       return;
     }
-    void listClassesWithProgramContext(selectedCampusId).then((rows) =>
-      setClasses(rows.filter((item) => item.status === "ACTIVE")),
-    );
-  }, [mode, selectedCampusId]);
+    void listClassesWithProgramContext(id)
+      .then((rows) => {
+        if (current) setClasses(rows.filter((item) => item.status === "ACTIVE"));
+      })
+      .catch(() => {
+        if (current) setClasses([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [mode, selectedCampusId, studentCampusId]);
 
   useEffect(() => {
     setClassId("");
@@ -620,6 +641,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     classId,
     mode,
     orderStatus,
+    allPending,
     sourceType,
     sourceId,
     paidFrom,
@@ -672,8 +694,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     const all: FeeOrder[] = [];
     for (let offset = 0; ; offset += 100) {
       const batch = await listFeeOrderPage({
-        campusId: selectedCampus.id,
-        academicYearId: selectedAcademicYear.id,
+        campusId: studentCampusId || selectedCampus.id,
+        ...(allPending
+          ? { payableOnly: true }
+          : { academicYearId: studentAcademicYearId || selectedAcademicYear.id }),
+        ...(studentId ? { studentId } : {}),
         ...(classId ? { classId } : {}),
         ...(orderStatus ? { status: orderStatus } : {}),
         ...(sourceType ? { sourceType } : {}),
@@ -753,7 +778,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       const rows =
         exportScope === "SELECTED" ? [...selectedOrders.values()] : await getFilteredFeeOrders();
       if (!rows.length) throw new Error("No fee records are available to export");
-      const columns: Array<ExportColumn<FeeOrder> & { id: OrderColumnId | "transferCredit" }> = (
+      const columns: Array<
+        ExportColumn<FeeOrder> & { id: OrderColumnId | "transferCredit" | "year" }
+      > = (
         [
           {
             id: "student",
@@ -805,6 +832,20 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           },
         );
       }
+      if (allPending && !visibleColumnIds.has("balance"))
+        columns.push({
+          id: "balance",
+          header: "Balance",
+          value: (row) => row.balanceMinor / 100,
+          width: 15,
+        });
+      if (allPending)
+        columns.unshift({
+          id: "year",
+          header: "Academic year",
+          value: (row) => labelForYear(row.academicYearId),
+          width: 16,
+        });
       const suffix = exportScope === "SELECTED" ? "selected" : "filtered";
       if (format === "XLSX")
         await exportRowsToExcel(`fee-records-${suffix}`, "Fee Records", columns, rows);
@@ -1136,7 +1177,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 : "Receipts"}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {selectedCampus.name} · {selectedAcademicYear.name}
+            {campuses.find((c) => c.id === studentCampusId)?.name ?? selectedCampus.name} ·{" "}
+            {allPending
+              ? "All academic years"
+              : labelForYear(studentAcademicYearId || selectedAcademicYear.id)}
           </p>
           {mode === "collections" && (canCollectPayments || canReadPayments) ? (
             <div
@@ -1417,7 +1461,23 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <option value="GENERAL">Additional fees</option>
               <option value="TRANSFER_ADJUSTMENT">Transfer adjustments</option>
             </select>
+            {!studentId && !sourceId && (
+              <label className="flex min-h-9 items-center gap-2 text-sm font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={allPending}
+                  onChange={(e) => {
+                    setPage(1);
+                    setOrderStatus("");
+                    setPendingOnly(e.target.checked);
+                  }}
+                />
+                Pending fees, all years
+              </label>
+            )}
             <select
+              disabled={allPending}
               aria-label="Filter order status"
               value={orderStatus}
               onChange={(event) => {
@@ -1426,7 +1486,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               }}
               className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
             >
-              <option value="">{mode === "collections" ? "All fee orders" : "Outstanding"}</option>
+              <option value="">
+                {allPending
+                  ? "Unpaid or partially paid"
+                  : mode === "collections"
+                    ? "All fee orders"
+                    : "Outstanding"}
+              </option>
               <option value="OPEN">Open</option>
               <option value="PARTIALLY_PAID">Partially paid</option>
               {mode === "collections" ? (
@@ -1613,6 +1679,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         />
       ) : (
         <OrderTable
+          labelForYear={labelForYear}
+          allPending={allPending}
           orders={mode === "collections" ? orders : outstandingOrders}
           classes={classNameById}
           selected={selectedOrders}
@@ -1645,7 +1713,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         title="Collect payment"
         {...(selected
           ? {
-              description: `${selected.studentName} · ${selected.registrationNumber}`,
+              description: `${selected.studentName} · ${selected.registrationNumber} · ${labelForYear(selected.academicYearId)}`,
             }
           : {})}
         onClose={() => {
@@ -2203,6 +2271,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 }
 
 function OrderTable({
+  labelForYear,
+  allPending,
   orders,
   classes,
   selected,
@@ -2213,6 +2283,8 @@ function OrderTable({
   viewHistory,
   emptyTitle = "No outstanding fee orders",
 }: {
+  labelForYear: (id: string) => string;
+  allPending: boolean;
   orders: FeeOrder[];
   classes: Map<string, string>;
   selected: Map<string, FeeOrder>;
@@ -2252,12 +2324,13 @@ function OrderTable({
                 className="h-4 w-4 rounded border-slate-300"
               />
             </TableHead>
+            {allPending && <TableHead>Academic year</TableHead>}
             {visibleColumns.has("student") && <TableHead>Student</TableHead>}
             {visibleColumns.has("class") && <TableHead>Class</TableHead>}
             {visibleColumns.has("feeItem") && <TableHead>Fee item</TableHead>}
             {visibleColumns.has("total") && <TableHead>Total</TableHead>}
             {visibleColumns.has("paid") && <TableHead>Paid</TableHead>}
-            {visibleColumns.has("balance") && <TableHead>Balance</TableHead>}
+            {(allPending || visibleColumns.has("balance")) && <TableHead>Balance</TableHead>}
             {visibleColumns.has("status") && <TableHead>Status</TableHead>}
             {collect || viewHistory ? <TableHead>Actions</TableHead> : null}
           </TableRow>
@@ -2284,6 +2357,7 @@ function OrderTable({
                     className="h-4 w-4 rounded border-slate-300"
                   />
                 </TableCell>
+                {allPending && <TableCell>{labelForYear(order.academicYearId)}</TableCell>}
                 {visibleColumns.has("student") && (
                   <TableCell>
                     <Link
@@ -2319,7 +2393,7 @@ function OrderTable({
                     />
                   </TableCell>
                 )}
-                {visibleColumns.has("balance") && (
+                {(allPending || visibleColumns.has("balance")) && (
                   <TableCell>
                     <strong className="text-slate-900">{money(order.balanceMinor)}</strong>
                     {!visibleColumns.has("paid") && (

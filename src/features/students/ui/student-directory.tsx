@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useSession } from "../../session/model/session-provider";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { studentCharges, feesThrough, money } from "../../academic-promotions/promotion";
 import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { listStudentPage, listStudents, type StudentPage } from "../api/students.api";
@@ -159,8 +162,30 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
   const navigate = useNavigate();
   const [query, setQuery] = useSearchParams();
   const { selectedCampus } = useSelectedCampus();
-  const { selectedAcademicYear } = useSelectedAcademicYear();
+  const { selectedAcademicYear, academicYears } = useSelectedAcademicYear();
   const [students, setStudents] = useState<Student[]>([]);
+  const { session } = useSession();
+  const canSeeBalances = hasSessionPermission(session, "finance.fee-order.read");
+  const [balances, setBalances] = useState<ReturnType<typeof feesThrough> | null>();
+  useEffect(() => {
+    let current = true;
+    setBalances(undefined);
+    if (canSeeBalances && selectedAcademicYear && students.length) {
+      void studentCharges(
+        students.map((s) => s.id),
+        true,
+      )
+        .then((rows) => {
+          if (current) setBalances(feesThrough(rows, academicYears, selectedAcademicYear.id));
+        })
+        .catch(() => {
+          if (current) setBalances(null);
+        });
+    }
+    return () => {
+      current = false;
+    };
+  }, [canSeeBalances, students, academicYears, selectedAcademicYear]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [terms, setTerms] = useState<DegreeOption[]>([]);
   const requestVersion = useRef(0);
@@ -494,6 +519,14 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
           </span>
           <div className="min-w-0">
             <p className="truncate font-bold text-brand-700">{student.name}</p>
+            {canSeeBalances &&
+              (balances === null ? (
+                <p className="text-xs text-slate-500">Balance unavailable</p>
+              ) : (balances?.get(student.id)?.due ?? 0) > 0 ? (
+                <p className="text-xs font-medium text-amber-800">
+                  {money(balances!.get(student.id)!.due)} due
+                </p>
+              ) : null)}
             <p className="truncate text-[11px] text-slate-500">
               {student.guardian?.name || "No guardian recorded"}
             </p>

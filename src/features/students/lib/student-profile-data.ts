@@ -78,7 +78,6 @@ export async function loadStudentProfileData(
     access.readFeeOrders
       ? listFeeOrders({
           studentId: student.id,
-          campusId: student.enrollment.campusId,
         })
       : Promise.resolve([] as FeeOrder[]),
     access.readCampuses ? listCampuses() : Promise.resolve([] as Campus[]),

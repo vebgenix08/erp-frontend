@@ -1,3 +1,4 @@
+import { levelChoices, levelName } from "../../academic-promotions/study-level";
 import { ArrowRight, FolderTree, GraduationCap, Layers3, Pencil, Plus, School } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
@@ -167,6 +168,10 @@ export function AcademicStructureManagement() {
     [programs, classes, sections],
   );
 
+  const standardClasses =
+    (editTarget?.type ?? createTarget) === "class"
+      ? levelChoices(selectedAcademicUnit?.type)
+      : undefined;
   function openCreate(target: CreateTarget, selectedProgramId = "", selectedClassId = "") {
     setCreateTarget(target);
     setEditTarget(null);
@@ -180,7 +185,11 @@ export function AcademicStructureManagement() {
   function openEdit(target: CreateTarget, record: EditTarget["record"]) {
     setCreateTarget(null);
     setEditTarget({ type: target, record });
-    setName(record.name);
+    setName(
+      target === "class" && selectedAcademicUnit
+        ? (levelName(selectedAcademicUnit.type, record.name) ?? record.name)
+        : record.name,
+    );
     setDescription(record.description ?? "");
     setFormError(null);
   }
@@ -546,12 +555,27 @@ export function AcademicStructureManagement() {
           ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="academic-record-name">Name</Label>
-            <Input
-              id="academic-record-name"
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
+            {standardClasses ? (
+              <Select value={name} onValueChange={setName}>
+                <SelectTrigger id="academic-record-name" className="h-9 w-full text-sm">
+                  <SelectValue placeholder="Select a level" />
+                </SelectTrigger>
+                <SelectContent>
+                  {standardClasses.map((n) => (
+                    <SelectItem key={n} value={n}>
+                      {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input
+                id="academic-record-name"
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="academic-record-description">Description</Label>

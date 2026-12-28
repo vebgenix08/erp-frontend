@@ -310,7 +310,7 @@ export function AcademicYearsManagement() {
                 required
                 value={form.name}
                 onChange={(e) => setForm((v) => ({ ...v, name: e.target.value }))}
-                placeholder="Academic Year 2027-28"
+                placeholder="2027-28"
               />
             </div>
             <div className="space-y-1.5">
@@ -321,7 +321,26 @@ export function AcademicYearsManagement() {
                 type="date"
                 disabled={editing?.status === "ACTIVE"}
                 value={form.startDate}
-                onChange={(e) => setForm((v) => ({ ...v, startDate: e.target.value }))}
+                onChange={(e) => {
+                  const startDate = e.target.value;
+                  setForm((v) => {
+                    if (editing || !/^\d{4}-\d{2}-\d{2}$/.test(startDate))
+                      return { ...v, startDate };
+                    const start = new Date(startDate + "T00:00:00Z");
+                    const y = start.getUTCFullYear();
+                    const endDate = new Date(
+                      Date.UTC(y + 1, start.getUTCMonth(), start.getUTCDate() - 1),
+                    )
+                      .toISOString()
+                      .slice(0, 10);
+                    return {
+                      ...v,
+                      startDate,
+                      endDate,
+                      name: String(y) + "-" + String(y + 1).slice(-2),
+                    };
+                  });
+                }}
               />
             </div>
             <div className="space-y-1.5">
