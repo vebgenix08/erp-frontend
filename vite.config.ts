@@ -24,12 +24,16 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       {
         name: "portal-link-preview",
-        transformIndexHtml(html: string) {
-          const url =
-            process.env.VITE_DEPLOY_ENV === "production"
-              ? "https://app.vebgenix.com"
-              : process.env.DEV_FRONTEND_BASE_URL || "https://dlapq00nog4eq.cloudfront.net";
-          return html.replaceAll("__PORTAL_URL__", new URL(url).origin);
+        // Resolve absolute social image URLs before Vite prefixes local asset paths.
+        transformIndexHtml: {
+          order: "pre",
+          handler(html: string) {
+            const url =
+              process.env.VITE_DEPLOY_ENV === "production"
+                ? "https://app.vebgenix.com"
+                : process.env.DEV_FRONTEND_BASE_URL || "https://dlapq00nog4eq.cloudfront.net";
+            return html.replaceAll("__PORTAL_URL__", new URL(url).origin);
+          },
         },
       },
       tailwindcss(),

@@ -487,7 +487,8 @@ export function TwilioMessagingSettings({
             <p className="text-xs text-slate-500">
               {hasUnsavedChanges
                 ? "Save your current Twilio settings before testing them."
-                : integration?.lastTestAt
+                : integration?.lastTestAt &&
+                    (whatsAppEnabled || integration.lastTestChannel !== "WHATSAPP")
                   ? `Last test: ${channelName(integration.lastTestChannel ?? "SMS")} · ${integration.lastTestStatus ?? "unknown"} · ${integration.lastTestRecipientMasked ?? "recipient hidden"}`
                   : "No test message has been sent from this tenant configuration."}
             </p>
