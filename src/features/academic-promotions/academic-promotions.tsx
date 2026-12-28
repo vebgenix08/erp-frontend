@@ -2,7 +2,7 @@ import { TransferCredit } from "../finance/ui/transfer-credit";
 import { isNextClass } from "./study-level";
 import { useState, useEffect, useRef } from "react";
 import { ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { ModernSelect } from "../../shared/ui/select";
@@ -246,6 +246,9 @@ function Group({
   busy: boolean;
   setBusy: (v: boolean) => void;
 }) {
+  const navigate = useNavigate();
+  const { selectAcademicYear } = useSelectedAcademicYear();
+  const [checkingOrders, setCheckingOrders] = useState(false);
   const [students, setStudents] = useState<Candidate[]>(),
     [problem, setProblem] = useState(""),
     [query, setQuery] = useState("");
@@ -312,6 +315,16 @@ function Group({
   const mapped = targetClass && placementFee(setup.config, targetClass, destSection);
   const sectionName = (id?: string) => setup.sections.find((s) => s.id === id)?.name ?? noSection;
   const completed = Object.values(results).filter((r) => r.ok).length;
+  const refreshOrders = async () => {
+    setCheckingOrders(true);
+    try {
+      setExisting(feeSummary(await balances({ campusId, academicYearId: target })));
+    } catch {
+      setExisting(undefined);
+    } finally {
+      setCheckingOrders(false);
+    }
+  };
   const apply = async () => {
     if (!targetClass || !confirmed || !selected.length || busy) return;
     setReview(false);
@@ -444,6 +457,16 @@ function Group({
           <span aria-live="polite" className="text-sm text-slate-600">
             {selected.length} selected · {completed} moved
           </span>
+          {completed > 0 && readFees && (
+            <Button
+              variant="outline"
+              disabled={busy || checkingOrders}
+              onClick={() => void refreshOrders()}
+            >
+              <RefreshCw size={15} className={checkingOrders ? "animate-spin" : ""} />
+              {checkingOrders ? "Checking orders..." : "Check annual orders"}
+            </Button>
+          )}
           <Button
             className="ml-auto"
             disabled={
@@ -540,7 +563,9 @@ function Group({
                         {order != null
                           ? money(order)
                           : result?.ok
-                            ? "Check Finance"
+                            ? existing
+                              ? "Awaiting order"
+                              : "Check Finance"
                             : existing
                               ? "No order"
                               : "—"}
@@ -577,10 +602,17 @@ function Group({
         {completed > 0 && (
           <p className="border-t p-4 text-sm text-slate-600">
             Placements saved. Annual orders are processed separately.{" "}
-            <Link to="/admin/students" className="font-semibold text-blue-700 underline">
-              View students
-            </Link>{" "}
-            in {endLabel}.
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                selectAcademicYear(target);
+                navigate("/admin/students");
+              }}
+              className="font-semibold text-blue-700 underline disabled:opacity-50"
+            >
+              View students in {endLabel}
+            </button>
           </p>
         )}
       </section>
@@ -595,10 +627,22 @@ function Group({
             {outcomes.find((o) => o.value === outcome)?.label} · {targetLabel} ·{" "}
             {sectionName(destSection)}
           </p>
+          {outcome === "CUSTOM" && (
+            <p className="break-words">
+              <span className="font-semibold">Placement reason</span> {reason.trim()}
+            </p>
+          )}
           <div className="max-h-48 divide-y overflow-y-auto rounded-lg border">
             {selected.map((s) => (
               <div key={s.id} className="flex flex-wrap justify-between gap-2 px-3 py-2">
-                <span>{s.name}</span>
+                <span>
+                  {s.name}
+                  {existing?.get(s.id)?.annual != null && (
+                    <span className="block text-xs text-blue-700">
+                      Existing {endLabel} order retained
+                    </span>
+                  )}
+                </span>
                 {fees && (
                   <span className="text-slate-600">
                     {fees.has(s.id) ? money(fees.get(s.id)!.due) + " due" : "No current order"}

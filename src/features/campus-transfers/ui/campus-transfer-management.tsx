@@ -291,7 +291,7 @@ export function CampusTransferManagement() {
                       <strong className="block text-slate-900">{item.studentName}</strong>
                       <span className="text-xs text-slate-500">
                         {item.registrationNumber}
-                        {item.registrationAction === "REGENERATE"
+                        {item.registrationAction === "REGENERATE" && item.status !== "CANCELLED"
                           ? ` -> ${item.targetRegistrationNumber}`
                           : ""}
                       </span>
@@ -309,10 +309,12 @@ export function CampusTransferManagement() {
                     </TableCell>
                     <TableCell>{formatAppDate(item.effectiveAt)}</TableCell>
                     <TableCell className="max-w-64 text-xs text-slate-600">
-                      {item.warning ??
-                        (item.financeAssessment
-                          ? "Finance assessment completed"
-                          : "Pending assessment")}
+                      {item.status === "CANCELLED"
+                        ? "Transfer cancelled"
+                        : (item.warning ??
+                          (item.financeAssessment
+                            ? "Finance assessment completed"
+                            : "Pending assessment"))}
                     </TableCell>
                     <TableCell>
                       <Badge variant={badge(item.status)}>{item.status.replaceAll("_", " ")}</Badge>
@@ -354,7 +356,13 @@ export function CampusTransferManagement() {
       <Modal
         open={Boolean(selected)}
         title={selected ? `Campus transfer for ${selected.studentName}` : "Campus transfer"}
-        description="Check the destination and fee adjustments before approving."
+        description={
+          selected?.status === "CANCELLED"
+            ? "This request is closed. The cancellation reason is in the history below."
+            : selected?.status === "COMPLETED"
+              ? "Review the completed move and fee adjustments."
+              : "Check the destination and fee adjustments before approving."
+        }
         onClose={() => setSelected(null)}
       >
         {selected ? (
@@ -398,18 +406,18 @@ export function CampusTransferManagement() {
                 {error}
               </div>
             )}
-            {selected.status !== "PROCESSING" && (
+            {selected.status !== "PROCESSING" && selected.status !== "CANCELLED" && (
               <TransferAmounts
                 completed={selected.status === "COMPLETED"}
                 assessment={selected.financeAssessment}
               />
             )}
-            {selected.warning ? (
+            {selected.status === "UNDER_REVIEW" && selected.warning ? (
               <div className="border border-amber-200 bg-amber-50 p-3 text-amber-800">
                 {selected.warning}
               </div>
             ) : null}
-            {selected.failureReason ? (
+            {selected.status === "FAILED" && selected.failureReason ? (
               <div className="border border-red-200 bg-red-50 p-3 text-red-700">
                 {selected.failureReason}
               </div>

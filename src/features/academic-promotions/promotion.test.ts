@@ -61,6 +61,19 @@ describe("Academic promotion", () => {
       ] as Charge[]).get("s"),
     ).toEqual({ paid: 5, due: 24, annual: 25 });
   });
+  it("keeps transfer credits separate from new payments", () => {
+    const result = feeSummary([
+      {
+        studentId: "s",
+        paidMinor: 5000,
+        transferCreditMinor: 10000,
+        balanceMinor: 16000,
+        totalMinor: 31000,
+        sourceType: "ANNUAL",
+      },
+    ] as Charge[]);
+    expect(result.get("s")).toEqual({ paid: 5000, credit: 10000, due: 16000, annual: 31000 });
+  });
   it("reads beyond 100 students and deduplicates overlapping pages", async () => {
     const query = vi.mocked(graphqlClient);
     query
