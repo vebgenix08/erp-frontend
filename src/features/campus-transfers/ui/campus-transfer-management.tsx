@@ -1,6 +1,11 @@
+import { ModernSelect } from "../../../shared/ui/select";
+import { getCampusTransfer } from "../../students/api/students.api";
+import { money } from "../../academic-promotions/promotion";
+import { hasSessionPermission } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
 import { ArrowRight, CheckCircle2, RefreshCw, Search, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { listClasses } from "../../academic-structure/api/academic-structure.api";
+import { listClasses, listSections } from "../../academic-structure/api/academic-structure.api";
 import type { AcademicClass } from "../../academic-structure/model/academic-structure.types";
 import {
   approveCampusTransfer,
@@ -44,7 +49,48 @@ const badge = (status: CampusTransfer["status"]) =>
         ? "warning"
         : "secondary";
 
+function TransferAmounts({ assessment, completed }: { assessment: unknown; completed: boolean }) {
+  if (!assessment) return null;
+  let values: Record<string, unknown>;
+  try {
+    const data = typeof assessment === "string" ? JSON.parse(assessment) : assessment;
+    if (!data || typeof data !== "object") return null;
+    values = data;
+  } catch {
+    return null;
+  }
+  const fields = [
+    ["sourceTotalMinor", "Original annual fee"],
+    ["sourcePaidMinor", "Paid at source"],
+    ["sourceClosedBalanceMinor", completed ? "Annual balance closed" : "Annual balance to close"],
+    ["additionalOutstandingMinor", "Additional charges due"],
+    ["destinationTotalMinor", "New annual fee"],
+    ["transferCreditMinor", "Credit at destination"],
+    ["destinationBalanceMinor", "New balance"],
+    ["residualTransferCreditMinor", "Excess credit for review"],
+  ] as const;
+  const amounts = fields.filter(
+    ([key]) =>
+      typeof values[key] === "number" &&
+      (key !== "residualTransferCreditMinor" || Number(values[key]) > 0),
+  );
+  if (!amounts.length) return null;
+  return (
+    <dl className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 px-3">
+      {amounts.map(([key, label]) => (
+        <div className="flex justify-between gap-3 py-2" key={key}>
+          <dt>{label}</dt>
+          <dd className="font-semibold tabular-nums">{money(Number(values[key]))}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 export function CampusTransferManagement() {
+  const { session } = useSession();
+  const canReview = hasSessionPermission(session, "academics.campus-transfer.approve");
+  const canCancel = hasSessionPermission(session, "academics.campus-transfer.cancel");
+  const [sections, setSections] = useState(new Map<string, string>());
   const [items, setItems] = useState<CampusTransfer[]>([]),
     [campuses, setCampuses] = useState<Campus[]>([]),
     [classes, setClasses] = useState<AcademicClass[]>([]);
@@ -72,8 +118,11 @@ export function CampusTransferManagement() {
         }),
         listCampuses(),
       ]);
+      const relevant = [
+        ...new Set(result.items.flatMap((row) => [row.source.campusId, row.target.campusId])),
+      ];
       const classRows = (
-        await Promise.all(campusRows.map((campus) => listClasses(campus.id)))
+        await Promise.all(relevant.map((id) => listClasses(id).catch(() => [])))
       ).flat();
       setItems(result.items);
       setTotal(result.total);
@@ -95,10 +144,49 @@ export function CampusTransferManagement() {
     [campuses],
   );
   const classNames = useMemo(() => new Map(classes.map((item) => [item.id, item.name])), [classes]);
+  const sourceCampus = selected?.source.campusId;
+  const targetCampus = selected?.target.campusId;
+  useEffect(() => {
+    if (!sourceCampus || !targetCampus) return;
+    let live = true;
+    void Promise.all(
+      [sourceCampus, targetCampus].map((id) => listSections(id).catch(() => [])),
+    ).then((lists) => {
+      if (live) setSections(new Map(lists.flat().map((row) => [row.id, row.name])));
+    });
+    return () => {
+      live = false;
+    };
+  }, [sourceCampus, targetCampus]);
   const replace = (saved: CampusTransfer) => {
     setItems((current) => current.map((item) => (item.id === saved.id ? saved : item)));
     setSelected(saved);
   };
+  useEffect(() => {
+    if (selected?.status !== "PROCESSING") return;
+    let cancelled = false;
+    let timer: number;
+    let attempts = 0;
+    const refresh = async () => {
+      try {
+        const updated = await getCampusTransfer(selected.id);
+        if (cancelled) return;
+        if (updated.status !== "PROCESSING") {
+          setSelected(updated);
+          setItems((rows) => rows.map((row) => (row.id === updated.id ? updated : row)));
+          return;
+        }
+        if (++attempts < 8) timer = window.setTimeout(refresh, 2500);
+      } catch {
+        if (!cancelled) setError("Refresh the transfer list to check the latest status.");
+      }
+    };
+    timer = window.setTimeout(refresh, 2000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [selected]);
   const approve = async () => {
     if (!selected) return;
     setBusy(true);
@@ -143,7 +231,7 @@ export function CampusTransferManagement() {
       <header>
         <h1 className="text-xl font-bold text-slate-900">Campus transfers</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Review student movement, finance handling, recovery status and enrollment completion.
+          Start a transfer from the student profile. Review fees and track each move here.
         </p>
       </header>
       {error ? (
@@ -164,18 +252,23 @@ export function CampusTransferManagement() {
             placeholder="Search student or registration number"
           />
         </div>
-        <select
+        <ModernSelect
+          className="sm:w-48"
           aria-label="Transfer status"
           value={status}
-          onChange={(event) => setStatus(event.target.value as typeof status)}
-          className="h-9 border border-slate-200 bg-white px-3 text-sm"
-        >
-          {statuses.map((item) => (
-            <option key={item} value={item}>
-              {item.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
+          onValueChange={(v) => setStatus(v as typeof status)}
+          options={statuses.map((value) => ({
+            value,
+            label:
+              value === "ALL"
+                ? "All statuses"
+                : value[0] + value.slice(1).toLowerCase().replaceAll("_", " "),
+          }))}
+        />
+        <Button variant="outline" disabled={loading} onClick={() => void load()}>
+          <RefreshCw size={15} />
+          Refresh
+        </Button>
       </div>
       {items.length ? (
         <>
@@ -261,7 +354,7 @@ export function CampusTransferManagement() {
       <Modal
         open={Boolean(selected)}
         title={selected ? `Campus transfer for ${selected.studentName}` : "Campus transfer"}
-        description="Internal references are intentionally hidden. Review the operational evidence before acting."
+        description="Check the destination and fee adjustments before approving."
         onClose={() => setSelected(null)}
       >
         {selected ? (
@@ -272,6 +365,9 @@ export function CampusTransferManagement() {
                 <dd className="font-semibold">
                   {campusNames.get(selected.source.campusId) ?? "Unavailable campus"} ·{" "}
                   {classNames.get(selected.source.classId) ?? "Unavailable class"}
+                  {selected.source.sectionId && sections.has(selected.source.sectionId)
+                    ? " · " + sections.get(selected.source.sectionId)
+                    : ""}
                 </dd>
               </div>
               <div>
@@ -279,6 +375,9 @@ export function CampusTransferManagement() {
                 <dd className="font-semibold">
                   {campusNames.get(selected.target.campusId) ?? "Unavailable campus"} ·{" "}
                   {classNames.get(selected.target.classId) ?? "Unavailable class"}
+                  {selected.target.sectionId && sections.has(selected.target.sectionId)
+                    ? " · " + sections.get(selected.target.sectionId)
+                    : ""}
                 </dd>
               </div>
               <div>
@@ -294,6 +393,17 @@ export function CampusTransferManagement() {
                 </dd>
               </div>
             </dl>
+            {error && (
+              <div role="alert" className="text-red-700">
+                {error}
+              </div>
+            )}
+            {selected.status !== "PROCESSING" && (
+              <TransferAmounts
+                completed={selected.status === "COMPLETED"}
+                assessment={selected.financeAssessment}
+              />
+            )}
             {selected.warning ? (
               <div className="border border-amber-200 bg-amber-50 p-3 text-amber-800">
                 {selected.warning}
@@ -322,24 +432,31 @@ export function CampusTransferManagement() {
             </div>
             {["UNDER_REVIEW", "FAILED"].includes(selected.status) ? (
               <div className="space-y-3 border-t border-slate-200 pt-4">
-                <Input
-                  value={cancelReason}
-                  onChange={(event) => setCancelReason(event.target.value)}
-                  placeholder="Cancellation reason (required only when cancelling)"
-                />
-                <div className="flex justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={busy || !cancelReason.trim()}
-                    onClick={() => void cancel()}
-                  >
-                    <XCircle className="h-4 w-4" />
-                    Cancel transfer
-                  </Button>
-                  {selected.status === "UNDER_REVIEW" ? (
+                {canCancel && (
+                  <Input
+                    aria-label="Cancellation reason"
+                    value={cancelReason}
+                    onChange={(event) => setCancelReason(event.target.value)}
+                    placeholder="Cancellation reason (required only when cancelling)"
+                  />
+                )}
+                <div className="flex flex-wrap justify-end gap-2">
+                  {canCancel && (
+                    <Button
+                      variant="outline"
+                      disabled={busy || !cancelReason.trim()}
+                      onClick={() => void cancel()}
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Cancel transfer
+                    </Button>
+                  )}
+                  {!canReview ? (
+                    <p>Only an authorized reviewer can approve or retry a transfer.</p>
+                  ) : selected.status === "UNDER_REVIEW" ? (
                     <Button disabled={busy} onClick={() => void approve()}>
                       <CheckCircle2 className="h-4 w-4" />
-                      Approve finance review
+                      Recheck and approve
                     </Button>
                   ) : (
                     <Button disabled={busy} onClick={() => void retry()}>

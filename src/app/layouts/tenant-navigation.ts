@@ -12,6 +12,7 @@ const capabilityRoutePrefixes: readonly (readonly [string, TenantCapabilityCode]
   ["/admin/setup/academic-structure", "ACADEMICS"],
   ["/admin/students", "STUDENT_MANAGEMENT"],
   ["/admin/student-documents", "STUDENT_MANAGEMENT"],
+  ["/admin/academic-promotions", "STUDENT_MANAGEMENT"],
   ["/admin/campus-transfers", "STUDENT_MANAGEMENT"],
   ["/admin/staff", "STAFF_MANAGEMENT"],
   ["/admin/access/users", "STAFF_MANAGEMENT"],

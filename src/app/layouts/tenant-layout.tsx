@@ -38,6 +38,7 @@ import {
   getSessionTenantLabel,
   isTenantCapabilityEnabled,
 } from "../../features/session/api/session.api";
+import { hasSessionPermission } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
@@ -173,6 +174,7 @@ function TenantWorkspace() {
 
   const academicOperationsLinks = [
     ["/admin/student-documents", "Certificates & ID Cards", FileText],
+    ["/admin/academic-promotions", "Academic Promotion", GraduationCap],
     ["/admin/campus-transfers", "Campus Transfers", RefreshCw],
   ] as const;
 
@@ -212,8 +214,12 @@ function TenantWorkspace() {
   const visiblePeopleLinks = peopleLinks.filter(([to]) =>
     isTenantPathEnabled(to, session?.capabilities),
   );
-  const visibleAcademicOperationsLinks = academicOperationsLinks.filter(([to]) =>
-    isTenantPathEnabled(to, session?.capabilities),
+  const visibleAcademicOperationsLinks = academicOperationsLinks.filter(
+    ([to]) =>
+      (to !== "/admin/academic-promotions" ||
+        (hasSessionPermission(session, "academics.enrollment.create") &&
+          hasSessionPermission(session, "academics.student.read"))) &&
+      isTenantPathEnabled(to, session?.capabilities),
   );
   const visibleAdmissionsLinks = admissionsLinks.filter(([to]) =>
     isTenantPathEnabled(to, session?.capabilities),

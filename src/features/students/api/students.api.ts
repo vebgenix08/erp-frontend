@@ -264,6 +264,9 @@ export async function getStudentByAdmissionApplicationId(id: string) {
 export async function changeStudentEnrollment(
   id: string,
   input: {
+    expectedEnrollmentId?: string;
+    promotionOutcome?: "PROMOTE" | "REPEAT" | "CUSTOM";
+    academicApprovalConfirmed?: boolean;
     campusId: string;
     academicYearId: string;
     classId: string;
@@ -365,6 +368,8 @@ export async function listCampusTransferPage(filter: {
     >(
       `query CampusTransferPage($filter:CampusTransferPageFilter){campusTransferPage(filter:$filter){items{${campusTransferFields}} page pageSize total totalPages}}`,
       { filter },
+      undefined,
+      { bypassCache: true },
     )
   ).campusTransferPage;
 }
@@ -469,4 +474,36 @@ export async function updateStudentNote(id: string, body: string) {
       { id, input: { body } },
     )
   ).updateStudentNote;
+}
+
+export type PlacementHistory = Pick<
+  Student["enrollment"],
+  | "id"
+  | "campusId"
+  | "academicYearId"
+  | "classId"
+  | "sectionId"
+  | "rollNumber"
+  | "status"
+  | "enrolledAt"
+> & { promotionOutcome?: "PROMOTE" | "REPEAT" | "CUSTOM" | null };
+export async function getEnrollmentHistory(id: string) {
+  return (
+    await graphqlClient<{ enrollmentHistory: PlacementHistory[] }, { id: string }>(
+      "query EnrollmentHistory($id:ID!){enrollmentHistory(id:$id){id campusId academicYearId classId sectionId rollNumber status enrolledAt promotionOutcome}}",
+      { id },
+      undefined,
+      { bypassCache: true },
+    )
+  ).enrollmentHistory;
+}
+export async function getCampusTransfer(id: string) {
+  return (
+    await graphqlClient<{ campusTransfer: CampusTransfer }, { id: string }>(
+      "query CampusTransfer($id:ID!){campusTransfer(id:$id){" + campusTransferFields + "}}",
+      { id },
+      undefined,
+      { bypassCache: true },
+    )
+  ).campusTransfer;
 }

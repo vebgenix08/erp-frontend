@@ -1,3 +1,5 @@
+import { ModernSelect } from "../../../shared/ui/select";
+import { getEnrollmentHistory, type PlacementHistory } from "../api/students.api";
 import {
   history as loadDegreeHistory,
   type Enrollment,
@@ -173,6 +175,12 @@ export function StudentProfile() {
   const navigate = useNavigate();
   const { session } = useSession();
   const canUpdateStudent = hasSessionPermission(session, "academics.student.update");
+  const canTransfer = hasSessionPermission(session, "academics.campus-transfer.create");
+  const canReadTransfers = hasSessionPermission(session, "academics.campus-transfer.read");
+  const [placements, setPlacements] = useState<PlacementHistory[] | null>(null);
+  const [pastLabels, setPastLabels] = useState(new Map<string, string>());
+  const [previousDues, setPreviousDues] = useState<FeeOrder[]>([]);
+  const campusVersion = useRef(0);
   const canChangeEnrollment = hasSessionPermission(session, "academics.enrollment.create");
   const canReadStudentAccess = hasSessionPermission(session, "identity.student-access.read");
   const canReadStudentFiles = hasSessionPermission(session, "storage.files.read");
@@ -277,6 +285,9 @@ export function StudentProfile() {
       const record = await getStudent(studentId);
       loadedResources.current.clear();
       setSemesterHistory(null);
+      setPlacements(null);
+      setPastLabels(new Map());
+      setPreviousDues([]);
       setAcademicProgress(null);
       setAcademicProgressLoading(false);
       setStudent(record);
@@ -339,7 +350,21 @@ export function StudentProfile() {
           setProfilePhotoUrl("");
         }
       }
-      setOrders(profileData.feeOrders);
+      setOrders(
+        profileData.feeOrders.filter(
+          (row) =>
+            row.academicYearId === record.enrollment.academicYearId &&
+            !["CLOSED", "CANCELLED"].includes(row.status),
+        ),
+      );
+      setPreviousDues(
+        profileData.feeOrders.filter(
+          (row) =>
+            row.academicYearId !== record.enrollment.academicYearId &&
+            row.balanceMinor > 0 &&
+            ["OPEN", "PARTIALLY_PAID"].includes(row.status),
+        ),
+      );
       setPayments([]);
       setDocuments(profileData.files);
       setIssuedDocuments([]);
@@ -426,7 +451,9 @@ export function StudentProfile() {
       required.add("issuedDocuments");
     }
     if (tab === "notes" || tab === "timeline") required.add("notes");
-    if (tab === "academic" || tab === "timeline") required.add("transfers");
+    if (canReadTransfers && (tab === "academic" || tab === "timeline")) required.add("transfers");
+    if (tab === "academic" && academicSubTab === "HISTORY" && !student.enrollment.degree)
+      required.add("placements");
     if (tab === "academic" && academicSubTab === "HISTORY" && student.enrollment.degree)
       required.add("degreeHistory");
     const missing = [...required].filter((key) => !loadedResources.current.has(key));
@@ -472,6 +499,26 @@ export function StudentProfile() {
       } else if (key === "notes") {
         const rows = await listStudentNotes(student.id);
         if (active) setNotes(rows);
+      } else if (key === "placements") {
+        const history = await getEnrollmentHistory(student.id).catch((error) => {
+          if (active) setPlacements([]);
+          throw error;
+        });
+        const previous = [
+          ...new Set(
+            history.map((row) => row.campusId).filter((id) => id !== student.enrollment.campusId),
+          ),
+        ];
+        const groups = await Promise.all(
+          previous.map(async (id) => [
+            ...(canReadClasses ? await listClasses(id).catch(() => []) : []),
+            ...(canReadSections ? await listSections(id).catch(() => []) : []),
+          ]),
+        );
+        if (active) {
+          setPastLabels(new Map(groups.flat().map((row) => [row.id, row.name])));
+          setPlacements(history.reverse());
+        }
       } else if (key === "degreeHistory") {
         const rows = await loadDegreeHistory(student.id);
         if (active) setSemesterHistory(rows);
@@ -496,7 +543,17 @@ export function StudentProfile() {
     return () => {
       active = false;
     };
-  }, [academicSubTab, canReadAcademicProgress, canReadStudentFiles, student, tab, tabDataRetry]);
+  }, [
+    academicSubTab,
+    canReadAcademicProgress,
+    canReadStudentFiles,
+    canReadTransfers,
+    canReadClasses,
+    canReadSections,
+    student,
+    tab,
+    tabDataRetry,
+  ]);
 
   const totals = useMemo(
     () =>
@@ -545,6 +602,7 @@ export function StudentProfile() {
 
   function beginEnrollmentChange() {
     if (!student) return;
+    campusVersion.current++;
     setTargetCampusId(student.enrollment.campusId);
     setTargetPrograms(programs);
     setTargetClasses(classes);
@@ -647,6 +705,10 @@ export function StudentProfile() {
   }
 
   async function selectTargetCampus(cId: string) {
+    const version = ++campusVersion.current;
+    setTargetPrograms([]);
+    setTargetClasses([]);
+    setTargetSections([]);
     setTargetCampusId(cId);
     setClassId("");
     setSectionId("");
@@ -662,6 +724,7 @@ export function StudentProfile() {
         listClasses(cId),
         listSections(cId),
       ]);
+      if (version !== campusVersion.current) return;
       setTargetPrograms(programRows);
       setTargetClasses(classRows);
       setTargetSections(sectionRows);
@@ -688,15 +751,21 @@ export function StudentProfile() {
         });
         setCampusTransfers((current) => [transfer, ...current]);
         setEditingEnrollment(false);
+        if (location.pathname.startsWith("/admin/") && canReadTransfers)
+          navigate("/admin/campus-transfers");
+        else setTab("timeline");
         return;
       }
       const record = await changeStudentEnrollment(student.id, {
+        expectedEnrollmentId: student.enrollment.id,
         campusId: targetCampusId,
         academicYearId: student.enrollment.academicYearId,
         classId,
         ...(sectionId ? { sectionId } : {}),
         reason: changeReason.trim(),
       });
+      loadedResources.current.delete("placements");
+      setPlacements(null);
       setStudent(record);
       setPrograms(targetPrograms);
       setClasses(targetClasses);
@@ -1571,31 +1640,65 @@ export function StudentProfile() {
               <h3 className="text-xs font-extrabold text-slate-900">
                 Class & Section Enrollment History
               </h3>
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50 text-xs font-bold text-slate-600">
-                    <TableHead>Class - Section</TableHead>
-                    <TableHead>Roll No.</TableHead>
-                    <TableHead>Enrolled Date</TableHead>
-                    <TableHead>Remarks</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="text-xs">
-                  <TableRow>
-                    <TableCell className="font-bold text-slate-800">
-                      {labels.academicClass}{" "}
-                      {labels.section !== "Not assigned" ? `- ${labels.section}` : ""}
-                    </TableCell>
-                    <TableCell className="font-mono">
-                      {student.enrollment.rollNumber || "—"}
-                    </TableCell>
-                    <TableCell>{dateStr(student.enrollment.enrolledAt)}</TableCell>
-                    <TableCell>
-                      <Badge variant="success">Current</Badge>
-                    </TableCell>
-                  </TableRow>
-                </TableBody>
-              </Table>
+              {placements === null ? (
+                <p>Loading placements...</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Academic year</TableHead>
+                      <TableHead>Campus</TableHead>
+                      <TableHead>Class</TableHead>
+                      <TableHead>Section</TableHead>
+                      <TableHead>Roll no.</TableHead>
+                      <TableHead>Enrolled</TableHead>
+                      <TableHead>Decision</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {placements.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell>
+                          {academicYears.find((y) => y.id === row.academicYearId)?.name ??
+                            "Unavailable"}
+                        </TableCell>
+                        <TableCell>
+                          {campuses.find((c) => c.id === row.campusId)?.name ?? "Unavailable"}
+                        </TableCell>
+                        <TableCell>
+                          {classes.find((c) => c.id === row.classId)?.name ??
+                            pastLabels.get(row.classId) ??
+                            "Unavailable"}
+                        </TableCell>
+                        <TableCell>
+                          {row.sectionId
+                            ? (sections.find((s) => s.id === row.sectionId)?.name ??
+                              pastLabels.get(row.sectionId) ??
+                              "Unavailable")
+                            : "Unassigned"}
+                        </TableCell>
+                        <TableCell>{row.rollNumber || "—"}</TableCell>
+                        <TableCell>{dateStr(row.enrolledAt)}</TableCell>
+                        <TableCell>
+                          {row.promotionOutcome
+                            ? {
+                                PROMOTE: "Promoted",
+                                REPEAT: "Repeated",
+                                CUSTOM: "Custom placement",
+                              }[row.promotionOutcome]
+                            : "—"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={row.status === "ACTIVE" ? "success" : "secondary"}>
+                            {row.status === "ACTIVE" ? "Current" : row.status.toLowerCase()}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
             </div>
           )}
 
@@ -1907,6 +2010,30 @@ export function StudentProfile() {
               </div>
             </div>
 
+            {previousDues.length > 0 && (
+              <div className="mb-4 space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-900">
+                <h3 className="font-semibold">Previous year dues</h3>
+                {previousDues.map((order) => (
+                  <div className="flex flex-wrap items-center justify-between gap-2" key={order.id}>
+                    <span>
+                      {[
+                        academicYears.find((y) => y.id === order.academicYearId)?.name,
+                        classes.find((c) => c.id === order.classId)?.name,
+                        sections.find((s) => s.id === order.sectionId)?.name,
+                        order.structureName,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                    <strong>{money(order.balanceMinor)}</strong>
+                  </div>
+                ))}
+                <p className="text-xs">
+                  These amounts remain in their original academic year and are excluded from the
+                  totals above.
+                </p>
+              </div>
+            )}
             {/* Fee Orders Table */}
             <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -2717,66 +2844,46 @@ export function StudentProfile() {
               <Label htmlFor="change-campus" className="font-bold text-slate-800">
                 Campus
               </Label>
-              <select
-                id="change-campus"
+              <ModernSelect
+                aria-label="Campus"
                 value={targetCampusId}
-                onChange={(event) => void selectTargetCampus(event.target.value)}
-                required
-                className="flex h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800"
-              >
-                <option value="">Select campus</option>
-                {campuses
+                disabled={!canTransfer || !!student.enrollment.degree || savingEnrollment}
+                onValueChange={(v) => void selectTargetCampus(v)}
+                options={campuses
                   .filter((c) => c.status === "ACTIVE")
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
+                  .map((c) => ({ value: c.id, label: c.name }))}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="change-class" className="font-bold text-slate-800">
-                Class
-              </Label>
-              <select
-                id="change-class"
+              <Label>Class</Label>
+              <ModernSelect
+                aria-label="Class"
+                placeholder="Select class"
                 value={classId}
-                onChange={(e) => {
-                  setClassId(e.target.value);
+                disabled={savingEnrollment}
+                onValueChange={(v) => {
+                  setClassId(v);
                   setSectionId("");
                 }}
-                required
-                className="flex h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800"
-              >
-                <option value="">Select class</option>
-                {withProgramContext(targetClasses, targetPrograms)
-                  .filter((item) => item.status === "ACTIVE")
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {academicClassOptionLabel(item)}
-                    </option>
-                  ))}
-              </select>
+                options={withProgramContext(targetClasses, targetPrograms)
+                  .filter((c) => c.status === "ACTIVE")
+                  .map((c) => ({ value: c.id, label: academicClassOptionLabel(c) }))}
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="change-sec" className="font-bold text-slate-800">
-                Section
-              </Label>
-              <select
-                id="change-sec"
+              <Label>Section</Label>
+              <ModernSelect
+                aria-label="Section"
                 value={sectionId}
-                onChange={(e) => setSectionId(e.target.value)}
-                className="flex h-8.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800"
-              >
-                <option value="">Not assigned</option>
-                {targetSections
-                  .filter((item) => item.status === "ACTIVE" && item.classId === classId)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-              </select>
+                disabled={savingEnrollment || !classId}
+                onValueChange={setSectionId}
+                options={[
+                  { value: "", label: "Assign later" },
+                  ...targetSections
+                    .filter((s) => s.status === "ACTIVE" && s.classId === classId)
+                    .map((s) => ({ value: s.id, label: s.name })),
+                ]}
+              />
             </div>
           </div>
 
@@ -2786,15 +2893,27 @@ export function StudentProfile() {
             </Label>
             <textarea
               id="change-reason"
+              minLength={5}
               value={changeReason}
               onChange={(e) => setChangeReason(e.target.value)}
               required
-              placeholder="Reason for change"
+              placeholder="Reason for change (at least 5 characters)"
               rows={2}
               className="flex w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium resize-none font-sans"
             />
           </div>
 
+          {targetCampusId !== student.enrollment.campusId && (
+            <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">
+              The academic year stays the same. Paid annual fees go to Finance for credit review.
+              Open additional charges must be settled before the move.
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-red-700">
+              {error}
+            </p>
+          )}
           <Separator />
           <div className="flex justify-end gap-2 pt-2">
             <Button
@@ -2809,7 +2928,9 @@ export function StudentProfile() {
             <Button
               size="sm"
               variant="brand"
-              disabled={savingEnrollment || !targetCampusId || !classId || !changeReason.trim()}
+              disabled={
+                savingEnrollment || !targetCampusId || !classId || changeReason.trim().length < 5
+              }
               className="h-8 text-xs font-bold"
             >
               {savingEnrollment

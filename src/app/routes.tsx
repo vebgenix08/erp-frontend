@@ -258,6 +258,10 @@ const AdminStudentDocumentsPage = lazyComponent(
   () => import("../pages/admin/student-documents-page"),
   "AdminStudentDocumentsPage",
 );
+const AcademicPromotions = lazyComponent(
+  () => import("../features/academic-promotions/academic-promotions"),
+  "AcademicPromotions",
+);
 const AdminCampusTransfersPage = lazyComponent(
   () => import("../pages/admin/campus-transfers-page"),
   "AdminCampusTransfersPage",
@@ -531,6 +535,7 @@ export function AppRoutes() {
               <Route path="/admin/students" element={<AdminStudentsPage />} />
               <Route path="/admin/students/:studentId" element={<AdminStudentDetailPage />} />
               <Route path="/admin/student-documents" element={<AdminStudentDocumentsPage />} />
+              <Route path="/admin/academic-promotions" element={<AcademicPromotions />} />
               <Route path="/admin/campus-transfers" element={<AdminCampusTransfersPage />} />
               <Route path="/admin/staff" element={<AdminStaffPage />} />
               <Route path="/admin/staff/new" element={<AdminStaffNewPage />} />
