@@ -316,7 +316,7 @@ export function TeacherClassWorkspacePage() {
         title="Class Workspace"
         description={`${group} · ${currentAssignment.subjectName} · ${currentAssignment.campusName} · ${workspace.academicYear.name} · ${readable(currentAssignment.componentType || "Theory")}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="grid w-full min-w-0 grid-cols-2 items-stretch gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal [&>button]:px-2 [&_svg]:mr-0 sm:flex sm:w-auto sm:flex-wrap sm:[&>button]:px-4">
             <Button
               variant="outline"
               onClick={() => openContextualPage("/workspace/attendance")}
@@ -338,9 +338,9 @@ export function TeacherClassWorkspacePage() {
       {/* Class Switcher Toolbar */}
       <WorkspaceSurface>
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 flex-1 max-w-xl">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-xl sm:flex-row sm:items-center sm:gap-3">
             <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
-              Switch Assigned Class:
+              Switch assigned class
             </span>
             <ModernSelect
               aria-label="Assigned class"
@@ -351,7 +351,7 @@ export function TeacherClassWorkspacePage() {
                   state: { offeringId: val },
                 })
               }
-              className="w-full"
+              className="w-full min-w-0"
               options={offeringOptions}
             />
           </div>
@@ -446,9 +446,13 @@ export function TeacherClassWorkspacePage() {
       </div>
 
       {/* Main Tabbed Interface */}
-      <WorkspaceSurface>
+      <WorkspaceSurface className="@container/class-tabs">
         {/* Navigation Tabs */}
-        <div className="flex overflow-x-auto border-b border-slate-200 p-2 gap-1 bg-slate-50/50">
+        <div
+          role="group"
+          aria-label="Class workspace views"
+          className="grid grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50/50 p-2 @max-[620px]/class-tabs:[&>button:first-child]:col-span-2 @min-[620px]/class-tabs:grid-cols-12 @min-[620px]/class-tabs:[&>button:nth-child(-n+4)]:col-span-3 @min-[620px]/class-tabs:[&>button:nth-child(n+5)]:col-span-4 @min-[1040px]/class-tabs:flex @min-[1040px]/class-tabs:[&>button]:flex-1"
+        >
           {(
             [
               { key: "OVERVIEW", label: "Class Analytics", icon: BarChart3 },
@@ -470,14 +474,15 @@ export function TeacherClassWorkspacePage() {
               <button
                 key={item.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setTab(item.key)}
-                className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all whitespace-nowrap ${
+                className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 ${
                   active
                     ? "bg-brand-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
                 }`}
               >
-                <Icon size={15} />
+                <Icon size={15} className="shrink-0 max-[370px]:hidden" />
                 <span>{item.label}</span>
               </button>
             );
@@ -486,15 +491,15 @@ export function TeacherClassWorkspacePage() {
 
         {/* Tab 1: Class Analytics & Overview */}
         {tab === "OVERVIEW" && (
-          <div className="p-5 space-y-6">
+          <div className="space-y-4 p-3 sm:space-y-6 sm:p-5">
             {/* Top Cards: Subject Allocation and Delivery Health */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="grid min-w-0 gap-4 md:grid-cols-2">
+              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs [overflow-wrap:anywhere] sm:p-5">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <GraduationCap size={18} className="text-brand-600" />
                   <span>Academic Subject Assignment</span>
                 </h3>
-                <dl className="mt-4 grid grid-cols-[140px_1fr] gap-y-3 text-xs">
+                <dl className="mt-4 grid min-w-0 gap-x-3 gap-y-1 text-xs [overflow-wrap:anywhere] max-sm:[&>dt:not(:first-child)]:mt-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-y-3">
                   <dt className="font-semibold text-slate-500">Class & Section</dt>
                   <dd className="font-bold text-slate-900">{group}</dd>
                   <dt className="font-semibold text-slate-500">Subject Name</dt>
@@ -506,11 +511,13 @@ export function TeacherClassWorkspacePage() {
                   <dt className="font-semibold text-slate-500">Campus Unit</dt>
                   <dd className="font-bold text-slate-900">{currentAssignment.campusName}</dd>
                   <dt className="font-semibold text-slate-500">Academic Year</dt>
-                  <dd className="font-bold text-slate-900">{workspace.academicYear.name}</dd>
+                  <dd className="font-bold text-slate-900">
+                    {workspace.academicYear.name.replace(/^academic year\s*/i, "")}
+                  </dd>
                 </dl>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs [overflow-wrap:anywhere] sm:p-5">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <TrendingUp size={18} className="text-blue-950" />
                   <span>Assessment Performance</span>
@@ -528,12 +535,12 @@ export function TeacherClassWorkspacePage() {
             </div>
 
             {/* Quick Actions Bar */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="@container/shortcuts space-y-3 rounded-2xl border border-slate-200 bg-slate-50/50 p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <Sparkles size={17} className="text-brand-600" />
-                <span className="text-xs font-bold text-slate-900">Quick Class Workflows:</span>
+                <span className="text-xs font-bold text-slate-900">Class shortcuts</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="grid gap-2 @min-[340px]/shortcuts:grid-cols-2 @min-[660px]/shortcuts:grid-cols-4 [&>button]:min-h-10 [&>button]:justify-start [&>button]:px-3 @min-[660px]/shortcuts:[&>button]:justify-center">
                 <Button
                   size="sm"
                   variant="outline"
@@ -655,8 +662,8 @@ export function TeacherClassWorkspacePage() {
 
         {/* Tab 3: Attendance History & Records */}
         {tab === "ATTENDANCE" && (
-          <div className="p-5 space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="space-y-5 p-3 sm:p-5">
+            <div className="flex flex-col gap-3 [overflow-wrap:anywhere] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Class Attendance Summary</h3>
                 <p className="text-xs text-slate-500 font-medium">
@@ -721,8 +728,8 @@ export function TeacherClassWorkspacePage() {
 
         {/* Tab 4: Grading & Results */}
         {tab === "GRADING" && (
-          <div className="p-5 space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="space-y-5 p-3 sm:p-5">
+            <div className="flex flex-col gap-3 [overflow-wrap:anywhere] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Exam & Assessment Results</h3>
                 <p className="text-xs text-slate-500 font-medium">
@@ -800,8 +807,8 @@ export function TeacherClassWorkspacePage() {
         )}
 
         {tab === "COURSE_PLAN" && (
-          <div className="p-5 space-y-5">
-            <div className="flex items-center justify-between gap-3">
+          <div className="space-y-5 p-3 sm:p-5">
+            <div className="flex flex-col gap-3 [overflow-wrap:anywhere] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Course plan</h3>
                 <p className="text-xs text-slate-500">
@@ -853,8 +860,8 @@ export function TeacherClassWorkspacePage() {
 
         {/* Tab 5: Study Resources & Digital Materials */}
         {tab === "RESOURCES" && (
-          <div className="p-5 space-y-5">
-            <div className="flex items-center justify-between">
+          <div className="space-y-5 p-3 sm:p-5">
+            <div className="flex flex-col gap-3 [overflow-wrap:anywhere] sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Study Materials & Notes</h3>
                 <p className="text-xs text-slate-500 font-medium">
