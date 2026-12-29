@@ -296,7 +296,7 @@ export function TeacherDashboardPage() {
         </div>
       </WorkspaceSurface>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
         <WorkspaceSurface>
           <WorkspaceSectionHeading
             title={
@@ -392,7 +392,7 @@ export function TeacherDashboardPage() {
         </WorkspaceSurface>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
         <WorkspaceSurface>
           <WorkspaceSectionHeading
             title="My teaching assignments"

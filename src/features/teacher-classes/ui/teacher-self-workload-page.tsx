@@ -55,7 +55,7 @@ export function TeacherSelfWorkloadPage() {
           tone={workspace.issues.length ? "rose" : "navy"}
         />
       </div>
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <WorkspaceSurface>
           <div className="border-b border-slate-200 px-4 py-3">
             <h2 className="text-sm font-extrabold text-slate-950">Daily allocation</h2>
@@ -65,7 +65,7 @@ export function TeacherSelfWorkloadPage() {
               workspace.dailyBreakdown.map((day) => (
                 <div
                   key={day.dayOfWeek}
-                  className="grid grid-cols-[1fr_110px_110px] gap-3 px-4 py-3 text-xs"
+                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-3 text-xs sm:grid-cols-[1fr_110px_110px] sm:gap-3 sm:px-4 max-sm:[&>span]:max-w-16"
                 >
                   <strong>{readable(day.dayOfWeek)}</strong>
                   <span className="text-right font-semibold text-slate-600">

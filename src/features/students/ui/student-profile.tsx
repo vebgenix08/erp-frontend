@@ -938,7 +938,7 @@ export function StudentProfile() {
   const returnTo = (location.state as { from?: string } | null)?.from ?? directoryPath;
 
   return (
-    <section className="space-y-5 pb-12">
+    <section className="@container/profile space-y-5 pb-12">
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <Button
           type="button"
@@ -1083,7 +1083,18 @@ export function StudentProfile() {
       </div>
 
       {/* 8 Tab Navigation Bar */}
-      <div className="flex items-center gap-2 border-b border-slate-200 bg-white px-2 rounded-xl border overflow-x-auto shadow-2xs">
+      <div
+        role="group"
+        aria-label="Student profile sections"
+        className={cn(
+          "flex flex-wrap items-stretch gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-2xs",
+          canReadStudentFiles &&
+            canReadFeeOrders &&
+            canReadStudentNotes &&
+            canReadAcademicProgress &&
+            "grid grid-cols-2 @min-[540px]/profile:grid-cols-4 @min-[1030px]/profile:grid-cols-8",
+        )}
+      >
         {(Object.keys(tabLabels) as Tab[])
           .filter(
             (tabKey) =>
@@ -1099,12 +1110,13 @@ export function StudentProfile() {
               <button
                 key={tabKey}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setTab(tabKey)}
                 className={cn(
-                  "flex items-center gap-2 py-3 px-4 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap",
+                  "flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap focus-visible:ring-2 focus-visible:ring-brand-500",
                   isActive
-                    ? "border-brand-600 text-brand-700 font-extrabold bg-brand-50/40 rounded-t-lg"
-                    : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50",
+                    ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-50",
                 )}
               >
                 <Icon size={15} />
@@ -2009,10 +2021,10 @@ export function StudentProfile() {
 
       {/* TAB 3: FEE PAYMENTS VIEW */}
       {tab === "finance" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
-          <div className="space-y-6">
+        <div className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="@container/fees min-w-0 space-y-6">
             {/* 5 KPI Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 gap-3 @min-[500px]/fees:grid-cols-6 @min-[780px]/fees:grid-cols-5 [&>div]:min-w-0 [&>div]:[overflow-wrap:anywhere] @max-[500px]/fees:[&>div:last-child]:col-span-full @min-[500px]/fees:@max-[780px]/fees:[&>div:nth-child(-n+3)]:col-span-2 @min-[500px]/fees:@max-[780px]/fees:[&>div:nth-child(n+4)]:col-span-3">
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">
                   Total Payable
@@ -2186,12 +2198,12 @@ export function StudentProfile() {
           </div>
 
           {/* Right Sidebar */}
-          <div className="space-y-4">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 shadow-2xs">
+          <div className="order-first min-w-0 2xl:order-none">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs 2xl:block 2xl:space-y-3 2xl:p-4">
               <h3 className="text-xs font-extrabold text-slate-900 uppercase tracking-wide">
                 Quick Actions
               </h3>
-              <div className="space-y-1.5 text-xs font-bold">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold max-2xl:[&>button]:w-auto max-2xl:[&>button]:border max-2xl:[&>button]:border-slate-200">
                 <button
                   type="button"
                   disabled={openOrders.length === 0 || feeOrdersUnavailable}
@@ -2237,7 +2249,7 @@ export function StudentProfile() {
 
       {/* TAB 5: TIMELINE VIEW (STRICTLY REAL EVENTS) */}
       {tab === "timeline" && (
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5">
+        <div className="grid min-w-0 grid-cols-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_260px]">
           <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-2xs">
             <h3 className="text-xs font-extrabold text-slate-900 border-b border-slate-100 pb-2">
               Student Activity Timeline

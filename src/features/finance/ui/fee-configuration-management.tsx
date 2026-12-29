@@ -564,7 +564,10 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       )}
 
       {/* Tabs */}
-      <nav className="flex border-b border-slate-200" aria-label="Finance configuration steps">
+      <nav
+        className="grid grid-cols-2 gap-1 border-b border-slate-200 lg:flex lg:flex-wrap"
+        aria-label="Finance configuration steps"
+      >
         {tabs.map(({ key, label, icon: Icon, to }) => {
           const isActive = tab === key;
           const count =
@@ -579,8 +582,9 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
             <Link
               key={key}
               to={to}
+              aria-current={isActive ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2 border-b-2 px-4 py-2 text-xs font-semibold transition-all outline-none",
+                "flex min-h-10 min-w-0 items-center justify-center gap-2 border-b-2 px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 lg:px-4",
                 isActive
                   ? "border-brand-600 text-brand-700 font-bold"
                   : "border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300",

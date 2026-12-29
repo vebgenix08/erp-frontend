@@ -37,13 +37,15 @@ export function WorkspacePageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0 flex-[1_1_26rem] [overflow-wrap:anywhere]">
         <h1 className="text-2xl font-extrabold text-slate-950">{title}</h1>
         <p className="mt-1 max-w-4xl text-sm font-medium text-slate-500">{description}</p>
       </div>
       {actions ? (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full">
+          {actions}
+        </div>
       ) : null}
     </div>
   );
@@ -91,7 +93,7 @@ export function WorkspaceSurface({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-lg border border-slate-200 bg-white", className)}>
+    <section className={cn("min-w-0 rounded-lg border border-slate-200 bg-white", className)}>
       {children}
     </section>
   );
@@ -709,25 +711,27 @@ export function WorkspaceDataTable<Row extends { id: string }>({
               className="w-20"
             />
           </div>
-          <button
-            aria-label="Previous page"
-            disabled={currentPage === 1}
-            onClick={() => setPage(Math.max(1, currentPage - 1))}
-            className="grid h-11 w-11 place-items-center rounded border border-slate-200 disabled:opacity-40"
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <strong className="min-w-12 text-center text-slate-700">
-            {currentPage} / {totalPages}
-          </strong>
-          <button
-            aria-label="Next page"
-            disabled={currentPage === totalPages}
-            onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
-            className="grid h-11 w-11 place-items-center rounded border border-slate-200 disabled:opacity-40"
-          >
-            <ChevronRight size={15} />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              aria-label="Previous page"
+              disabled={currentPage === 1}
+              onClick={() => setPage(Math.max(1, currentPage - 1))}
+              className="grid h-11 w-11 place-items-center rounded border border-slate-200 disabled:opacity-40"
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <strong className="min-w-12 text-center text-slate-700">
+              {currentPage} / {totalPages}
+            </strong>
+            <button
+              aria-label="Next page"
+              disabled={currentPage === totalPages}
+              onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+              className="grid h-11 w-11 place-items-center rounded border border-slate-200 disabled:opacity-40"
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -775,7 +779,7 @@ export function WorkspaceDialog({
 
 export function WorkspaceDetails({ rows }: { rows: Array<[string, ReactNode]> }) {
   return (
-    <div className="grid overflow-hidden rounded-md border border-slate-200 sm:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 overflow-hidden rounded-md border border-slate-200 [overflow-wrap:anywhere] sm:grid-cols-2">
       {rows.map(([label, value]) => (
         <div
           key={label}

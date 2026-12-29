@@ -264,7 +264,7 @@ export function DepartmentOverview({
         </div>
       </WorkspaceSurface>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(280px,0.72fr)_minmax(0,1.28fr)]">
         <WorkspaceSurface>
           <div className="border-b border-slate-200 p-4">
             <h2 className="font-semibold text-slate-950">Priority actions</h2>

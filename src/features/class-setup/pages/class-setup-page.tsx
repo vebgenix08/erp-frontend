@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
@@ -21,6 +21,9 @@ import {
   UserCheck2,
   Users,
 } from "lucide-react";
+import { hasSessionPermission, isTenantCapabilityEnabled } from "../../session/api/session.api";
+import { useSession } from "../../session/model/session-provider";
+import { studentDetailPath, studentDirectoryPath } from "../../students/model/student-routes";
 import { ModernSelect } from "../../../shared/ui/select";
 import { Button } from "../../../shared/ui/button";
 import { ErrorState } from "../../../shared/ui/page-state";
@@ -88,7 +91,15 @@ const getSubjectStyle = () => "bg-blue-50 text-slate-900 border-l-4 border-l-blu
 
 export function ClassSetupPage() {
   const setup = useClassSetup();
+  const location = useLocation();
+  const { session } = useSession();
+  const canOpenStudents =
+    isTenantCapabilityEnabled(session, "STUDENT_MANAGEMENT") &&
+    (!location.pathname.startsWith("/accountant/") ||
+      hasSessionPermission(session, "academics.student.read"));
   const [searchParams] = useSearchParams();
+  const rosterParams = new URLSearchParams(searchParams);
+  rosterParams.set("tab", "students");
   const classOptionLabels = useMemo(
     () => buildClassOptionLabels(setup.classes, setup.programs, setup.units),
     [setup.classes, setup.programs, setup.units],
@@ -1086,54 +1097,66 @@ export function ClassSetupPage() {
                 {totalStudentCount} total)
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={setup.busy || !totalStudentCount}
-                onClick={() => void setup.generateRegistrationNumbers().catch(() => undefined)}
-              >
-                <Save className="h-3.5 w-3.5" /> Registration numbers
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={setup.busy || !totalStudentCount}
-                onClick={() => void setup.generateRollNumbers(false).catch(() => undefined)}
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Generate roll numbers
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={setup.busy || !totalStudentCount}
-                onClick={() => setConfirmRollRegeneration(true)}
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Regenerate
-              </Button>
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Search student name or roll..."
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  className="h-8 pl-8 pr-3 w-56 rounded-lg border border-slate-200 text-xs outline-none focus:border-blue-500"
-                />
+            <div className="flex w-full min-w-0 flex-col gap-2 @min-[940px]/class-setup:flex-row @min-[940px]/class-setup:items-center">
+              <div className="grid grid-cols-1 gap-2 @min-[440px]/class-setup:grid-cols-2 @min-[440px]/class-setup:@max-[610px]/class-setup:[&>button:last-child]:col-span-2 @min-[610px]/class-setup:flex [&>button]:h-auto [&>button]:min-h-9 [&>button]:whitespace-normal [&>button]:py-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={setup.busy || !totalStudentCount}
+                  onClick={() => void setup.generateRegistrationNumbers().catch(() => undefined)}
+                >
+                  <Save className="h-3.5 w-3.5" /> Registration numbers
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={setup.busy || !totalStudentCount}
+                  onClick={() => void setup.generateRollNumbers(false).catch(() => undefined)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Generate roll numbers
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={setup.busy || !totalStudentCount}
+                  onClick={() => setConfirmRollRegeneration(true)}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Regenerate
+                </Button>
               </div>
-              <Link
-                to="/admin/students"
-                className="h-8 px-3 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 flex items-center gap-1.5 shadow-xs"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Student
-              </Link>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                <div className="relative min-w-0 flex-[1_1_180px]">
+                  <Search className="pointer-events-none absolute left-2.5 top-3 size-3.5 text-slate-400" />
+                  <input
+                    type="search"
+                    aria-label="Search students by name, roll number or guardian"
+                    placeholder="Search name or roll number"
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    className="h-9 w-full min-w-0 pl-8 pr-3 rounded-lg border border-slate-200 text-xs outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+                {canOpenStudents && (
+                  <Link
+                    to={studentDirectoryPath(location.pathname)}
+                    className="flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    <Users className="size-3.5" /> Student Directory
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
+          <div
+            className="overflow-x-auto rounded-lg border border-slate-200 focus-visible:ring-2 focus-visible:ring-brand-500"
+            tabIndex={0}
+            role="region"
+            aria-label="Enrolled students"
+          >
             <table className="w-full text-xs text-left border-collapse">
               <thead className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
                 <tr>
@@ -1143,7 +1166,9 @@ export function ClassSetupPage() {
                   <th className="px-3 py-3 whitespace-nowrap">Registration No.</th>
                   <th className="px-3 py-3 text-center whitespace-nowrap">Status</th>
                   <th className="px-4 py-3 whitespace-nowrap">Guardian Contact</th>
-                  <th className="px-3 py-3 text-right whitespace-nowrap">Actions</th>
+                  {canOpenStudents && (
+                    <th className="px-3 py-3 text-right whitespace-nowrap">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1185,14 +1210,17 @@ export function ClassSetupPage() {
                         {st.guardian.phone ?? st.phone}
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-right whitespace-nowrap">
-                      <Link
-                        to={`/admin/students/${st.id}`}
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-700"
-                      >
-                        View Profile →
-                      </Link>
-                    </td>
+                    {canOpenStudents && (
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
+                        <Link
+                          to={studentDetailPath(location.pathname, st.id)}
+                          state={{ from: location.pathname + "?" + rosterParams.toString() }}
+                          className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                          View Profile →
+                        </Link>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -577,7 +577,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
           description={page.description}
           actions={
             scopeOptions.length > 1 ? (
-              <div className="flex items-center gap-2">
+              <div className="flex w-full min-w-0 items-center gap-2 sm:w-80">
                 <span className="text-xs font-bold text-slate-600 hidden sm:inline">Scope:</span>
                 <ModernSelect
                   value={responsibilityId || displayData?.scope.responsibilityId || ""}
@@ -590,7 +590,8 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
                       return next;
                     })
                   }
-                  className="min-w-[220px]"
+                  aria-label="Academic scope"
+                  className="min-w-0 flex-1"
                   options={scopeOptions}
                 />
               </div>
