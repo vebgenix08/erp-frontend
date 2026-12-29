@@ -1,3 +1,4 @@
+import { useDashboardRefresh } from "../../../shared/lib/use-dashboard-refresh";
 import {
   ArrowRight,
   Building2,
@@ -58,7 +59,7 @@ export function FinanceDashboard({
   const [todayPaymentTotal, setTodayPaymentTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [retryKey, setRetryKey] = useState(0);
+  const [retryKey, refresh] = useDashboardRefresh();
 
   useEffect(() => {
     let active = true;
@@ -73,13 +74,16 @@ export function FinanceDashboard({
     const todayDate = todayForPaymentInput();
     void Promise.all([
       getFinanceDashboard(selectedCampus.id, selectedAcademicYear.id),
-      listFinancePaymentPage({
-        campusId: selectedCampus.id,
-        academicYearId: selectedAcademicYear.id,
-        statuses: ["SUCCESS", "PARTIALLY_REFUNDED"],
-        limit: 6,
-        offset: 0,
-      }),
+      listFinancePaymentPage(
+        {
+          campusId: selectedCampus.id,
+          academicYearId: selectedAcademicYear.id,
+          statuses: ["SUCCESS", "PARTIALLY_REFUNDED"],
+          limit: 6,
+          offset: 0,
+        },
+        { cacheTimeMs: 0 },
+      ),
       listFinancePaymentPage(
         {
           campusId: selectedCampus.id,
@@ -120,8 +124,13 @@ export function FinanceDashboard({
         description="Finance metrics follow the operating campus context."
       />
     );
-  if (error) return <ErrorState message={error} retry={() => setRetryKey((value) => value + 1)} />;
-  if (loading || !data) return <LoadingState label="Loading finance dashboard" />;
+  if (error) return <ErrorState message={error} retry={refresh} />;
+  if (
+    !data ||
+    data.campusId !== selectedCampus.id ||
+    data.academicYearId !== selectedAcademicYear.id
+  )
+    return <LoadingState label="Loading finance dashboard" />;
 
   const totalFeeOrdersVal = data.totalAssignedMinor;
   const totalCollectionsVal = data.collectedMinor;
@@ -266,10 +275,25 @@ export function FinanceDashboard({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
             <h2 className="text-sm font-bold text-slate-900">Today’s Collection</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Receipts recorded today for this campus</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {dateStr(todayForPaymentInput())} · Indian Standard Time
+            </p>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-slate-600">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={refresh}
+              disabled={loading}
+              aria-label="Refresh collections"
+            >
+              <RotateCcw
+                aria-hidden="true"
+                className={loading ? "size-4 animate-spin" : "size-4"}
+              />
+              {loading ? "Refreshing…" : "Refresh"}
+            </Button>
+            <span className="text-xs font-semibold text-slate-600" aria-live="polite">
               {todayPaymentTotal} receipt{todayPaymentTotal === 1 ? "" : "s"} today
             </span>
             <Button size="sm" variant="outline" onClick={() => navigate(`${basePath}/collections`)}>

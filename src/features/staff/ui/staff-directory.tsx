@@ -560,130 +560,139 @@ export function StaffDirectory() {
         })}
       </div>
 
-      {/* Single-Line Unified Filter Toolbar */}
+      {/* Directory filters and actions */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Search Input (Flex 1) */}
-          <form
-            className="relative min-w-[200px] flex-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateQuery({ search: draftSearch.trim() });
-            }}
-          >
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              aria-label="Search employees"
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              placeholder="Search name, code, email, phone, designation..."
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-xs font-semibold text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-[1_1_42rem] flex-wrap items-center gap-2">
+            <form
+              className="relative min-w-0 flex-[2_1_15rem]"
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateQuery({ search: draftSearch.trim() });
+              }}
+            >
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                aria-label="Search employees"
+                value={draftSearch}
+                onChange={(e) => setDraftSearch(e.target.value)}
+                placeholder="Search name, code, email, phone, designation..."
+                className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-xs font-semibold text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+              />
+            </form>
+
+            {/* Staff Category */}
+            <ModernSelect
+              aria-label="Staff category"
+              value={category}
+              onValueChange={(val) => updateQuery({ category: val })}
+              placeholder="All Categories"
+              className="min-w-0 flex-[1_1_9rem]"
+              options={[
+                { label: "All Categories", value: "" },
+                { label: "Teaching", value: "TEACHING" },
+                { label: "Non-Teaching", value: "NON_TEACHING" },
+              ]}
             />
-          </form>
 
-          {/* Staff Category */}
-          <ModernSelect
-            aria-label="Staff category"
-            value={category}
-            onValueChange={(val) => updateQuery({ category: val })}
-            placeholder="All Categories"
-            className="w-[140px]"
-            options={[
-              { label: "All Categories", value: "" },
-              { label: "Teaching", value: "TEACHING" },
-              { label: "Non-Teaching", value: "NON_TEACHING" },
-            ]}
-          />
+            {/* Employment Status */}
+            <ModernSelect
+              aria-label="Employment status"
+              value={status}
+              onValueChange={(val) => updateQuery({ status: val })}
+              placeholder="All Statuses"
+              className="min-w-0 flex-[1_1_9rem]"
+              options={[
+                { label: "All Statuses", value: "" },
+                { label: "Active", value: "ACTIVE" },
+                { label: "Inactive", value: "INACTIVE" },
+              ]}
+            />
 
-          {/* Employment Status */}
-          <ModernSelect
-            aria-label="Employment status"
-            value={status}
-            onValueChange={(val) => updateQuery({ status: val })}
-            placeholder="All Statuses"
-            className="w-[130px]"
-            options={[
-              { label: "All Statuses", value: "" },
-              { label: "Active", value: "ACTIVE" },
-              { label: "Inactive", value: "INACTIVE" },
-            ]}
-          />
+            {/* Login Status */}
+            <ModernSelect
+              aria-label="Login status"
+              value={loginStatus}
+              onValueChange={(val) => updateQuery({ loginStatus: val })}
+              placeholder="All Login States"
+              className="min-w-0 flex-[1_1_9rem]"
+              options={[
+                { label: "All Login States", value: "" },
+                { label: "Active", value: "ACTIVE" },
+                { label: "Invited", value: "INVITED" },
+                { label: "Failed", value: "FAILED" },
+                { label: "Not Enabled", value: "NONE" },
+                { label: "Disabled", value: "DISABLED" },
+              ]}
+            />
 
-          {/* Login Status */}
-          <ModernSelect
-            aria-label="Login status"
-            value={loginStatus}
-            onValueChange={(val) => updateQuery({ loginStatus: val })}
-            placeholder="All Login States"
-            className="w-[140px]"
-            options={[
-              { label: "All Login States", value: "" },
-              { label: "Active", value: "ACTIVE" },
-              { label: "Invited", value: "INVITED" },
-              { label: "Failed", value: "FAILED" },
-              { label: "Not Enabled", value: "NONE" },
-              { label: "Disabled", value: "DISABLED" },
-            ]}
-          />
+            {/* Clear Button */}
+            {(search || category || status || loginStatus) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDraftSearch("");
+                  setQuery(
+                    new URLSearchParams({
+                      page: "1",
+                      pageSize: String(pageSize),
+                      status: "ACTIVE",
+                    }),
+                    { replace: true },
+                  );
+                }}
+                className="h-9 text-xs font-bold text-slate-600 rounded-xl"
+              >
+                <RotateCcw size={13} className="mr-1" /> Clear
+              </Button>
+            )}
+          </div>
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:[&>button]:grow">
+            <ModernSelect
+              aria-label="Export scope"
+              value={exportScope}
+              onValueChange={(val) => updateQuery({ exportScope: val }, false)}
+              className="min-w-0 w-32"
+              options={[
+                { label: "Filtered", value: "FILTERED" },
+                { label: "Page", value: "PAGE" },
+                {
+                  label: `Selected (${selected.size})`,
+                  value: "SELECTED",
+                  disabled: !selected.size,
+                },
+              ]}
+            />
 
-          {/* Clear Button */}
-          {(search || category || status || loginStatus) && (
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                setDraftSearch("");
-                setQuery(
-                  new URLSearchParams({ page: "1", pageSize: String(pageSize), status: "ACTIVE" }),
-                  { replace: true },
-                );
-              }}
-              className="h-9 text-xs font-bold text-slate-600 rounded-xl"
+              disabled={exporting}
+              onClick={() => void exportStaff("XLSX")}
+              className="h-9 px-3 text-xs font-bold border-slate-200 text-emerald-700 hover:bg-emerald-50 rounded-xl shadow-2xs"
             >
-              <RotateCcw size={13} className="mr-1" /> Clear
+              <FileSpreadsheet size={14} className="mr-1" /> Excel
             </Button>
-          )}
-
-          {/* Export Group */}
-          <ModernSelect
-            aria-label="Export scope"
-            value={exportScope}
-            onValueChange={(val) => updateQuery({ exportScope: val }, false)}
-            className="w-[110px]"
-            options={[
-              { label: "Filtered", value: "FILTERED" },
-              { label: "Page", value: "PAGE" },
-              { label: `Selected (${selected.size})`, value: "SELECTED", disabled: !selected.size },
-            ]}
-          />
-
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={exporting}
-            onClick={() => void exportStaff("XLSX")}
-            className="h-9 px-3 text-xs font-bold border-slate-200 text-emerald-700 hover:bg-emerald-50 rounded-xl shadow-2xs"
-          >
-            <FileSpreadsheet size={14} className="mr-1" /> Excel
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={exporting}
-            onClick={() => void exportStaff("PDF")}
-            className="h-9 px-3 text-xs font-bold border-slate-200 text-rose-700 hover:bg-rose-50 rounded-xl shadow-2xs"
-          >
-            <FileText size={14} className="mr-1" /> PDF
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={columnsOpen}
-            onClick={() => setColumnsOpen((current) => !current)}
-            className="h-9 text-xs font-bold border-slate-200 rounded-xl shadow-2xs"
-          >
-            <Columns3 size={14} className="mr-1" /> Columns ({visibleColumns.length})
-          </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exporting}
+              onClick={() => void exportStaff("PDF")}
+              className="h-9 px-3 text-xs font-bold border-slate-200 text-rose-700 hover:bg-rose-50 rounded-xl shadow-2xs"
+            >
+              <FileText size={14} className="mr-1" /> PDF
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={columnsOpen}
+              onClick={() => setColumnsOpen((current) => !current)}
+              className="h-9 text-xs font-bold border-slate-200 rounded-xl shadow-2xs"
+            >
+              <Columns3 size={14} className="mr-1" /> Columns ({visibleColumns.length})
+            </Button>
+          </div>
         </div>
         {columnsOpen && (
           <div className="border-t border-slate-100 pt-3" aria-label="Staff directory columns">

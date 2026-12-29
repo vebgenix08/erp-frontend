@@ -42,6 +42,7 @@ import {
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
 import { PortalContextProvider } from "../../features/portal/model/portal-context";
+import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 import { usePortalContext } from "../../features/portal/model/use-portal-context";
 import {
   getPortalAcademicPath,
@@ -302,11 +303,22 @@ function PortalWorkspace() {
           </button>
         </div>
 
+        {!isStudent && (
+          <div className="flex items-center gap-2.5 border-b border-slate-800 px-4 py-3">
+            <SidebarAccount
+              user={session?.user}
+              staffName={displayName}
+              photo={memberPhoto}
+              roleLabel="Parent"
+            />
+          </div>
+        )}
+
         {/* Selected Context Card in Sidebar */}
         <div className="px-4 py-3 border-b border-slate-800/60 bg-slate-950/40">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              {isStudent ? "Student profile" : "Linked child"}
+              {isStudent ? "Student" : "Linked child"}
             </span>
           </div>
           <div className="mt-2 flex items-center gap-2.5">

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -48,7 +48,58 @@ describe("FinanceDashboard error recovery", () => {
     });
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("refreshes both the total and current receipts without using a cached page", async () => {
+    financeApi.getFinanceDashboard
+      .mockResolvedValueOnce(summary)
+      .mockResolvedValueOnce({ ...summary, collectedTodayMinor: 3_090_000 });
+    render(
+      <MemoryRouter>
+        <FinanceDashboard />
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Refresh collections" }));
+    expect(await screen.findByText("₹30,900")).toBeVisible();
+    expect(financeApi.listFinancePaymentPage).toHaveBeenCalledTimes(4);
+    expect(financeApi.listFinancePaymentPage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        statuses: ["SUCCESS", "PARTIALLY_REFUNDED"],
+        paidFrom: expect.any(String),
+        paidTo: expect.any(String),
+      }),
+      { cacheTimeMs: 0 },
+    );
+  });
+
+  it("rolls the report date at Indian midnight and coalesces duplicate focus events", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T18:29:59.500Z"));
+    financeApi.getFinanceDashboard.mockResolvedValue(summary);
+    await act(async () => {
+      render(
+        <MemoryRouter>
+          <FinanceDashboard />
+        </MemoryRouter>,
+      );
+    });
+    expect(financeApi.listFinancePaymentPage.mock.calls.at(-1)?.[0].paidFrom).toBe("2026-12-31");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(700);
+    });
+    expect(financeApi.listFinancePaymentPage.mock.calls.at(-1)?.[0].paidFrom).toBe("2027-01-01");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(16_000);
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(financeApi.getFinanceDashboard).toHaveBeenCalledTimes(3);
+  });
 
   it("hides AWS throttling details and recovers when the user retries", async () => {
     financeApi.getFinanceDashboard

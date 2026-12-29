@@ -565,8 +565,8 @@ export function EnquiryWorkspace({
       </div>
 
       {/* Toolbar Filter Card */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-        <div className="relative flex-1 min-w-[240px]">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-center gap-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+        <div className="relative min-w-0 sm:col-span-2">
           <Search
             size={15}
             className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
@@ -585,7 +585,7 @@ export function EnquiryWorkspace({
           value={status}
           onValueChange={(val) => updateQuery({ status: val })}
           placeholder="All Statuses"
-          className="w-[140px]"
+          className="h-9 w-full min-w-0"
           options={[
             { label: "All Statuses", value: "" },
             ...statuses.map((value) => ({ label: label(value), value })),
@@ -597,7 +597,7 @@ export function EnquiryWorkspace({
           value={academicTargetId}
           onValueChange={(val) => updateQuery({ classId: val })}
           placeholder="All Classes"
-          className="w-[220px]"
+          className="h-9 w-full min-w-0"
           options={[
             { label: "All Classes", value: "" },
             ...classes.map((item) => ({ label: academicClassOptionLabel(item), value: item.id })),
@@ -609,7 +609,7 @@ export function EnquiryWorkspace({
           value={source}
           onValueChange={(val) => updateQuery({ source: val })}
           placeholder="All Sources"
-          className="w-[140px]"
+          className="h-9 w-full min-w-0"
           options={[
             { label: "All Sources", value: "" },
             ...ENQUIRY_SOURCES.map((value) => ({ label: value, value })),
@@ -620,7 +620,7 @@ export function EnquiryWorkspace({
           title="Created from"
           value={createdFrom}
           onChange={(value) => updateQuery({ from: value })}
-          className="h-9 w-[145px]"
+          className="h-9 w-full min-w-0"
         />
         <DateInput
           aria-label="Enquiries to date"
@@ -628,26 +628,28 @@ export function EnquiryWorkspace({
           min={createdFrom || undefined}
           value={createdTo}
           onChange={(value) => updateQuery({ to: value })}
-          className="h-9 w-[145px]"
+          className="h-9 w-full min-w-0"
         />
-        {(search || status || academicTargetId || source || createdFrom || createdTo) && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 text-xs font-semibold"
-            onClick={() => {
-              setDraftSearch("");
-              setQuery(new URLSearchParams({ page: "1", pageSize: String(pageSize) }), {
-                replace: true,
-              });
-            }}
-          >
-            <RotateCcw className="mr-1 h-3.5 w-3.5" /> Clear
-          </Button>
-        )}
-        <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 whitespace-nowrap">
-          {total} Record{total === 1 ? "" : "s"}
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {(search || status || academicTargetId || source || createdFrom || createdTo) && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 text-xs font-semibold"
+              onClick={() => {
+                setDraftSearch("");
+                setQuery(new URLSearchParams({ page: "1", pageSize: String(pageSize) }), {
+                  replace: true,
+                });
+              }}
+            >
+              <RotateCcw className="mr-1 h-3.5 w-3.5" /> Clear
+            </Button>
+          )}
+          <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 whitespace-nowrap">
+            {total} Record{total === 1 ? "" : "s"}
+          </span>
+        </div>
       </div>
 
       {/* Data Table Container */}

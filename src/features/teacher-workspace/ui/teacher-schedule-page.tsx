@@ -149,15 +149,17 @@ export function TeacherSchedulePage() {
               <List size={14} /> List
             </button>
           </div>
-          <WorkspaceButton
-            icon={focusMode ? Minimize2 : Maximize2}
-            onClick={() => setFocusMode((current) => !current)}
-          >
-            {focusMode ? "Exit full screen" : "Full screen"}
-          </WorkspaceButton>
-          <WorkspaceButton icon={Download} onClick={downloadSchedule} disabled={!entries.length}>
-            Export
-          </WorkspaceButton>
+          <div className="flex max-w-full flex-wrap gap-2">
+            <WorkspaceButton
+              icon={focusMode ? Minimize2 : Maximize2}
+              onClick={() => setFocusMode((current) => !current)}
+            >
+              {focusMode ? "Exit full screen" : "Full screen"}
+            </WorkspaceButton>
+            <WorkspaceButton icon={Download} onClick={downloadSchedule} disabled={!entries.length}>
+              Export
+            </WorkspaceButton>
+          </div>
         </div>
       </div>
 

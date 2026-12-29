@@ -1184,7 +1184,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           </p>
           {mode === "collections" && (canCollectPayments || canReadPayments) ? (
             <div
-              className="mt-3 inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1"
+              className="mt-3 inline-flex max-w-full rounded-lg border border-slate-200 bg-slate-50 p-1 max-sm:[&>button]:px-1.5"
               role="tablist"
               aria-label="Fee collection views"
             >
@@ -1277,300 +1277,355 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
 
       {readOnlyNotice ? <AccessModeNotice>{readOnlyNotice}</AccessModeNotice> : null}
 
-      {viewingReceipts ? (
-        <section
-          aria-label="Payment filters"
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Payment filters</h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Choose one or more classes, methods, or statuses, then apply your choices.
-              </p>
-            </div>
-            {paymentClassIds.length ||
-            paymentMethods.length ||
-            paymentStatuses.length ||
-            feeStatuses.length ||
-            paymentDatePreset !== "ALL" ||
-            search ||
-            searchInput.trim() ? (
-              <button
-                type="button"
-                onClick={clearPaymentFilters}
-                className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
-              >
-                Clear filters
-              </button>
-            ) : null}
-          </div>
-          <div
-            className={`grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${mode === "collections" ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
-          >
-            {mode === "collections" ? (
-              <MultiSelectFilter
-                label="Class"
-                ariaLabel="Filter payment classes"
-                allLabel="All classes"
-                options={classes.map((item) => ({
-                  value: item.id,
-                  label: academicClassOptionLabel(item),
-                }))}
-                value={paymentClassIds}
-                onChange={(next) => {
-                  setPage(1);
-                  setPaymentClassIds(next);
-                }}
-              />
-            ) : null}
-            <MultiSelectFilter
-              label="Payment method"
-              ariaLabel="Filter payment methods"
-              allLabel="All methods"
-              options={paymentMethodFilterOptions}
-              value={paymentMethods}
-              onChange={(next) => {
-                setPage(1);
-                setPaymentMethods(next as PaymentMethod[]);
-              }}
-            />
-            <MultiSelectFilter
-              label="Payment status"
-              ariaLabel="Filter payment statuses"
-              allLabel="All payment statuses"
-              options={paymentStatusFilterOptions}
-              value={paymentStatuses}
-              onChange={(next) => {
-                setPage(1);
-                setPaymentStatuses(next as FinancePayment["status"][]);
-              }}
-            />
-            <MultiSelectFilter
-              label="Fee status"
-              ariaLabel="Filter fee statuses"
-              allLabel="All fee statuses"
-              options={feeStatusFilterOptions}
-              value={feeStatuses}
-              onChange={(next) => {
-                setPage(1);
-                setFeeStatuses(next as FeeOrder["status"][]);
-              }}
-            />
-            <label className="min-w-0 space-y-1.5 xl:col-span-2">
-              <span className="block text-[11px] font-semibold text-slate-600">Payment date</span>
-              <ModernSelect
-                aria-label="Payment date range"
-                value={paymentDatePreset}
-                onValueChange={(value) => changePaymentDatePreset(value as PaymentDatePreset)}
-                options={[
-                  { value: "ALL", label: "All dates" },
-                  { value: "TODAY", label: "Today" },
-                  { value: "THIS_MONTH", label: "This month" },
-                  { value: "LAST_MONTH", label: "Last month" },
-                  { value: "CUSTOM", label: "Custom range" },
-                ]}
-                className="h-10 rounded-lg text-sm"
-              />
-            </label>
-          </div>
-          {paymentDatePreset === "CUSTOM" ? (
-            <div
-              className={`mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 ${mode === "collections" ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
-            >
-              <label
-                className={`space-y-1.5 sm:col-start-1 ${mode === "collections" ? "xl:col-start-5" : "xl:col-start-4"}`}
-              >
-                <span className="block text-[11px] font-semibold text-slate-600">From date</span>
-                <DateInput
-                  aria-label="Payment date from"
-                  value={paidFrom}
-                  onChange={(value) => {
-                    setPage(1);
-                    setPaidFrom(value);
-                  }}
-                  className="h-10 w-full rounded-lg"
-                />
-              </label>
-              <label className="space-y-1.5">
-                <span className="block text-[11px] font-semibold text-slate-600">To date</span>
-                <DateInput
-                  aria-label="Payment date to"
-                  value={paidTo}
-                  onChange={(value) => {
-                    setPage(1);
-                    setPaidTo(value);
-                  }}
-                  className="h-10 w-full rounded-lg"
-                />
-              </label>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search
-            size={15}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-          />
-          <Input
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder={
-              viewingReceipts
-                ? viewingReferences
-                  ? "Search receipt, student or note"
-                  : "Search receipt or student"
-                : "Search student, registration or order"
-            }
-            className="pl-9"
-          />
-        </div>
-        {!viewingReceipts && (
-          <>
-            <select
-              aria-label="Filter class"
-              value={classId}
-              onChange={(event) => {
-                setPage(1);
-                setClassId(event.target.value);
-              }}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
-            >
-              <option value="">All classes</option>
-              {classes.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {academicClassOptionLabel(item)}
-                </option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter fee type"
-              value={sourceType}
-              onChange={(event) => {
-                setPage(1);
-                setSourceType(event.target.value as FeeOrder["sourceType"] | "");
-              }}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
-            >
-              <option value="">All fee types</option>
-              <option value="ANNUAL">Annual fees</option>
-              <option value="GENERAL">Additional fees</option>
-              <option value="TRANSFER_ADJUSTMENT">Transfer adjustments</option>
-            </select>
-            {!studentId && !sourceId && (
-              <label className="flex min-h-9 items-center gap-2 text-sm font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  className="size-4"
-                  checked={allPending}
-                  onChange={(e) => {
-                    setPage(1);
-                    setOrderStatus("");
-                    setPendingOnly(e.target.checked);
-                  }}
-                />
-                Pending fees, all years
-              </label>
-            )}
-            <select
-              disabled={allPending}
-              aria-label="Filter order status"
-              value={orderStatus}
-              onChange={(event) => {
-                setPage(1);
-                setOrderStatus(event.target.value as FeeOrder["status"] | "");
-              }}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
-            >
-              <option value="">
-                {allPending
-                  ? "Unpaid or partially paid"
-                  : mode === "collections"
-                    ? "All fee orders"
-                    : "Outstanding"}
-              </option>
-              <option value="OPEN">Open</option>
-              <option value="PARTIALLY_PAID">Partially paid</option>
-              {mode === "collections" ? (
-                <>
-                  <option value="PAID">Paid</option>
-                  <option value="CLOSED">Closed</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </>
-              ) : null}
-            </select>
-          </>
-        )}
+      <section
+        className="@container/filters rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+        aria-label={viewingReceipts ? "Payment filters" : "Fee filters"}
+      >
         {viewingReceipts ? (
           <>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Payment filters</h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Choose one or more classes, methods, or statuses, then apply your choices.
+                </p>
+              </div>
+              {paymentClassIds.length ||
+              paymentMethods.length ||
+              paymentStatuses.length ||
+              feeStatuses.length ||
+              paymentDatePreset !== "ALL" ||
+              search ||
+              searchInput.trim() ? (
+                <button
+                  type="button"
+                  onClick={clearPaymentFilters}
+                  className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                >
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+            <div
+              className={`grid grid-cols-1 items-end gap-3 @min-[26rem]/filters:grid-cols-2 ${mode === "collections" ? "@min-[62rem]/filters:grid-cols-6" : "@min-[62rem]/filters:grid-cols-5"}`}
+            >
+              {mode === "collections" ? (
+                <MultiSelectFilter
+                  label="Class"
+                  ariaLabel="Filter payment classes"
+                  allLabel="All classes"
+                  options={classes.map((item) => ({
+                    value: item.id,
+                    label: academicClassOptionLabel(item),
+                  }))}
+                  value={paymentClassIds}
+                  onChange={(next) => {
+                    setPage(1);
+                    setPaymentClassIds(next);
+                  }}
+                />
+              ) : null}
+              <MultiSelectFilter
+                label="Payment method"
+                ariaLabel="Filter payment methods"
+                allLabel="All methods"
+                options={paymentMethodFilterOptions}
+                value={paymentMethods}
+                onChange={(next) => {
+                  setPage(1);
+                  setPaymentMethods(next as PaymentMethod[]);
+                }}
+              />
+              <MultiSelectFilter
+                label="Payment status"
+                ariaLabel="Filter payment statuses"
+                allLabel="All payment statuses"
+                options={paymentStatusFilterOptions}
+                value={paymentStatuses}
+                onChange={(next) => {
+                  setPage(1);
+                  setPaymentStatuses(next as FinancePayment["status"][]);
+                }}
+              />
+              <MultiSelectFilter
+                label="Fee status"
+                ariaLabel="Filter fee statuses"
+                allLabel="All fee statuses"
+                options={feeStatusFilterOptions}
+                value={feeStatuses}
+                onChange={(next) => {
+                  setPage(1);
+                  setFeeStatuses(next as FeeOrder["status"][]);
+                }}
+              />
+              <label className="min-w-0 space-y-1.5 @min-[62rem]/filters:col-span-2">
+                <span className="block text-[11px] font-semibold text-slate-600">Payment date</span>
+                <ModernSelect
+                  aria-label="Payment date range"
+                  value={paymentDatePreset}
+                  onValueChange={(value) => changePaymentDatePreset(value as PaymentDatePreset)}
+                  options={[
+                    { value: "ALL", label: "All dates" },
+                    { value: "TODAY", label: "Today" },
+                    { value: "THIS_MONTH", label: "This month" },
+                    { value: "LAST_MONTH", label: "Last month" },
+                    { value: "CUSTOM", label: "Custom range" },
+                  ]}
+                  className="h-10 rounded-lg text-sm"
+                />
+              </label>
+            </div>
+            {paymentDatePreset === "CUSTOM" ? (
+              <div
+                className={`mt-3 grid grid-cols-1 gap-3 @min-[26rem]/filters:grid-cols-2 ${mode === "collections" ? "@min-[62rem]/filters:grid-cols-6" : "@min-[62rem]/filters:grid-cols-5"}`}
+              >
+                <label
+                  className={`space-y-1.5 sm:col-start-1 ${mode === "collections" ? "xl:col-start-5" : "xl:col-start-4"}`}
+                >
+                  <span className="block text-[11px] font-semibold text-slate-600">From date</span>
+                  <DateInput
+                    aria-label="Payment date from"
+                    value={paidFrom}
+                    onChange={(value) => {
+                      setPage(1);
+                      setPaidFrom(value);
+                    }}
+                    className="h-10 w-full rounded-lg"
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="block text-[11px] font-semibold text-slate-600">To date</span>
+                  <DateInput
+                    aria-label="Payment date to"
+                    value={paidTo}
+                    onChange={(value) => {
+                      setPage(1);
+                      setPaidTo(value);
+                    }}
+                    className="h-10 w-full rounded-lg"
+                  />
+                </label>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">Fee filters</h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Filter by class, fee type or status, or check pending fees across academic years.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 @min-[26rem]/filters:grid-cols-2 @min-[52rem]/filters:grid-cols-4 items-end">
+              <label className="min-w-0 space-y-1.5">
+                <span className="block text-[11px] font-semibold text-slate-600">Class</span>
+                <ModernSelect
+                  aria-label="Filter class"
+                  value={classId}
+                  onValueChange={(value) => {
+                    setPage(1);
+                    setClassId(value);
+                  }}
+                  className="h-10 min-w-0 rounded-lg text-sm"
+                  options={[
+                    { value: "", label: "All classes" },
+                    ...classes.map((item) => ({
+                      value: item.id,
+                      label: academicClassOptionLabel(item),
+                    })),
+                  ]}
+                />
+              </label>
+              <label className="min-w-0 space-y-1.5">
+                <span className="block text-[11px] font-semibold text-slate-600">Fee type</span>
+                <ModernSelect
+                  aria-label="Filter fee type"
+                  value={sourceType}
+                  onValueChange={(value) => {
+                    setPage(1);
+                    setSourceType(value as FeeOrder["sourceType"] | "");
+                  }}
+                  className="h-10 min-w-0 rounded-lg text-sm"
+                  options={[
+                    { value: "", label: "All fee types" },
+                    { value: "ANNUAL", label: "Annual fees" },
+                    { value: "GENERAL", label: "Additional fees" },
+                    { value: "TRANSFER_ADJUSTMENT", label: "Transfer adjustments" },
+                  ]}
+                />
+              </label>
+              <label className="min-w-0 space-y-1.5">
+                <span className="block text-[11px] font-semibold text-slate-600">Fee status</span>
+                <ModernSelect
+                  disabled={allPending}
+                  aria-label="Filter order status"
+                  value={orderStatus}
+                  onValueChange={(value) => {
+                    setPage(1);
+                    setOrderStatus(value as FeeOrder["status"] | "");
+                  }}
+                  className="h-10 min-w-0 rounded-lg text-sm"
+                  options={[
+                    {
+                      value: "",
+                      label: allPending
+                        ? "Unpaid or partially paid"
+                        : mode === "collections"
+                          ? "All fee orders"
+                          : "Outstanding",
+                    },
+                    { value: "OPEN", label: "Open" },
+                    { value: "PARTIALLY_PAID", label: "Partially paid" },
+                    ...(mode === "collections"
+                      ? [
+                          { value: "PAID", label: "Paid" },
+                          { value: "CLOSED", label: "Closed" },
+                          { value: "CANCELLED", label: "Cancelled" },
+                        ]
+                      : []),
+                  ]}
+                />
+              </label>
+              {!studentId && !sourceId && (
+                <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 has-checked:border-blue-300 has-checked:bg-blue-50 has-checked:text-blue-800 focus-within:ring-2 focus-within:ring-brand-500">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-brand-600"
+                    checked={allPending}
+                    onChange={(event) => {
+                      setPage(1);
+                      setOrderStatus("");
+                      setPendingOnly(event.target.checked);
+                    }}
+                  />
+                  Pending fees, all years
+                </label>
+              )}
+            </div>
+          </>
+        )}
+        <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 @min-[56rem]/filters:flex-row @min-[56rem]/filters:items-center">
+          <form
+            className="flex min-w-0 flex-1 items-center gap-2"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const next = searchInput.trim();
+              if (next !== search) {
+                setPage(1);
+                setSearch(next);
+              } else {
+                void load();
+              }
+            }}
+          >
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
+              <Input
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder={
+                  viewingReceipts
+                    ? viewingReferences
+                      ? "Search receipt, student or note"
+                      : "Search receipt or student"
+                    : "Search student, registration or order"
+                }
+                aria-label={viewingReceipts ? "Search receipts" : "Search fee orders"}
+                className="h-10 w-full min-w-0 rounded-lg pl-9"
+              />
+            </div>
+            <Button
+              type="submit"
+              size="sm"
+              className="h-10 shrink-0 rounded-lg px-4"
+              disabled={loading}
+            >
+              {loading && <LoaderCircle className="size-4 animate-spin" />} Search
+            </Button>
+          </form>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[30rem]/filters:[&>button]:grow @min-[30rem]/filters:justify-end">
+            {viewingReceipts ? (
+              <>
+                <Button
+                  variant="outline"
+                  className="h-10 rounded-lg"
+                  size="sm"
+                  aria-expanded={reportColumnsOpen}
+                  onClick={() => setReportColumnsOpen((current) => !current)}
+                >
+                  <Columns3 size={15} /> Report columns ({selectedReportColumnIds.length})
+                </Button>
+                <Button
+                  className="h-10 rounded-lg"
+                  size="sm"
+                  disabled={exporting}
+                  onClick={() => void exportPaymentReport()}
+                >
+                  {exporting ? (
+                    <LoaderCircle size={15} className="animate-spin" />
+                  ) : (
+                    <FileSpreadsheet size={15} />
+                  )}
+                  {exporting ? "Preparing report…" : "Excel report"}
+                </Button>
+              </>
+            ) : null}
+            {!viewingReceipts && (
+              <>
+                <ModernSelect
+                  aria-label="Export selection"
+                  value={exportScope}
+                  onValueChange={(value) => setExportScope(value as "FILTERED" | "SELECTED")}
+                  className="h-10 min-w-0 flex-1 basis-32 rounded-lg @min-[26rem]/filters:w-44 @min-[26rem]/filters:flex-none"
+                  options={[
+                    { value: "FILTERED", label: "Filtered results" },
+                    {
+                      value: "SELECTED",
+                      label: "Selected (" + selectedOrders.size + ")",
+                      disabled: !selectedOrders.size,
+                    },
+                  ]}
+                />
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="size-10 shrink-0 rounded-lg"
+                  title="Download Excel"
+                  aria-label="Download Excel"
+                  disabled={exporting || (exportScope === "SELECTED" && !selectedOrders.size)}
+                  onClick={() => void exportFeeOrders("XLSX")}
+                >
+                  <FileSpreadsheet size={16} />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="size-10 shrink-0 rounded-lg"
+                  title="Download PDF"
+                  aria-label="Download PDF"
+                  disabled={exporting || (exportScope === "SELECTED" && !selectedOrders.size)}
+                  onClick={() => void exportFeeOrders("PDF")}
+                >
+                  <FileText size={16} />
+                </Button>
+              </>
+            )}
             <Button
               variant="outline"
               size="sm"
-              aria-expanded={reportColumnsOpen}
-              onClick={() => setReportColumnsOpen((current) => !current)}
+              className="h-10 rounded-lg"
+              aria-expanded={columnsOpen}
+              onClick={() => setColumnsOpen((current) => !current)}
             >
-              <Columns3 size={15} /> Report columns ({selectedReportColumnIds.length})
+              <Columns3 size={15} /> Columns ({selectedColumnIds.length})
             </Button>
-            <Button size="sm" disabled={exporting} onClick={() => void exportPaymentReport()}>
-              {exporting ? (
-                <LoaderCircle size={15} className="animate-spin" />
-              ) : (
-                <FileSpreadsheet size={15} />
-              )}
-              {exporting ? "Preparing report…" : "Excel report"}
-            </Button>
-          </>
-        ) : null}
-        <Button size="sm" onClick={() => void load()}>
-          Search
-        </Button>
-        {!viewingReceipts && (
-          <>
-            <select
-              aria-label="Export selection"
-              value={exportScope}
-              onChange={(event) => setExportScope(event.target.value as "FILTERED" | "SELECTED")}
-              className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-600"
-            >
-              <option value="FILTERED">Filtered results</option>
-              <option value="SELECTED" disabled={!selectedOrders.size}>
-                Selected ({selectedOrders.size})
-              </option>
-            </select>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              title="Download Excel"
-              disabled={exporting || (exportScope === "SELECTED" && !selectedOrders.size)}
-              onClick={() => void exportFeeOrders("XLSX")}
-            >
-              <FileSpreadsheet size={16} />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              title="Download PDF"
-              disabled={exporting || (exportScope === "SELECTED" && !selectedOrders.size)}
-              onClick={() => void exportFeeOrders("PDF")}
-            >
-              <FileText size={16} />
-            </Button>
-          </>
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          aria-expanded={columnsOpen}
-          onClick={() => setColumnsOpen((current) => !current)}
-        >
-          <Columns3 size={15} /> Columns ({selectedColumnIds.length})
-        </Button>
-      </div>
-
+          </div>
+        </div>
+      </section>
       {columnsOpen && (
         <div
           className="border-y border-slate-200 bg-white px-4 py-3"

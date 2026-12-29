@@ -19,9 +19,9 @@ export function DualFeeReceiptView({
   const selectedMode = mode ?? activeTab;
   const srcDoc = useMemo(() => buildReceiptDocument(data, selectedMode), [data, selectedMode]);
   return (
-    <section className="space-y-3" aria-label="Fee receipt preview">
+    <section className="@container/preview space-y-3" aria-label="Fee receipt preview">
       {showModeControls && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <div className="grid grid-cols-2 gap-2 @min-[28rem]/preview:grid-cols-[1fr_1fr_auto] [&>button:last-child]:col-span-full @min-[28rem]/preview:[&>button:last-child]:col-span-1 border-b border-slate-200 pb-3">
           {(
             [
               ["STUDENT", "Student Copy"],

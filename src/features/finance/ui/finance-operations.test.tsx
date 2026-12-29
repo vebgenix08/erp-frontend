@@ -240,6 +240,7 @@ describe("fee collection fee-order visibility", () => {
     const row = (await screen.findByText("Open Student")).closest("tr");
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByText("Primary School · Grade 1")).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("combobox", { name: "Filter class" }));
     expect(screen.getByRole("option", { name: "Primary School · Grade 1" })).toBeTruthy();
     expect(screen.getByRole("option", { name: "Pre-University · Grade 1" })).toBeTruthy();
     expect(within(row as HTMLElement).getByText("Annual fees")).toBeTruthy();

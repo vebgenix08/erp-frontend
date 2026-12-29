@@ -290,9 +290,12 @@ export function AcademicStructureManagement() {
             Manage programs, classes and sections together for {selectedCampus.name}.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid w-full grid-cols-2 items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto] xl:w-auto">
           <Select value={selectedAcademicUnit?.id ?? ""} onValueChange={setAcademicUnitId}>
-            <SelectTrigger aria-label="Academic unit" className="h-9 w-[220px] rounded-md text-xs">
+            <SelectTrigger
+              aria-label="Academic unit"
+              className="col-span-full h-9 w-full min-w-0 rounded-md text-xs md:col-span-1 xl:w-[220px]"
+            >
               <SelectValue placeholder="Select an academic unit" />
             </SelectTrigger>
             <SelectContent align="start">

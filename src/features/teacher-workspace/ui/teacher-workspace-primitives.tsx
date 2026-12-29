@@ -42,7 +42,9 @@ export function WorkspacePageHeader({
         <h1 className="text-2xl font-extrabold text-slate-950">{title}</h1>
         <p className="mt-1 max-w-4xl text-sm font-medium text-slate-500">{description}</p>
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
+      ) : null}
     </div>
   );
 }
@@ -389,7 +391,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 p-3">
-        <label className="flex min-h-10 min-w-52 flex-1 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-slate-500">
+        <label className="flex min-h-11 min-w-0 flex-[1_1_16rem] items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-slate-500">
           <Search size={15} aria-hidden="true" />
           <span className="sr-only">Search records</span>
           <input
@@ -404,12 +406,12 @@ export function WorkspaceDataTable<Row extends { id: string }>({
         </label>
         {filterOptions.length ? (
           <div
-            className="flex min-w-0 max-w-full flex-wrap items-center gap-2"
+            className="order-last flex w-full min-w-0 flex-wrap items-end gap-2"
             aria-label="Table filters"
           >
-            <ListFilter size={15} className="text-slate-500" aria-hidden="true" />
+            <ListFilter size={15} className="mb-3 text-slate-500" aria-hidden="true" />
             {filterOptions.map((filter) => (
-              <div key={filter.key} className="grid min-w-0 max-w-full gap-1">
+              <div key={filter.key} className="grid min-w-0 flex-[1_1_11rem] gap-1">
                 <span className="text-[9px] font-extrabold uppercase tracking-wide text-slate-500">
                   {filter.label}
                 </span>
@@ -432,7 +434,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                     onFiltersChange?.(next);
                     setPage(1);
                   }}
-                  className="max-w-full sm:max-w-60"
+                  className="w-full min-w-0"
                   options={[
                     {
                       value: "",
@@ -450,83 +452,85 @@ export function WorkspaceDataTable<Row extends { id: string }>({
             ))}
           </div>
         ) : null}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            <Columns3 size={15} aria-hidden="true" /> Columns
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              sideOffset={6}
-              className="z-[90] w-64 rounded-md border border-slate-200 bg-white p-3 shadow-xl"
-            >
-              <strong className="block pb-2 text-xs font-extrabold text-slate-900">
-                Visible columns
-              </strong>
-              <div className="max-h-64 space-y-1 overflow-y-auto">
-                {columns.map((column) => (
-                  <DropdownMenu.CheckboxItem
-                    key={column.key}
-                    checked={visible.includes(column.key)}
-                    disabled={visible.length === 1 && visible.includes(column.key)}
-                    onSelect={(event) => event.preventDefault()}
-                    onCheckedChange={() =>
-                      setVisible((current) =>
-                        current.includes(column.key)
-                          ? current.filter((key) => key !== column.key)
-                          : [...current, column.key],
-                      )
-                    }
-                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 text-xs font-semibold text-slate-600 outline-none data-[highlighted]:bg-slate-100 data-[disabled]:opacity-50"
-                  >
-                    <span aria-hidden="true" className="w-4">
-                      {visible.includes(column.key) ? "✓" : ""}
-                    </span>
-                    {column.label}
-                  </DropdownMenu.CheckboxItem>
-                ))}
-              </div>
-              <DropdownMenu.Item
-                onClick={() => setVisible(columns.map((column) => column.key))}
-                className="mt-2 w-full rounded bg-blue-50 py-2 text-xs font-bold text-blue-950 hover:bg-blue-100"
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:w-full max-sm:[&>button]:grow">
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger className="inline-flex min-h-11 items-center gap-2 rounded-md border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+              <Columns3 size={15} aria-hidden="true" /> Columns
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={6}
+                className="z-[90] w-64 rounded-md border border-slate-200 bg-white p-3 shadow-xl"
               >
-                Show all
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-        {reportContext ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {selectedRows.length > 0 && (
-              <span className="text-xs font-semibold">{selectedRows.length} selected</span>
-            )}
-            {(["Excel", "PDF", "CSV"] as const).map((format) => (
+                <strong className="block pb-2 text-xs font-extrabold text-slate-900">
+                  Visible columns
+                </strong>
+                <div className="max-h-64 space-y-1 overflow-y-auto">
+                  {columns.map((column) => (
+                    <DropdownMenu.CheckboxItem
+                      key={column.key}
+                      checked={visible.includes(column.key)}
+                      disabled={visible.length === 1 && visible.includes(column.key)}
+                      onSelect={(event) => event.preventDefault()}
+                      onCheckedChange={() =>
+                        setVisible((current) =>
+                          current.includes(column.key)
+                            ? current.filter((key) => key !== column.key)
+                            : [...current, column.key],
+                        )
+                      }
+                      className="flex min-h-11 cursor-pointer items-center gap-2 rounded px-2 text-xs font-semibold text-slate-600 outline-none data-[highlighted]:bg-slate-100 data-[disabled]:opacity-50"
+                    >
+                      <span aria-hidden="true" className="w-4">
+                        {visible.includes(column.key) ? "✓" : ""}
+                      </span>
+                      {column.label}
+                    </DropdownMenu.CheckboxItem>
+                  ))}
+                </div>
+                <DropdownMenu.Item
+                  onClick={() => setVisible(columns.map((column) => column.key))}
+                  className="mt-2 w-full rounded bg-blue-50 py-2 text-xs font-bold text-blue-950 hover:bg-blue-100"
+                >
+                  Show all
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+          {reportContext ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedRows.length > 0 && (
+                <span className="text-xs font-semibold">{selectedRows.length} selected</span>
+              )}
+              {(["Excel", "PDF", "CSV"] as const).map((format) => (
+                <WorkspaceButton
+                  key={format}
+                  icon={Download}
+                  disabled={!!exporting || !exportRows.length}
+                  onClick={() => void downloadTable(format)}
+                >
+                  {exporting === format ? "Preparing…" : format}
+                </WorkspaceButton>
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-w-0 max-w-full flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:grow">
               <WorkspaceButton
-                key={format}
                 icon={Download}
-                disabled={!!exporting || !exportRows.length}
-                onClick={() => void downloadTable(format)}
+                disabled={!exportRows.length}
+                onClick={() => void downloadTable("CSV")}
               >
-                {exporting === format ? "Preparing…" : format}
+                {selectedRows.length
+                  ? "Download Selected (" + selectedRows.length + ")"
+                  : "Download CSV"}
               </WorkspaceButton>
-            ))}
-          </div>
-        ) : (
-          <>
-            <WorkspaceButton
-              icon={Download}
-              disabled={!exportRows.length}
-              onClick={() => void downloadTable("CSV")}
-            >
-              {selectedRows.length
-                ? "Download Selected (" + selectedRows.length + ")"
-                : "Download CSV"}
-            </WorkspaceButton>
-            <WorkspaceButton icon={Printer} onClick={() => window.print()}>
-              Print / PDF
-            </WorkspaceButton>
-          </>
-        )}
+              <WorkspaceButton icon={Printer} onClick={() => window.print()}>
+                Print / PDF
+              </WorkspaceButton>
+            </div>
+          )}
+        </div>{" "}
         {exportError && (
           <p role="alert" className="w-full text-sm text-rose-700">
             {exportError}

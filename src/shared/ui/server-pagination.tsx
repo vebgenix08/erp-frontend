@@ -27,7 +27,7 @@ export function ServerPagination({
   ).filter((value) => value <= totalPages);
 
   return (
-    <footer className="flex flex-col gap-3 border-t border-slate-200 bg-white px-3 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-4">
+    <footer className="@container/pager flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-3 py-3 text-sm sm:px-4">
       <span className="text-slate-600">
         Showing{" "}
         <strong>
@@ -35,7 +35,7 @@ export function ServerPagination({
         </strong>{" "}
         of <strong>{total}</strong> records
       </span>
-      <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-2 text-slate-600 text-xs font-semibold">
           <span>Rows</span>
           <ModernSelect
@@ -51,61 +51,63 @@ export function ServerPagination({
             ]}
           />
         </div>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          className="min-h-11 min-w-11"
-          disabled={page <= 1}
-          onClick={() => onPageChange(1)}
-          aria-label="First page"
-        >
-          <ChevronsLeft />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          className="min-h-11 min-w-11"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-          aria-label="Previous page"
-        >
-          <ChevronLeft />
-        </Button>
-        <span className="text-xs font-bold text-slate-700 sm:hidden">
-          {page} / {totalPages}
-        </span>
-        {pages.map((value) => (
+        <div className="flex items-center gap-1 @min-[32rem]/pager:gap-2">
           <Button
-            key={value}
-            variant={value === page ? "default" : "outline"}
-            size="sm"
-            className="hidden min-h-11 min-w-11 sm:inline-flex"
-            onClick={() => onPageChange(value)}
-            aria-label={`Page ${value}`}
+            variant="outline"
+            size="icon-sm"
+            className="min-h-11 min-w-11"
+            disabled={page <= 1}
+            onClick={() => onPageChange(1)}
+            aria-label="First page"
           >
-            {value}
+            <ChevronsLeft />
           </Button>
-        ))}
-        <Button
-          variant="outline"
-          size="icon-sm"
-          className="min-h-11 min-w-11"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
-          aria-label="Next page"
-        >
-          <ChevronRight />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          className="min-h-11 min-w-11"
-          disabled={page >= totalPages}
-          onClick={() => onPageChange(totalPages)}
-          aria-label="Last page"
-        >
-          <ChevronsRight />
-        </Button>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="min-h-11 min-w-11"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+            aria-label="Previous page"
+          >
+            <ChevronLeft />
+          </Button>
+          <span className="text-xs font-bold text-slate-700 @min-[32rem]/pager:hidden">
+            {page} / {totalPages}
+          </span>
+          {pages.map((value) => (
+            <Button
+              key={value}
+              variant={value === page ? "default" : "outline"}
+              size="sm"
+              className="hidden min-h-11 min-w-11 @min-[32rem]/pager:inline-flex"
+              onClick={() => onPageChange(value)}
+              aria-label={`Page ${value}`}
+            >
+              {value}
+            </Button>
+          ))}
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="min-h-11 min-w-11"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+            aria-label="Next page"
+          >
+            <ChevronRight />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            className="min-h-11 min-w-11"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(totalPages)}
+            aria-label="Last page"
+          >
+            <ChevronsRight />
+          </Button>
+        </div>
       </div>
     </footer>
   );

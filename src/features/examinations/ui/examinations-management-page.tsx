@@ -862,7 +862,7 @@ export function ExaminationsManagementPage() {
     );
 
   return (
-    <section className="min-w-0 space-y-5">
+    <section className="@container/exams min-w-0 space-y-5">
       {!routeEventId ? (
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -871,15 +871,15 @@ export function ExaminationsManagementPage() {
               {selectedCampus.name} · {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:col-span-2 max-sm:[&>button]:row-start-1 max-sm:[&>a]:px-2">
+          <div className="flex flex-wrap gap-2 @max-[35rem]/exams:grid @max-[35rem]/exams:w-full @max-[35rem]/exams:grid-cols-2 @max-[35rem]/exams:[&>button]:col-span-2 @max-[35rem]/exams:[&>button]:row-start-1 @max-[35rem]/exams:[&>a]:px-2">
             <Button asChild variant="outline">
-              <Link to="/admin/examinations/reports" className="max-sm:capitalize">
-                <span className="max-sm:hidden">Examination </span>reports
+              <Link to="/admin/examinations/reports" className="@max-[35rem]/exams:capitalize">
+                <span className="@max-[35rem]/exams:hidden">Examination </span>reports
               </Link>
             </Button>
             <Button asChild variant="outline">
-              <Link to="/admin/examinations/schemes" className="max-sm:capitalize">
-                <span className="max-sm:hidden">Examination </span>schemes
+              <Link to="/admin/examinations/schemes" className="@max-[35rem]/exams:capitalize">
+                <span className="@max-[35rem]/exams:hidden">Examination </span>schemes
               </Link>
             </Button>
             {canManage ? (

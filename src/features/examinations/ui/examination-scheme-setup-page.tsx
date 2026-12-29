@@ -430,9 +430,9 @@ export function ExaminationSchemeSetupPage() {
           {success}
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-3 border-y border-slate-200 bg-white py-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 border-y border-slate-200 bg-white py-3 lg:grid-cols-[minmax(0,1fr)_12rem_auto]">
         <Input
-          className="w-full min-w-0 flex-1 sm:w-auto sm:min-w-56"
+          className="col-span-full w-full min-w-0 lg:col-span-1"
           aria-label="Search schemes"
           placeholder="Search scheme name"
           value={search}
@@ -440,7 +440,7 @@ export function ExaminationSchemeSetupPage() {
         />
         <ExaminationSelect
           aria-label="Scheme status"
-          className="w-full sm:w-auto sm:min-w-44"
+          className="w-full min-w-0"
           compact
           icon={<Filter size={15} />}
           menuLabel="Result scheme status"

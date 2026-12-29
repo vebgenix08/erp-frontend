@@ -158,29 +158,33 @@ describe("TeacherWorkspaceLayout campus selection", () => {
   it.each([
     ["TEACHER", "Teacher"],
     ["CLASS_TEACHER", "Class Teacher"],
-  ])("shows the %s role in the sidebar without a login name", async (role, label) => {
-    mocks.activeRole = role;
-    mocks.getTeacherWorkloadWorkspace.mockResolvedValue({
-      ...workspace,
-      teacher: {
-        ...workspace.teacher,
-        fullName: "teaching.staff@example.com",
-        staffType: "TEACHER",
-      },
-    });
-    render(
-      <MemoryRouter initialEntries={["/workspace/dashboard"]}>
-        <Routes>
-          <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceLayout />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    await screen.findByRole("navigation", { name: label + " workspace navigation" });
-    const sidebar = screen.getByRole("complementary");
-    const footer = within(sidebar).getByRole("link", { name: "Sign out" }).parentElement!;
-    expect(within(footer).getByText(label)).toBeVisible();
-    expect(sidebar).not.toHaveTextContent("teaching.staff");
-  });
+  ])(
+    "shows a readable account name above the %s role without exposing the email",
+    async (role, label) => {
+      mocks.activeRole = role;
+      mocks.getTeacherWorkloadWorkspace.mockResolvedValue({
+        ...workspace,
+        teacher: {
+          ...workspace.teacher,
+          fullName: "teaching.staff@example.com",
+          staffType: "TEACHER",
+        },
+      });
+      render(
+        <MemoryRouter initialEntries={["/workspace/dashboard"]}>
+          <Routes>
+            <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceLayout />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await screen.findByRole("navigation", { name: label + " workspace navigation" });
+      const sidebar = screen.getByRole("complementary");
+      const footer = within(sidebar).getByRole("link", { name: "Sign out" }).parentElement!;
+      expect(within(footer).getByText(label)).toBeVisible();
+      expect(within(footer).getByText("Teaching Staff")).toBeVisible();
+      expect(sidebar).not.toHaveTextContent("@example.com");
+    },
+  );
 
   it("offers every active campus in the authenticated role scope, not only the employee home campus", async () => {
     mocks.activeRole = "PRINCIPAL";

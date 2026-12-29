@@ -653,8 +653,8 @@ function TeacherWorkspaceShell() {
                 className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors sm:flex"
               >
                 <Search size={14} className="text-slate-400" />
-                <span>Search</span>
-                <kbd className="rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-mono text-slate-400 shadow-2xs">
+                <span className="hidden lg:inline">Search</span>
+                <kbd className="hidden xl:inline rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-mono text-slate-400 shadow-2xs">
                   Ctrl K
                 </kbd>
               </button>
@@ -692,7 +692,7 @@ function TeacherWorkspaceShell() {
                       .join("")
                   )}
                 </span>
-                <div className="text-left hidden lg:block">
+                <div className="text-left hidden xl:block">
                   <strong className="block max-w-[120px] truncate text-sm font-bold text-slate-900 leading-tight">
                     {userName}
                   </strong>

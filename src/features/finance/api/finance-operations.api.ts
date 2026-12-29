@@ -100,7 +100,7 @@ export async function listFinancePaymentPage(
       { filter },
       undefined,
       {
-        cacheKey: `finance-payment-page:${JSON.stringify(filter)}`,
+        cacheKey: `finance-payment-page:${options.cacheTimeMs === 0 ? "fresh" : "cached"}:${JSON.stringify(filter)}`,
         cacheTimeMs: options.cacheTimeMs ?? 30_000,
       },
     )
@@ -275,6 +275,8 @@ export async function getFinanceDashboard(campusId: string, academicYearId: stri
     >(
       `query FinanceDashboard($scope: FeeConfigurationScopeInput!) { financeDashboard(scope:$scope) { campusId academicYearId totalAssignedMinor grossCollectedMinor reversedMinor collectedMinor outstandingMinor collectedTodayMinor openOrders paidOrders paymentCount adjustmentCount generatedAt } }`,
       { scope: { campusId, academicYearId } },
+      undefined,
+      { cacheTimeMs: 0 },
     )
   ).financeDashboard;
 }

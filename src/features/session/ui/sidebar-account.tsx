@@ -16,13 +16,23 @@ export function SidebarAccount({
   photo,
   collapsed = false,
 }: SidebarAccountProps) {
-  // Older accounts can have the sign-in address or its username saved as the name.
-  const login = user?.email?.trim().split("@")[0]?.toLowerCase();
+  const login = user?.email?.split("@")[0]?.trim();
   const name = [staffName, user?.fullName]
     .map((value) => value?.trim())
-    .find((value) => value && !value.includes("@") && value.toLowerCase() !== login);
-  const showName = name && name.toLowerCase() !== roleLabel.toLowerCase();
-  const label = showName ? name : roleLabel;
+    .find(
+      (value) =>
+        value &&
+        !value.includes("@") &&
+        value.toLowerCase() !== login?.toLowerCase() &&
+        value.toLowerCase() !== roleLabel.toLowerCase(),
+    );
+  // Legacy accounts may only have a login. Keep the address private.
+  const fallback = login
+    ?.replace(/[._-]+/g, " ")
+    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+  const label =
+    name ||
+    (fallback && fallback.toLowerCase() !== roleLabel.toLowerCase() ? fallback : "My account");
   const initials = label
     .split(/\s+/)
     .slice(0, 2)
@@ -34,7 +44,7 @@ export function SidebarAccount({
     <>
       <Avatar
         className="h-8 w-8 shrink-0 rounded-lg"
-        title={collapsed ? roleLabel : undefined}
+        title={collapsed ? label + " · " + roleLabel : undefined}
         aria-hidden="true"
       >
         {photo ? <AvatarImage src={photo} alt="" /> : null}
@@ -43,8 +53,12 @@ export function SidebarAccount({
         </AvatarFallback>
       </Avatar>
       <div className={collapsed ? "sr-only" : "min-w-0 flex-1"}>
-        <p className="truncate text-sm font-semibold text-white">{label}</p>
-        {showName ? <p className="truncate text-xs text-slate-300">{roleLabel}</p> : null}
+        <p className="truncate text-sm font-semibold text-white" title={label}>
+          {label}
+        </p>
+        <p className="truncate text-xs text-slate-300" title={roleLabel}>
+          {roleLabel}
+        </p>
       </div>
     </>
   );

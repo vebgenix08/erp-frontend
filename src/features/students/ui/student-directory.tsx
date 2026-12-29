@@ -736,169 +736,170 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       </div>
 
-      {/* Single-Line Unified Filter Toolbar */}
+      {/* Directory filters and actions */}
       <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Search Input (Flex 1) */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateQuery({ search: draftSearch.trim() });
-            }}
-            className="relative flex-1 min-w-[200px]"
-          >
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-            />
-            <Input
-              aria-label="Search students"
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              placeholder="Search name, PEN, or mobile..."
-              className="pl-8.5 h-9 text-xs font-semibold rounded-xl bg-slate-50/50 border-slate-200"
-            />
-          </form>
-
-          {(hasDegrees || batchId || semester) && (
-            <>
-              <ModernSelect
-                aria-label="Admission batch"
-                value={batchId}
-                onValueChange={(val) =>
-                  updateQuery({
-                    batch: val,
-                    semester: undefined,
-                    classId: undefined,
-                    sectionId: undefined,
-                  })
-                }
-                placeholder="All batches"
-                className="w-[164px]"
-                options={[{ label: "All batches", value: "" }, ...filters.batches]}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-[1_1_42rem] flex-wrap items-center gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateQuery({ search: draftSearch.trim() });
+              }}
+              className="relative min-w-0 flex-[2_1_15rem]"
+            >
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
-              <ModernSelect
-                aria-label="Semester"
-                value={semester}
-                onValueChange={(val) =>
-                  updateQuery({ semester: val, classId: undefined, sectionId: undefined })
-                }
-                placeholder="All semesters"
-                className="w-[148px]"
-                options={[{ label: "All semesters", value: "" }, ...filters.semesters]}
+              <Input
+                aria-label="Search students"
+                value={draftSearch}
+                onChange={(e) => setDraftSearch(e.target.value)}
+                placeholder="Search name, PEN, or mobile..."
+                className="pl-8.5 h-9 text-xs font-semibold rounded-xl bg-slate-50/50 border-slate-200"
               />
-            </>
-          )}
-          {/* Class Select */}
-          <ModernSelect
-            aria-label="Class"
-            value={classId}
-            onValueChange={(val) => updateQuery({ classId: val, sectionId: undefined })}
-            placeholder="All Classes"
-            className="w-[140px]"
-            options={[
-              { label: "All Classes", value: "" },
-              ...classes
-                .filter((item) => !(batchId || semester) || filters.classIds.has(item.id))
-                .map((item) => ({ label: item.name, value: item.id })),
-            ]}
-          />
+            </form>
 
-          {/* Section Select */}
-          <ModernSelect
-            aria-label="Section"
-            value={sectionId}
-            onValueChange={(val) => updateQuery({ sectionId: val })}
-            placeholder={classId ? "All Sections" : "Select class first"}
-            className="w-[130px]"
-            disabled={!classId}
-            options={[
-              { label: classId ? "All Sections" : "Select class first", value: "" },
-              ...availableSections.map((item) => ({ label: item.name, value: item.id })),
-            ]}
-          />
+            {(hasDegrees || batchId || semester) && (
+              <>
+                <ModernSelect
+                  aria-label="Admission batch"
+                  value={batchId}
+                  onValueChange={(val) =>
+                    updateQuery({
+                      batch: val,
+                      semester: undefined,
+                      classId: undefined,
+                      sectionId: undefined,
+                    })
+                  }
+                  placeholder="All batches"
+                  className="min-w-0 flex-[1_1_9rem]"
+                  options={[{ label: "All batches", value: "" }, ...filters.batches]}
+                />
+                <ModernSelect
+                  aria-label="Semester"
+                  value={semester}
+                  onValueChange={(val) =>
+                    updateQuery({ semester: val, classId: undefined, sectionId: undefined })
+                  }
+                  placeholder="All semesters"
+                  className="min-w-0 flex-[1_1_9rem]"
+                  options={[{ label: "All semesters", value: "" }, ...filters.semesters]}
+                />
+              </>
+            )}
+            {/* Class Select */}
+            <ModernSelect
+              aria-label="Class"
+              value={classId}
+              onValueChange={(val) => updateQuery({ classId: val, sectionId: undefined })}
+              placeholder="All Classes"
+              className="min-w-0 flex-[1_1_9rem]"
+              options={[
+                { label: "All Classes", value: "" },
+                ...classes
+                  .filter((item) => !(batchId || semester) || filters.classIds.has(item.id))
+                  .map((item) => ({ label: item.name, value: item.id })),
+              ]}
+            />
 
-          {/* Status Select */}
-          <ModernSelect
-            aria-label="Status"
-            value={status}
-            onValueChange={(val) => updateQuery({ status: val })}
-            placeholder="All Statuses"
-            className="w-[130px]"
-            options={[
-              { label: "All Statuses", value: "" },
-              { label: "Active", value: "ACTIVE" },
-              { label: "Inactive", value: "INACTIVE" },
-              { label: "Graduated", value: "GRADUATED" },
-              { label: "Transferred", value: "TRANSFERRED" },
-            ]}
-          />
+            {/* Section Select */}
+            <ModernSelect
+              aria-label="Section"
+              value={sectionId}
+              onValueChange={(val) => updateQuery({ sectionId: val })}
+              placeholder={classId ? "All Sections" : "Select class first"}
+              className="min-w-0 flex-[1_1_9rem]"
+              disabled={!classId}
+              options={[
+                { label: classId ? "All Sections" : "Select class first", value: "" },
+                ...availableSections.map((item) => ({ label: item.name, value: item.id })),
+              ]}
+            />
 
-          {/* Clear Filters Button */}
-          {(search || classId || sectionId || status || batchId || semester) && (
+            {/* Status Select */}
+            <ModernSelect
+              aria-label="Status"
+              value={status}
+              onValueChange={(val) => updateQuery({ status: val })}
+              placeholder="All Statuses"
+              className="min-w-0 flex-[1_1_9rem]"
+              options={[
+                { label: "All Statuses", value: "" },
+                { label: "Active", value: "ACTIVE" },
+                { label: "Inactive", value: "INACTIVE" },
+                { label: "Graduated", value: "GRADUATED" },
+                { label: "Transferred", value: "TRANSFERRED" },
+              ]}
+            />
+
+            {/* Clear Filters Button */}
+            {(search || classId || sectionId || status || batchId || semester) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setDraftSearch("");
+                  setQuery(new URLSearchParams({ page: "1", pageSize: String(pageSize) }), {
+                    replace: true,
+                  });
+                }}
+                className="h-9 text-xs font-bold text-slate-600 rounded-xl"
+              >
+                <RotateCcw size={13} /> Clear
+              </Button>
+            )}
+          </div>
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            <div className="flex items-center gap-1 border border-slate-200 rounded-xl p-0.5 bg-white shadow-2xs">
+              <ModernSelect
+                value={exportScope}
+                onValueChange={(val) => setExportScope(val as "PAGE" | "FILTERED" | "SELECTED")}
+                className="h-8 min-w-[90px] border-none shadow-none text-[11px] font-bold px-2"
+                options={[
+                  { label: "Page", value: "PAGE" },
+                  { label: "Filtered", value: "FILTERED" },
+                  {
+                    label: `Selected (${selected.size})`,
+                    value: "SELECTED",
+                    disabled: !selected.size,
+                  },
+                ]}
+              />
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                title="Export Excel"
+                disabled={exporting}
+                onClick={() => void exportStudents("XLSX")}
+                className="h-7 w-7 text-emerald-700 hover:bg-emerald-50 rounded-lg"
+              >
+                <FileSpreadsheet size={14} />
+              </Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                title="Export PDF"
+                disabled={exporting}
+                onClick={() => void exportStudents("PDF")}
+                className="h-7 w-7 text-rose-700 hover:bg-rose-50 rounded-lg"
+              >
+                <FileText size={14} />
+              </Button>
+            </div>
+
+            {/* Columns Button */}
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                setDraftSearch("");
-                setQuery(new URLSearchParams({ page: "1", pageSize: String(pageSize) }), {
-                  replace: true,
-                });
-              }}
-              className="h-9 text-xs font-bold text-slate-600 rounded-xl"
+              aria-expanded={columnsOpen}
+              onClick={() => setColumnsOpen((current) => !current)}
+              className="h-9 text-xs font-bold border-slate-200 rounded-xl"
             >
-              <RotateCcw size={13} /> Clear
-            </Button>
-          )}
-
-          {/* Scope & Export Actions */}
-          <div className="flex items-center gap-1 border border-slate-200 rounded-xl p-0.5 bg-white shadow-2xs">
-            <ModernSelect
-              value={exportScope}
-              onValueChange={(val) => setExportScope(val as "PAGE" | "FILTERED" | "SELECTED")}
-              className="h-8 min-w-[90px] border-none shadow-none text-[11px] font-bold px-2"
-              options={[
-                { label: "Page", value: "PAGE" },
-                { label: "Filtered", value: "FILTERED" },
-                {
-                  label: `Selected (${selected.size})`,
-                  value: "SELECTED",
-                  disabled: !selected.size,
-                },
-              ]}
-            />
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              title="Export Excel"
-              disabled={exporting}
-              onClick={() => void exportStudents("XLSX")}
-              className="h-7 w-7 text-emerald-700 hover:bg-emerald-50 rounded-lg"
-            >
-              <FileSpreadsheet size={14} />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              title="Export PDF"
-              disabled={exporting}
-              onClick={() => void exportStudents("PDF")}
-              className="h-7 w-7 text-rose-700 hover:bg-rose-50 rounded-lg"
-            >
-              <FileText size={14} />
+              <Columns3 size={14} /> Columns ({visibleColumns.length})
             </Button>
           </div>
-
-          {/* Columns Button */}
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={columnsOpen}
-            onClick={() => setColumnsOpen((current) => !current)}
-            className="h-9 text-xs font-bold border-slate-200 rounded-xl"
-          >
-            <Columns3 size={14} /> Columns ({visibleColumns.length})
-          </Button>
         </div>
         {columnsOpen && (
           <div className="border-t border-slate-100 pt-3" aria-label="Student directory columns">

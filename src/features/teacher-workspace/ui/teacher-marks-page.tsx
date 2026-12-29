@@ -381,7 +381,7 @@ export function TeacherMarksPage() {
         title="Marks Register"
         description="Enter direct marks or rubric scores, import an Excel workbook, review calculated grades and submit results for moderation."
         actions={
-          <>
+          <div className="grid min-w-0 grid-cols-2 gap-2 max-[360px]:grid-cols-1 2xl:flex 2xl:flex-wrap">
             <WorkspaceButton
               icon={Download}
               disabled={loading || !workspace?.selectedAssessment || !students.length}
@@ -413,7 +413,7 @@ export function TeacherMarksPage() {
                 ? "Submit for moderation"
                 : "Submit marks"}
             </WorkspaceButton>
-          </>
+          </div>
         }
       />
 

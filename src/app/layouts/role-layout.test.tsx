@@ -150,7 +150,8 @@ describe("admin sidebar", () => {
     renderAdmin();
     const sidebar = screen.getByRole("complementary");
     expect(within(sidebar).getByText("Admin")).toBeVisible();
-    expect(sidebar).not.toHaveTextContent("office.manager");
+    expect(within(sidebar).getByText("Office Manager")).toBeVisible();
+    expect(sidebar).not.toHaveTextContent("@example.com");
     expect(within(sidebar).getByRole("link", { name: "Sign out" })).toBeVisible();
   });
 });
@@ -162,13 +163,14 @@ describe("accountant role layout", () => {
     currentSession = accountantSession();
   });
 
-  it("does not substitute the email or login for a missing name", () => {
+  it("shows a readable login and role when the profile has no name", () => {
     currentSession.user.email = "finance.desk@example.com";
     currentSession.user.fullName = "finance.desk@example.com";
     renderAccountant();
     const sidebar = screen.getByRole("complementary");
     expect(within(sidebar).getByText("Accountant")).toBeVisible();
-    expect(sidebar).not.toHaveTextContent("finance.desk");
+    expect(within(sidebar).getByText("Finance Desk")).toBeVisible();
+    expect(sidebar).not.toHaveTextContent("@example.com");
   });
 
   it("uses the shared dark navy application sidebar", () => {

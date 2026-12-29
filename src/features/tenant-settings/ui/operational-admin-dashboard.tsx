@@ -1,3 +1,4 @@
+import { useDashboardRefresh } from "../../../shared/lib/use-dashboard-refresh";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -23,7 +24,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTenantAdminDashboard } from "../api/settings.api";
 import type { TenantAdminDashboard } from "../model/settings.types";
@@ -68,27 +69,34 @@ export function OperationalAdminDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [birthdaysOpen, setBirthdaysOpen] = useState(false);
 
-  const loadData = useCallback(() => {
-    if (!selectedCampus || !selectedAcademicYear) return;
-    setRefreshing(true);
-    setError(null);
-
-    getTenantAdminDashboard({
-      campusId: selectedCampus.id,
-      academicYearId: selectedAcademicYear.id,
-    })
-      .then((dash) => {
-        setData(dash);
-      })
-      .catch((value) =>
-        setError(value instanceof Error ? value.message : "Unable to load operational dashboard"),
-      )
-      .finally(() => setRefreshing(false));
-  }, [selectedAcademicYear, selectedCampus]);
+  const [revision, loadData] = useDashboardRefresh();
+  const campusId = selectedCampus?.id;
+  const academicYearId = selectedAcademicYear?.id;
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    setData(null);
+  }, [campusId, academicYearId]);
+
+  useEffect(() => {
+    if (!campusId || !academicYearId) return;
+    let active = true;
+    setRefreshing(true);
+    setError(null);
+    getTenantAdminDashboard({ campusId, academicYearId })
+      .then((dash) => {
+        if (active) setData(dash);
+      })
+      .catch((value) => {
+        if (active)
+          setError(value instanceof Error ? value.message : "Unable to load operational dashboard");
+      })
+      .finally(() => {
+        if (active) setRefreshing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campusId, academicYearId, revision]);
 
   const studentsByClassData = useMemo(() => {
     const colors = [
@@ -118,7 +126,7 @@ export function OperationalAdminDashboard() {
     );
   }
 
-  if (error && !data) return <ErrorState message={error} retry={loadData} />;
+  if (error) return <ErrorState message={error} retry={loadData} />;
   if (!data) return <LoadingState label="Loading live operational control center..." />;
 
   // Total exception count
@@ -469,10 +477,10 @@ export function OperationalAdminDashboard() {
           </CardHeader>
           <CardContent className="p-3.5 space-y-3">
             {/* 3 Clickable Lead Metric Tiles */}
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-2">
               <Link
                 to="/admin/admissions/enquiries"
-                className="rounded-xl border border-blue-100 bg-blue-50/50 p-2.5 text-center hover:bg-blue-50 transition-all hover:scale-[1.02]"
+                className="rounded-xl border border-blue-100 bg-blue-50/50 px-1 py-2.5 text-center hover:bg-blue-50 transition-all hover:scale-[1.02]"
               >
                 <div className="flex justify-center mb-1">
                   <UserPlus size={15} className="text-blue-600" />
@@ -480,13 +488,13 @@ export function OperationalAdminDashboard() {
                 <p className="text-lg font-extrabold text-slate-900">
                   {data.enquiriesToday.toLocaleString("en-IN")}
                 </p>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-0.5">
+                <p className="text-[10px] font-bold uppercase tracking-normal text-slate-500 mt-0.5">
                   Enquiries
                 </p>
               </Link>
               <Link
                 to="/admin/admissions/enquiries"
-                className="rounded-xl border border-amber-100 bg-amber-50/50 p-2.5 text-center hover:bg-amber-50 transition-all hover:scale-[1.02]"
+                className="rounded-xl border border-amber-100 bg-amber-50/50 px-1 py-2.5 text-center hover:bg-amber-50 transition-all hover:scale-[1.02]"
               >
                 <div className="flex justify-center mb-1">
                   <Clock size={15} className="text-amber-600" />
@@ -494,13 +502,13 @@ export function OperationalAdminDashboard() {
                 <p className="text-lg font-extrabold text-slate-900">
                   {data.pendingEnquiryFollowUps.toLocaleString("en-IN")}
                 </p>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-0.5">
+                <p className="text-[10px] font-bold uppercase tracking-normal text-slate-500 mt-0.5">
                   Follow-ups
                 </p>
               </Link>
               <Link
                 to="/admin/admissions/applications"
-                className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-2.5 text-center hover:bg-emerald-50 transition-all hover:scale-[1.02]"
+                className="rounded-xl border border-emerald-100 bg-emerald-50/50 px-1 py-2.5 text-center hover:bg-emerald-50 transition-all hover:scale-[1.02]"
               >
                 <div className="flex justify-center mb-1">
                   <FileText size={15} className="text-emerald-600" />
@@ -1385,7 +1393,7 @@ export function OperationalAdminDashboard() {
               Direct shortcuts to essential operational tasks.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-2 [&_button]:w-full">
             <Link to="/admin/admissions/applications">
               <Button
                 size="sm"
