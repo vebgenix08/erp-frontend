@@ -21,6 +21,7 @@ import {
   UserCheck2,
   Users,
 } from "lucide-react";
+import { ModernSelect } from "../../../shared/ui/select";
 import { Button } from "../../../shared/ui/button";
 import { ErrorState } from "../../../shared/ui/page-state";
 import {
@@ -477,7 +478,7 @@ export function ClassSetupPage() {
 
   const renderTimetableViewToggle = () => (
     <div
-      className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+      className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 p-0.5"
       role="group"
       aria-label="Timetable view"
     >
@@ -508,8 +509,54 @@ export function ClassSetupPage() {
     </div>
   );
 
+  const renderTimetableActions = () => (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 max-2xl:w-full">
+      {renderTimetableViewToggle()}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          disabled={setup.busy || !currentPeriodSet || !subjectRows.length}
+          onClick={() => void setup.generateDraft().catch(() => undefined)}
+          className="h-8 px-3 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50/60 hover:bg-blue-100 whitespace-nowrap"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 mr-1 ${setup.busy ? "animate-spin" : ""}`} /> Generate
+        </Button>
+        {workspace.currentVersion?.status === "DRAFT" && (
+          <Button
+            size="sm"
+            disabled={setup.busy}
+            onClick={() => void setup.publish().catch(() => undefined)}
+            className="h-8 px-3 text-xs"
+          >
+            <Save className="h-3.5 w-3.5" /> Publish
+          </Button>
+        )}
+        {workspace.currentVersion?.status === "PUBLISHED" && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={setup.busy}
+            onClick={() => void setup.revise().catch(() => undefined)}
+            className="h-8 px-3 text-xs"
+          >
+            <Pencil className="h-3.5 w-3.5" /> Create revision
+          </Button>
+        )}
+        <button
+          type="button"
+          aria-label="Timetable Settings"
+          onClick={() => setActiveTab("Daily Classes")}
+          title="Timetable Settings"
+          className="grid size-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-5 pb-12 font-sans text-slate-900 leading-normal">
+    <div className="@container/class-setup space-y-5 pb-12 font-sans text-slate-900 leading-normal">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900 leading-tight">Class Setup</h1>
@@ -519,45 +566,40 @@ export function ClassSetupPage() {
         </div>
       </div>
 
-      {/* Top Filter Bar Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-        <div className="flex flex-wrap items-center gap-4 min-w-0 flex-1">
-          <div className="w-52 min-w-44">
-            <label className="text-[11px] font-bold text-slate-400 block mb-1.5 uppercase tracking-wider leading-none">
-              Class / Program
-            </label>
-            <select
-              className={selectClass}
-              value={setup.classId}
-              onChange={(e) => void setup.selectClass(e.target.value).catch(() => undefined)}
-            >
-              {setup.classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {classOptionLabels.get(c.id) ?? c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="w-52 min-w-44">
-            <label className="text-[11px] font-bold text-slate-400 block mb-1.5 uppercase tracking-wider leading-none">
-              Section
-            </label>
-            <select
-              className={selectClass}
-              value={setup.sectionId}
-              onChange={(e) => setup.selectSection(e.target.value)}
-            >
-              {workspace.sections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="grid min-w-0 items-end gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs @sm/class-setup:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @3xl/class-setup:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_auto]">
+        <div className="min-w-0 space-y-1.5">
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Class / Program
+          </span>
+          <ModernSelect
+            aria-label="Class / Program"
+            className="min-w-0"
+            value={setup.classId}
+            onValueChange={(id) => void setup.selectClass(id).catch(() => undefined)}
+            options={setup.classes.map((c) => ({
+              value: c.id,
+              label: classOptionLabels.get(c.id) ?? c.name,
+            }))}
+          />
         </div>
-
-        <div className="flex items-center gap-3">
+        <div className="min-w-0 space-y-1.5">
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Section
+          </span>
+          <ModernSelect
+            aria-label="Section"
+            className="min-w-0"
+            value={setup.sectionId}
+            disabled={!workspace.sections.length}
+            onValueChange={setup.selectSection}
+            options={
+              workspace.sections.length
+                ? workspace.sections.map((s) => ({ value: s.id, label: s.name }))
+                : [{ value: "", label: "No sections" }]
+            }
+          />
+        </div>
+        <div className="col-span-full flex flex-wrap items-center justify-between gap-3 @3xl/class-setup:col-span-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
               Class Status
@@ -662,7 +704,10 @@ export function ClassSetupPage() {
         </div>
       </div>
 
-      <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs">
+      <nav
+        aria-label="Class setup sections"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xs @lg/class-setup:grid-cols-3 @4xl/class-setup:flex"
+      >
         {TABS.map((t) => {
           const isActive = activeTab === t.name;
           const Icon = t.icon;
@@ -670,14 +715,15 @@ export function ClassSetupPage() {
             <button
               key={t.name}
               type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveTab(t.name)}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold shrink-0 transition-all ${
+              className={`flex min-w-0 items-center justify-center gap-2 rounded-lg border border-transparent px-2 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 @4xl/class-setup:flex-auto ${
                 isActive
-                  ? "bg-blue-50 text-blue-700 border border-blue-100 shadow-2xs font-bold"
+                  ? "bg-blue-50 text-blue-700 border-blue-100 shadow-2xs font-bold"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4 shrink-0" />
               <span>{t.name}</span>
             </button>
           );
@@ -692,7 +738,7 @@ export function ClassSetupPage() {
                 <h2 className="text-xs font-bold text-slate-900 leading-tight">
                   Subjects & Teachers ({selectedSection?.name ?? "Section"})
                 </h2>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Button
                     variant="outline"
                     size="sm"
@@ -903,47 +949,7 @@ export function ClassSetupPage() {
                 <h2 className="text-sm font-bold text-slate-900 leading-tight">
                   Timetable ({selectedSection?.name ?? "Section"})
                 </h2>
-                <div className="flex items-center gap-2">
-                  {renderTimetableViewToggle()}
-                  <Button
-                    size="sm"
-                    disabled={setup.busy || !currentPeriodSet || !subjectRows.length}
-                    onClick={() => void setup.generateDraft().catch(() => undefined)}
-                    className="h-8 px-3 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50/60 hover:bg-blue-100 whitespace-nowrap"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 mr-1 ${setup.busy ? "animate-spin" : ""}`} />{" "}
-                    Generate
-                  </Button>
-                  {workspace.currentVersion?.status === "DRAFT" && (
-                    <Button
-                      size="sm"
-                      disabled={setup.busy}
-                      onClick={() => void setup.publish().catch(() => undefined)}
-                      className="h-8 px-3 text-xs"
-                    >
-                      <Save className="h-3.5 w-3.5" /> Publish
-                    </Button>
-                  )}
-                  {workspace.currentVersion?.status === "PUBLISHED" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={setup.busy}
-                      onClick={() => void setup.revise().catch(() => undefined)}
-                      className="h-8 px-3 text-xs"
-                    >
-                      <Pencil className="h-3.5 w-3.5" /> Create revision
-                    </Button>
-                  )}
-                  <button
-                    type="button"
-                    aria-label="Timetable Settings"
-                    onClick={() => setActiveTab("Daily Classes")}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-md border border-slate-200"
-                  >
-                    <Settings className="h-4 w-4" />
-                  </button>
-                </div>
+                {renderTimetableActions()}
               </div>
 
               {timetableView === "TABLE" ? renderTimetableGridTable() : renderTimetableList()}
@@ -957,7 +963,7 @@ export function ClassSetupPage() {
 
               {/* Footer Legend Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
                     <span className="font-semibold text-slate-600 whitespace-nowrap">
@@ -1003,47 +1009,7 @@ export function ClassSetupPage() {
                 {selectedSection?.name ?? "Section"}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              {renderTimetableViewToggle()}
-              <Button
-                size="sm"
-                disabled={setup.busy || !currentPeriodSet || !subjectRows.length}
-                onClick={() => void setup.generateDraft().catch(() => undefined)}
-                className="h-8 px-3 text-xs font-semibold border-blue-200 text-blue-700 bg-blue-50/60 hover:bg-blue-100 whitespace-nowrap"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 mr-1 ${setup.busy ? "animate-spin" : ""}`} />{" "}
-                Generate
-              </Button>
-              {workspace.currentVersion?.status === "DRAFT" && (
-                <Button
-                  size="sm"
-                  disabled={setup.busy}
-                  onClick={() => void setup.publish().catch(() => undefined)}
-                  className="h-8 px-3 text-xs"
-                >
-                  <Save className="h-3.5 w-3.5" /> Publish
-                </Button>
-              )}
-              {workspace.currentVersion?.status === "PUBLISHED" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={setup.busy}
-                  onClick={() => void setup.revise().catch(() => undefined)}
-                  className="h-8 px-3 text-xs"
-                >
-                  <Pencil className="h-3.5 w-3.5" /> Create revision
-                </Button>
-              )}
-              <button
-                type="button"
-                aria-label="Timetable Settings"
-                onClick={() => setActiveTab("Daily Classes")}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-md border border-slate-200"
-              >
-                <Settings className="h-4 w-4" />
-              </button>
-            </div>
+            {renderTimetableActions()}
           </div>
 
           {timetableView === "TABLE" ? renderTimetableGridTable() : renderTimetableList()}
@@ -1056,7 +1022,7 @@ export function ClassSetupPage() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-1">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
                 <span className="font-semibold text-slate-600 whitespace-nowrap">

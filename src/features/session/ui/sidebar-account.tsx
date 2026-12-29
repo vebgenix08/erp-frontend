@@ -1,3 +1,4 @@
+import { resolveAccountName } from "../model/account-name";
 import { Avatar, AvatarFallback, AvatarImage } from "../../../shared/ui/avatar";
 import type { SessionUserSnapshot } from "../model/session.types";
 
@@ -16,23 +17,7 @@ export function SidebarAccount({
   photo,
   collapsed = false,
 }: SidebarAccountProps) {
-  const login = user?.email?.split("@")[0]?.trim();
-  const name = [staffName, user?.fullName]
-    .map((value) => value?.trim())
-    .find(
-      (value) =>
-        value &&
-        !value.includes("@") &&
-        value.toLowerCase() !== login?.toLowerCase() &&
-        value.toLowerCase() !== roleLabel.toLowerCase(),
-    );
-  // Legacy accounts may only have a login. Keep the address private.
-  const fallback = login
-    ?.replace(/[._-]+/g, " ")
-    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
-  const label =
-    name ||
-    (fallback && fallback.toLowerCase() !== roleLabel.toLowerCase() ? fallback : "My account");
+  const label = resolveAccountName(user, staffName, roleLabel);
   const initials = label
     .split(/\s+/)
     .slice(0, 2)

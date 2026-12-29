@@ -15,25 +15,15 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
-  Menu,
   RefreshCw,
-  Search,
   Settings2,
   ShieldCheck,
   UserRoundCog,
   UsersRound,
-  X,
   CreditCard,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  NavLink,
-  Navigate,
-  Outlet,
-  useLocation,
-  useNavigate,
-  type NavLinkRenderProps,
-} from "react-router-dom";
+import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import {
   getSessionTenantLabel,
   isTenantCapabilityEnabled,
@@ -50,11 +40,10 @@ import {
   isTenantPathEnabled,
   isTenantSidebarLinkActive,
 } from "./tenant-navigation";
-import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
+import { WorkspaceBrand, WorkspaceHeader } from "./workspace-header";
 import { cn } from "../../shared/ui/utils";
 import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 import { Button } from "../../shared/ui/button";
-import { Input } from "../../shared/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { SidebarSection } from "../../shared/ui/sidebar-section";
@@ -71,11 +60,10 @@ export function TenantLayout() {
 
 function TenantWorkspace() {
   const { session } = useSession();
-  const navigate = useNavigate();
+
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [cmdOpen, setCmdOpen] = useState(false);
-  const [cmdSearch, setCmdSearch] = useState("");
+
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const {
     name: institutionName,
@@ -89,21 +77,6 @@ function TenantWorkspace() {
   const isExamCoordinator = session?.user.role?.trim().toUpperCase() === "EXAM_COORDINATOR";
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
-
-  // Keyboard shortcut handler for Ctrl + K or Cmd + K
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdOpen((prev) => !prev);
-      }
-      if (e.key === "Escape") {
-        setCmdOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
 
   if (isExamCoordinator && !isExamCoordinatorPathAllowed(location.pathname)) {
     return <Navigate to="/admin/examinations" replace />;
@@ -231,6 +204,7 @@ function TenantWorkspace() {
   const allSearchItems = isExamCoordinator
     ? visibleExamCoordinatorLinks.map(([to, label]) => ({ category: "Examinations", label, to }))
     : [
+        { category: "Overview", label: dashboardLink[1], to: dashboardLink[0] },
         ...visibleSetupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
         ...visibleAcademicSetupLinks.map(([to, label]) => ({ category: "Settings", label, to })),
         ...visibleExamLinks.map(([to, label]) => ({ category: "Tests & Exams", label, to })),
@@ -251,23 +225,8 @@ function TenantWorkspace() {
         ...visibleReportLinks.map(([to, label]) => ({ category: "Reports", label, to })),
       ];
 
-  const filteredSearch = cmdSearch.trim()
-    ? allSearchItems.filter((item) =>
-        `${item.label} ${item.category}`.toLowerCase().includes(cmdSearch.trim().toLowerCase()),
-      )
-    : allSearchItems;
-
   const tenantLabel =
     institutionName ?? getSessionTenantLabel(session?.selectedTenant ?? session?.tenant ?? null);
-
-  const userEmail = session?.user.email ?? "Admin";
-  const userName = session?.user.fullName?.trim() || userEmail.split("@")[0] || "Tenant Admin";
-  const userInitial = userName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
   return (
     <TooltipProvider>
@@ -281,91 +240,19 @@ function TenantWorkspace() {
           />
         )}
 
-        {/* Global Command Palette Modal (Ctrl + K) */}
-        {cmdOpen && (
-          <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-slate-900/50 backdrop-blur-xs">
-            <div
-              className="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-4 shadow-2xl space-y-3"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2 text-slate-400 min-w-0 flex-1">
-                  <Search className="h-4 w-4 shrink-0" />
-                  <Input
-                    autoFocus
-                    value={cmdSearch}
-                    onChange={(e) => setCmdSearch(e.target.value)}
-                    placeholder="Search pages, modules, or actions... (Esc to close)"
-                    className="border-none shadow-none h-8 text-xs focus-visible:ring-0 pl-0"
-                  />
-                </div>
-                <button
-                  onClick={() => setCmdOpen(false)}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="max-h-80 overflow-y-auto space-y-1 py-1">
-                {filteredSearch.map((item) => (
-                  <button
-                    key={item.to}
-                    onClick={() => {
-                      setCmdOpen(false);
-                      setCmdSearch("");
-                      navigate(item.to);
-                    }}
-                    className="w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-all text-left"
-                  >
-                    <span>{item.label}</span>
-                    <span className="text-[10px] font-normal text-slate-400">{item.category}</span>
-                  </button>
-                ))}
-                {!filteredSearch.length && (
-                  <div className="py-8 text-center text-xs text-slate-400 font-medium">
-                    No results found for "{cmdSearch}"
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Shared dark navy sidebar */}
         <aside
           className={cn(
             "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
-            "md:relative md:translate-x-0",
-            mobileOpen ? "translate-x-0" : "-translate-x-full",
+            "md:visible md:relative md:translate-x-0",
+            mobileOpen ? "translate-x-0" : "invisible -translate-x-full",
           )}
         >
-          {/* Brand header */}
-          <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-800/80 bg-slate-950/40 px-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-700 bg-slate-800 p-0.5 text-brand-400 shadow-xs">
-              {institutionLogo ? (
-                <img
-                  src={institutionLogo}
-                  alt={`${tenantLabel} logo`}
-                  className="h-full w-full object-contain rounded-lg"
-                />
-              ) : (
-                <GraduationCap size={18} className="text-white" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-white leading-tight">{tenantLabel}</p>
-              <p className="truncate text-xs font-medium text-slate-400">Enterprise ERP</p>
-            </div>
-            <button
-              className="rounded p-1 text-slate-200 hover:bg-slate-800 hover:text-white md:hidden"
-              aria-label="Close navigation"
-              onClick={() => setMobileOpen(false)}
-            >
-              <X size={15} />
-            </button>
-          </div>
-
+          <WorkspaceBrand
+            name={tenantLabel}
+            logo={institutionLogo}
+            onClose={() => setMobileOpen(false)}
+          />
           {/* Navigation Items */}
           <nav className="sidebar-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 py-3 space-y-3">
             {/* Dashboard Link */}
@@ -468,57 +355,12 @@ function TenantWorkspace() {
 
         {/* Main Content Workspace */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Topbar Header with Backdrop Blur */}
-          <header className="z-20 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-2 border-b border-slate-200/80 bg-white/90 px-3 py-2 backdrop-blur-md sm:px-4 lg:h-16 lg:flex-nowrap lg:py-0">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <button
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
-                aria-label="Open navigation"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu size={19} />
-              </button>
-              <OperatingCampusControl compact />
-            </div>
-
-            {/* Search, year, and profile stay grouped on the right. */}
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-              {/* Command Palette Quick Button */}
-              <button
-                onClick={() => setCmdOpen(true)}
-                aria-label="Quick Search"
-                className="hidden h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-500 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50/80 lg:flex"
-              >
-                <Search className="h-4 w-4 text-slate-400" />
-                <span className="hidden xl:inline">Quick Search...</span>
-                <kbd className="hidden rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 xl:inline">
-                  Ctrl K
-                </kbd>
-              </button>
-
-              <OperatingAcademicYearControl compact />
-
-              {/* User Profile Pill in Top Right */}
-              <NavLink
-                to="/admin/profile"
-                className="flex h-10 items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold shadow-2xs hover:bg-slate-50/80 hover:border-slate-300 transition-all shrink-0"
-              >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-600 text-white font-extrabold text-[11px] shadow-xs">
-                  {memberPhoto ? (
-                    <img src={memberPhoto} alt="Profile" className="h-full w-full object-cover" />
-                  ) : (
-                    userInitial
-                  )}
-                </span>
-                <div className="hidden md:flex flex-col text-left min-w-0">
-                  <span className="text-[11px] font-bold text-slate-800 leading-none truncate max-w-[130px]">
-                    {userName}
-                  </span>
-                </div>
-              </NavLink>
-            </div>
-          </header>
-
+          <WorkspaceHeader
+            onOpenNavigation={() => setMobileOpen(true)}
+            profilePath={isExamCoordinator ? undefined : "/admin/profile"}
+            photo={memberPhoto}
+            searchItems={allSearchItems}
+          />
           {/* Content Area */}
           <div
             aria-label="Page content"
@@ -567,7 +409,7 @@ function SidebarGroup({
           }
         >
           <Icon size={14} className="shrink-0" />
-          <span className="truncate">{text}</span>
+          <span className="min-w-0 py-1.5 [overflow-wrap:anywhere]">{text}</span>
         </NavLink>
       ))}
     </SidebarSection>

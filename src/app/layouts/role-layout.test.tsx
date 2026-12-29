@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionPayload } from "../../features/session/model/session.types";
 import { RoleLayout } from "./role-layout";
+import { ServiceRoleLayout } from "./service-role-layout";
 import { TenantLayout } from "./tenant-layout";
 
 let currentSession: SessionPayload;
@@ -156,11 +157,59 @@ describe("admin sidebar", () => {
   });
 });
 
+describe("operations navigation", () => {
+  afterEach(cleanup);
+  it.each([
+    ["HR_MANAGER", "HR Manager"],
+    ["LIBRARIAN", "Librarian"],
+    ["TRANSPORT_MANAGER", "Transport Manager"],
+    ["HOSTEL_WARDEN", "Hostel Warden"],
+  ] as const)("limits %s search to visible pages", async (role, label) => {
+    currentSession = accountantSession([
+      "academics.student.directory.read",
+      "identity.employee.read",
+    ]);
+    currentSession.user.role = role;
+    render(
+      <MemoryRouter initialEntries={["/operations/dashboard"]}>
+        <Routes>
+          <Route element={<ServiceRoleLayout />}>
+            <Route path="/operations/dashboard" element={<div>Overview content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).getByText(label)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Quick Search" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(role === "HR_MANAGER" ? "Staff Directory" : "Student Lookup");
+    expect(dialog).not.toHaveTextContent(
+      role === "HR_MANAGER" ? "Student Lookup" : "Staff Directory",
+    );
+  });
+});
+
 describe("accountant role layout", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
     currentSession = accountantSession();
+  });
+
+  it("opens only permitted pages from keyboard search", async () => {
+    currentSession = accountantSession(["finance.dashboard.read", "finance.fee-order.read"]);
+    renderAccountant();
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const dialog = await screen.findByRole("dialog", { name: "Quick Search" });
+    const input = within(dialog).getByRole("searchbox");
+    expect(dialog).not.toHaveTextContent("Receipts");
+    fireEvent.change(input, { target: { value: "Receipt" } });
+    expect(within(dialog).getByRole("status")).toHaveTextContent("No matching pages");
+    fireEvent.change(input, { target: { value: "Fee Collections" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByText("Collections workspace")).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows a readable login and role when the profile has no name", () => {
@@ -280,7 +329,7 @@ describe("accountant role layout", () => {
     currentSession = accountantSession(["finance.dashboard.read"]);
     renderAccountant("/accountant/dashboard");
 
-    expect(screen.getAllByText("Finance Overview")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Finance Overview" })).toBeVisible();
     expect(screen.queryByText("Fee Collections")).not.toBeInTheDocument();
     expect(screen.queryByText("Outstanding Fees")).not.toBeInTheDocument();
     expect(screen.queryByText("Receipts")).not.toBeInTheDocument();
@@ -291,7 +340,7 @@ describe("accountant role layout", () => {
     currentSession = accountantSession(["finance.dashboard.read"]);
     renderAccountant("/accountant/collections");
 
-    expect(screen.getAllByText("Finance Overview")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Finance Overview" })).toBeVisible();
     expect(screen.getByText("Finance dashboard")).toBeInTheDocument();
   });
 });

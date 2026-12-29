@@ -1,5 +1,5 @@
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getClassSetupWorkspace,
@@ -97,6 +97,38 @@ describe("useClassSetup route selection", () => {
   });
 
   afterEach(cleanup);
+
+  it("stays on the next page when Class Setup finishes loading after navigation", async () => {
+    let finish!: () => void;
+    const pending = new Promise<Awaited<ReturnType<typeof getClassSetupWorkspace>>>((resolve) => {
+      finish = () => resolve({ sections: [sectionA], offerings: [], assignments: [] } as never);
+    });
+    vi.mocked(getClassSetupWorkspace).mockReturnValueOnce(pending);
+    function ClassPage() {
+      useClassSetup();
+      return null;
+    }
+    const next = "/admin/setup/academic-structure";
+    const router = createMemoryRouter(
+      [
+        { path: "/admin/academics/class-setup", element: <ClassPage /> },
+        { path: next, element: <div>Academic Setup</div> },
+      ],
+      { initialEntries: ["/admin/academics/class-setup"] },
+    );
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(getClassSetupWorkspace).toHaveBeenCalled());
+    await act(async () => {
+      await router.navigate(next);
+    });
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(router.state.location.pathname).toBe(next);
+    expect(router.state.location.search).toBe("");
+    router.dispose();
+  });
 
   it("keeps the chosen class and section across a fast year switch and stale response", async () => {
     const { result, rerender } = renderHook(

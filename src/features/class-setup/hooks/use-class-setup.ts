@@ -279,6 +279,8 @@ export function useClassSetup() {
       });
     return () => {
       active = false;
+      // A late workspace response must never replace the URL after navigation.
+      workspaceRequest.current += 1;
     };
   }, [loadWorkspace, selectedAcademicYear, selectedCampus]);
 

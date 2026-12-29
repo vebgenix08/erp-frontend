@@ -35,7 +35,7 @@ export function SidebarSection({
             active ? "text-white" : "text-slate-300",
           )}
         >
-          <span className="truncate">{label}</span>
+          <span className="min-w-0 py-1.5 [overflow-wrap:anywhere]">{label}</span>
           {open ? (
             <ChevronDown aria-hidden="true" size={15} className="shrink-0 text-slate-400" />
           ) : (

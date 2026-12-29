@@ -1,13 +1,5 @@
 import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
-import {
-  BookOpen,
-  GraduationCap,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  UsersRound,
-  X,
-} from "lucide-react";
+import { BookOpen, GraduationCap, LayoutDashboard, LogOut, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
 import {
@@ -21,8 +13,7 @@ import { ACADEMIC_WORKSPACE_ROLE_CODES } from "../../features/session/model/role
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { SelectedAcademicYearProvider } from "../../features/tenant-settings/model/selected-academic-year-provider";
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
-import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
-import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
+import { WorkspaceBrand, WorkspaceHeader } from "./workspace-header";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { cn } from "../../shared/ui/utils";
@@ -79,13 +70,6 @@ function ServiceRoleWorkspace() {
     logoError,
   } = useInstitutionBranding(tenantId);
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
-  const userName = session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || "Member";
-  const userInitial = userName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
   const canReadStudents =
     serviceRoleCodes.some((role) => role !== "HR_MANAGER") &&
@@ -141,43 +125,14 @@ function ServiceRoleWorkspace() {
         ) : null}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
-            "md:relative md:translate-x-0",
-            mobileOpen ? "translate-x-0" : "-translate-x-full",
+            "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
+            "md:visible md:relative md:translate-x-0",
+            mobileOpen ? "translate-x-0" : "invisible -translate-x-full",
           )}
         >
-          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-800 px-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-700 bg-slate-800 text-white">
-              {logoUrl ? (
-                <img
-                  src={logoUrl}
-                  alt={`${tenantLabel} logo`}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <BookOpen size={18} />
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-white">{tenantLabel}</p>
-              <p className="truncate text-xs text-slate-400">Institution workspace</p>
-            </div>
-            <button
-              className="rounded p-1 text-slate-300 hover:bg-slate-800 md:hidden"
-              aria-label="Close navigation"
-              onClick={() => setMobileOpen(false)}
-            >
-              <X size={16} />
-            </button>
-          </div>
-          <div className="border-b border-slate-800 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Assigned role
-            </p>
-            <p className="mt-1 truncate text-sm font-semibold text-white">{roleLabel}</p>
-          </div>
+          <WorkspaceBrand name={tenantLabel} logo={logoUrl} onClose={() => setMobileOpen(false)} />
           <nav
-            className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2.5 py-3"
+            className="sidebar-scroll-region min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-y-contain px-3 py-4"
             aria-label="Operations navigation"
           >
             {navigation.map(({ to, label, icon: Icon }) => (
@@ -219,32 +174,11 @@ function ServiceRoleWorkspace() {
         </aside>
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="z-20 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 lg:flex-nowrap lg:py-0">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <button
-                className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 md:hidden"
-                aria-label="Open navigation"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu size={19} />
-              </button>
-              <OperatingCampusControl compact />
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <OperatingAcademicYearControl compact />
-              <div className="hidden max-w-36 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 sm:flex">
-                <Avatar className="h-7 w-7 rounded-md">
-                  {memberPhoto ? (
-                    <AvatarImage src={memberPhoto} alt={`${userName} profile`} />
-                  ) : null}
-                  <AvatarFallback className="rounded-md bg-brand-600 text-[10px] font-bold text-white">
-                    {userInitial}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="truncate text-xs font-semibold text-slate-800">{userName}</span>
-              </div>
-            </div>
-          </header>
+          <WorkspaceHeader
+            onOpenNavigation={() => setMobileOpen(true)}
+            photo={memberPhoto}
+            searchItems={navigation.map(({ to, label }) => ({ to, label, category: "Operations" }))}
+          />
           <div
             aria-label="Page content"
             className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-5 md:p-6"

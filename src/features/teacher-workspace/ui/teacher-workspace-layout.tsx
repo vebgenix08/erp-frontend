@@ -5,9 +5,7 @@ import {
   Building2,
   GraduationCap,
   LogOut,
-  Menu,
   RefreshCw,
-  Search,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -24,7 +22,8 @@ import {
   useSelectedCampus,
 } from "../../tenant-settings/model/selected-campus-provider";
 import { cn } from "../../../shared/ui/utils";
-import { ModernSelect } from "../../../shared/ui/select";
+import { WorkspaceHeader } from "../../../app/layouts/workspace-header";
+import { ContextRetry, ContextSelect } from "../../../app/layouts/operating-context-controls";
 import {
   canAccessTeacherPage,
   findTeacherNavigationGroup,
@@ -61,21 +60,29 @@ export function TeacherWorkspaceLayout() {
 
 function TeacherWorkspaceShell() {
   const { session } = useSession();
-  const { campuses, selectedCampus, selectCampus, loading: campusLoading } = useSelectedCampus();
+  const {
+    campuses,
+    selectedCampus,
+    selectCampus,
+    error: campusError,
+    refreshCampuses,
+    loading: campusLoading,
+  } = useSelectedCampus();
   const {
     academicYears,
     selectedAcademicYear,
     selectedAcademicYearId,
     selectAcademicYear,
     loading: yearLoading,
+    error: yearError,
+    refreshAcademicYears,
   } = useSelectedAcademicYear();
   const { pageSlug } = useParams<{ pageSlug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [search, setSearch] = useState("");
+
   const [workspace, setWorkspace] = useState<TeacherWorkloadWorkspace | null>(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
@@ -155,18 +162,6 @@ function TeacherWorkspaceShell() {
   const academicsEnabled = isTenantCapabilityEnabled(session, "ACADEMICS");
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
-
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setSearchOpen((value) => !value);
-      }
-      if (event.key === "Escape") setSearchOpen(false);
-    };
-    window.addEventListener("keydown", listener);
-    return () => window.removeEventListener("keydown", listener);
-  }, []);
 
   useEffect(() => {
     if (yearLoading) return;
@@ -355,18 +350,16 @@ function TeacherWorkspaceShell() {
                       : readableResponsibility(workspace?.teacher.staffType ?? "ACADEMIC_STAFF");
   const accessLabel = primaryAccessLabel;
 
-  const searchPages = visibleNavigation.flatMap((group) =>
-    group.pages.map((item) => ({ group, page: item })),
+  const searchItems = visibleNavigation.flatMap((group) =>
+    group.pages.map((item) => ({
+      to: teacherPagePath(item),
+      label: item.label,
+      category: group.label,
+      keywords: item.title,
+      description: item.description,
+      onSelect: () => navigateToTeacherPage(item),
+    })),
   );
-  const visibleSearchPages = search.trim()
-    ? searchPages.filter((item) =>
-        `${item.page.label} ${item.page.title} ${item.group.label}`
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-      )
-    : searchPages;
-  const PageIcon = page.icon;
-
   return (
     <TeacherWorkspaceContextProvider
       value={{
@@ -391,78 +384,34 @@ function TeacherWorkspaceShell() {
             className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm lg:hidden"
           />
         ) : null}
-        {searchOpen ? (
-          <div
-            className="fixed inset-0 z-[90] flex items-start justify-center bg-slate-950/50 px-4 pt-20 backdrop-blur-sm"
-            onMouseDown={() => setSearchOpen(false)}
-          >
-            <div
-              className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
-              onMouseDown={(event) => event.stopPropagation()}
-            >
-              <div className="flex items-center gap-3 border-b border-slate-200 p-4">
-                <Search size={18} className="text-slate-400" />
-                <input
-                  autoFocus
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={`Search ${accessLabel} workspace pages...`}
-                  className="min-w-0 flex-1 border-0 text-sm font-semibold outline-none"
-                />
-                <button
-                  aria-label="Close search"
-                  onClick={() => setSearchOpen(false)}
-                  className="grid h-8 w-8 place-items-center rounded-lg hover:bg-slate-100"
-                >
-                  <X size={17} />
-                </button>
-              </div>
-              <div className="max-h-96 overflow-y-auto p-2">
-                {visibleSearchPages.map(({ group: targetGroup, page: targetPage }) => (
-                  <button
-                    key={targetPage.id}
-                    onClick={() => {
-                      navigateToTeacherPage(targetPage);
-                      setSearchOpen(false);
-                      setSearch("");
-                    }}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left hover:bg-slate-100 transition-colors"
-                  >
-                    <span>
-                      <strong className="block text-xs text-slate-900">{targetPage.label}</strong>
-                      <small className="text-[11px] text-slate-500">{targetPage.description}</small>
-                    </span>
-                    <span className="ml-3 shrink-0 text-[10px] font-bold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-100">
-                      {targetGroup.label}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        ) : null}
 
-        {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-all lg:relative lg:translate-x-0",
-            mobileOpen ? "translate-x-0" : "-translate-x-full",
+            "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-all lg:visible lg:relative lg:translate-x-0",
+            mobileOpen ? "translate-x-0" : "invisible -translate-x-full",
             collapsed ? "w-[80px]" : "w-[280px]",
           )}
         >
           {/* Sidebar Header Brand */}
-          <div className="flex min-h-16 items-center gap-3 border-b border-slate-800/80 px-4">
-            <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-600 text-white shadow-xs">
-              {institutionLogo ? (
-                <img
-                  src={institutionLogo}
-                  alt={`${institutionName ?? "Institution"} logo`}
-                  className="h-full w-full bg-white object-contain p-0.5"
-                />
-              ) : (
-                <GraduationCap size={20} />
-              )}
-            </span>
+          <div
+            className={cn(
+              "flex h-16 shrink-0 items-center gap-3 border-b border-slate-800/80 px-4",
+              collapsed && "justify-center",
+            )}
+          >
+            {!collapsed && (
+              <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-600 text-white shadow-xs">
+                {institutionLogo ? (
+                  <img
+                    src={institutionLogo}
+                    alt={`${institutionName ?? "Institution"} logo`}
+                    className="h-full w-full bg-white object-contain p-0.5"
+                  />
+                ) : (
+                  <GraduationCap size={20} />
+                )}
+              </span>
+            )}
             {!collapsed ? (
               <div className="min-w-0 flex-1">
                 <strong className="block truncate text-sm font-bold text-white tracking-tight">
@@ -476,7 +425,7 @@ function TeacherWorkspaceShell() {
             <button
               aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
               onClick={() => setCollapsed((value) => !value)}
-              className="hidden h-7 w-7 place-items-center rounded-lg bg-slate-800/80 text-slate-400 hover:bg-slate-700 hover:text-white lg:grid transition-colors"
+              className="hidden h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-800/80 text-slate-400 hover:bg-slate-700 hover:text-white lg:grid transition-colors"
             >
               {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
             </button>
@@ -506,6 +455,8 @@ function TeacherWorkspaceShell() {
                   const Icon = item.icon;
                   return (
                     <button
+                      aria-label={item.label}
+                      aria-current={active ? "page" : undefined}
                       title={collapsed ? item.label : undefined}
                       key={item.id}
                       onClick={() => navigateToTeacherPage(item)}
@@ -521,7 +472,11 @@ function TeacherWorkspaceShell() {
                         size={16}
                         className={cn("shrink-0", active ? "text-white" : "text-slate-400")}
                       />
-                      {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                      {!collapsed ? (
+                        <span className="min-w-0 py-1.5 [overflow-wrap:anywhere]">
+                          {item.label}
+                        </span>
+                      ) : null}
                     </button>
                   );
                 })}
@@ -577,133 +532,75 @@ function TeacherWorkspaceShell() {
         {/* Main Content Area */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar */}
-          <header className="flex min-h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 lg:px-6 shadow-2xs">
-            {/* Left Title / Breadcrumbs */}
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                aria-label="Open navigation"
-                onClick={() => setMobileOpen(true)}
-                className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden hover:bg-slate-50"
-              >
-                <Menu size={18} />
-              </button>
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-700 shrink-0">
-                  <PageIcon size={16} />
-                </span>
-                <div className="min-w-0">
-                  <span className="block truncate text-xs font-bold uppercase tracking-wider text-slate-500">
-                    {activeNavigationGroup.label}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Context Selectors & Profile Pill */}
-            <div className="flex items-center gap-3">
-              {/* Campus Selector */}
-              {scopedCampuses.length > 0 ? (
-                <div className="hidden sm:block">
-                  <ModernSelect
-                    aria-label="Operating campus"
-                    disabled={workspaceLoading || !scopedCampuses.length}
-                    value={selectedWorkspaceCampus?.id ?? ""}
-                    onValueChange={(val) => {
-                      setWorkspaceCampusId(val);
-                      selectCampus(val);
-                    }}
-                    className="min-w-[140px] max-w-[200px]"
-                    options={scopedCampuses.map((campus) => ({
-                      label: campus.name,
-                      value: campus.id,
-                    }))}
-                  />
-                </div>
-              ) : null}
-
-              {/* Academic Year Selector */}
-              {academicYears.length > 0 || workspace ? (
-                <div className="hidden md:block">
-                  <ModernSelect
-                    aria-label="Operating academic year"
-                    disabled={yearLoading || (!academicYears.length && !workspace)}
-                    value={selectedAcademicYear?.id ?? workspace?.academicYear.id ?? ""}
-                    onValueChange={(val) => selectAcademicYear(val)}
-                    className="min-w-[100px] max-w-[120px]"
-                    options={
-                      academicYears.length
-                        ? academicYears.map((year) => ({ label: year.code, value: year.id }))
-                        : workspace
-                          ? [
-                              {
-                                label: workspace.academicYear.name,
-                                value: workspace.academicYear.id,
-                              },
-                            ]
-                          : []
-                    }
-                  />
-                </div>
-              ) : null}
-
-              {/* Quick Search Button */}
-              <button
-                aria-label={`Search ${accessLabel} workspace`}
-                onClick={() => setSearchOpen(true)}
-                className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors sm:flex"
-              >
-                <Search size={14} className="text-slate-400" />
-                <span className="hidden lg:inline">Search</span>
-                <kbd className="hidden xl:inline rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] font-mono text-slate-400 shadow-2xs">
-                  Ctrl K
-                </kbd>
-              </button>
-
+          <WorkspaceHeader
+            academic
+            onOpenNavigation={() => {
+              setCollapsed(false);
+              setMobileOpen(true);
+            }}
+            photo={memberPhoto}
+            staffName={workspace?.teacher.fullName}
+            profilePath="/workspace/profile"
+            searchItems={searchItems}
+            campus={
+              campusError && !scopedCampuses.length ? (
+                <ContextRetry kind="campus" loading={campusLoading} onRetry={refreshCampuses} />
+              ) : scopedCampuses.length ? (
+                <ContextSelect
+                  kind="campus"
+                  compact
+                  loading={workspaceLoading}
+                  value={selectedWorkspaceCampus?.id ?? ""}
+                  onChange={(id) => {
+                    setWorkspaceCampusId(id);
+                    selectCampus(id);
+                  }}
+                  options={scopedCampuses.map((campus) => ({ id: campus.id, label: campus.name }))}
+                />
+              ) : null
+            }
+            year={
+              yearError && !academicYears.length ? (
+                <ContextRetry
+                  kind="academic year"
+                  loading={yearLoading}
+                  onRetry={refreshAcademicYears}
+                />
+              ) : academicYears.length || workspace ? (
+                <ContextSelect
+                  kind="academic year"
+                  compact
+                  loading={yearLoading}
+                  value={selectedAcademicYear?.id ?? workspace?.academicYear.id ?? ""}
+                  onChange={selectAcademicYear}
+                  options={
+                    academicYears.length
+                      ? academicYears.map((year) => ({ id: year.id, label: year.code }))
+                      : workspace
+                        ? [
+                            {
+                              id: workspace.academicYear.id,
+                              label: workspace.academicYear.name.replace(/^academic year\s*/i, ""),
+                            },
+                          ]
+                        : []
+                  }
+                />
+              ) : null
+            }
+            actions={
               <button
                 type="button"
                 aria-label="Refresh teaching assignments"
                 title="Refresh teaching assignments"
                 disabled={workspaceLoading || yearLoading}
                 onClick={() => setWorkspaceRevision((value) => value + 1)}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <RefreshCw size={16} className={workspaceLoading ? "animate-spin" : undefined} />
               </button>
-
-              {/* Unified User Profile Pill */}
-              <Link
-                to="/workspace/profile"
-                aria-label="Open profile"
-                title="Open profile"
-                className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs transition-shadow hover:ring-2 hover:ring-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-              >
-                <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-2xs">
-                  {memberPhoto ? (
-                    <img
-                      src={memberPhoto}
-                      alt={`${userName} profile`}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    userName
-                      .split(" ")
-                      .map((part) => part[0])
-                      .slice(0, 2)
-                      .join("")
-                  )}
-                </span>
-                <div className="text-left hidden xl:block">
-                  <strong className="block max-w-[120px] truncate text-sm font-bold text-slate-900 leading-tight">
-                    {userName}
-                  </strong>
-                  <span className="block max-w-[120px] truncate text-xs font-semibold text-brand-600">
-                    {primaryAccessLabel}
-                  </span>
-                </div>
-              </Link>
-            </div>
-          </header>
-
+            }
+          />
           {/* Page Content Body */}
           <div
             aria-label="Page content"

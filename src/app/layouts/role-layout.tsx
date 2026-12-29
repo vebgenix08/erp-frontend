@@ -8,22 +8,13 @@ import {
   GraduationCap,
   LayoutDashboard,
   LogOut,
-  Menu,
   RefreshCw,
   School,
   UsersRound,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import {
-  Link,
-  NavLink,
-  Navigate,
-  Outlet,
-  useLocation,
-  type NavLinkRenderProps,
-} from "react-router-dom";
+import { NavLink, Navigate, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import {
   getSessionDashboardPath,
@@ -34,9 +25,8 @@ import { SelectedAcademicYearProvider } from "../../features/tenant-settings/mod
 import { SelectedCampusProvider } from "../../features/tenant-settings/model/selected-campus-provider";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
-import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
+import { WorkspaceBrand, WorkspaceHeader } from "./workspace-header";
 import { cn } from "../../shared/ui/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
 import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
@@ -46,8 +36,6 @@ import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 type PortalLink = readonly [to: string, label: string, icon: LucideIcon];
 type PortalDefinition = {
   label: string;
-  color: string;
-  accentOpen: string;
   links: readonly PortalLink[];
 };
 
@@ -67,8 +55,6 @@ const portalLinkPermissions: Readonly<Record<string, readonly string[]>> = {
 const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> = {
   accountant: {
     label: "Accountant",
-    color: "bg-violet-600",
-    accentOpen: "bg-violet-50 text-violet-700",
     links: [
       ["/accountant/dashboard", "Finance Overview", LayoutDashboard],
       ["/accountant/collections", "Fee Collections", BadgeIndianRupee],
@@ -80,8 +66,6 @@ const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> =
   },
   admissions: {
     label: "Admission Officer",
-    color: "bg-sky-600",
-    accentOpen: "bg-sky-50 text-sky-700",
     links: [
       ["/admissions/enquiries", "Enquiries", FileSearch],
       ["/admissions/applications", "Applications", ClipboardCheck],
@@ -165,10 +149,12 @@ function RoleWorkspace() {
     return <Navigate to="/workspace-unavailable" replace />;
   }
   const admissionsEnabled = isTenantCapabilityEnabled(session, "ADMISSIONS");
-  const portalLinks = portal.links.filter(([to]) =>
-    (portalLinkPermissions[to] ?? []).every((permission) =>
-      hasSessionPermission(session, permission),
-    ),
+  const portalLinks = portal.links.filter(
+    ([to]) =>
+      (to !== "/accountant/students" || isTenantCapabilityEnabled(session, "STUDENT_MANAGEMENT")) &&
+      (portalLinkPermissions[to] ?? []).every((permission) =>
+        hasSessionPermission(session, permission),
+      ),
   );
   const admissionsLinks = accountantAdmissionsLinks.filter(([to]) =>
     hasSessionPermission(
@@ -233,10 +219,9 @@ function RoleWorkspace() {
   if (prefix === "admissions" && !navigationGroups.some((group) => group.links.length)) {
     return <Navigate to="/workspace-unavailable" replace />;
   }
-  const active = navigationGroups
-    .flatMap((group) => group.links)
-    .find(([to]) => location.pathname.startsWith(to));
-
+  const searchItems = navigationGroups.flatMap((group) =>
+    group.links.map(([to, label]) => ({ to, label, category: group.label })),
+  );
   return (
     <TooltipProvider>
       <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50">
@@ -253,47 +238,15 @@ function RoleWorkspace() {
         <aside
           className={cn(
             "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
-            "md:relative md:translate-x-0",
-            mobileOpen ? "translate-x-0" : "-translate-x-full",
+            "md:visible md:relative md:translate-x-0",
+            mobileOpen ? "translate-x-0" : "invisible -translate-x-full",
           )}
         >
-          {/* Brand */}
-          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-4">
-            <span
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded text-white shadow-sm",
-                portal.color,
-              )}
-            >
-              {institutionLogo ? (
-                <img
-                  src={institutionLogo}
-                  alt={`${institutionName ?? "Institution"} logo`}
-                  className="h-full w-full bg-white object-contain p-0.5"
-                />
-              ) : (
-                <GraduationCap size={18} />
-              )}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold leading-tight text-white">
-                {institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
-              </p>
-              <p className="truncate text-xs font-medium text-slate-400">
-                {portal.label} workspace
-              </p>
-            </div>
-            <button
-              className={cn(
-                "rounded-md p-1 text-slate-200 hover:bg-slate-800 hover:text-white md:hidden",
-              )}
-              aria-label="Close navigation"
-              onClick={() => setMobileOpen(false)}
-            >
-              <X size={18} />
-            </button>
-          </div>
-
+          <WorkspaceBrand
+            name={institutionName ?? session?.tenant?.displayName ?? "Vebgenix ERP"}
+            logo={institutionLogo}
+            onClose={() => setMobileOpen(false)}
+          />
           {/* Navigation */}
           <nav className="sidebar-scroll-region min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-y-contain px-3 py-4">
             {navigationGroups.map((group) => {
@@ -324,7 +277,7 @@ function RoleWorkspace() {
 
           {/* User section */}
           <div className="border-t border-slate-800 bg-slate-950/60 p-3">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/60 px-2 py-2">
+            <div className="flex items-center gap-2.5 rounded-lg border border-slate-700 bg-slate-800/60 p-2">
               <SidebarAccount user={session?.user} roleLabel={portal.label} photo={memberPhoto} />
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -347,57 +300,16 @@ function RoleWorkspace() {
 
         {/* Main */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Topbar */}
-          <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm sm:px-4 lg:h-16 lg:flex-nowrap lg:py-0">
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">
-              <button
-                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
-                aria-label="Open navigation"
-                onClick={() => setMobileOpen(true)}
-              >
-                <Menu size={20} />
-              </button>
-              <h1 className="max-w-[35vw] min-w-0 truncate text-base font-semibold leading-tight text-slate-900 lg:max-w-[240px]">
-                {location.pathname.endsWith("/profile")
-                  ? "My profile"
-                  : (active?.[1] ?? "Workspace")}
-              </h1>
-              <div className="hidden min-w-0 lg:block">
-                <OperatingCampusControl compact />
-              </div>
-            </div>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <OperatingAcademicYearControl compact />
-              <Link
-                to={profilePath}
-                aria-label="Open profile"
-                title="Open profile"
-                className="grid h-10 w-10 place-items-center rounded-full transition-shadow hover:ring-2 hover:ring-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-              >
-                <Avatar className="h-8 w-8 shrink-0">
-                  {memberPhoto ? (
-                    <AvatarImage
-                      src={memberPhoto}
-                      alt={`${session?.user.fullName ?? session?.user.email ?? "Member"} profile`}
-                    />
-                  ) : null}
-                  <AvatarFallback className="bg-slate-100 text-slate-700">
-                    {session?.user.fullName?.slice(0, 1).toUpperCase() ??
-                      session?.user.email?.slice(0, 1).toUpperCase() ??
-                      "U"}
-                  </AvatarFallback>
-                </Avatar>
-              </Link>
-            </div>
-            <div className="order-3 w-full lg:hidden">
-              <OperatingCampusControl compact />
-            </div>
-          </header>
-
+          <WorkspaceHeader
+            onOpenNavigation={() => setMobileOpen(true)}
+            profilePath={profilePath}
+            photo={memberPhoto}
+            searchItems={searchItems}
+          />
           {/* Content */}
           <div
             aria-label="Page content"
-            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5"
+            className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5 md:p-6"
             tabIndex={0}
           >
             <RouteContentBoundary resetKey={`${location.pathname}${location.search}`}>

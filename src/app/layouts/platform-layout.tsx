@@ -63,12 +63,12 @@ export function PlatformLayout() {
         <aside
           className={cn(
             "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 transition-transform duration-200",
-            "md:relative md:translate-x-0",
-            mobileOpen ? "translate-x-0" : "-translate-x-full",
+            "md:visible md:relative md:translate-x-0",
+            mobileOpen ? "translate-x-0" : "invisible -translate-x-full",
           )}
         >
           {/* Brand */}
-          <div className="flex items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-5 py-4">
+          <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-800/80 bg-slate-950/40 px-5">
             <img
               src="/brand/vebgenix-logo.svg"
               alt="Vebgenix logo"
@@ -146,7 +146,7 @@ export function PlatformLayout() {
         {/* Main */}
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Topbar with Breadcrumbs */}
-          <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-300 bg-white px-6 z-20">
+          <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-3 sm:px-4 z-20">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 className="rounded p-1 text-slate-600 hover:bg-slate-100 md:hidden"
@@ -163,8 +163,10 @@ export function PlatformLayout() {
               >
                 <Home size={14} className="text-slate-400 shrink-0" />
                 <ChevronRight size={12} className="text-slate-300 shrink-0" />
-                <span className="font-semibold text-slate-600">Platform Control</span>
-                <ChevronRight size={12} className="text-slate-300 shrink-0" />
+                <span className="hidden shrink-0 font-semibold text-slate-600 lg:inline">
+                  Platform Control
+                </span>
+                <ChevronRight size={12} className="hidden text-slate-300 shrink-0 lg:inline" />
                 <span className="font-bold text-slate-900 truncate">{activeLabel}</span>
               </nav>
             </div>

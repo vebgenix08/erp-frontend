@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OperatingAcademicYearControl } from "./operating-context-controls";
+import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
 
 const yearContext = vi.hoisted(() => ({
   academicYears: [],
@@ -15,6 +15,16 @@ vi.mock("../../features/tenant-settings/model/selected-academic-year-provider", 
   useSelectedAcademicYear: () => yearContext,
 }));
 
+const retryCampus = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("../../features/tenant-settings/model/selected-campus-provider", () => ({
+  useSelectedCampus: () => ({
+    campuses: [],
+    loading: false,
+    error: "Service error",
+    refreshCampuses: retryCampus,
+  }),
+}));
+
 describe("OperatingAcademicYearControl", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -26,6 +36,13 @@ describe("OperatingAcademicYearControl", () => {
   });
 
   afterEach(cleanup);
+
+  it("allows a failed campus list to be retried without leaving the page", () => {
+    render(<OperatingCampusControl />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Campuses unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "Retry loading campuses" }));
+    expect(retryCampus).toHaveBeenCalledOnce();
+  });
 
   it("shows a retry action after a year-list load failure without exposing backend details", () => {
     render(<OperatingAcademicYearControl />);
