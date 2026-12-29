@@ -1,3 +1,4 @@
+import { useDashboardRefresh } from "../../../shared/lib/use-dashboard-refresh";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -21,7 +22,7 @@ import {
   UserRound,
   UsersRound,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTenantAdminDashboard } from "../api/settings.api";
 import type { TenantAdminDashboard } from "../model/settings.types";
@@ -57,27 +58,34 @@ export function OperationalAdminDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadData = useCallback(() => {
-    if (!selectedCampus || !selectedAcademicYear) return;
-    setRefreshing(true);
-    setError(null);
-
-    getTenantAdminDashboard({
-      campusId: selectedCampus.id,
-      academicYearId: selectedAcademicYear.id,
-    })
-      .then((dash) => {
-        setData(dash);
-      })
-      .catch((value) =>
-        setError(value instanceof Error ? value.message : "Unable to load operational dashboard"),
-      )
-      .finally(() => setRefreshing(false));
-  }, [selectedAcademicYear, selectedCampus]);
+  const [revision, loadData] = useDashboardRefresh();
+  const campusId = selectedCampus?.id;
+  const academicYearId = selectedAcademicYear?.id;
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    setData(null);
+  }, [campusId, academicYearId]);
+
+  useEffect(() => {
+    if (!campusId || !academicYearId) return;
+    let active = true;
+    setRefreshing(true);
+    setError(null);
+    getTenantAdminDashboard({ campusId, academicYearId })
+      .then((dash) => {
+        if (active) setData(dash);
+      })
+      .catch((value) => {
+        if (active)
+          setError(value instanceof Error ? value.message : "Unable to load operational dashboard");
+      })
+      .finally(() => {
+        if (active) setRefreshing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [campusId, academicYearId, revision]);
 
   const studentsByClassData = useMemo(() => {
     const colors = [
@@ -107,7 +115,7 @@ export function OperationalAdminDashboard() {
     );
   }
 
-  if (error && !data) return <ErrorState message={error} retry={loadData} />;
+  if (error) return <ErrorState message={error} retry={loadData} />;
   if (!data) return <LoadingState label="Loading live operational control center..." />;
 
   // Total exception count
