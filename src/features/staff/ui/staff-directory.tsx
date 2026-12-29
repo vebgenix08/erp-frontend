@@ -562,10 +562,10 @@ export function StaffDirectory() {
 
       {/* Directory filters and actions */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex min-w-0 flex-[1_1_42rem] flex-wrap items-center gap-2">
+        <div className="@container/staff flex flex-wrap items-center gap-3">
+          <div className="grid min-w-0 flex-[1_1_52rem] grid-cols-2 items-center gap-2 @min-[38rem]/staff:grid-cols-[repeat(3,minmax(0,1fr))_auto] @min-[52rem]/staff:grid-cols-[minmax(13rem,2fr)_repeat(3,minmax(0,1fr))_auto] @max-[38rem]/staff:[&>button:nth-child(4):last-child]:col-span-full">
             <form
-              className="relative min-w-0 flex-[2_1_15rem]"
+              className="relative col-span-full min-w-0 @min-[52rem]/staff:col-span-1"
               onSubmit={(e) => {
                 e.preventDefault();
                 updateQuery({ search: draftSearch.trim() });
@@ -576,7 +576,7 @@ export function StaffDirectory() {
                 aria-label="Search employees"
                 value={draftSearch}
                 onChange={(e) => setDraftSearch(e.target.value)}
-                placeholder="Search name, code, email, phone, designation..."
+                placeholder="Search staff"
                 className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-xs font-semibold text-slate-900 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
               />
             </form>
@@ -587,7 +587,7 @@ export function StaffDirectory() {
               value={category}
               onValueChange={(val) => updateQuery({ category: val })}
               placeholder="All Categories"
-              className="min-w-0 flex-[1_1_9rem]"
+              className="min-w-0 w-full"
               options={[
                 { label: "All Categories", value: "" },
                 { label: "Teaching", value: "TEACHING" },
@@ -601,7 +601,7 @@ export function StaffDirectory() {
               value={status}
               onValueChange={(val) => updateQuery({ status: val })}
               placeholder="All Statuses"
-              className="min-w-0 flex-[1_1_9rem]"
+              className="min-w-0 w-full"
               options={[
                 { label: "All Statuses", value: "" },
                 { label: "Active", value: "ACTIVE" },
@@ -615,7 +615,7 @@ export function StaffDirectory() {
               value={loginStatus}
               onValueChange={(val) => updateQuery({ loginStatus: val })}
               placeholder="All Login States"
-              className="min-w-0 flex-[1_1_9rem]"
+              className="min-w-0 w-full"
               options={[
                 { label: "All Login States", value: "" },
                 { label: "Active", value: "ACTIVE" },
@@ -648,12 +648,12 @@ export function StaffDirectory() {
               </Button>
             )}
           </div>
-          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 max-sm:[&>button]:grow">
+          <div className="ml-auto grid w-full grid-cols-2 items-center gap-2 @min-[29rem]/staff:w-auto @min-[29rem]/staff:grid-cols-[8rem_auto_auto_auto]">
             <ModernSelect
               aria-label="Export scope"
               value={exportScope}
               onValueChange={(val) => updateQuery({ exportScope: val }, false)}
-              className="min-w-0 w-32"
+              className="min-w-0 w-full"
               options={[
                 { label: "Filtered", value: "FILTERED" },
                 { label: "Page", value: "PAGE" },
