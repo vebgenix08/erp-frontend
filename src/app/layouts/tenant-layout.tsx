@@ -52,7 +52,7 @@ import {
 } from "./tenant-navigation";
 import { OperatingAcademicYearControl, OperatingCampusControl } from "./operating-context-controls";
 import { cn } from "../../shared/ui/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "../../shared/ui/avatar";
+import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 import { Button } from "../../shared/ui/button";
 import { Input } from "../../shared/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
@@ -392,36 +392,23 @@ function TenantWorkspace() {
             {isExamCoordinator ? (
               <div className="space-y-3.5">
                 {visibleExamCoordinatorLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Examinations"
-                    links={visibleExamCoordinatorLinks}
-                    defaultOpen
-                  />
+                  <SidebarGroup categoryLabel="Examinations" links={visibleExamCoordinatorLinks} />
                 ) : null}
               </div>
             ) : (
               <div className="space-y-3.5">
                 {admissionsEnabled && visibleAdmissionsLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Admissions"
-                    links={visibleAdmissionsLinks}
-                    defaultOpen
-                  />
+                  <SidebarGroup categoryLabel="Admissions" links={visibleAdmissionsLinks} />
                 ) : null}
 
                 {visiblePeopleLinks.length ? (
-                  <SidebarGroup
-                    categoryLabel="Students & staff"
-                    links={visiblePeopleLinks}
-                    defaultOpen
-                  />
+                  <SidebarGroup categoryLabel="Students & staff" links={visiblePeopleLinks} />
                 ) : null}
 
                 {visibleAcademicOperationsLinks.length ? (
                   <SidebarGroup
                     categoryLabel="Academic operations"
                     links={visibleAcademicOperationsLinks}
-                    defaultOpen
                   />
                 ) : null}
 
@@ -429,12 +416,11 @@ function TenantWorkspace() {
                   <SidebarGroup
                     categoryLabel="Examinations & assessments"
                     links={visibleExamLinks}
-                    defaultOpen
                   />
                 ) : null}
 
                 {financeEnabled && visibleFinanceLinks.length ? (
-                  <SidebarGroup categoryLabel="Finance" links={visibleFinanceLinks} defaultOpen />
+                  <SidebarGroup categoryLabel="Finance" links={visibleFinanceLinks} />
                 ) : null}
 
                 <SidebarGroup
@@ -445,10 +431,9 @@ function TenantWorkspace() {
                     ...visibleAdministrationLinks,
                     ...visibleAccessLinks,
                   ]}
-                  defaultOpen
                 />
                 {visibleReportLinks.length ? (
-                  <SidebarGroup categoryLabel="Reports" links={visibleReportLinks} defaultOpen />
+                  <SidebarGroup categoryLabel="Reports" links={visibleReportLinks} />
                 ) : null}
               </div>
             )}
@@ -457,20 +442,11 @@ function TenantWorkspace() {
           {/* User Account Info Footer */}
           <div className="border-t border-slate-800 bg-slate-950/60 p-3">
             <div className="flex items-center gap-2.5 rounded-lg border border-slate-700 bg-slate-800/60 p-2">
-              <Avatar className="h-7 w-7 shrink-0 rounded-md">
-                {memberPhoto ? (
-                  <AvatarImage src={memberPhoto} alt={`${userEmail} profile`} />
-                ) : null}
-                <AvatarFallback className="bg-brand-600 text-white text-xs font-bold">
-                  {userInitial}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-white leading-none">{userName}</p>
-                <p className="truncate text-xs text-slate-400 mt-0.5">
-                  {isExamCoordinator ? "Exam Coordinator" : "Admin"}
-                </p>
-              </div>
+              <SidebarAccount
+                user={session?.user}
+                roleLabel={isExamCoordinator ? "Exam Coordinator" : "Admin"}
+                photo={memberPhoto}
+              />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -529,11 +505,7 @@ function TenantWorkspace() {
               >
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-brand-600 text-white font-extrabold text-[11px] shadow-xs">
                   {memberPhoto ? (
-                    <img
-                      src={memberPhoto}
-                      alt={`${userEmail} profile`}
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={memberPhoto} alt="Profile" className="h-full w-full object-cover" />
                   ) : (
                     userInitial
                   )}
@@ -571,18 +543,16 @@ type NavTuple = readonly [string, string, typeof Settings2];
 
 function SidebarGroup({
   categoryLabel,
-  defaultOpen,
   links,
 }: {
   categoryLabel: string;
-  defaultOpen: boolean;
   links: readonly NavTuple[];
 }) {
   const location = useLocation();
   const active = links.some(([to]) => location.pathname.startsWith(to));
 
   return (
-    <SidebarSection label={categoryLabel} active={active} defaultOpen={defaultOpen}>
+    <SidebarSection label={categoryLabel} active={active}>
       {links.map(([to, text, Icon]) => (
         <NavLink
           key={to}

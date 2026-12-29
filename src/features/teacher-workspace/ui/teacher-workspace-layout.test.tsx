@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
@@ -21,6 +21,7 @@ vi.mock("../../session/model/session-provider", () => ({
     session: {
       user: {
         id: "user-principal",
+        email: "teaching.staff@example.com",
         role: mocks.activeRole,
         roles: [{ code: mocks.activeRole, name: mocks.activeRole }],
         permissions: ["academics.teacher-workload.read", "academics.faculty-planning.read"],
@@ -153,6 +154,33 @@ function RouteScopeProbe() {
 
 describe("TeacherWorkspaceLayout campus selection", () => {
   afterEach(cleanup);
+
+  it.each([
+    ["TEACHER", "Teacher"],
+    ["CLASS_TEACHER", "Class Teacher"],
+  ])("shows the %s role in the sidebar without a login name", async (role, label) => {
+    mocks.activeRole = role;
+    mocks.getTeacherWorkloadWorkspace.mockResolvedValue({
+      ...workspace,
+      teacher: {
+        ...workspace.teacher,
+        fullName: "teaching.staff@example.com",
+        staffType: "TEACHER",
+      },
+    });
+    render(
+      <MemoryRouter initialEntries={["/workspace/dashboard"]}>
+        <Routes>
+          <Route path="/workspace/:pageSlug" element={<TeacherWorkspaceLayout />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole("navigation", { name: label + " workspace navigation" });
+    const sidebar = screen.getByRole("complementary");
+    const footer = within(sidebar).getByRole("link", { name: "Sign out" }).parentElement!;
+    expect(within(footer).getByText(label)).toBeVisible();
+    expect(sidebar).not.toHaveTextContent("teaching.staff");
+  });
 
   it("offers every active campus in the authenticated role scope, not only the employee home campus", async () => {
     mocks.activeRole = "PRINCIPAL";

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionPayload } from "../../features/session/model/session.types";
 import { RoleLayout } from "./role-layout";
+import { TenantLayout } from "./tenant-layout";
 
 let currentSession: SessionPayload;
 
@@ -107,11 +108,67 @@ function renderAdmissionOfficer(path = "/admissions/enquiries") {
   );
 }
 
+describe("admin sidebar", () => {
+  afterEach(cleanup);
+
+  function renderAdmin() {
+    currentSession = accountantSession(["*"]);
+    currentSession.user.role = "TENANT_ADMIN";
+    currentSession.user.email = "office.manager@example.com";
+    currentSession.user.fullName = "office.manager";
+    return render(
+      <MemoryRouter initialEntries={["/admin/dashboard"]}>
+        <TenantLayout />
+      </MemoryRouter>,
+    );
+  }
+
+  it("opens every permitted group on entry and keeps sections independently collapsible", () => {
+    const view = renderAdmin();
+    const nav = within(screen.getByRole("navigation"));
+    const groups = [
+      "Admissions",
+      "Students & staff",
+      "Academic operations",
+      "Examinations & assessments",
+      "Finance",
+      "Settings",
+      "Reports",
+    ];
+    for (const name of groups) {
+      expect(nav.getByRole("button", { name })).toHaveAttribute("aria-expanded", "true");
+    }
+    fireEvent.click(nav.getByRole("button", { name: "Admissions" }));
+    expect(nav.queryByRole("link", { name: "Student Applications" })).toBeNull();
+    expect(nav.getByRole("link", { name: "Fee Collections" })).toBeVisible();
+    view.unmount();
+    renderAdmin();
+    expect(screen.getByRole("link", { name: "Student Applications" })).toBeVisible();
+  });
+
+  it("shows Admin only once when the saved name is the email username", () => {
+    renderAdmin();
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).getByText("Admin")).toBeVisible();
+    expect(sidebar).not.toHaveTextContent("office.manager");
+    expect(within(sidebar).getByRole("link", { name: "Sign out" })).toBeVisible();
+  });
+});
+
 describe("accountant role layout", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
     currentSession = accountantSession();
+  });
+
+  it("does not substitute the email or login for a missing name", () => {
+    currentSession.user.email = "finance.desk@example.com";
+    currentSession.user.fullName = "finance.desk@example.com";
+    renderAccountant();
+    const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).getByText("Accountant")).toBeVisible();
+    expect(sidebar).not.toHaveTextContent("finance.desk");
   });
 
   it("uses the shared dark navy application sidebar", () => {
@@ -239,6 +296,15 @@ describe("accountant role layout", () => {
 
 describe("admission officer role layout", () => {
   afterEach(cleanup);
+
+  it("keeps a real name alongside the assigned role", () => {
+    currentSession = admissionOfficerSession(["admissions.enquiry.read"]);
+    currentSession.user.fullName = "Ananya Rao";
+    renderAdmissionOfficer();
+    const sidebar = within(screen.getByRole("complementary"));
+    expect(sidebar.getByText("Ananya Rao")).toBeVisible();
+    expect(sidebar.getByText("Admission Officer")).toBeVisible();
+  });
 
   it("shows only the admission areas granted by the permission matrix", () => {
     currentSession = admissionOfficerSession(["admissions.enquiry.read"]);

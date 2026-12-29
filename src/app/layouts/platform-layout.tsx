@@ -15,7 +15,7 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, type NavLinkRenderProps } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import { cn } from "../../shared/ui/utils";
-import { Avatar, AvatarFallback } from "../../shared/ui/avatar";
+import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
@@ -46,14 +46,6 @@ export function PlatformLayout() {
   ];
 
   const activeLabel = links.find(([to]) => location.pathname.startsWith(to))?.[1] ?? "Console";
-  const userName =
-    session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || "Super Admin";
-  const userInitial = userName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
 
   return (
     <TooltipProvider>
@@ -131,15 +123,7 @@ export function PlatformLayout() {
           {/* User section */}
           <div className="border-t border-slate-800 bg-slate-950/60 p-2.5">
             <div className="flex items-center gap-2 rounded border border-slate-700 bg-slate-800/60 px-2 py-1.5">
-              <Avatar className="h-7 w-7 shrink-0">
-                <AvatarFallback className="bg-slate-800 text-white text-xs font-bold">
-                  {userInitial || "A"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">{userName}</p>
-                <p className="truncate text-[10px] text-slate-400 font-mono">Super Admin</p>
-              </div>
+              <SidebarAccount user={session?.user} roleLabel="Super Admin" />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

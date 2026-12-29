@@ -41,13 +41,13 @@ import { Button } from "../../shared/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../shared/ui/tooltip";
 import { RouteContentBoundary } from "../../shared/ui/route-content-boundary";
 import { SidebarSection } from "../../shared/ui/sidebar-section";
+import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 
 type PortalLink = readonly [to: string, label: string, icon: LucideIcon];
 type PortalDefinition = {
   label: string;
   color: string;
   accentOpen: string;
-  accentFallback: string;
   links: readonly PortalLink[];
 };
 
@@ -69,7 +69,6 @@ const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> =
     label: "Accountant",
     color: "bg-violet-600",
     accentOpen: "bg-violet-50 text-violet-700",
-    accentFallback: "bg-violet-100 text-violet-700",
     links: [
       ["/accountant/dashboard", "Finance Overview", LayoutDashboard],
       ["/accountant/collections", "Fee Collections", BadgeIndianRupee],
@@ -83,7 +82,6 @@ const portalDefinitions: Record<"accountant" | "admissions", PortalDefinition> =
     label: "Admission Officer",
     color: "bg-sky-600",
     accentOpen: "bg-sky-50 text-sky-700",
-    accentFallback: "bg-sky-100 text-sky-700",
     links: [
       ["/admissions/enquiries", "Enquiries", FileSearch],
       ["/admissions/applications", "Applications", ClipboardCheck],
@@ -148,14 +146,6 @@ function RoleWorkspace() {
   const prefix = location.pathname.split("/")[1] as keyof typeof portalDefinitions;
   const portal = portalDefinitions[prefix] ?? portalDefinitions.accountant;
   const profilePath = prefix === "admissions" ? "/admissions/profile" : "/accountant/profile";
-  const userName =
-    session?.user.fullName?.trim() || session?.user.email?.split("@")[0] || portal.label;
-  const userInitial = userName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
   const requiredRole: Partial<Record<keyof typeof portalDefinitions, string>> = {
     accountant: "ACCOUNTANT",
     admissions: "ADMISSION_OFFICER",
@@ -335,21 +325,7 @@ function RoleWorkspace() {
           {/* User section */}
           <div className="border-t border-slate-800 bg-slate-950/60 p-3">
             <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/60 px-2 py-2">
-              <Avatar className="h-8 w-8 shrink-0">
-                {memberPhoto ? (
-                  <AvatarImage
-                    src={memberPhoto}
-                    alt={`${session?.user.email ?? portal.label} profile`}
-                  />
-                ) : null}
-                <AvatarFallback className={cn("text-xs", portal.accentFallback)}>
-                  {userInitial || "U"}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-white">{userName}</p>
-                <p className="truncate text-xs text-slate-400">{portal.label}</p>
-              </div>
+              <SidebarAccount user={session?.user} roleLabel={portal.label} photo={memberPhoto} />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

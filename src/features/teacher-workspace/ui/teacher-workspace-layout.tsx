@@ -44,6 +44,7 @@ import {
 import { useMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
 import { SidebarSection } from "../../../shared/ui/sidebar-section";
+import { SidebarAccount } from "../../session/ui/sidebar-account";
 
 const teachingRoles = ["CLASS_TEACHER", "TEACHER"] as const;
 export function TeacherWorkspaceLayout() {
@@ -551,31 +552,13 @@ function TeacherWorkspaceShell() {
           {/* Sidebar Footer User Info */}
           <div className="border-t border-slate-800 p-3 bg-slate-900">
             <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
-              <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-600 text-xs font-extrabold text-white shadow-xs">
-                {memberPhoto ? (
-                  <img
-                    src={memberPhoto}
-                    alt={`${userName} profile`}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  userName
-                    .split(" ")
-                    .map((part) => part[0])
-                    .slice(0, 2)
-                    .join("")
-                )}
-              </span>
-              {!collapsed ? (
-                <div className="min-w-0 flex-1">
-                  <strong className="block truncate text-sm font-bold text-white">
-                    {userName}
-                  </strong>
-                  <span className="block truncate text-xs text-slate-400 font-medium">
-                    {accessLabel}
-                  </span>
-                </div>
-              ) : null}
+              <SidebarAccount
+                user={session?.user}
+                staffName={workspace?.teacher.fullName}
+                roleLabel={accessLabel}
+                photo={memberPhoto}
+                collapsed={collapsed}
+              />
               <a
                 href="/logout"
                 aria-label="Sign out"

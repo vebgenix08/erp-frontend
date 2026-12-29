@@ -15,6 +15,7 @@ import {
   hasSessionPermission,
 } from "../../features/session/api/session.api";
 import { useSession } from "../../features/session/model/session-provider";
+import { SidebarAccount } from "../../features/session/ui/sidebar-account";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
 import { ACADEMIC_WORKSPACE_ROLE_CODES } from "../../features/session/model/role-groups";
 import { useInstitutionBranding } from "../../features/tenant-settings/model/use-institution-branding";
@@ -61,6 +62,7 @@ function ServiceRoleWorkspace() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const serviceRoleCodes = getServiceRoles(session);
+  const roleLabel = serviceRoleCodes.map((role) => roleLabels[role]).join(" · ");
   const assignedRoleCodes = new Set(
     [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
       .filter((code): code is string => Boolean(code))
@@ -172,9 +174,7 @@ function ServiceRoleWorkspace() {
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               Assigned role
             </p>
-            <p className="mt-1 truncate text-sm font-semibold text-white">
-              {serviceRoleCodes.map((role) => roleLabels[role]).join(" · ")}
-            </p>
+            <p className="mt-1 truncate text-sm font-semibold text-white">{roleLabel}</p>
           </div>
           <nav
             className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2.5 py-3"
@@ -201,18 +201,7 @@ function ServiceRoleWorkspace() {
           </nav>
           <div className="border-t border-slate-800 p-3">
             <div className="flex items-center gap-2.5 rounded-lg border border-slate-700 bg-slate-800/60 p-2">
-              <Avatar className="h-8 w-8 shrink-0 rounded-md">
-                {memberPhoto ? <AvatarImage src={memberPhoto} alt={`${userName} profile`} /> : null}
-                <AvatarFallback className="rounded-md bg-brand-600 text-xs font-bold text-white">
-                  {userInitial}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{userName}</p>
-                <p className="truncate text-xs text-slate-400">
-                  {serviceRoleCodes.map((role) => roleLabels[role]).join(" · ")}
-                </p>
-              </div>
+              <SidebarAccount user={session?.user} roleLabel={roleLabel} photo={memberPhoto} />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <a
