@@ -5,7 +5,7 @@ const PORTAL_FEE_LEDGER_QUERY = `
   query MyPortalFeeLedger($studentId: ID!, $academicYearId: ID) {
     myPortalFeeLedger(studentId: $studentId,academicYearId:$academicYearId) {
       studentName totalAmount paidAmount balance
-      orders { feeOrderId orderNumber title academicYear totalAmount paidAmount balance status sourceType collectionPolicy }
+      orders { feeOrderId orderNumber title academicYear totalAmount paidAmount transferCreditMinor balance status sourceType collectionPolicy }
       payments { paymentId receiptNumber amount method status paidAt reference }
     }
   }

@@ -49,7 +49,15 @@ const badge = (status: CampusTransfer["status"]) =>
         ? "warning"
         : "secondary";
 
-function TransferAmounts({ assessment, completed }: { assessment: unknown; completed: boolean }) {
+function TransferAmounts({
+  assessment,
+  completed,
+  sourceName,
+}: {
+  assessment: unknown;
+  completed: boolean;
+  sourceName: string | undefined;
+}) {
   if (!assessment) return null;
   let values: Record<string, unknown>;
   try {
@@ -66,7 +74,7 @@ function TransferAmounts({ assessment, completed }: { assessment: unknown; compl
     ["additionalOutstandingMinor", "Additional charges due"],
     ["destinationTotalMinor", "New annual fee"],
     ["transferCreditMinor", "Credit at destination"],
-    ["destinationBalanceMinor", "New balance"],
+    ["destinationBalanceMinor", completed ? "Balance at transfer" : "New balance"],
     ["residualTransferCreditMinor", "Excess credit for review"],
   ] as const;
   const amounts = fields.filter(
@@ -75,12 +83,22 @@ function TransferAmounts({ assessment, completed }: { assessment: unknown; compl
       (key !== "residualTransferCreditMinor" || Number(values[key]) > 0),
   );
   if (!amounts.length) return null;
+  const applied = Number(values.transferCreditMinor);
+  const previousCampus =
+    sourceName && Number(values.sourcePaidMinor) >= applied ? sourceName : "the previous campus";
   return (
     <dl className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 px-3">
       {amounts.map(([key, label]) => (
         <div className="flex justify-between gap-3 py-2" key={key}>
-          <dt>{label}</dt>
-          <dd className="font-semibold tabular-nums">{money(Number(values[key]))}</dd>
+          <dt>
+            {label}
+            {key === "transferCreditMinor" && completed && applied > 0 && (
+              <span className="mt-1 block text-xs leading-5 text-slate-600">
+                Paid at {previousCampus} and applied to the new annual fee.
+              </span>
+            )}
+          </dt>
+          <dd className="shrink-0 font-semibold tabular-nums">{money(Number(values[key]))}</dd>
         </div>
       ))}
     </dl>
@@ -409,6 +427,7 @@ export function CampusTransferManagement() {
             {selected.status !== "PROCESSING" && selected.status !== "CANCELLED" && (
               <TransferAmounts
                 completed={selected.status === "COMPLETED"}
+                sourceName={campusNames.get(selected.source.campusId)}
                 assessment={selected.financeAssessment}
               />
             )}

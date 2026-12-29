@@ -1,3 +1,4 @@
+import { TransferCredit } from "../../finance/ui/transfer-credit";
 import { PortalRecovery } from "../../../shared/ui/portal-recovery";
 import { portalReadFailure } from "../../../shared/lib/portal-recovery";
 import { useEffect, useState } from "react";
@@ -35,19 +36,29 @@ const amount = (value: number) =>
 // An order can close with an unpaid portion that no longer contributes to the balance.
 // Keep the recorded total on the order and explain only amounts that reconcile exactly.
 function feeSummary(ledger: PortalFeeLedger | null) {
-  if (!ledger) return { total: 0, excluded: 0 };
+  if (!ledger) return { total: 0, paid: 0, excluded: 0 };
   const paid = Math.round(ledger.paidAmount * 100);
   const due = Math.round(ledger.balance * 100);
-  const excluded = ledger.orders.reduce((sum, order) => {
-    if (!["CLOSED", "CANCELLED"].includes(order.status) || order.balance !== 0) return sum;
-    return (
-      sum + Math.max(0, Math.round(order.totalAmount * 100) - Math.round(order.paidAmount * 100))
-    );
-  }, 0);
-  if (excluded > 0 && paid + due + excluded === Math.round(ledger.totalAmount * 100)) {
-    return { total: (paid + due) / 100, excluded: excluded / 100 };
+  let excluded = 0;
+  let appliedCredit = 0;
+  let closedPayments = 0;
+  for (const order of ledger.orders) {
+    if (!["CLOSED", "CANCELLED"].includes(order.status)) {
+      appliedCredit += order.transferCreditMinor ?? 0;
+    } else if (order.balance === 0) {
+      const collected = Math.round(order.paidAmount * 100);
+      excluded += Math.max(0, Math.round(order.totalAmount * 100) - collected);
+      if (order.status === "CLOSED") closedPayments += collected;
+    }
   }
-  return { total: ledger.totalAmount, excluded: 0 };
+  // The previous campus payment may already be in this year's payment total.
+  const included = Math.min(closedPayments, appliedCredit);
+  excluded += included;
+  const settled = paid + appliedCredit - included;
+  if (settled + due + excluded === Math.round(ledger.totalAmount * 100)) {
+    return { total: (settled + due) / 100, paid: settled / 100, excluded: excluded / 100 };
+  }
+  return { total: ledger.totalAmount, paid: ledger.paidAmount, excluded: 0 };
 }
 
 function paymentDate(value: string) {
@@ -343,8 +354,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                 <div
                   className="h-full rounded-full bg-emerald-300"
                   style={{
-                    width:
-                      Math.min(100, Math.max(0, (100 * ledger.paidAmount) / summary.total)) + "%",
+                    width: Math.min(100, Math.max(0, (100 * summary.paid) / summary.total)) + "%",
                   }}
                 />
               </div>
@@ -358,7 +368,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
               </div>
               <div className="text-right">
                 <dt className="text-xs text-emerald-100">Paid</dt>
-                <dd className="mt-1 font-semibold">{amount(ledger.paidAmount)}</dd>
+                <dd className="mt-1 font-semibold">{amount(summary.paid)}</dd>
               </div>
             </dl>
             {summary.excluded > 0 && (
@@ -421,7 +431,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                           {(
                             [
                               ["Total", order.totalAmount],
-                              ["Paid", order.paidAmount],
+                              [order.transferCreditMinor ? "Paid here" : "Paid", order.paidAmount],
                               ["Due", order.balance],
                             ] as const
                           ).map(([label, value]) => (
@@ -434,6 +444,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                             </div>
                           ))}
                         </dl>
+                        <TransferCredit minor={order.transferCreditMinor} />
                         {!previousYear && paymentAvailability.enabled && order.balance > 0 && (
                           <div className="flex w-full flex-col gap-2 lg:max-w-sm">
                             {allowsInstallments ? (

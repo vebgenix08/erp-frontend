@@ -194,6 +194,7 @@ export interface PortalFeeLedger {
     academicYear?: string | null;
     totalAmount: number;
     paidAmount: number;
+    transferCreditMinor?: number | null;
     balance: number;
     status: string;
     sourceType: "ANNUAL" | "GENERAL" | "TRANSFER_ADJUSTMENT";

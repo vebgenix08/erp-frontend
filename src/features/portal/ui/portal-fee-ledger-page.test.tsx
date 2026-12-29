@@ -91,6 +91,44 @@ describe("portal fee ledger payment visibility", () => {
     expect(screen.getByText("Previous fee order")).toBeInTheDocument();
   });
 
+  it.each(["student", "parent"] as const)(
+    "shows previous campus credit once in the %s ledger",
+    async (audience) => {
+      mocks.getPortalFeeLedger.mockResolvedValue({
+        ...ledger,
+        totalAmount: 53500,
+        paidAmount: 31000,
+        balance: 0,
+        orders: [
+          {
+            ...ledger.orders[0],
+            totalAmount: 31000,
+            paidAmount: 30900,
+            balance: 0,
+            status: "PAID",
+            transferCreditMinor: 10000,
+          },
+          {
+            ...ledger.orders[0],
+            title: "Previous annual fee",
+            feeOrderId: "prior",
+            totalAmount: 22500,
+            paidAmount: 100,
+            balance: 0,
+            status: "CLOSED",
+          },
+        ],
+      });
+      render(<PortalFeeLedgerPage audience={audience} />);
+      const summary = await screen.findByRole("region", { name: "Fee summary" });
+      expect(summary).toHaveTextContent("Net fees₹31,000.00");
+      expect(summary).toHaveTextContent("Paid₹31,000.00");
+      expect(screen.getByText(/Transfer credit ₹100.00/)).toBeInTheDocument();
+      expect(screen.getByText(/Paid at the previous campus/)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Pay/ })).not.toBeInTheDocument();
+    },
+  );
+
   it("does not expose online payment when the tenant has not enabled configured checkout", async () => {
     render(<PortalFeeLedgerPage audience="student" />);
 

@@ -1787,7 +1787,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <strong className="text-slate-900">{money(selected?.totalMinor ?? 0)}</strong>
             </div>
             <div>
-              <span className="block text-xs text-slate-500">Total paid</span>
+              <span className="block text-xs text-slate-500">
+                {selected?.transferCreditMinor ? "Paid here" : "Total paid"}
+              </span>
               <strong className="text-slate-900">{money(selected?.paidMinor ?? 0)}</strong>
               <TransferCredit
                 minor={selected?.transferCreditMinor}
@@ -1978,7 +1980,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                       <TableCell>{money(charge.amountMinor)}</TableCell>
                       <TableCell>
                         {money(charge.paidMinor)}
-                        <TransferCredit minor={charge.creditMinor} />
+                        <TransferCredit minor={charge.creditMinor} compact />
                       </TableCell>
                       <TableCell>{money(charge.balanceMinor)}</TableCell>
                       <TableCell>
@@ -2392,6 +2394,14 @@ function OrderTable({
         </TableHeader>
         <TableBody>
           {orders.map((order) => {
+            const credit = (
+              <TransferCredit
+                minor={order.transferCreditMinor}
+                residual={order.residualTransferCreditMinor}
+              />
+            );
+            const showCreditByFee =
+              !visibleColumns.has("paid") && !visibleColumns.has("balance") && !allPending;
             const canCollect =
               Boolean(collect) &&
               order.balanceMinor > 0 &&
@@ -2422,6 +2432,7 @@ function OrderTable({
                     >
                       {order.studentName}
                     </Link>
+                    {showCreditByFee && !visibleColumns.has("feeItem") && credit}
                   </TableCell>
                 )}
                 {visibleColumns.has("class") && (
@@ -2432,6 +2443,7 @@ function OrderTable({
                 {visibleColumns.has("feeItem") && (
                   <TableCell className="max-w-64 whitespace-normal break-words text-sm text-slate-700">
                     {order.structureName || order.note || "Additional fee"}
+                    {showCreditByFee && credit}
                   </TableCell>
                 )}
                 {visibleColumns.has("total") && (
@@ -2442,21 +2454,13 @@ function OrderTable({
                 {visibleColumns.has("paid") && (
                   <TableCell className="text-slate-650 text-sm">
                     {money(order.paidMinor)}
-                    <TransferCredit
-                      minor={order.transferCreditMinor}
-                      residual={order.residualTransferCreditMinor}
-                    />
+                    {credit}
                   </TableCell>
                 )}
                 {(allPending || visibleColumns.has("balance")) && (
                   <TableCell>
                     <strong className="text-slate-900">{money(order.balanceMinor)}</strong>
-                    {!visibleColumns.has("paid") && (
-                      <TransferCredit
-                        minor={order.transferCreditMinor}
-                        residual={order.residualTransferCreditMinor}
-                      />
-                    )}
+                    {!visibleColumns.has("paid") && credit}
                   </TableCell>
                 )}
                 {visibleColumns.has("status") && (

@@ -171,8 +171,32 @@ describe("fee collection fee-order visibility", () => {
     );
     const row = (await screen.findByText("Niyati Joshi")).closest("tr")!;
     expect(within(row).getByText(/Transfer credit/).textContent).toContain("100.00");
+    expect(within(row).getByText(/Paid at the previous campus/)).toBeTruthy();
     expect(within(row).getByText(/900\.00/)).toBeTruthy();
     expect(within(row).getByText(/^\D*0\.00$/)).toBeTruthy();
+  });
+
+  it("explains the applied credit even with only the default collection columns visible", async () => {
+    window.localStorage.setItem(
+      "vebgenix.finance.collections.columns.v3",
+      JSON.stringify(["student", "class", "feeItem"]),
+    );
+    financeApi.listFeeOrderPage.mockResolvedValue({
+      items: [
+        { ...feeOrder("credited", "Niyati Joshi", "PAID", 90000, 0), transferCreditMinor: 10000 },
+      ],
+      total: 1,
+      limit: 25,
+      offset: 0,
+    });
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+    const row = (await screen.findByText("Niyati Joshi")).closest("tr")!;
+    expect(within(row).getByText(/Paid at the previous campus/)).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: "Collect" })).toBeNull();
   });
 
   it("shows paid orders alongside open and partial orders without offering another collection", async () => {
@@ -183,6 +207,7 @@ describe("fee collection fee-order visibility", () => {
     );
 
     expect(await screen.findByText("Paid Student")).toBeTruthy();
+    expect(screen.queryByText(/Paid at the previous campus/)).toBeNull();
     expect(screen.getByText("Open Student")).toBeTruthy();
     expect(screen.getByText("Partial Student")).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Filter order status" }).textContent).toContain(
