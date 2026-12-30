@@ -12,7 +12,7 @@ const AuthLayout = lazyComponent(() => import("./layouts/auth-layout"), "AuthLay
 const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), "PlatformLayout");
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
 const RoleProfilePage = lazyComponent(
-  () => import("../pages/role-profile-page"),
+  () => import("../features/session/ui/role-profile"),
   "RoleProfilePage",
 );
 const PortalLayout = lazyComponent(() => import("./layouts/portal-layout"), "PortalLayout");
@@ -440,6 +440,7 @@ export function AppRoutes() {
           >
             <Route element={<ServiceRoleLayout />}>
               <Route path="/operations" element={<Navigate to="/operations/dashboard" replace />} />
+              <Route path="/operations/profile" element={<RoleProfilePage />} />
               <Route path="/operations/dashboard" element={<RoleWorkspaceDashboardPage />} />
               <Route path="/operations/students" element={<RoleWorkspaceStudentsPage />} />
               <Route
@@ -453,6 +454,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<ProtectedRoutes allowedRoles={["SUPER_ADMIN"]} />}>
             <Route element={<PlatformLayout />}>
+              <Route path="/platform/profile" element={<RoleProfilePage />} />
               <Route path="/platform/dashboard" element={<PlatformDashboardPage />} />
               <Route path="/platform/tenants" element={<PlatformTenantsPage />} />
               <Route path="/platform/tenants/new" element={<PlatformTenantNewPage />} />
@@ -477,7 +479,7 @@ export function AppRoutes() {
               <Route path="/admin/profile" element={<AdminProfilePage />} />
               <Route
                 path="/admin/setup/institution"
-                element={<Navigate to="/admin/profile" replace />}
+                element={<Navigate to="/admin/profile?tab=institution" replace />}
               />
               <Route path="/admin/setup/campuses" element={<AdminCampusesPage />} />
               <Route

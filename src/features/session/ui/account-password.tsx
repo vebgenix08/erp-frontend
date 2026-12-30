@@ -8,7 +8,13 @@ import { validateNewPassword } from "../../../shared/auth/password-recovery";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 
-export function PortalPasswordReset({ loginId }: { loginId: string }) {
+export function AccountPassword({
+  loginId,
+  portal = false,
+}: {
+  loginId: string;
+  portal?: boolean;
+}) {
   const online = useOnline();
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
@@ -24,6 +30,10 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
     const passwordError = validateNewPassword(password);
     if (passwordError) {
       setError(passwordError);
+      return;
+    }
+    if (currentPassword === password) {
+      setError("Choose a password different from your current password.");
       return;
     }
     if (password !== confirmation) {
@@ -52,10 +62,21 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
   }
 
   return (
-    <section className="border-t border-slate-100 bg-slate-50/75 p-4 sm:px-6">
+    <section
+      className={
+        portal
+          ? "border-t border-slate-100 bg-slate-50/75 p-4 sm:px-6"
+          : "rounded-2xl border border-slate-200 bg-white p-4 sm:p-5"
+      }
+    >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-emerald-800 sm:grid">
+          <span
+            className={
+              "hidden h-10 w-10 shrink-0 place-items-center rounded-xl sm:grid " +
+              (portal ? "bg-white text-emerald-800" : "bg-brand-50 text-brand-700")
+            }
+          >
             <KeyRound size={18} />
           </span>
           <div className="min-w-0">
@@ -68,7 +89,10 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
         <Button
           type="button"
           variant={open ? "secondary" : "outline"}
-          className="min-h-11 shrink-0 text-emerald-800 max-[389px]:w-full"
+          className={
+            "min-h-11 shrink-0 max-[389px]:w-full " +
+            (portal ? "text-emerald-800" : "text-brand-700")
+          }
           disabled={busy}
           aria-expanded={open}
           onClick={() => {
@@ -120,14 +144,25 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
             onChange={setConfirmation}
           />
           <p className="text-xs leading-5 text-slate-500 sm:col-span-2">
-            Use at least 12 characters with uppercase, lowercase, a number and a special character.
-            If you forgot your current password, ask your institution administrator to reset it.
+            Use at least 12 characters with uppercase, lowercase, a number and a special character.{" "}
+            {loginId.includes("@") && !loginId.endsWith("@login.vebgenix.internal") ? (
+              <a
+                className="font-semibold text-brand-700 underline"
+                href={"/forgot-password?username=" + encodeURIComponent(loginId)}
+              >
+                Forgot your password?
+              </a>
+            ) : (
+              "If you forgot your current password, ask your institution administrator to reset it."
+            )}
           </p>
           <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
             <Button
               type="submit"
               disabled={!online || busy}
-              className="w-full min-h-11 bg-emerald-700 hover:bg-emerald-800 sm:w-auto"
+              className={
+                "w-full min-h-11 sm:w-auto " + (portal ? "bg-emerald-700 hover:bg-emerald-800" : "")
+              }
             >
               {busy ? "Updating password…" : "Update password"}
             </Button>
@@ -138,7 +173,7 @@ export function PortalPasswordReset({ loginId }: { loginId: string }) {
   );
 }
 
-function PasswordField({
+export function PasswordField({
   label,
   visibilityLabel = label.toLowerCase(),
   current = false,

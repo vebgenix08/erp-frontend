@@ -28,7 +28,9 @@ async function cognitoRequest<T>(target: string, payload: Record<string, unknown
           ? "The verification code is incorrect."
           : code === "ExpiredCodeException"
             ? "The verification code has expired. Request a new code."
-            : raw;
+            : code === "InvalidParameterException" && /verified|email|phone/i.test(raw)
+              ? "No verified contact is available. Ask your administrator to reset your password."
+              : raw;
     throw new ApiError({ code, message, retryable: false, status: response.status });
   }
   return body as T;
@@ -69,6 +71,6 @@ export function validateNewPassword(value: string): string | null {
   if (!/[A-Z]/.test(value)) return "Add at least one uppercase letter.";
   if (!/[a-z]/.test(value)) return "Add at least one lowercase letter.";
   if (!/[0-9]/.test(value)) return "Add at least one number.";
-  if (!/[^A-Za-z0-9]/.test(value)) return "Add at least one special character.";
+  if (!/[^A-Za-z0-9\s]/.test(value)) return "Add at least one special character.";
   return null;
 }

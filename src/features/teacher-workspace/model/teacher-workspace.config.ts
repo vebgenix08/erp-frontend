@@ -668,6 +668,7 @@ export function canAccessTeacherPage(
   page: TeacherPageDefinition,
   capabilities: TeacherWorkspaceCapabilities,
 ) {
+  if (page.id === "profile") return true;
   if (!capabilities.hasEmployee) return false;
   if (
     !areTenantCapabilitiesEnabled(

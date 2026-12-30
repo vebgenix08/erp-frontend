@@ -55,6 +55,7 @@ export async function listFeeOrderPage(filter: Parameters<typeof listFeeOrders>[
   ).feeOrderPage;
 }
 export async function listFinancePayments(filter: {
+  includeTransferReceipts?: boolean;
   campusId?: string;
   academicYearId?: string;
   studentId?: string;

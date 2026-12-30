@@ -34,7 +34,8 @@ export function ForgotPasswordPage() {
         </span>
         <CardTitle>Reset your password</CardTitle>
         <p className="text-sm text-slate-500">
-          Enter your login email. Cognito will send a verification code.
+          Enter your verified login email to receive a code. For a student or parent login ID,
+          contact your institution administrator.
         </p>
       </CardHeader>
       <CardContent>
@@ -44,7 +45,10 @@ export function ForgotPasswordPage() {
             <Input
               id="recovery-email"
               required
-              type="email"
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}

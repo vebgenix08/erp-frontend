@@ -39,6 +39,29 @@ describe("Cognito password update", () => {
     );
   });
 
+  it("does not blame a correct password for an expired session", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              __type: "NotAuthorizedException",
+              message: "Access Token has expired",
+            }),
+            { status: 400 },
+          ),
+        ),
+    );
+    await expect(
+      changeCognitoPassword({
+        accessToken: "expired-token",
+        currentPassword: "Current@Password123",
+        newPassword: "Next@Password123",
+      }),
+    ).rejects.toThrow("Please sign in again");
+  });
   it("shows a clear error when the current password is wrong", async () => {
     vi.stubGlobal(
       "fetch",

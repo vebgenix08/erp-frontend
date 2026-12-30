@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  UserRound,
   PackageCheck,
   ScrollText,
   X,
@@ -45,7 +46,10 @@ export function PlatformLayout() {
     { label: "Audit", links: links.slice(2, 3) },
   ];
 
-  const activeLabel = links.find(([to]) => location.pathname.startsWith(to))?.[1] ?? "Console";
+  const activeLabel =
+    location.pathname === "/platform/profile"
+      ? "My profile"
+      : (links.find(([to]) => location.pathname.startsWith(to))?.[1] ?? "Console");
 
   return (
     <TooltipProvider>
@@ -171,18 +175,28 @@ export function PlatformLayout() {
               </nav>
             </div>
 
-            <span
-              className={cn(
-                "hidden shrink-0 rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:inline-flex",
-                env.deployEnvironment === "production"
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                  : "border-amber-300 bg-amber-50 text-amber-800",
-              )}
-            >
-              {env.deployEnvironment === "production"
-                ? "Production Environment"
-                : "Development Environment"}
-            </span>
+            <div className="flex shrink-0 items-center gap-3">
+              <span
+                className={cn(
+                  "hidden shrink-0 rounded border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:inline-flex",
+                  env.deployEnvironment === "production"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                    : "border-amber-300 bg-amber-50 text-amber-800",
+                )}
+              >
+                {env.deployEnvironment === "production"
+                  ? "Production Environment"
+                  : "Development Environment"}
+              </span>
+              <NavLink
+                to="/platform/profile"
+                aria-label="Open profile"
+                className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                <UserRound size={18} />
+                <span className="hidden sm:inline">My profile</span>
+              </NavLink>
+            </div>
           </header>
 
           {/* Content */}

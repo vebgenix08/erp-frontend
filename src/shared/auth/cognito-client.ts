@@ -31,6 +31,7 @@ export function validateNewPassword(password: string): string[] {
   if (!/[A-Z]/.test(password)) errors.push("Add an uppercase letter");
   if (!/[a-z]/.test(password)) errors.push("Add a lowercase letter");
   if (!/\d/.test(password)) errors.push("Add a number");
+  if (!/[^A-Za-z0-9\s]/.test(password)) errors.push("Add a special character");
   return errors;
 }
 
@@ -167,6 +168,12 @@ export async function changeCognitoPassword(input: {
     });
   } catch (error) {
     if (error instanceof CognitoAuthError && error.code === "NotAuthorizedException") {
+      if (/token|session|scope/i.test(error.message)) {
+        throw new CognitoAuthError(
+          "Please sign in again before changing your password.",
+          error.code,
+        );
+      }
       throw new CognitoAuthError("The current password is incorrect.", error.code);
     }
     throw error;

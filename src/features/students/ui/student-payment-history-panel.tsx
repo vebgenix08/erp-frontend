@@ -14,6 +14,7 @@ import {
 } from "../../../shared/ui/table";
 
 interface StudentPaymentHistoryPanelProps {
+  currentCampusId?: string;
   payments: FinancePayment[];
   loading: boolean;
   error: string | null;
@@ -26,6 +27,7 @@ interface StudentPaymentHistoryPanelProps {
 }
 
 export function StudentPaymentHistoryPanel({
+  currentCampusId,
   payments,
   loading,
   error,
@@ -97,6 +99,11 @@ export function StudentPaymentHistoryPanel({
               <TableRow key={payment.id} className="hover:bg-slate-50/60">
                 <TableCell className="font-mono font-bold text-brand-700">
                   {payment.receiptNumber}
+                  {currentCampusId && payment.campusId !== currentCampusId && (
+                    <span className="block font-sans text-xs font-medium text-blue-700">
+                      Previous campus
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="font-medium text-slate-600">
                   {formatDate(payment.paidAt)}

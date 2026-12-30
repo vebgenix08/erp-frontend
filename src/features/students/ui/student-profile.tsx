@@ -488,6 +488,8 @@ export function StudentProfile() {
       if (key === "payments") {
         try {
           const rows = await listFinancePayments({
+            includeTransferReceipts: true,
+            limit: 200,
             studentId: student.id,
             campusId: student.enrollment.campusId,
             academicYearId: student.enrollment.academicYearId,
@@ -1292,8 +1294,10 @@ export function StudentProfile() {
                   </div>
                   <div className="p-2.5 rounded-lg bg-brand-50 text-brand-900">
                     <span className="text-[10px] font-bold block text-brand-700">Total Paid</span>
-                    <strong className="text-xs font-black">{feeSummaryValue(totals.paid)}</strong>
-                    <TransferCredit minor={totals.credit} residual={totals.residual} />
+                    <strong className="text-xs font-black">
+                      {feeSummaryValue(totals.paid + totals.credit)}
+                    </strong>
+                    <TransferCredit included minor={totals.credit} residual={totals.residual} />
                   </div>
                   <div className="p-2.5 rounded-lg bg-amber-50 text-amber-900">
                     <span className="text-[10px] font-bold block text-amber-700">Balance Due</span>
@@ -2038,9 +2042,9 @@ export function StudentProfile() {
                   Total Paid
                 </span>
                 <strong className="text-sm font-black text-emerald-600 block mt-0.5">
-                  {feeSummaryValue(totals.paid)}
+                  {feeSummaryValue(totals.paid + totals.credit)}
                 </strong>
-                <TransferCredit minor={totals.credit} residual={totals.residual} />
+                <TransferCredit included minor={totals.credit} residual={totals.residual} />
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">
@@ -2129,7 +2133,7 @@ export function StudentProfile() {
                       <TableHead>Order No.</TableHead>
                       <TableHead>Fee Structure</TableHead>
                       <TableHead>Total Amount</TableHead>
-                      <TableHead>Paid Amount</TableHead>
+                      <TableHead>{totals.credit ? "Paid here" : "Paid Amount"}</TableHead>
                       <TableHead>Balance</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Action</TableHead>
@@ -2182,6 +2186,7 @@ export function StudentProfile() {
             </div>
 
             <StudentPaymentHistoryPanel
+              currentCampusId={student.enrollment.campusId}
               payments={payments}
               loading={paymentsLoading}
               error={paymentHistoryError}
@@ -2294,7 +2299,8 @@ export function StudentProfile() {
                     Payment Received: {money(p.amountMinor)}
                   </strong>
                   <p className="text-slate-600 text-[11.5px] mt-0.5">
-                    Receipt {p.receiptNumber} issued via {p.method}.
+                    Receipt {p.receiptNumber} issued via {p.method}
+                    {p.campusId !== student.enrollment.campusId ? " at the previous campus" : ""}.
                   </p>
                 </div>
               ))}

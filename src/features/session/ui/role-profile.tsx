@@ -1,5 +1,6 @@
 import { Building2, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { useSession } from "../features/session/model/session-provider";
+import { useSession } from "../model/session-provider";
+import { AccountPassword } from "./account-password";
 
 function readableRole(role?: string) {
   return (
@@ -16,6 +17,7 @@ export function RoleProfilePage() {
   const name = user?.fullName?.trim() || user?.email?.split("@")[0] || "Account user";
   const institution = session?.selectedTenant?.displayName ?? session?.tenant?.displayName;
 
+  const platform = user?.role === "SUPER_ADMIN";
   const details = [
     { label: "Name", value: name, icon: UserRound },
     { label: "Sign-in email", value: user?.email ?? "Not available", icon: Mail },
@@ -24,16 +26,16 @@ export function RoleProfilePage() {
       value: readableRole(user?.role ?? user?.roles[0]?.name),
       icon: ShieldCheck,
     },
-    { label: "Institution", value: institution ?? "Not available", icon: Building2 },
+    ...(platform
+      ? []
+      : [{ label: "Institution", value: institution ?? "Not available", icon: Building2 }]),
   ];
 
   return (
     <section className="mx-auto max-w-4xl space-y-6">
       <header className="border-b border-slate-200 pb-4">
         <h2 className="text-2xl font-semibold tracking-tight text-slate-950">My profile</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Account details for your institution workspace.
-        </p>
+        <p className="mt-1 text-sm text-slate-600">Manage your sign-in details and password.</p>
       </header>
 
       <div className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5 sm:px-7">
@@ -51,9 +53,12 @@ export function RoleProfilePage() {
         ))}
       </div>
 
-      <p className="text-sm text-slate-500">
-        To change your name or assigned access, contact your institution administrator.
-      </p>
+      <AccountPassword loginId={user?.email ?? ""} />
+      {!platform && (
+        <p className="text-sm text-slate-500">
+          To change your name or assigned access, contact your institution administrator.
+        </p>
+      )}
     </section>
   );
 }

@@ -357,7 +357,7 @@ function TenantWorkspace() {
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <WorkspaceHeader
             onOpenNavigation={() => setMobileOpen(true)}
-            profilePath={isExamCoordinator ? undefined : "/admin/profile"}
+            profilePath="/admin/profile"
             photo={memberPhoto}
             searchItems={allSearchItems}
           />

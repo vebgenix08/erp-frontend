@@ -277,7 +277,8 @@ function TeacherWorkspaceShell() {
     }
   }, [selectCampus, selectedCampus?.id, selectedWorkspaceCampus, workspaceCampusId]);
 
-  if (!academicsEnabled) return <Navigate to="/workspace-unavailable" replace />;
+  if (!academicsEnabled && page.id !== "profile")
+    return <Navigate to="/workspace-unavailable" replace />;
   if (!workspaceLoading && workspace && !canAccessTeacherPage(page, capabilities)) {
     const fallback = visibleNavigation.flatMap((group) => group.pages)[0];
     return (
@@ -288,7 +289,13 @@ function TeacherWorkspaceShell() {
   const missingTeacher = /active teacher|not linked to an active teaching employee/i.test(
     workspaceError ?? "",
   );
-  if (!workspaceLoading && !workspace && missingTeacher && defaultDashboard !== location.pathname) {
+  if (
+    !workspaceLoading &&
+    !workspace &&
+    missingTeacher &&
+    page.id !== "profile" &&
+    defaultDashboard !== location.pathname
+  ) {
     return <Navigate to={defaultDashboard} replace />;
   }
 

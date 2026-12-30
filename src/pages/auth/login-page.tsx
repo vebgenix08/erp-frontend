@@ -46,7 +46,8 @@ const newPasswordSchema = z.object({
     .min(12, "Password must be at least 12 characters")
     .regex(/[A-Z]/, "Must include at least one uppercase letter")
     .regex(/[a-z]/, "Must include at least one lowercase letter")
-    .regex(/[0-9]/, "Must include at least one number"),
+    .regex(/[0-9]/, "Must include at least one number")
+    .regex(/[^A-Za-z0-9s]/, "Must include a special character"),
 });
 type NewPasswordForm = z.infer<typeof newPasswordSchema>;
 
@@ -244,15 +245,17 @@ export function LoginPage() {
                     ? "Create a permanent password to continue."
                     : "Enter your institution account details to continue to your workspace."}
                 </p>
-                {searchParams.get("passwordSetup") === "success" && !challenge && (
-                  <div
-                    role="status"
-                    className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-                  >
-                    Password set successfully. Sign in with your new password to open your
-                    workspace.
-                  </div>
-                )}
+                {(searchParams.get("passwordSetup") === "success" ||
+                  searchParams.get("passwordReset") === "success") &&
+                  !challenge && (
+                    <div
+                      role="status"
+                      className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+                    >
+                      Password set successfully. Sign in with your new password to open your
+                      workspace.
+                    </div>
+                  )}
               </header>
 
               {/* Login form */}
@@ -399,6 +402,7 @@ export function LoginPage() {
                           { label: "Uppercase", ok: /[A-Z]/.test(newPassword) },
                           { label: "Lowercase", ok: /[a-z]/.test(newPassword) },
                           { label: "Number", ok: /[0-9]/.test(newPassword) },
+                          { label: "Symbol", ok: /[^A-Za-z0-9\s]/.test(newPassword) },
                         ].map(({ label, ok }) => (
                           <div
                             key={label}

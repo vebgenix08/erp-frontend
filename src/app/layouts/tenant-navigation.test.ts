@@ -48,6 +48,9 @@ describe("tenant sidebar route highlighting", () => {
 });
 
 describe("Exam Coordinator route boundary", () => {
+  it("allows personal profile access", () => {
+    expect(isExamCoordinatorPathAllowed("/admin/profile")).toBe(true);
+  });
   it.each([
     "/admin/examinations",
     "/admin/examinations/schemes",

@@ -1,3 +1,5 @@
+import { useSession } from "../../features/session/model/session-provider";
+import { PasswordField } from "../../features/session/ui/account-password";
 import { KeyRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -10,6 +12,7 @@ import { Label } from "../../shared/ui/label";
 export function ResetPasswordPage() {
   const [query] = useSearchParams();
   const navigate = useNavigate();
+  const { clearSession } = useSession();
   const [username, setUsername] = useState(query.get("username") ?? "");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -25,6 +28,7 @@ export function ResetPasswordPage() {
     setError("");
     try {
       await confirmPasswordReset({ username, code, password });
+      clearSession();
       navigate("/login?passwordReset=success", { replace: true });
     } catch (value) {
       setError(value instanceof Error ? value.message : "Unable to reset password");
@@ -65,28 +69,8 @@ export function ResetPasswordPage() {
               onChange={(event) => setCode(event.target.value)}
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reset-password">New password</Label>
-            <Input
-              id="reset-password"
-              required
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reset-confirmation">Confirm password</Label>
-            <Input
-              id="reset-confirmation"
-              required
-              type="password"
-              autoComplete="new-password"
-              value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-            />
-          </div>
+          <PasswordField label="New password" value={password} onChange={setPassword} />
+          <PasswordField label="Confirm password" value={confirmation} onChange={setConfirmation} />
           <p className="text-xs text-slate-500">
             At least 12 characters with uppercase, lowercase, number and special character.
           </p>

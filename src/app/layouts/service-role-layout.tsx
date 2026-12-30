@@ -175,6 +175,7 @@ function ServiceRoleWorkspace() {
 
         <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <WorkspaceHeader
+            profilePath="/operations/profile"
             onOpenNavigation={() => setMobileOpen(true)}
             photo={memberPhoto}
             searchItems={navigation.map(({ to, label }) => ({ to, label, category: "Operations" }))}

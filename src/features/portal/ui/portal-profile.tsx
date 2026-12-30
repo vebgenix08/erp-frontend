@@ -10,7 +10,7 @@ import {
 import { usePortalContext } from "../model/use-portal-context";
 import { PortalEmptyState } from "./portal-components";
 import { formatPortalYear } from "../model/portal-format";
-import { PortalPasswordReset } from "./portal-password-reset";
+import { AccountPassword } from "../../session/ui/account-password";
 import { PortalProfilePhoto } from "./portal-profile-photo";
 
 function Details({
@@ -57,11 +57,14 @@ export function PortalProfile() {
   } = usePortalContext();
   if (!student)
     return (
-      <PortalEmptyState
-        icon={UserRound}
-        title="Profile unavailable"
-        message="Ask your institution to link your account."
-      />
+      <>
+        <PortalEmptyState
+          icon={UserRound}
+          title="Profile unavailable"
+          message="Ask your institution to link your account."
+        />
+        <AccountPassword portal loginId={loginId} />
+      </>
     );
   const parent = activeRole === "PARENT";
   const academic = getPortalAcademicPresentation(student);
@@ -79,7 +82,7 @@ export function PortalProfile() {
           </div>
           <PortalProfilePhoto displayName={name} />
         </div>
-        <PortalPasswordReset loginId={loginId} />
+        <AccountPassword portal loginId={loginId} />
       </section>
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <div className="grid min-w-0 gap-5">

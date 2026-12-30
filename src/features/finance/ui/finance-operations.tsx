@@ -491,6 +491,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         const result = await listFinancePaymentPage({
           campusId,
           academicYearId,
+          ...(!viewingReferences ? { includeTransferReceipts: true } : {}),
           ...(paymentClassIds.length ? { classIds: paymentClassIds } : {}),
           ...(feeStatuses.length ? { feeOrderStatuses: feeStatuses } : {}),
           ...(viewingReferences ? { hasReference: true } : {}),
@@ -878,7 +879,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           campusId: order.campusId,
           academicYearId: order.academicYearId,
           studentId: order.studentId,
-          limit: 5,
+          includeTransferReceipts: true,
+          limit: 200,
           offset: 0,
         },
         { cacheTimeMs: 0 },
@@ -1287,7 +1289,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Payment filters</h3>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Choose one or more classes, methods, or statuses, then apply your choices.
+                  {payments.some((p) => p.campusId !== (studentCampusId || selectedCampus.id))
+                    ? "Previous campus receipts are shown for reference. Excel reports include only payments collected here."
+                    : "Choose one or more classes, methods, or statuses, then apply your choices."}
                 </p>
               </div>
               {paymentClassIds.length ||
@@ -1726,6 +1730,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         <LoadingState label={viewingReceipts ? "Loading receipts" : "Loading student fee orders"} />
       ) : viewingReceipts ? (
         <ReceiptTable
+          campusId={studentCampusId || selectedCampus.id}
           payments={payments}
           visibleColumns={visibleColumnIds}
           {...(canReadReceipts ? { openReceipt } : {})}
@@ -2150,6 +2155,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         className="sm:max-w-lg"
         onClose={() => setHistoryStudent(null)}
       >
+        {historyStudent?.transferCreditMinor ? (
+          <div className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-950">
+            <strong>{money(historyStudent.paidMinor)} paid here</strong> ·{" "}
+            {money(historyStudent.transferCreditMinor)} applied from the previous campus
+          </div>
+        ) : null}
         {historyLoading ? (
           <p className="py-5 text-center text-sm text-slate-500">Loading payment history…</p>
         ) : historyError ? (
@@ -2170,6 +2181,14 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   <p className="truncate text-sm font-semibold text-slate-800">
                     {payment.receiptNumber}
                   </p>
+                  {payment.campusId !== historyStudent?.campusId && (
+                    <p className="mt-1 text-xs font-medium text-blue-700">
+                      Previous campus
+                      {campuses.find((c) => c.id === payment.campusId)?.name
+                        ? " · " + campuses.find((c) => c.id === payment.campusId)?.name
+                        : ""}
+                    </p>
+                  )}
                   <p className="text-xs text-slate-500">
                     {date(payment.paidAt)} · {payment.method.replaceAll("_", " ")} ·{" "}
                     {payment.status.replaceAll("_", " ")}
@@ -2184,24 +2203,26 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   <strong className="text-sm text-slate-900">{money(payment.amountMinor)}</strong>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-[11px]"
-                    onClick={() => {
-                      setHistoryStudent(null);
-                      void openReceipt(payment.id);
-                    }}
-                  >
-                    <FileText size={13} /> Generate receipt
-                  </Button>
+                  {canReadReceipts && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() => {
+                        setHistoryStudent(null);
+                        void openReceipt(payment.id);
+                      }}
+                    >
+                      <FileText size={13} /> Generate receipt
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
             {historyTotal > historyPayments.length ? (
               <p className="pt-1 text-center text-xs text-slate-500">
-                Showing the 5 most recent of {historyTotal} payments.
+                Showing the {historyPayments.length} most recent of {historyTotal} payments.
               </p>
             ) : null}
           </div>
@@ -2521,12 +2542,14 @@ function OrderTable({
 }
 
 function ReceiptTable({
+  campusId,
   payments,
   openReceipt,
   reviewPayment,
   visibleColumns,
   referencesOnly = false,
 }: {
+  campusId: string;
   payments: FinancePayment[];
   openReceipt?: (id: string) => void;
   reviewPayment?: (payment: FinancePayment) => void;
@@ -2567,6 +2590,9 @@ function ReceiptTable({
               {visibleColumns.has("receipt") && (
                 <TableCell className="font-semibold text-slate-900">
                   {payment.receiptNumber}
+                  {payment.campusId !== campusId && (
+                    <span className="block text-xs font-medium text-blue-700">Previous campus</span>
+                  )}
                 </TableCell>
               )}
               {visibleColumns.has("student") && (
@@ -2619,6 +2645,7 @@ function ReceiptTable({
                       </Button>
                     ) : null}
                     {reviewPayment &&
+                    payment.campusId === campusId &&
                     payment.status !== "VOIDED" &&
                     payment.status !== "REFUNDED" ? (
                       <Button

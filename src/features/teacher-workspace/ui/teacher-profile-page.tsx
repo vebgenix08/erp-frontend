@@ -10,7 +10,9 @@ import {
 import { updateEmployee } from "../../staff/api/staff.api";
 import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
 import { publishMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
-import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
+import { AccountPassword } from "../../session/ui/account-password";
+import { RoleProfilePage } from "../../session/ui/role-profile";
+import { LoadingState } from "../../../shared/ui/page-state";
 import { ImageEditorDialog } from "../../../shared/ui/image-editor-dialog";
 import { useUnsavedChanges } from "../../../shared/navigation/unsaved-changes";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
@@ -149,11 +151,7 @@ export function TeacherProfilePage() {
     }
   }
   if (workspaceLoading && !workspace) return <LoadingState label="Loading employee profile" />;
-  if (workspaceError) return <ErrorState message={workspaceError} />;
-  if (!workspace)
-    return (
-      <ErrorState message="The authenticated user is not linked to an active teaching employee." />
-    );
+  if (!workspace || workspaceError) return <RoleProfilePage />;
   const teacher = workspace.teacher;
   const visibleResponsibilities = workspace.responsibilities.filter(
     (item) => item.responsibilityType !== "SECTION_INCHARGE",
@@ -265,6 +263,7 @@ export function TeacherProfilePage() {
           </div>
         </div>
       </WorkspaceSurface>
+      <AccountPassword loginId={operatingContext.userEmail || teacher.email || ""} />
 
       <div className="grid gap-5 xl:grid-cols-2">
         <WorkspaceSurface>

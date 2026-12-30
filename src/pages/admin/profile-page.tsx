@@ -1,11 +1,11 @@
-import { Building2, KeyRound, ShieldCheck, UserCheck, UserRound } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Building2, UserRound } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { useSession } from "../../features/session/model/session-provider";
 import { useMemberProfilePhoto } from "../../features/session/model/use-member-profile-photo";
 import { InstitutionProfileSettings } from "../../features/tenant-settings/ui/institution-profile";
 import { Badge } from "../../shared/ui/badge";
-import { Button } from "../../shared/ui/button";
+import { AccountPassword } from "../../features/session/ui/account-password";
+import { RoleProfilePage } from "../../features/session/ui/role-profile";
 import { Card, CardContent, CardHeader, CardTitle } from "../../shared/ui/card";
 import { Input } from "../../shared/ui/input";
 import { Label } from "../../shared/ui/label";
@@ -16,7 +16,10 @@ type ProfileTab = "institution" | "account";
 export function AdminProfilePage() {
   const { session } = useSession();
   const memberPhoto = useMemberProfilePhoto(session?.user.profilePhotoFileId);
-  const [activeTab, setActiveTab] = useState<ProfileTab>("institution");
+  const [params, setParams] = useSearchParams();
+  const activeTab: ProfileTab = params.get("tab") === "institution" ? "institution" : "account";
+  const setActiveTab = (tab: ProfileTab) => setParams({ tab }, { replace: true });
+  if (session?.user.role?.trim().toUpperCase() === "EXAM_COORDINATOR") return <RoleProfilePage />;
 
   // User Profile details from session
   const email = session?.user.email ?? "Email unavailable";
@@ -42,12 +45,12 @@ export function AdminProfilePage() {
             </Badge>
           </div>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Manage your personal administrator credentials, security, and global school branding.
+            Manage your sign-in details and institution profile.
           </p>
         </div>
 
         {/* Tab Switcher Pills */}
-        <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 p-1 shadow-2xs">
           <button
             type="button"
             onClick={() => setActiveTab("institution")}
@@ -107,9 +110,11 @@ export function AdminProfilePage() {
                   userInitials
                 )}
               </span>
-              <div className="flex-1 text-center sm:text-left min-w-0">
+              <div className="min-w-0 max-w-full flex-1 text-center sm:text-left">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                  <h2 className="text-lg font-extrabold text-white truncate">{email}</h2>
+                  <h2 className="text-lg font-extrabold text-white [overflow-wrap:anywhere]">
+                    {session?.user.fullName?.trim() || email}
+                  </h2>
                   <Badge variant="brand" className="text-[10px] uppercase font-bold tracking-wider">
                     {role}
                   </Badge>
@@ -118,17 +123,8 @@ export function AdminProfilePage() {
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-300 font-medium">
-                  Primary administrator account with full tenant governance privileges.
+                  {session?.selectedTenant?.displayName ?? session?.tenant?.displayName}
                 </p>
-                <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-4 text-xs text-slate-300 font-medium">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck size={14} className="text-emerald-400" /> Multi-Factor Auth
-                    (Cognito)
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <UserCheck size={14} className="text-brand-400" /> Full Access Scope
-                  </span>
-                </div>
               </div>
             </div>
           </div>
@@ -141,12 +137,12 @@ export function AdminProfilePage() {
                   Administrator Details
                 </CardTitle>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  Identity claims and tenant access configuration
+                  Your sign-in email and role
                 </p>
               </CardHeader>
               <CardContent className="p-5 space-y-4 text-xs">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">Authenticated Email</Label>
+                  <Label className="text-xs font-bold text-slate-700">Sign-in email</Label>
                   <Input
                     value={email}
                     disabled
@@ -154,52 +150,19 @@ export function AdminProfilePage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">
-                    Assigned Privilege Tier
-                  </Label>
+                  <Label className="text-xs font-bold text-slate-700">Assigned role</Label>
                   <Input
                     value={role}
                     disabled
                     className="h-10 rounded-xl bg-slate-50 font-semibold"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-slate-700">Tenant Operating Scope</Label>
-                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3 space-y-1">
-                    <p className="font-bold text-slate-800">All Campuses & Academic Years</p>
-                    <p className="text-[10px] text-slate-500">
-                      You have full institutional authorization across admissions, fee ledgers,
-                      staff assignments, and academic settings.
-                    </p>
-                  </div>
-                </div>
               </CardContent>
             </Card>
 
-            {/* Right Column: Change Password & Security (6 Cols) */}
-            <Card className="lg:col-span-6 p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-              <CardHeader className="p-4 pb-2 border-b border-slate-100">
-                <CardTitle className="text-xs font-bold text-slate-900">
-                  Security & Password
-                </CardTitle>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Update your authentication credentials
-                </p>
-              </CardHeader>
-              <CardContent className="p-5 space-y-4">
-                <p className="text-xs leading-5 text-slate-600">
-                  Password changes are completed through Cognito verification. A verification code
-                  is sent to the authenticated email address before the new password is accepted.
-                </p>
-                <Button asChild className="h-9 px-4 text-xs font-bold gap-1.5 rounded-xl">
-                  <Link
-                    to={`/forgot-password?username=${encodeURIComponent(session?.user.email ?? "")}`}
-                  >
-                    <KeyRound size={14} /> Reset password securely
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="min-w-0 lg:col-span-6">
+              <AccountPassword loginId={session?.user.email ?? ""} />
+            </div>
           </div>
         </div>
       )}

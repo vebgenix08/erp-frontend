@@ -136,8 +136,8 @@ describe("teacher workspace navigation", () => {
     expect(ids).toContain("dept_overview");
   });
 
-  it("shows no workspace navigation without an authoritative employee record", () => {
-    expect(visiblePageIds({ ...capabilities(), hasEmployee: false })).toEqual([]);
+  it("keeps only personal profile access without an employee record", () => {
+    expect(visiblePageIds({ ...capabilities(), hasEmployee: false })).toEqual(["profile"]);
   });
 
   it("adds assignment-specific teaching tools after an active teaching assignment exists", () => {

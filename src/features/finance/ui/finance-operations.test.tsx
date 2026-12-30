@@ -533,7 +533,7 @@ describe("fee collection fee-order visibility", () => {
       items: [
         {
           id: "payment-1",
-          campusId: "campus-1",
+          campusId: "previous-campus",
           academicYearId: "year-1",
           studentId: "student-paid",
           studentName: "Paid Student",
@@ -563,8 +563,15 @@ describe("fee collection fee-order visibility", () => {
 
     expect(await screen.findByText("RCP/26-27/000001")).toBeTruthy();
     expect(financeApi.listFinancePaymentPage).toHaveBeenCalledWith(
-      expect.objectContaining({ campusId: "campus-1", academicYearId: "year-1", offset: 0 }),
+      expect.objectContaining({
+        campusId: "campus-1",
+        academicYearId: "year-1",
+        includeTransferReceipts: true,
+        offset: 0,
+      }),
     );
+    expect(screen.getByText("Previous campus")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Review RCP/26-27/000001" })).toBeNull();
     expect(document.body.textContent).toContain("of 1 records");
     expect(screen.queryByText(/outstanding on this page/)).toBeNull();
   });
