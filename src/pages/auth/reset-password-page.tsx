@@ -46,7 +46,11 @@ export function ResetPasswordPage() {
         <p className="text-sm text-slate-500">Use the verification code sent to your email.</p>
       </CardHeader>
       <CardContent>
-        <form className="space-y-3.5" onSubmit={(event) => void submit(event)}>
+        <form
+          data-account-security
+          className="space-y-3.5"
+          onSubmit={(event) => void submit(event)}
+        >
           <div className="space-y-1.5">
             <Label htmlFor="reset-email">Email</Label>
             <Input

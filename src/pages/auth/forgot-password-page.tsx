@@ -39,7 +39,7 @@ export function ForgotPasswordPage() {
         </p>
       </CardHeader>
       <CardContent>
-        <form className="space-y-4" onSubmit={(event) => void submit(event)}>
+        <form data-account-security className="space-y-4" onSubmit={(event) => void submit(event)}>
           <div className="space-y-1.5">
             <Label htmlFor="recovery-email">Email</Label>
             <Input

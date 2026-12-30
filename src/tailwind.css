@@ -3,7 +3,7 @@
 @import "tailwindcss";
 
 body:has([data-recovery-screen], [data-portal-shell]) [data-offline-notice],
-body:has([data-recovery-screen]) .portal-floating-prompt {
+body:has([data-recovery-screen], [data-account-security]) .portal-floating-prompt {
   display: none;
 }
 @media (width < 48rem) {

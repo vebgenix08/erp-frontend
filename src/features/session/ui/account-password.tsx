@@ -63,6 +63,7 @@ export function AccountPassword({
 
   return (
     <section
+      data-account-security
       className={
         portal
           ? "border-t border-slate-100 bg-slate-50/75 p-4 sm:px-6"
