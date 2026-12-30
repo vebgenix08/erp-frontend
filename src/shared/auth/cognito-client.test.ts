@@ -42,17 +42,15 @@ describe("Cognito password update", () => {
   it("does not blame a correct password for an expired session", async () => {
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify({
-              __type: "NotAuthorizedException",
-              message: "Access Token has expired",
-            }),
-            { status: 400 },
-          ),
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            __type: "NotAuthorizedException",
+            message: "Access Token has expired",
+          }),
+          { status: 400 },
         ),
+      ),
     );
     await expect(
       changeCognitoPassword({
