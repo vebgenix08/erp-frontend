@@ -326,7 +326,7 @@ export function TeacherAttendancePage() {
         title="Student Roll Call & Attendance"
         description="Record student attendance against assigned teaching classes and sessions. Select class and date to mark Present or Absent."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:px-2">
             {locked && workspace?.canCorrect && !isCorrecting ? (
               <WorkspaceButton
                 icon={Pencil}
@@ -391,7 +391,7 @@ export function TeacherAttendancePage() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="teacher-roll-summary grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <WorkspaceKpi
           label="Enrolled Students"
           value={students.length}
@@ -541,7 +541,7 @@ export function TeacherAttendancePage() {
                   setSelectedClassOfferingId(classOptions[0].value);
                 setExtraSessionOpen(true);
               }}
-              className="mt-1 h-10 rounded-xl text-xs font-bold"
+              className="mt-1 h-10 rounded-xl text-xs font-bold max-sm:mt-2 max-sm:min-h-11 max-sm:w-full"
             >
               <Plus className="mr-1.5 h-4 w-4" /> Add extra class
             </Button>
@@ -588,7 +588,7 @@ export function TeacherAttendancePage() {
                 <Users size={15} className="text-slate-500" />
                 <span className="text-xs font-bold text-slate-700">Quick Roll-Call Actions:</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-1 max-sm:[&_svg]:hidden">
                 <Button
                   size="sm"
                   variant="outline"
@@ -648,7 +648,7 @@ export function TeacherAttendancePage() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right pr-6">
-                          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs">
+                          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs max-sm:w-full max-sm:[&>button]:flex-1">
                             <button
                               type="button"
                               disabled={!canEditStatuses || isFutureAttendanceDate}
@@ -737,6 +737,7 @@ export function TeacherAttendancePage() {
       ) : null}
       <Modal
         open={extraSessionOpen}
+        className="max-sm:[&_button]:min-h-11 max-sm:[&_input]:h-11 max-sm:[&_input]:text-base max-sm:[&_button]:min-w-11"
         title="Add an extra class"
         description="Add a one-time session for an assigned class when it is not on the timetable. Overlapping sessions are blocked."
         onClose={() => {
@@ -789,7 +790,7 @@ export function TeacherAttendancePage() {
               required
               minLength={3}
               maxLength={240}
-              placeholder="For example: syllabus completion or revision session"
+              placeholder="e.g. Revision session"
               value={extraReason}
               onChange={(event) => setExtraReason(event.target.value)}
             />

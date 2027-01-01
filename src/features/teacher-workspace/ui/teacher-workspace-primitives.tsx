@@ -37,7 +37,7 @@ export function WorkspacePageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="teacher-heading flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0 flex-[1_1_26rem] [overflow-wrap:anywhere]">
         <h1 className="text-2xl font-extrabold text-slate-950">{title}</h1>
         <p className="mt-1 max-w-4xl text-sm font-medium text-slate-500">{description}</p>
@@ -142,7 +142,7 @@ export function WorkspaceKpi({
     rose: "bg-rose-50 text-rose-700",
   } as const;
   return (
-    <WorkspaceSurface className="grid min-h-28 grid-cols-[minmax(0,1fr)_42px] gap-3 p-4">
+    <WorkspaceSurface className="teacher-stat grid min-h-28 grid-cols-[minmax(0,1fr)_42px] gap-3 p-4">
       <div className="min-w-0">
         <p className="text-[11px] font-extrabold uppercase text-slate-500">{label}</p>
         <strong className="mt-2 block text-2xl font-extrabold text-slate-950">{value}</strong>
@@ -352,6 +352,13 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const displayedColumns = columns.filter((column) => visible.includes(column.key));
   const allSelected = pageRows.length > 0 && pageRows.every((row) => selected.includes(row.id));
+  const togglePage = () => {
+    setSelected((current) =>
+      allSelected
+        ? current.filter((id) => !pageRows.some((row) => row.id === id))
+        : [...new Set([...current, ...pageRows.map((row) => row.id)])],
+    );
+  };
   const selectedRows = filtered.filter((row) => selected.includes(row.id));
   const exportRows = selectedRows.length ? selectedRows : filtered;
 
@@ -416,7 +423,11 @@ export function WorkspaceDataTable<Row extends { id: string }>({
             className="order-last flex w-full min-w-0 flex-wrap items-end gap-2"
             aria-label="Table filters"
           >
-            <ListFilter size={15} className="mb-3 text-slate-500" aria-hidden="true" />
+            <ListFilter
+              size={15}
+              className="mb-3 text-slate-500 max-sm:hidden"
+              aria-hidden="true"
+            />
             {filterOptions.map((filter) => (
               <div key={filter.key} className="grid min-w-0 flex-[1_1_11rem] gap-1">
                 <span className="text-[9px] font-extrabold uppercase tracking-wide text-slate-500">
@@ -557,13 +568,60 @@ export function WorkspaceDataTable<Row extends { id: string }>({
           </WorkspaceButton>
         ) : null}
       </div>
+      {pageRows.length > 0 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 lg:hidden print:hidden">
+          <label className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              className="size-5 accent-brand-600"
+              aria-label="Select page records"
+              checked={allSelected}
+              onChange={togglePage}
+            />
+            All on page
+          </label>
+          <div className="flex min-w-0 flex-[1_1_12rem] gap-2">
+            <ChoiceSelect
+              aria-label="Sort by"
+              value={sort?.key ?? ""}
+              options={[
+                { value: "", label: "Sort by" },
+                ...displayedColumns.map(({ key, label }) => ({ value: key, label })),
+              ]}
+              onValueChange={(key) => {
+                setSort(key ? { key, descending: false } : null);
+                setPage(1);
+              }}
+              className="min-w-0 flex-1"
+            />
+            <button
+              type="button"
+              disabled={!sort}
+              aria-label={sort?.descending ? "Sort ascending" : "Sort descending"}
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-800 disabled:text-slate-400"
+              onClick={() => {
+                setSort((current) =>
+                  current ? { ...current, descending: !current.descending } : null,
+                );
+                setPage(1);
+              }}
+            >
+              {sort?.descending ? (
+                <ArrowDown size={17} aria-hidden />
+              ) : (
+                <ArrowUp size={17} aria-hidden />
+              )}
+            </button>
+          </div>
+        </div>
+      )}
       <div
-        className="max-h-[65vh] overflow-auto print:max-h-none print:overflow-visible"
+        className="max-h-[65vh] overflow-auto print:max-h-none print:overflow-visible max-lg:max-h-none"
         tabIndex={0}
         role="region"
         aria-label="Records table"
       >
-        <table className="w-full min-w-[760px] border-collapse max-lg:[&_tr>*:first-child]:sticky max-lg:[&_tr>*:first-child]:left-0 max-lg:[&_tr>*:first-child]:bg-white max-lg:[&_tr>*:first-child]:z-[1] max-lg:[&_tr>*:first-child]:max-w-32 max-lg:[&_tr>*:first-child]:whitespace-normal">
+        <table className="teacher-records teacher-sortable w-full min-w-[760px] border-collapse">
           <thead className="sticky top-0 z-10 bg-slate-50">
             <tr className="border-b border-slate-200 bg-slate-50 text-left">
               <th className="w-12 px-3 py-3">
@@ -571,13 +629,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                   aria-label="Select current page"
                   type="checkbox"
                   checked={allSelected}
-                  onChange={() =>
-                    setSelected((current) =>
-                      allSelected
-                        ? current.filter((id) => !pageRows.some((row) => row.id === id))
-                        : [...new Set([...current, ...pageRows.map((row) => row.id)])],
-                    )
-                  }
+                  onChange={togglePage}
                   className="accent-slate-900"
                 />
               </th>
@@ -639,7 +691,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                       onOpen(row);
                   }}
                 >
-                  <td className="px-3 py-3">
+                  <td data-label="Select record" className="px-3 py-3">
                     <input
                       aria-label={`Select ${String(
                         row[displayedColumns[0]?.key as keyof Row] ?? "record",
@@ -657,12 +709,16 @@ export function WorkspaceDataTable<Row extends { id: string }>({
                     />
                   </td>
                   {displayedColumns.map((column) => (
-                    <td key={column.key} className="px-3 py-3 text-xs font-semibold text-slate-700">
+                    <td
+                      key={column.key}
+                      data-label={column.label}
+                      className="px-3 py-3 text-xs font-semibold text-slate-700"
+                    >
                       {column.render ? column.render(row) : String(row[column.key] ?? "—")}
                     </td>
                   ))}
                   {onOpen ? (
-                    <td className="px-3 py-3">
+                    <td data-label="Action" className="px-3 py-3">
                       <button
                         onClick={() => onOpen(row)}
                         className="text-xs font-extrabold text-blue-950 hover:underline"

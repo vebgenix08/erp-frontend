@@ -25,25 +25,29 @@ export function StudentDashboardPage() {
   return (
     <div className="portal-page">
       <PortalOverview student={selectedStudent} audience="student" />
-      <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:gap-12">
-        <section aria-labelledby="today-heading" className="min-w-0">
-          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-3">
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr] lg:gap-6">
+        <section
+          aria-labelledby="today-heading"
+          className="portal-paper px-4 pb-1 pt-4 sm:px-5 sm:pt-5"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
                 Your schedule
               </p>
               <h3
                 id="today-heading"
-                className="mt-1 text-xl font-semibold tracking-tight text-slate-950"
+                className="mt-1 text-[1.05rem] font-bold tracking-tight text-slate-950 sm:text-xl"
               >
                 Today in class
               </h3>
             </div>
             <Link
               to="/student/timetable"
-              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end gap-1 text-[13px] sm:text-sm font-semibold text-emerald-800 hover:text-emerald-950"
             >
-              Full timetable <MoveRight size={15} />
+              <span className="max-[370px]:sr-only">Full timetable</span>{" "}
+              <MoveRight size={16} aria-hidden />
             </Link>
           </div>
           {todayEntries.length ? (
@@ -69,7 +73,7 @@ export function StudentDashboardPage() {
               ))}
             </ol>
           ) : (
-            <div className="py-2">
+            <div className="portal-dashboard-empty">
               <PortalEmptyState
                 icon={CalendarDays}
                 title="No classes scheduled today"
@@ -83,24 +87,28 @@ export function StudentDashboardPage() {
           )}
         </section>
 
-        <section aria-labelledby="recent-heading" className="min-w-0">
-          <div className="flex flex-wrap items-end justify-between gap-2 border-b border-slate-200 pb-3">
+        <section
+          aria-labelledby="recent-heading"
+          className="portal-paper px-4 pb-1 pt-4 sm:px-5 sm:pt-5"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-700">
                 Latest records
               </p>
               <h3
                 id="recent-heading"
-                className="mt-1 text-xl font-semibold tracking-tight text-slate-950"
+                className="mt-1 text-[1.05rem] font-bold tracking-tight text-slate-950 sm:text-xl"
               >
                 Recent attendance
               </h3>
             </div>
             <Link
               to="/student/attendance"
-              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end gap-1 text-[13px] sm:text-sm font-semibold text-emerald-800 hover:text-emerald-950"
             >
-              View all <MoveRight size={15} />
+              <span className="max-[370px]:sr-only">View all</span>{" "}
+              <MoveRight size={16} aria-hidden />
             </Link>
           </div>
           {recent.length ? (
@@ -128,7 +136,7 @@ export function StudentDashboardPage() {
               ))}
             </ol>
           ) : (
-            <div className="py-2">
+            <div className="portal-dashboard-empty">
               <PortalEmptyState
                 title="No attendance submitted yet"
                 message="When your institution submits class attendance, the latest records will appear here."

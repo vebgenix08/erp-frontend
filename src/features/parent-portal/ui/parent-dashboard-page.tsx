@@ -75,9 +75,9 @@ export function ParentDashboardPage() {
       ) : null}
 
       <section aria-label="Recent activity">
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
-          <div>
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+          <div className="portal-paper px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
               <div>
                 <h3 className="text-lg font-bold tracking-tight text-slate-950">
                   Recent attendance
@@ -92,7 +92,7 @@ export function ParentDashboardPage() {
               </Link>
             </div>
             {attendance.recentSessions.length ? (
-              <ol className="mt-2 divide-y divide-slate-200">
+              <ol className="divide-y divide-slate-200">
                 {attendance.recentSessions.slice(0, 4).map((item, index) => (
                   <li
                     key={`${item.date}-${item.subjectName}-${index}`}
@@ -125,8 +125,8 @@ export function ParentDashboardPage() {
             )}
           </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
+          <div className="portal-paper px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
               <div>
                 <h3 className="text-lg font-bold tracking-tight text-slate-950">Latest update</h3>
                 <p className="mt-1 text-xs text-slate-500">

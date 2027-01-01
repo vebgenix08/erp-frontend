@@ -176,7 +176,7 @@ export function TeacherMentoringPage() {
         }
         description="Assigned mentees, structured interactions, follow-ups and academic action items."
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="teacher-totals teacher-mentoring-stats grid gap-3 sm:grid-cols-3">
         <WorkspaceKpi
           label="Assigned mentees"
           value={result?.total ?? 0}

@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { getSessionDashboardPath } from "../api/session.api";
 import { useSession } from "../model/session-provider";
-import { LoadingScreen, RecoveryScreen } from "../../../shared/ui/offline-screen";
+import { WorkspaceLaunch } from "../../portal/ui/portal-launch";
+import { RecoveryScreen } from "../../../shared/ui/offline-screen";
 import { useIsMobileDevice, useMobileRoleAccess } from "../model/mobile-access";
 import { MobileAccessBlocked } from "./mobile-access-blocked";
 
@@ -34,7 +35,7 @@ export function ProtectedRoutes({
     ...(session?.user.id ? { userId: session.user.id } : {}),
   });
 
-  if (status === "loading") return <LoadingScreen label="Checking your session…" />;
+  if (status === "loading") return <WorkspaceLaunch label="Checking your session…" />;
   if (audience && status === "anonymous" && expired)
     return (
       <PortalRecovery
@@ -74,7 +75,8 @@ export function ProtectedRoutes({
     return <Navigate to={getSessionDashboardPath(session)} replace />;
   }
 
-  if (mobileAccess.status === "checking") return <LoadingScreen label="Checking mobile access…" />;
+  if (mobileAccess.status === "checking")
+    return <WorkspaceLaunch label="Checking mobile access…" />;
   if (mobileAccess.status === "error")
     return (
       <RecoveryScreen

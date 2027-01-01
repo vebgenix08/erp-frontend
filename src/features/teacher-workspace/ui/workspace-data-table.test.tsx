@@ -22,6 +22,17 @@ const names = () =>
     .map((row) => within(row).getAllByRole("cell")[1]?.textContent);
 
 describe("WorkspaceDataTable", () => {
+  it("shares sorting and page selection between mobile controls and the desktop table", async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceDataTable rows={rows} columns={columns} downloadName="faculty" />);
+    await user.click(screen.getByRole("combobox", { name: "Sort by" }));
+    await user.click(screen.getByRole("option", { name: "Periods" }));
+    expect(names()).toEqual(["Teacher 2", "Teacher 10"]);
+    await user.click(screen.getByRole("button", { name: "Sort descending" }));
+    expect(names()).toEqual(["Teacher 10", "Teacher 2"]);
+    await user.click(screen.getByRole("checkbox", { name: "Select page records" }));
+    expect(screen.getByRole("checkbox", { name: "Select current page" })).toBeChecked();
+  });
   it("sorts numbers and natural text in both directions without changing source rows", () => {
     render(<WorkspaceDataTable rows={rows} columns={columns} downloadName="faculty" />);
     fireEvent.click(screen.getByRole("button", { name: "Periods" }));

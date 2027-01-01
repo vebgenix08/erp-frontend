@@ -75,14 +75,22 @@ export function DepartmentTimetableGrid({ timetable }: { timetable: Timetable | 
   const workingDaySet = new Set(timetable.workingDays);
 
   return (
-    <div className="overflow-x-auto rounded-md border border-slate-200">
+    <div
+      className="overflow-x-auto rounded-md border border-slate-200"
+      role="region"
+      aria-label="Class timetable"
+      tabIndex={0}
+    >
       <table className="w-full min-w-[980px] table-fixed border-collapse text-sm">
         <caption className="sr-only">
           {timetable.className} {timetable.sectionName} timetable
         </caption>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
-            <th scope="col" className="w-32 p-3 text-left">
+            <th
+              scope="col"
+              className="w-32 p-3 text-left max-lg:sticky max-lg:left-0 max-lg:w-24 max-lg:bg-slate-50 max-lg:px-2"
+            >
               Period / Time
             </th>
             {timetableDays.map((day) => (
@@ -104,7 +112,10 @@ export function DepartmentTimetableGrid({ timetable }: { timetable: Timetable | 
                 key={`${first.sequence}:${first.slotType}`}
                 className="border-b border-slate-200 last:border-0"
               >
-                <th scope="row" className="bg-slate-50 p-2 text-left font-medium">
+                <th
+                  scope="row"
+                  className="bg-slate-50 p-2 text-left font-medium max-lg:sticky max-lg:left-0"
+                >
                   {first.label}
                   <span className="mt-1 block text-xs font-normal text-slate-500">
                     {commonTime

@@ -181,7 +181,10 @@ export function DepartmentOverview({
               {scopeName} status · {formatAppDate(data.date)}
             </div>
             <p className="text-sm font-semibold text-blue-800">{dashboardTitle}</p>
-            <h2 id="academic-control-title" className="mt-1 text-2xl font-semibold text-slate-950">
+            <h2
+              id="academic-control-title"
+              className="mt-1 text-2xl font-semibold text-slate-950 max-sm:text-lg"
+            >
               {dailyOperationsTitle}
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -199,7 +202,7 @@ export function DepartmentOverview({
         </div>
       </section>
 
-      <dl className="grid border-y border-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+      <dl className="grid grid-cols-2 border-y border-slate-200 xl:grid-cols-4 max-sm:[&>div]:px-2 max-sm:[&>div]:py-3 max-sm:[&>div:nth-child(2)]:border-t-0 max-sm:[&_dt]:normal-case max-sm:[&_dt]:tracking-normal">
         {[
           ["Faculty", data.summary.faculty, "active in this scope"],
           ["Class sections", data.summary.sections, `${data.summary.classes} classes`],

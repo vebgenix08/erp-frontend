@@ -40,7 +40,7 @@ export function PortalOverview({
       aria-label={parent ? "Student overview" : "My overview"}
       className="overflow-hidden rounded-[1.35rem] border border-emerald-950/10 bg-white shadow-[0_4px_16px_-10px_rgba(11,49,46,.25)]"
     >
-      <div className="portal-summary !rounded-none !px-5 !pb-3 !pt-5 text-white sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:!px-7 sm:!py-5">
+      <div className="portal-summary !rounded-none !px-5 !pb-3 !pt-5 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-6 sm:!px-7 sm:!py-5">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-medium text-emerald-100 sm:justify-start sm:gap-4">
             <span>{academic.unitLabel}</span>
@@ -51,7 +51,7 @@ export function PortalOverview({
           </h2>
           <p className="mt-1 text-sm leading-5 text-emerald-50">{getPortalAcademicPath(student)}</p>
           {student.campusName && (
-            <p className="mt-1 text-xs leading-5 text-emerald-100/85 sm:hidden">
+            <p className="mt-1 text-xs leading-5 text-emerald-100 sm:hidden">
               {student.campusName}
             </p>
           )}
@@ -63,7 +63,7 @@ export function PortalOverview({
           <PortalAttendanceRing percentage={attendance.percentage} size={68} />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold">Attendance</p>
-            <p className="mt-0.5 text-xs leading-5 text-emerald-50/85">
+            <p className="mt-0.5 text-xs leading-5 text-emerald-100">
               {attendance.held
                 ? `${attendance.attended} of ${attendance.held} classes attended`
                 : "No classes recorded yet"}

@@ -189,7 +189,7 @@ export function TeacherDashboardPage() {
     .filter((item) => item.path);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
+    <div className="teacher-overview mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title={`Welcome, ${workspace.teacher.fullName}`}
         description={`${operatingContext.campusName} · ${workspace.academicYear.name} · ${accessLabel}`}
@@ -227,7 +227,7 @@ export function TeacherDashboardPage() {
         </section>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <WorkspaceKpi
           label="Teaching groups"
           value={uniqueGroups}
@@ -256,9 +256,9 @@ export function TeacherDashboardPage() {
       </div>
 
       <WorkspaceSurface>
-        <div className="grid divide-y divide-slate-100 lg:grid-cols-[minmax(260px,1.25fr)_repeat(3,minmax(130px,0.75fr))] lg:divide-x lg:divide-y-0">
+        <div className="teacher-today grid divide-y divide-slate-100 lg:grid-cols-[minmax(260px,1.25fr)_repeat(3,minmax(130px,0.75fr))] lg:divide-x lg:divide-y-0">
           <div className="p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 max-lg:sr-only">
               Daily teaching control
             </p>
             <p className="mt-2 text-lg font-semibold text-slate-950">
@@ -332,7 +332,7 @@ export function TeacherDashboardPage() {
                       state: { offeringId: item.subjectOfferingId },
                     })
                   }
-                  className="grid w-full gap-3 px-4 py-4 text-left transition-colors hover:bg-blue-50/50 sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:items-center"
+                  className="grid w-full gap-3 px-4 py-4 text-left transition-colors hover:bg-blue-50/50 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-1 max-sm:[&>span:first-child]:col-span-full max-sm:[&>span:first-child>small]:hidden max-sm:[&>span:nth-child(2)>strong]:whitespace-normal sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:items-center"
                 >
                   <span>
                     <strong className="block text-xs text-slate-900">
@@ -406,7 +406,7 @@ export function TeacherDashboardPage() {
             }
           />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] border-collapse">
+            <table className="teacher-records w-full min-w-[720px] border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-left">
                   {["Class / Section", "Subject", "Role", "Periods", "Status"].map((label) => (
@@ -431,21 +431,39 @@ export function TeacherDashboardPage() {
                       }
                       className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-blue-50/50"
                     >
-                      <td className="px-4 py-3 text-xs font-bold text-slate-900">
-                        {groupLabel(item)}
+                      <td
+                        data-label="Class / Section"
+                        className="px-4 py-3 text-xs font-bold text-slate-900"
+                      >
+                        <button
+                          type="button"
+                          className="text-left max-lg:text-brand-700"
+                          aria-label={`Open ${groupLabel(item)} · ${item.subjectName}`}
+                        >
+                          {groupLabel(item)}
+                        </button>
                       </td>
-                      <td className="px-4 py-3 text-xs font-semibold text-slate-700">
+                      <td
+                        data-label="Subject"
+                        className="px-4 py-3 text-xs font-semibold text-slate-700"
+                      >
                         {item.subjectName}
                       </td>
-                      <td className="px-4 py-3 text-xs font-semibold text-slate-600">
+                      <td
+                        data-label="Role"
+                        className="px-4 py-3 text-xs font-semibold text-slate-600"
+                      >
                         {responsibilityLabel(item.assignmentRole)}
                       </td>
-                      <td className="px-4 py-3 text-xs font-bold text-slate-800">
+                      <td
+                        data-label="Periods"
+                        className="px-4 py-3 text-xs font-bold text-slate-800"
+                      >
                         {timetableAvailable
                           ? `${item.scheduledPeriods} / ${item.requiredPeriods}`
                           : "—"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Status" className="px-4 py-3">
                         <WorkspaceStatus
                           tone={
                             item.status === "COMPLETE"

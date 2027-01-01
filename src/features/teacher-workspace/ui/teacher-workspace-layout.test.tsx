@@ -183,6 +183,19 @@ describe("TeacherWorkspaceLayout campus selection", () => {
       expect(within(footer).getByText(label)).toBeVisible();
       expect(within(footer).getByText("Teaching Staff")).toBeVisible();
       expect(sidebar).not.toHaveTextContent("@example.com");
+      const shortcuts = within(screen.getByRole("navigation", { name: "Teaching shortcuts" }));
+      expect(shortcuts.getByRole("button", { name: "Home" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      expect(shortcuts.getByRole("button", { name: "Classes" })).toBeInTheDocument();
+      fireEvent.click(shortcuts.getByRole("button", { name: "More" }));
+      expect(screen.getByRole("dialog", { name: "Workspace navigation" })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(shortcuts.getByRole("button", { name: "More" })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
     },
   );
 
@@ -203,6 +216,13 @@ describe("TeacherWorkspaceLayout campus selection", () => {
 
     await screen.findByText("Workspace page");
     await waitFor(() => expect(mocks.getTeacherWorkloadWorkspace).toHaveBeenCalled());
+    const shortcuts = within(screen.getByRole("navigation", { name: "Teaching shortcuts" }));
+    await waitFor(() =>
+      expect(shortcuts.getByRole("button", { name: "Home" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      ),
+    );
 
     fireEvent.click(screen.getByRole("combobox", { name: "Operating campus" }));
 

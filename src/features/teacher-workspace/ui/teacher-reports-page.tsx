@@ -758,7 +758,7 @@ function AcademicReportFilters() {
       </WorkspaceSurface>
 
       {generatedAt ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {isAttendance ? (
             <>
               <WorkspaceKpi

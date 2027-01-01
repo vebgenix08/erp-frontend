@@ -383,7 +383,7 @@ export function TeacherMarksPage() {
         title="Marks Register"
         description="Enter direct marks or rubric scores, import an Excel workbook, review calculated grades and submit results for moderation."
         actions={
-          <div className="grid min-w-0 grid-cols-2 gap-2 max-[360px]:grid-cols-1 2xl:flex 2xl:flex-wrap">
+          <div className="grid min-w-0 grid-cols-2 gap-2 max-sm:w-full max-sm:[&>button]:px-1.5 2xl:flex 2xl:flex-wrap">
             <WorkspaceButton
               icon={Download}
               disabled={loading || !workspace?.selectedAssessment || !students.length}
@@ -450,13 +450,14 @@ export function TeacherMarksPage() {
       ) : null}
 
       <WorkspaceSurface>
-        <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4 items-center">
+        <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-4 items-center [&>div]:min-w-0">
           <div className="xl:col-span-2">
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Assigned Class and Subject
             </span>
             <ModernSelect
               aria-label="Assigned class and subject"
+              className="max-lg:h-auto max-lg:min-w-0 max-lg:[&>span]:whitespace-normal"
               value={offeringId}
               disabled={loading || !workspace?.offerings.length}
               onValueChange={(value) => {
@@ -488,6 +489,7 @@ export function TeacherMarksPage() {
             </span>
             <ModernSelect
               aria-label="Assessment"
+              className="max-lg:h-auto max-lg:min-w-0 max-lg:[&>span]:whitespace-normal"
               value={assessmentId}
               disabled={loading || !workspace?.assessments.length}
               onValueChange={(value) => {
@@ -507,7 +509,7 @@ export function TeacherMarksPage() {
             <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
               Submission State
             </span>
-            <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-2xs">
+            <div className="flex min-h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-2xs">
               <WorkspaceStatus tone={locked ? "success" : workspace?.sheet ? "warning" : "neutral"}>
                 Marks register · {workspace?.sheet?.status ?? "Not started"}
               </WorkspaceStatus>
@@ -559,7 +561,7 @@ export function TeacherMarksPage() {
             subject-attendance sessions.
           </WorkspaceAlert>
           <div className="overflow-x-auto">
-            <table className="min-w-[1100px] w-full text-left max-lg:[&_tr>*:nth-child(2)]:sticky max-lg:[&_tr>*:nth-child(2)]:left-0 max-lg:[&_tr>*:nth-child(2)]:bg-white max-lg:[&_tr>*:nth-child(2)]:z-10 max-lg:[&_tr>*:nth-child(2)]:border-r max-lg:[&_tr>*:nth-child(2)]:w-28 max-lg:[&_tr>*:nth-child(2)]:px-2 max-lg:[&_tr>*:nth-child(2)]:break-words">
+            <table className="teacher-records min-w-[1100px] w-full text-left">
               <thead>
                 <tr className="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
                   <th className="px-4 py-3">Roll / Registration</th>
@@ -593,7 +595,10 @@ export function TeacherMarksPage() {
                   const result = previewResult(entry, assessment);
                   return (
                     <tr key={student.studentId}>
-                      <td className="px-4 py-3 text-xs font-bold text-slate-600">
+                      <td
+                        data-label="Roll / Registration"
+                        className="px-4 py-3 text-xs font-bold text-slate-600"
+                      >
                         <span className="block">
                           {student.rollNumber ? `Roll ${student.rollNumber}` : "Roll pending"}
                         </span>
@@ -601,13 +606,16 @@ export function TeacherMarksPage() {
                           {student.registrationNumber}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Student" className="px-4 py-3">
                         <strong className="text-xs text-slate-950">{student.studentName}</strong>
                       </td>
-                      <td className="px-4 py-3 text-xs font-bold text-slate-700">
+                      <td
+                        data-label="Attended / held"
+                        className="px-4 py-3 text-xs font-bold text-slate-700"
+                      >
                         {student.attendanceAttended} / {student.attendanceHeld}
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Attendance" className="px-4 py-3">
                         <WorkspaceStatus
                           tone={
                             student.attendancePercentage == null
@@ -622,7 +630,7 @@ export function TeacherMarksPage() {
                             : `${student.attendancePercentage}%`}
                         </WorkspaceStatus>
                       </td>
-                      <td className="px-4 py-3">
+                      <td data-label="Result state" className="px-4 py-3">
                         <select
                           aria-label={`${student.studentName} result state`}
                           disabled={loading || !workspace.canEdit}
@@ -639,7 +647,11 @@ export function TeacherMarksPage() {
                       </td>
                       {assessment.scoringMode === "RUBRIC" ? (
                         assessment.rubricCriteria.map((criterion) => (
-                          <td key={criterion.id} className="px-4 py-3">
+                          <td
+                            key={criterion.id}
+                            data-label={`${criterion.name} / ${criterion.maximumMarks}`}
+                            className="px-4 py-3"
+                          >
                             <input
                               aria-label={`${student.studentName} ${criterion.name} score`}
                               disabled={
@@ -665,7 +677,7 @@ export function TeacherMarksPage() {
                           </td>
                         ))
                       ) : (
-                        <td className="px-4 py-3">
+                        <td data-label={`Marks / ${assessment.maximumMarks}`} className="px-4 py-3">
                           <input
                             aria-label={`${student.studentName} marks`}
                             disabled={loading || !workspace.canEdit || entry.status !== "RECORDED"}
@@ -686,7 +698,7 @@ export function TeacherMarksPage() {
                           />
                         </td>
                       )}
-                      <td className="px-4 py-3 text-xs">
+                      <td data-label="Calculated result" className="px-4 py-3 text-xs">
                         {result ? (
                           <div className="space-y-1">
                             <strong className="block text-slate-900">
@@ -706,7 +718,7 @@ export function TeacherMarksPage() {
                         )}
                       </td>
                       {assessment.commentsEnabled ? (
-                        <td className="px-4 py-3">
+                        <td data-label="Comment" className="px-4 py-3">
                           <input
                             aria-label={`${student.studentName} teacher comment`}
                             disabled={loading || !workspace.canEdit}

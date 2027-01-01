@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
+import type { PortalTheme } from "../model/use-portal-theme";
 import { ChevronRight, GraduationCap, Users, UserRound, LogOut } from "lucide-react";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import {
@@ -45,6 +46,41 @@ function Details({
   );
 }
 
+function PortalAppearance() {
+  const { theme, chooseTheme } = useOutletContext<{
+    theme: PortalTheme;
+    chooseTheme: (next: PortalTheme) => void;
+  }>();
+  return (
+    <fieldset className="portal-paper p-4 sm:p-5">
+      <legend className="sr-only">Portal theme</legend>
+      <h3 className="portal-heading">Appearance</h3>
+      <div className="portal-palettes">
+        {(
+          [
+            ["light", "Light"],
+            ["dark", "Navy"],
+            ["matte", "Matte black"],
+          ] as const
+        ).map(([value, label]) => (
+          <label key={value} data-portal-theme={value}>
+            <input
+              type="radio"
+              className="sr-only"
+              name="portal-theme"
+              value={value}
+              checked={theme === value}
+              onChange={() => chooseTheme(value)}
+            />
+            <span aria-hidden="true" />
+            {label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function PortalProfile() {
   const {
     selectedStudent: student,
@@ -84,6 +120,7 @@ export function PortalProfile() {
         </div>
         <AccountPassword portal loginId={loginId} />
       </section>
+      <PortalAppearance />
       <div className="grid items-start gap-5 xl:grid-cols-2">
         <div className="grid min-w-0 gap-5">
           {parent ? (

@@ -365,7 +365,7 @@ export function TeacherClassWorkspacePage() {
       </WorkspaceSurface>
 
       {/* Class Analytics Ribbon */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="teacher-group-stats grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {/* Enrolled Students KPI */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
           <div className="flex items-center justify-between">
@@ -587,7 +587,8 @@ export function TeacherClassWorkspacePage() {
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search student by name, roll no., or registration no..."
+                  aria-label="Search by student name, roll or registration number"
+                  placeholder="Search students"
                   className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-xs font-semibold outline-none focus:border-brand-500 focus:bg-white transition-all"
                 />
               </div>
@@ -604,7 +605,7 @@ export function TeacherClassWorkspacePage() {
 
             {filteredStudents.length ? (
               <div className="overflow-x-auto">
-                <table className="min-w-[800px] w-full text-left text-xs">
+                <table className="teacher-records min-w-[800px] w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold text-slate-600 uppercase">
                       <th className="px-4 py-3.5">Roll No.</th>
@@ -619,10 +620,10 @@ export function TeacherClassWorkspacePage() {
                         key={student.studentId}
                         className="hover:bg-slate-50/60 transition-colors"
                       >
-                        <td className="px-4 py-3.5 font-bold text-slate-900">
+                        <td data-label="Roll no." className="px-4 py-3.5 font-bold text-slate-900">
                           {student.rollNumber ?? "Not assigned"}
                         </td>
-                        <td className="px-4 py-3.5 font-bold text-slate-950">
+                        <td data-label="Student" className="px-4 py-3.5 font-bold text-slate-950">
                           <div className="flex items-center gap-2.5">
                             <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-700 text-[10px] font-extrabold border border-brand-100">
                               {student.studentName.slice(0, 2).toUpperCase()}
@@ -630,10 +631,13 @@ export function TeacherClassWorkspacePage() {
                             <span>{student.studentName}</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-slate-500">
+                        <td
+                          data-label="Registration"
+                          className="px-4 py-3.5 font-mono text-slate-500"
+                        >
                           {student.registrationNumber || "-"}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td data-label="Status" className="px-4 py-3.5">
                           <WorkspaceStatus
                             tone={student.status === "ACTIVE" ? "success" : "warning"}
                           >
@@ -684,7 +688,7 @@ export function TeacherClassWorkspacePage() {
               <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
             ) : attendanceRows.length ? (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-[720px] w-full text-left text-xs">
+                <table className="teacher-records min-w-[720px] w-full text-left text-xs">
                   <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Date</th>
@@ -697,15 +701,19 @@ export function TeacherClassWorkspacePage() {
                   <tbody className="divide-y divide-slate-100">
                     {attendanceRows.map((row) => (
                       <tr key={row.id}>
-                        <td className="px-4 py-3 font-semibold text-slate-800">
+                        <td data-label="Date" className="px-4 py-3 font-semibold text-slate-800">
                           {formatAppDate(row.date)}
                         </td>
-                        <td className="px-4 py-3 text-slate-600">
+                        <td data-label="Time" className="px-4 py-3 text-slate-600">
                           {formatClockTime(row.startTime)} – {formatClockTime(row.endTime)}
                         </td>
-                        <td className="px-4 py-3 text-emerald-700">{row.presentCount}</td>
-                        <td className="px-4 py-3 text-rose-700">{row.absentCount}</td>
-                        <td className="px-4 py-3">
+                        <td data-label="Present" className="px-4 py-3 text-emerald-700">
+                          {row.presentCount}
+                        </td>
+                        <td data-label="Absent" className="px-4 py-3 text-rose-700">
+                          {row.absentCount}
+                        </td>
+                        <td data-label="Status" className="px-4 py-3">
                           <WorkspaceStatus
                             tone={row.status === "SUBMITTED" ? "success" : "warning"}
                           >
@@ -750,7 +758,7 @@ export function TeacherClassWorkspacePage() {
               <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
             ) : marksRows.length ? (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="min-w-[850px] w-full text-left text-xs">
+                <table className="teacher-records min-w-[850px] w-full text-left text-xs">
                   <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Assessment</th>
@@ -766,22 +774,35 @@ export function TeacherClassWorkspacePage() {
                   <tbody className="divide-y divide-slate-100">
                     {marksRows.map((row) => (
                       <tr key={row.id}>
-                        <td className="px-4 py-3 font-semibold text-slate-800">
+                        <td
+                          data-label="Assessment"
+                          className="px-4 py-3 font-semibold text-slate-800"
+                        >
                           {row.assessmentName}
                         </td>
-                        <td className="px-4 py-3">{row.maximumMarks}</td>
-                        <td className="px-4 py-3">{row.studentCount}</td>
-                        <td className="px-4 py-3">{row.recordedCount}</td>
-                        <td className="px-4 py-3">{row.absentCount}</td>
-                        <td className="px-4 py-3">{row.pendingCount}</td>
-                        <td className="px-4 py-3">
+                        <td data-label="Maximum" className="px-4 py-3">
+                          {row.maximumMarks}
+                        </td>
+                        <td data-label="Students" className="px-4 py-3">
+                          {row.studentCount}
+                        </td>
+                        <td data-label="Scored" className="px-4 py-3">
+                          {row.recordedCount}
+                        </td>
+                        <td data-label="Absent" className="px-4 py-3">
+                          {row.absentCount}
+                        </td>
+                        <td data-label="Pending" className="px-4 py-3">
+                          {row.pendingCount}
+                        </td>
+                        <td data-label="Register" className="px-4 py-3">
                           <WorkspaceStatus
                             tone={row.status === "SUBMITTED" ? "success" : "warning"}
                           >
                             {readable(row.status)}
                           </WorkspaceStatus>
                         </td>
-                        <td className="px-4 py-3">
+                        <td data-label="Action" className="px-4 py-3">
                           <Button
                             size="sm"
                             variant="outline"
@@ -883,12 +904,15 @@ export function TeacherClassWorkspacePage() {
             ) : tabError ? (
               <ErrorState message={tabError} retry={() => setReloadKey((current) => current + 1)} />
             ) : resourceRows.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {resourceRows.map((resource) => (
-                  <article key={resource.id} className="rounded-xl border border-slate-200 p-4">
-                    <div className="flex items-start justify-between gap-2">
+                  <article
+                    key={resource.id}
+                    className="min-w-0 rounded-xl border border-slate-200 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-2 max-sm:flex-col">
                       <div className="min-w-0">
-                        <h4 className="truncate text-sm font-bold text-slate-900">
+                        <h4 className="text-sm font-bold text-slate-900 [overflow-wrap:anywhere]">
                           {resource.title}
                         </h4>
                         <p className="mt-1 text-xs text-slate-500">

@@ -6,10 +6,11 @@ body:has([data-recovery-screen], [data-portal-shell]) [data-offline-notice],
 body:has([data-recovery-screen], [data-account-security]) .portal-floating-prompt {
   display: none;
 }
-@media (width < 48rem) {
+@media (width < 64rem) {
   /* Some phone simulators and embedded browsers report a zero safe area. */
   body:has([data-portal-shell]) {
-    --portal-bottom-inset: max(1rem, env(safe-area-inset-bottom, 0px));
+    --portal-bottom-inset: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    --portal-dock-height: 4.5rem;
   }
 
   [data-portal-shell] main input:not([type="file"]) {
@@ -21,7 +22,7 @@ body:has([data-recovery-screen], [data-account-security]) .portal-floating-promp
   }
 
   body:has([data-portal-shell]) .portal-floating-prompt {
-    bottom: calc(4.5rem + var(--portal-bottom-inset));
+    bottom: calc(var(--portal-dock-height) + var(--portal-bottom-inset) + 0.6rem);
     z-index: 35;
   }
 
@@ -29,6 +30,17 @@ body:has([data-recovery-screen], [data-account-security]) .portal-floating-promp
     visibility: hidden;
   }
 
+  @media (width >= 48rem) {
+    body:has([data-app-update]) [data-portal-shell] main {
+      margin-bottom: 10rem;
+    }
+    body:has([data-notification-setup]) [data-portal-shell] main {
+      margin-bottom: calc(var(--portal-alert-height, 10rem) + 1.25rem);
+    }
+  }
+}
+
+@media (width < 48rem) {
   body:has([data-portal-shell]) [data-notification-setup] {
     left: 50%;
     right: auto;

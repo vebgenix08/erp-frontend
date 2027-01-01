@@ -691,11 +691,12 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
                   {/* Section Selector Toolbar */}
                   <WorkspaceSurface>
                     <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex items-center gap-3 flex-1 max-w-lg">
+                      <div className="flex min-w-0 items-center gap-3 flex-1 max-w-lg max-sm:flex-col max-sm:items-stretch max-sm:gap-2">
                         <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
                           View Class Timetable:
                         </span>
                         <ModernSelect
+                          aria-label="View class timetable"
                           value={requestedSectionId || visibleSectionOptions[0]?.value || ""}
                           disabled={!visibleSectionOptions.length}
                           onValueChange={(val) => {
@@ -709,7 +710,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
                               { replace: true },
                             );
                           }}
-                          className="w-full"
+                          className="w-full min-w-0 max-sm:h-auto max-sm:[&>span]:whitespace-normal"
                           options={visibleSectionOptions}
                         />
                       </div>

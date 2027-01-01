@@ -1,15 +1,18 @@
 import { useNavigationDrawer } from "../../../shared/ui/use-navigation-drawer";
+import { useWorkspaceBack } from "../../../shared/navigation/use-workspace-back";
+import "./teacher-mobile.css";
 import { InstitutionLetterhead } from "../../tenant-settings/model/institution-letterhead";
 import {
   ChevronLeft,
   ChevronRight,
+  ArrowLeft,
   Building2,
   GraduationCap,
   LogOut,
   RefreshCw,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
 import { appDateInput } from "../../../shared/lib/date-format";
@@ -45,6 +48,7 @@ import { useMemberProfilePhoto } from "../../session/model/use-member-profile-ph
 import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
 import { SidebarSection } from "../../../shared/ui/sidebar-section";
 import { SidebarAccount } from "../../session/ui/sidebar-account";
+import { TeacherMobileNavigation } from "./teacher-mobile-navigation";
 
 const teachingRoles = ["CLASS_TEACHER", "TEACHER"] as const;
 export function TeacherWorkspaceLayout() {
@@ -53,7 +57,7 @@ export function TeacherWorkspaceLayout() {
   return (
     <SelectedCampusProvider {...(teaching ? { scopedRoleCodes: teachingRoles } : {})}>
       <SelectedAcademicYearProvider>
-        <TeacherWorkspaceShell />
+        <TeacherWorkspaceShell key={session?.user.id} />
       </SelectedAcademicYearProvider>
     </SelectedCampusProvider>
   );
@@ -81,6 +85,12 @@ function TeacherWorkspaceShell() {
   const { pageSlug } = useParams<{ pageSlug: string }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const goBack = useWorkspaceBack("/workspace/dashboard");
+  const content = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (content.current && window.matchMedia?.("(width < 64rem)").matches)
+      content.current.scrollTop = 0;
+  }, [location.pathname]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 1024);
   const [collapsed, setCollapsed] = useState(false);
@@ -159,6 +169,7 @@ function TeacherWorkspaceShell() {
     targetPage: (typeof visibleNavigation)[number]["pages"][number],
   ) => {
     const scopeId = typeof routeState?.scopeId === "string" ? routeState.scopeId : undefined;
+    setMobileOpen(false);
     navigate(teacherPagePath(targetPage), scopeId ? { state: { scopeId } } : undefined);
   };
 
@@ -361,6 +372,22 @@ function TeacherWorkspaceShell() {
                       ? "Teacher"
                       : readableResponsibility(workspace?.teacher.staffType ?? "ACADEMIC_STAFF");
   const accessLabel = primaryAccessLabel;
+  const refreshButton = (
+    <button
+      type="button"
+      aria-label="Refresh teaching assignments"
+      title="Refresh teaching assignments"
+      disabled={workspaceLoading || yearLoading}
+      onClick={() => setWorkspaceRevision((value) => value + 1)}
+      className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 max-lg:size-11"
+    >
+      <RefreshCw size={16} className={workspaceLoading ? "animate-spin" : undefined} />
+    </button>
+  );
+  const openNavigation = () => {
+    setCollapsed(false);
+    setMobileOpen(true);
+  };
 
   const searchItems = visibleNavigation.flatMap((group) =>
     group.pages.map((item) => ({
@@ -388,7 +415,10 @@ function TeacherWorkspaceShell() {
         },
       }}
     >
-      <div className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900">
+      <div
+        data-teacher-shell
+        className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900"
+      >
         {mobileOpen ? (
           <button
             aria-label="Close navigation"
@@ -398,6 +428,7 @@ function TeacherWorkspaceShell() {
         ) : null}
 
         <aside
+          id="academic-navigation"
           ref={navigationDrawer}
           tabIndex={-1}
           role={mobileOpen ? "dialog" : undefined}
@@ -456,6 +487,10 @@ function TeacherWorkspaceShell() {
           </div>
 
           {/* Navigation Items (Clean Grouping with Dashboard under Overview) */}
+          <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-2 lg:hidden">
+            <span className="text-xs font-medium text-slate-300">Refresh assignments</span>
+            {refreshButton}
+          </div>
           <nav
             aria-label={`${accessLabel} workspace navigation`}
             className="sidebar-scroll-region min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-4 space-y-5"
@@ -551,10 +586,19 @@ function TeacherWorkspaceShell() {
           {/* Topbar */}
           <WorkspaceHeader
             academic
-            onOpenNavigation={() => {
-              setCollapsed(false);
-              setMobileOpen(true);
-            }}
+            onOpenNavigation={openNavigation}
+            mobileNavigation={
+              page.kind === "dashboard" ? null : (
+                <button
+                  type="button"
+                  className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand-700 active:bg-blue-100 lg:hidden"
+                  aria-label="Back"
+                  onClick={goBack}
+                >
+                  <ArrowLeft size={20} aria-hidden />
+                </button>
+              )
+            }
             photo={memberPhoto}
             staffName={workspace?.teacher.fullName}
             profilePath="/workspace/profile"
@@ -605,21 +649,11 @@ function TeacherWorkspaceShell() {
                 />
               ) : null
             }
-            actions={
-              <button
-                type="button"
-                aria-label="Refresh teaching assignments"
-                title="Refresh teaching assignments"
-                disabled={workspaceLoading || yearLoading}
-                onClick={() => setWorkspaceRevision((value) => value + 1)}
-                className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <RefreshCw size={16} className={workspaceLoading ? "animate-spin" : undefined} />
-              </button>
-            }
+            actions={<div className="hidden lg:block">{refreshButton}</div>}
           />
           {/* Page Content Body */}
           <div
+            ref={content}
             aria-label="Page content"
             className={cn(
               "app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain",
@@ -640,6 +674,13 @@ function TeacherWorkspaceShell() {
               </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
+          <TeacherMobileNavigation
+            groups={visibleNavigation}
+            currentId={page.id}
+            onSelect={navigateToTeacherPage}
+            onMore={openNavigation}
+            open={mobileOpen}
+          />
         </main>
       </div>
     </TeacherWorkspaceContextProvider>

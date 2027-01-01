@@ -1,3 +1,5 @@
+import { isInstalledMobileApp } from "../../shared/pwa/is-installed-mobile-app";
+import { PortalLaunch } from "../../features/portal/ui/portal-launch";
 import { PortalRecovery } from "../../shared/ui/portal-recovery";
 import {
   portalAudience,
@@ -128,6 +130,9 @@ export function LoginPage() {
       setSubmitting(false);
     }
   }
+
+  if (status === "loading" && !submitting && isInstalledMobileApp())
+    return <PortalLaunch label="Checking your session…" />;
 
   if (
     status === "error" &&

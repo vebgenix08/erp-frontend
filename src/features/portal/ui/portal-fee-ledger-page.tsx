@@ -328,9 +328,9 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
               <Wallet className="shrink-0 text-emerald-100" size={26} aria-hidden />
             </div>
             {summary.total > 0 && (
-              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/20">
+              <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[var(--portal-track)]">
                 <div
-                  className="h-full rounded-full bg-emerald-300"
+                  className="h-full rounded-full bg-emerald-600"
                   style={{
                     width: Math.min(100, Math.max(0, (100 * summary.paid) / summary.total)) + "%",
                   }}
@@ -437,7 +437,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                           selectedStudent?.currentAcademicYearId !== null &&
                           paymentAvailability.enabled &&
                           order.balance > 0 && (
-                            <div className="flex w-full flex-col gap-2 lg:max-w-sm">
+                            <div className="flex w-full flex-col gap-2">
                               {allowsInstallments ? (
                                 <div className="space-y-1">
                                   <Label htmlFor={`portal-payment-amount-${order.feeOrderId}`}>

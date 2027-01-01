@@ -157,6 +157,7 @@ export function WorkspaceBrand({
 
 type HeaderProps = {
   onOpenNavigation: () => void;
+  mobileNavigation?: ReactNode;
   searchItems: SearchItem[];
   photo: string | null;
   profilePath?: string | undefined;
@@ -169,6 +170,7 @@ type HeaderProps = {
 
 export function WorkspaceHeader({
   onOpenNavigation,
+  mobileNavigation,
   searchItems,
   photo,
   profilePath,
@@ -201,17 +203,21 @@ export function WorkspaceHeader({
   return (
     <header className="z-20 flex h-16 min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-slate-200/80 bg-white/90 px-2 backdrop-blur-md sm:gap-2 sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
-        <button
-          type="button"
-          className={cn(
-            "grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500",
-            academic ? "lg:hidden" : "md:hidden",
-          )}
-          aria-label="Open navigation"
-          onClick={onOpenNavigation}
-        >
-          <Menu size={19} />
-        </button>
+        {mobileNavigation === undefined ? (
+          <button
+            type="button"
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-500",
+              academic ? "lg:hidden" : "md:hidden",
+            )}
+            aria-label="Open navigation"
+            onClick={onOpenNavigation}
+          >
+            <Menu size={19} />
+          </button>
+        ) : (
+          mobileNavigation
+        )}
         {campus === undefined ? <OperatingCampusControl compact /> : campus}
       </div>
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">

@@ -239,11 +239,12 @@ export function TeacherSectionWorkspacePage() {
             />
           </div>
           <WorkspaceSurface>
-            <div className="flex gap-1 overflow-x-auto border-b border-slate-200 p-2">
+            <div className="flex flex-wrap gap-1 border-b border-slate-200 p-2 max-sm:[&>button]:grow">
               {(["OVERVIEW", "STUDENTS", "EXAMINATIONS", "TIMETABLE", "FOLLOW_UPS"] as Tab[]).map(
                 (item) => (
                   <button
                     key={item}
+                    aria-pressed={tab === item}
                     onClick={() => setTab(item)}
                     className={`min-h-10 whitespace-nowrap rounded-md px-4 text-xs font-extrabold ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                   >
@@ -286,7 +287,7 @@ export function TeacherSectionWorkspacePage() {
                       aria-label="Search section students"
                       value={search}
                       onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Search student, roll or registration"
+                      placeholder="Search students"
                       className="h-10 w-full rounded-md border border-slate-200 pl-9 pr-3 text-sm"
                     />
                   </label>
@@ -383,7 +384,7 @@ export function TeacherSectionWorkspacePage() {
             ) : null}
             {tab === "TIMETABLE" ? (
               <div className="overflow-x-auto p-4">
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="teacher-records w-full min-w-[720px] text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                     <tr>
                       <th className="p-3">Day</th>
@@ -395,12 +396,18 @@ export function TeacherSectionWorkspacePage() {
                   <tbody className="divide-y divide-slate-100">
                     {data.timetable.map((item) => (
                       <tr key={item.id}>
-                        <td className="p-3 font-bold">{item.dayOfWeek}</td>
-                        <td className="p-3">
+                        <td data-label="Day" className="p-3 font-bold">
+                          {item.dayOfWeek}
+                        </td>
+                        <td data-label="Time" className="p-3">
                           {formatClockTime(item.startTime)} - {formatClockTime(item.endTime)}
                         </td>
-                        <td className="p-3 font-semibold">{item.subjectName}</td>
-                        <td className="p-3">{item.teacherName}</td>
+                        <td data-label="Subject" className="p-3 font-semibold">
+                          {item.subjectName}
+                        </td>
+                        <td data-label="Teacher" className="p-3">
+                          {item.teacherName}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

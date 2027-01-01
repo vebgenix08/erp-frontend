@@ -26,7 +26,9 @@ function groupLabel(item: { className?: string; sectionName?: string; subjectBat
 
 export function TeacherSchedulePage() {
   const { operatingContext, workspace, workspaceLoading, workspaceError } = useTeacherWorkspace();
-  const [view, setView] = useState<"table" | "list">("table");
+  const [view, setView] = useState<"table" | "list">(() =>
+    window.matchMedia?.("(width < 64rem)").matches ? "list" : "table",
+  );
   const [focusMode, setFocusMode] = useState(false);
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export function TeacherSchedulePage() {
     >
       <div
         className={cn(
-          "flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between",
+          "teacher-schedule-header flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between",
           focusMode && "z-40 shrink-0",
         )}
       >
@@ -247,7 +249,7 @@ export function TeacherSchedulePage() {
             {entries.map((item) => (
               <div
                 key={item.id}
-                className="grid gap-3 rounded-md px-4 py-3 hover:bg-slate-50 sm:grid-cols-[130px_160px_minmax(0,1fr)_auto] sm:items-center"
+                className="grid gap-3 rounded-md px-4 py-3 hover:bg-slate-50 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-2 max-sm:px-2 max-sm:[&>strong]:text-right max-sm:[&>span:last-child]:justify-self-end sm:grid-cols-[130px_160px_minmax(0,1fr)_auto] sm:items-center"
               >
                 <span className="text-xs font-bold text-slate-700">
                   {days.find(([key]) => key === item.dayOfWeek)?.[1] ?? item.dayOfWeek}

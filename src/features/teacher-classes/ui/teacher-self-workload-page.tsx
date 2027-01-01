@@ -26,7 +26,7 @@ export function TeacherSelfWorkloadPage() {
         title="My Workload"
         description="Published teaching allocation, capacity and timetable exceptions for the active academic year."
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <WorkspaceKpi
           label="Required periods"
           value={workspace.summary.requiredPeriods}

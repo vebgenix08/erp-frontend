@@ -91,7 +91,7 @@ export function PortalAttendanceRing({
   const circumference = Math.PI * 2 * radius;
   const safePercentage = percentage === null ? 0 : Math.max(0, Math.min(100, percentage));
   const offset = circumference - (safePercentage / 100) * circumference;
-  const stroke = "#6ee7b7";
+  const stroke = "var(--portal-green)";
 
   return (
     <div
@@ -106,7 +106,7 @@ export function PortalAttendanceRing({
           cy="50"
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,.14)"
+          stroke="var(--portal-track)"
           strokeWidth="7"
         />
         <circle
@@ -122,10 +122,7 @@ export function PortalAttendanceRing({
           className="transition-[stroke-dashoffset] duration-700 ease-out"
         />
       </svg>
-      <span
-        className="font-bold tabular-nums tracking-tight text-white"
-        style={{ fontSize: size * 0.205 }}
-      >
+      <span className="font-bold tabular-nums tracking-tight" style={{ fontSize: size * 0.205 }}>
         {percentage === null ? "—" : `${Math.round(safePercentage)}%`}
       </span>
     </div>
