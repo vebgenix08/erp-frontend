@@ -1,4 +1,5 @@
 import { TransferCredit } from "../../finance/ui/transfer-credit";
+import { parsePaymentAmountMinor } from "../../finance/lib/payment-amount";
 import { PortalRecovery } from "../../../shared/ui/portal-recovery";
 import { portalReadFailure } from "../../../shared/lib/portal-recovery";
 import { useEffect, useState } from "react";
@@ -136,29 +137,6 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
       active = false;
     };
   }, [selectedStudentId, online]);
-
-  function paymentAmountMinor(order: NonNullable<PortalFeeLedger>["orders"][number]) {
-    const entered = paymentAmounts[order.feeOrderId] ?? order.balance.toFixed(2);
-    if (!entered.trim()) return null;
-    const parsed = Number(entered);
-    const amountMinor = Math.round(parsed * 100);
-    const balanceMinor = Math.round(order.balance * 100);
-    if (
-      !Number.isFinite(parsed) ||
-      parsed <= 0 ||
-      Math.abs(parsed * 100 - amountMinor) > 0.000001 ||
-      amountMinor > balanceMinor
-    )
-      return null;
-    if (amountMinor === balanceMinor) return amountMinor;
-    if (
-      order.sourceType !== "ANNUAL" ||
-      order.collectionPolicy !== "PARTIAL_ALLOWED" ||
-      amountMinor < Math.max(100, paymentAvailability.minimumAnnualInstallmentMinor)
-    )
-      return null;
-    return amountMinor;
-  }
 
   async function payFeeOrder(
     order: NonNullable<PortalFeeLedger>["orders"][number],
@@ -399,9 +377,17 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                       order.sourceType === "ANNUAL" &&
                       order.collectionPolicy === "PARTIAL_ALLOWED" &&
                       balanceMinor > minimumMinor;
-                    const selectedAmountMinor = paymentAmountMinor(order);
                     const enteredAmount =
                       paymentAmounts[order.feeOrderId] ?? order.balance.toFixed(2);
+                    const parsedMinor = parsePaymentAmountMinor(enteredAmount);
+                    const selectedAmountMinor =
+                      parsedMinor !== null &&
+                      parsedMinor > 0 &&
+                      parsedMinor <= balanceMinor &&
+                      (parsedMinor === balanceMinor ||
+                        (allowsInstallments && parsedMinor >= minimumMinor))
+                        ? parsedMinor
+                        : null;
 
                     return (
                       <article className="@container space-y-4 p-4 sm:p-5" key={order.feeOrderId}>
@@ -459,12 +445,11 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                                   </Label>
                                   <Input
                                     id={`portal-payment-amount-${order.feeOrderId}`}
-                                    type="number"
+                                    type="text"
                                     className="min-h-11 text-base"
-                                    min={(minimumMinor / 100).toFixed(2)}
-                                    max={order.balance.toFixed(2)}
-                                    step="0.01"
                                     inputMode="decimal"
+                                    autoComplete="off"
+                                    aria-invalid={selectedAmountMinor === null}
                                     disabled={!!paymentBusy}
                                     onFocus={(event) => event.currentTarget.select()}
                                     value={enteredAmount}
@@ -507,7 +492,11 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                               </Button>
                               {selectedAmountMinor === null ? (
                                 <p role="alert" className="text-xs text-rose-700">
-                                  Enter the full balance or an installment at or above the minimum.
+                                  {parsedMinor === null
+                                    ? "Enter an amount using digits and up to two decimal places."
+                                    : parsedMinor > balanceMinor
+                                      ? "The amount cannot exceed the outstanding balance."
+                                      : "Enter the full balance or an installment at or above the minimum."}
                                 </p>
                               ) : null}
                             </div>

@@ -1,5 +1,13 @@
 const paymentAmountPattern = /^\d*(\.\d{0,2})?$/;
 
+// A decimal text field must not interpret a paste like "5e3" or "0x10" as money.
+export function parsePaymentAmountMinor(value: string): number | null {
+  const text = value.trim();
+  if (!text || !paymentAmountPattern.test(text)) return null;
+  const minor = Math.round(Number(text) * 100);
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
 export function constrainPaymentAmountInput(value: string, balanceMinor: number) {
   if (!paymentAmountPattern.test(value)) return null;
   if (!value) return { value, capped: false };

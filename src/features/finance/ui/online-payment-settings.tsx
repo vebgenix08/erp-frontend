@@ -6,6 +6,7 @@ import { Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
+import { parsePaymentAmountMinor } from "../lib/payment-amount";
 import {
   getRazorpayGatewayConfig,
   listRazorpayPaymentAttemptPage,
@@ -94,14 +95,8 @@ export function OnlinePaymentSettings() {
   async function save(event: FormEvent) {
     event.preventDefault();
     const minimumValue = minimumAnnualInstallment.trim();
-    const parsedMinimum = minimumValue ? Number(minimumValue) : 0;
-    const minimumMinor = Math.round(parsedMinimum * 100);
-    if (
-      !Number.isFinite(parsedMinimum) ||
-      parsedMinimum < 0 ||
-      Math.abs(parsedMinimum * 100 - minimumMinor) > 0.000001 ||
-      minimumMinor > 2_147_483_647
-    ) {
+    const minimumMinor = minimumValue ? parsePaymentAmountMinor(minimumValue) : 0;
+    if (minimumMinor === null || minimumMinor > 2_147_483_647) {
       setError("Enter a valid minimum annual-fee installment with up to two decimal places");
       return;
     }
@@ -321,9 +316,8 @@ export function OnlinePaymentSettings() {
               <Label htmlFor="minimum-annual-installment">Minimum annual-fee payment (₹)</Label>
               <Input
                 id="minimum-annual-installment"
-                type="number"
-                min="0"
-                step="0.01"
+                type="text"
+                autoComplete="off"
                 inputMode="decimal"
                 value={minimumAnnualInstallment}
                 onChange={(event) => setMinimumAnnualInstallment(event.target.value)}

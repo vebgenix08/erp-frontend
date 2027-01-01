@@ -145,11 +145,13 @@ describe("portal fee ledger payment visibility", () => {
     render(<PortalFeeLedgerPage audience="parent" />);
 
     const input = await screen.findByLabelText("Amount to pay (₹)");
-    for (const value of ["", "0", "0.99", "1500.01", "1.001"]) {
+    for (const value of ["", "0", "0.99", "1500.01", "1.001", "1e3", "0x10", "-25", "10,50"]) {
       fireEvent.change(input, { target: { value } });
+      expect(input).toHaveAttribute("aria-invalid", "true");
       expect(screen.getByRole("button", { name: /Pay/ })).toBeDisabled();
     }
     fireEvent.change(input, { target: { value: "735.55" } });
+    expect(input).toHaveAttribute("aria-invalid", "false");
     expect(screen.getByRole("button", { name: /Pay ₹735\.55/ })).toBeEnabled();
   });
 
@@ -164,29 +166,33 @@ describe("portal fee ledger payment visibility", () => {
     expect(await screen.findByRole("button", { name: /Pay/ })).toBeInTheDocument();
   });
 
-  it("lets parent and student choose an annual installment at or above the admin minimum", async () => {
-    mocks.getPortalPaymentAvailability.mockResolvedValue({
-      enabled: true,
-      minimumAnnualInstallmentMinor: 50_000,
-    });
-    mocks.createPortalRazorpayOrder.mockResolvedValue({ gatewayOrderId: "gateway-order-1" });
+  it.each(["student", "parent"] as const)(
+    "uses a decimal text box for %s installments and sends the exact amount in paise",
+    async (audience) => {
+      mocks.getPortalPaymentAvailability.mockResolvedValue({
+        enabled: true,
+        minimumAnnualInstallmentMinor: 50_000,
+      });
+      mocks.createPortalRazorpayOrder.mockResolvedValue({ gatewayOrderId: "gateway-order-1" });
 
-    render(<PortalFeeLedgerPage audience="parent" />);
+      render(<PortalFeeLedgerPage audience={audience} />);
 
-    const input = await screen.findByLabelText("Amount to pay (₹)");
-    expect(input).toHaveValue(1500);
-    expect(screen.getByText(/Minimum ₹500\.00/)).toBeInTheDocument();
-    fireEvent.change(input, { target: { value: "700" } });
-    fireEvent.click(screen.getByRole("button", { name: /Pay ₹700\.00/ }));
+      const input = await screen.findByRole("textbox", { name: "Amount to pay (₹)" });
+      expect(input).toHaveAttribute("inputmode", "decimal");
+      expect(input).toHaveValue("1500.00");
+      expect(screen.getByText(/Minimum ₹500\.00/)).toBeInTheDocument();
+      fireEvent.change(input, { target: { value: "700.25" } });
+      fireEvent.click(screen.getByRole("button", { name: /Pay ₹700\.25/ }));
 
-    await waitFor(() =>
-      expect(mocks.createPortalRazorpayOrder).toHaveBeenCalledWith(
-        expect.objectContaining({
-          allocations: [{ feeOrderId: "fee-order-1", amountMinor: 70_000 }],
-        }),
-      ),
-    );
-  });
+      await waitFor(() =>
+        expect(mocks.createPortalRazorpayOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            allocations: [{ feeOrderId: "fee-order-1", amountMinor: 70_025 }],
+          }),
+        ),
+      );
+    },
+  );
 
   it("rejects an annual installment below the institution minimum in the portal UI", async () => {
     mocks.getPortalPaymentAvailability.mockResolvedValue({
