@@ -40,6 +40,7 @@ describe("tenant branding hooks", () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("renews signed images before expiry and uses the newly uploaded photo ID", async () => {
@@ -72,6 +73,32 @@ describe("tenant branding hooks", () => {
     await waitFor(() => expect(screen.getByTestId("member-photo")).toHaveTextContent("member.png"));
     act(() => publishMemberProfilePhoto("https://storage.test/new-member.png"));
     expect(screen.getByTestId("member-photo")).toHaveTextContent("new-member.png");
+  });
+
+  it("refreshes a changed logo from the active session when another tab saves", async () => {
+    const close = vi.fn();
+    let notify!: (event: { data: string }) => void;
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        close = close;
+        set onmessage(listener: typeof notify) {
+          notify = listener;
+        }
+      },
+    );
+    const view = render(<BrandingProbe />);
+    await screen.findByText("Vebgenix School");
+    vi.mocked(getInstitutionBranding).mockResolvedValue({
+      name: "New Campus",
+      logoFileId: "logo-2",
+    });
+    act(() => notify({ data: "refresh" }));
+    expect(await screen.findByText("New Campus")).toBeInTheDocument();
+    expect(getInstitutionBranding).toHaveBeenLastCalledWith(true);
+    expect(getFileDownloadUrl).toHaveBeenCalledWith("logo-2");
+    view.unmount();
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it("avoids another signing burst on focus and preserves existing images when renewal fails", async () => {

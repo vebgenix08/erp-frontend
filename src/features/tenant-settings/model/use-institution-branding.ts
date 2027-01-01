@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
-import { getFileDownloadUrl } from "../../storage/api/files.api";
+import {
+  getWorkspaceImage,
+  peekWorkspaceImage,
+  readBranding,
+  rememberBranding,
+} from "../../session/model/workspace-cache";
 import { getInstitutionBranding } from "../api/settings.api";
-import { subscribeToInstitutionBranding } from "./institution-branding";
+import { subscribeToBrandingRefresh, subscribeToInstitutionBranding } from "./institution-branding";
 
 type Branding = {
   name: string | null;
@@ -12,8 +17,15 @@ type Branding = {
 
 const initial: Branding = { name: null, logoUrl: null, logoLoading: true, logoError: false };
 
+function initialBranding(tenantId: string | undefined): Branding {
+  const cached = readBranding(tenantId);
+  if (!cached) return initial;
+  const logoUrl = peekWorkspaceImage("logo", cached.logoFileId);
+  return { ...initial, name: cached.name, logoUrl, logoLoading: !!cached.logoFileId && !logoUrl };
+}
+
 export function useInstitutionBranding(tenantId: string | undefined) {
-  const [branding, setBranding] = useState(initial);
+  const [branding, setBranding] = useState(() => initialBranding(tenantId));
 
   useEffect(() => {
     let active = true;
@@ -21,25 +33,33 @@ export function useInstitutionBranding(tenantId: string | undefined) {
     let lastSuccess = 0;
     let lastFile: string | null = null;
     let pending = false;
-    setBranding(initial);
-    const refresh = async () => {
-      if (pending || (lastSuccess && Date.now() - lastSuccess < 40 * 60_000)) return;
+    setBranding(initialBranding(tenantId));
+    const refresh = async (force = false): Promise<void> => {
+      if (!force && (pending || (lastSuccess && Date.now() - lastSuccess < 5 * 60_000))) return;
       pending = true;
       const current = ++revision;
+      const stored = force ? null : readBranding(tenantId);
       try {
-        const profile = await getInstitutionBranding();
+        const profile = stored ? { ...stored, logoUrl: null } : await getInstitutionBranding(force);
         if (!active || current !== revision) return;
+        if (!stored && profile && (profile.logoFileId || !profile.logoUrl))
+          rememberBranding(tenantId, profile);
         const name = profile?.name ?? null;
         const file = profile?.logoFileId ?? null;
-        if (file && lastFile !== file) {
+        if (file && lastFile !== file && !peekWorkspaceImage("logo", file)) {
           setBranding({ ...initial, name });
         }
         lastFile = file;
-        const logoUrl = file ? await getFileDownloadUrl(file) : (profile?.logoUrl ?? null);
+        const logoUrl = file ? await getWorkspaceImage("logo", file) : (profile?.logoUrl ?? null);
         if (!active || current !== revision) return;
         lastSuccess = Date.now();
         setBranding({ name, logoUrl, logoLoading: false, logoError: false });
       } catch {
+        if (active && current === revision && stored) {
+          // A logo can be replaced by another device while this tab still has the old ID.
+          await refresh(true);
+          return;
+        }
         if (active && current === revision) {
           setBranding((prev) => ({ ...prev, logoLoading: false, logoError: !prev.logoUrl }));
         }
@@ -62,14 +82,17 @@ export function useInstitutionBranding(tenantId: string | undefined) {
           : {}),
       }));
     });
+    const onFocus = () => void refresh();
+    const stopRefresh = subscribeToBrandingRefresh(() => void refresh(true));
     void refresh();
-    const timer = window.setInterval(refresh, 45 * 60 * 1000);
-    window.addEventListener("focus", refresh);
+    const timer = window.setInterval(onFocus, 45 * 60 * 1000);
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       unsubscribe();
       window.clearInterval(timer);
-      window.removeEventListener("focus", refresh);
+      stopRefresh();
+      window.removeEventListener("focus", onFocus);
     };
   }, [tenantId]);
   return branding;

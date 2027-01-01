@@ -39,7 +39,7 @@ export async function getInstitutionProfile() {
     )
   ).institutionProfile;
 }
-export async function getInstitutionBranding() {
+export async function getInstitutionBranding(bypassCache = false) {
   return (
     await graphqlClient<{
       institutionBranding: {
@@ -52,7 +52,7 @@ export async function getInstitutionBranding() {
       "query InstitutionBranding { institutionBranding { name shortName logoUrl logoFileId } }",
       undefined,
       undefined,
-      { cacheTimeMs: 45 * 60 * 1000 },
+      { cacheTimeMs: 5 * 60 * 1000, bypassCache },
     )
   ).institutionBranding;
 }
@@ -88,7 +88,12 @@ export async function saveInstitutionProfile(input: InstitutionProfileInput) {
 }
 export async function listCampuses() {
   return (
-    await graphqlClient<{ campuses: Campus[] }>(`query Campuses { campuses { ${campusFields} } }`)
+    await graphqlClient<{ campuses: Campus[] }>(
+      `query Campuses { campuses { ${campusFields} } }`,
+      undefined,
+      undefined,
+      { cacheTimeMs: 5 * 60_000 },
+    )
   ).campuses;
 }
 export async function createCampus(input: CampusInput) {
@@ -173,6 +178,9 @@ export async function listAcademicYears() {
   return (
     await graphqlClient<{ academicYears: AcademicYear[] }>(
       `query AcademicYears { academicYears { ${academicYearFields} } }`,
+      undefined,
+      undefined,
+      { cacheTimeMs: 5 * 60_000 },
     )
   ).academicYears;
 }

@@ -8,7 +8,8 @@ import {
   UserRound,
 } from "lucide-react";
 import { updateEmployee } from "../../staff/api/staff.api";
-import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
+import { getWorkspaceImage, peekWorkspaceImage } from "../../session/model/workspace-cache";
+import { deleteFile, uploadFile } from "../../storage/api/files.api";
 import { publishMemberProfilePhoto } from "../../session/model/use-member-profile-photo";
 import { AccountPassword } from "../../session/ui/account-password";
 import { RoleProfilePage } from "../../session/ui/role-profile";
@@ -69,8 +70,10 @@ export function TeacherProfilePage() {
         cancelled = true;
       };
     }
-    setPhotoLoading(true);
-    void getFileDownloadUrl(fileId)
+    const cachedPhoto = peekWorkspaceImage("photo", fileId);
+    if (cachedPhoto) setPhotoUrl(cachedPhoto);
+    setPhotoLoading(!cachedPhoto);
+    void getWorkspaceImage("photo", fileId)
       .then((url) => {
         if (!cancelled) setPhotoUrl(url);
       })
@@ -125,9 +128,9 @@ export function TeacherProfilePage() {
         await deleteFile(previousPhotoFileId).catch(() => undefined);
       }
       try {
-        const signedPhotoUrl = await getFileDownloadUrl(stored.id);
-        setPhotoUrl(signedPhotoUrl);
-        publishMemberProfilePhoto(signedPhotoUrl, stored.id);
+        const savedPhotoUrl = await getWorkspaceImage("photo", stored.id);
+        setPhotoUrl(savedPhotoUrl);
+        publishMemberProfilePhoto(savedPhotoUrl, stored.id);
         setPhotoMessage({ tone: "success", text: "Profile photo updated." });
       } catch {
         setPhotoMessage({

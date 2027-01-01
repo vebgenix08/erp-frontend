@@ -1,6 +1,7 @@
 import { Building2, CheckCircle2, ImageUp, Mail, Phone, Save } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
+import { getWorkspaceImage } from "../../session/model/workspace-cache";
+import { deleteFile, uploadFile } from "../../storage/api/files.api";
 import { getInstitutionProfile, saveInstitutionProfile } from "../api/settings.api";
 import { publishInstitutionBranding } from "../model/institution-branding";
 import type { InstitutionProfileInput } from "../model/settings.types";
@@ -53,7 +54,7 @@ export function InstitutionProfileSettings() {
       const profile = await getInstitutionProfile();
       setForm(profile ?? {});
       setSavedSnapshot(profileSnapshot(profile ?? {}));
-      if (profile?.logoFileId) setLogoUrl(await getFileDownloadUrl(profile.logoFileId));
+      if (profile?.logoFileId) setLogoUrl(await getWorkspaceImage("logo", profile.logoFileId));
       else setLogoUrl(profile?.logoUrl ?? null);
     } catch (value) {
       setLoadFailed(true);
@@ -157,15 +158,16 @@ export function InstitutionProfileSettings() {
       profileSaved = true;
       setForm(profile);
       setSavedSnapshot(profileSnapshot(profile));
-      publishInstitutionBranding({ name: profile.name, logoUrl: previewUrl });
+      publishInstitutionBranding({ name: profile.name, logoUrl: previewUrl }, false);
       try {
-        const signedLogoUrl = await getFileDownloadUrl(stored.id);
-        setLogoUrl(signedLogoUrl);
-        publishInstitutionBranding({ name: profile.name, logoUrl: signedLogoUrl });
+        const savedLogoUrl = await getWorkspaceImage("logo", stored.id);
+        setLogoUrl(savedLogoUrl);
+        publishInstitutionBranding({ name: profile.name, logoUrl: savedLogoUrl });
         URL.revokeObjectURL(previewUrl);
         previewObjectUrl.current = null;
       } catch {
         // The local object URL keeps the saved logo visible until the next profile reload.
+        publishInstitutionBranding({ name: profile.name, logoUrl: previewUrl });
       }
       if (previousLogoFileId && previousLogoFileId !== stored.id) {
         await deleteFile(previousLogoFileId).catch(() => undefined);

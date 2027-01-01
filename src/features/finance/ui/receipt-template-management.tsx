@@ -9,7 +9,7 @@ import {
   getInstitutionProfile,
   listCampusAcademicUnits,
 } from "../../tenant-settings/api/settings.api";
-import { getFileDownloadUrl } from "../../storage/api/files.api";
+import { getWorkspaceImage } from "../../session/model/workspace-cache";
 import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
 import { DualFeeReceiptView, type FeeReceiptData } from "./fee-receipt-document";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -102,7 +102,7 @@ export function ReceiptTemplateManagement() {
         const sampleUnit = academicUnits.find((unit) => unit.status === "ACTIVE");
         setPreviewUnitAffiliation(sampleUnit ? formatAcademicUnitAffiliation(sampleUnit) : null);
         const logoUrl = institution?.logoFileId
-          ? await getFileDownloadUrl(institution.logoFileId)
+          ? await getWorkspaceImage("logo", institution.logoFileId)
           : (institution?.logoUrl ?? "");
         if (!active) return;
         setContent({

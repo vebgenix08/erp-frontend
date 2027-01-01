@@ -8,6 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { activateWorkspaceCache, clearWorkspaceCache } from "./workspace-cache";
 import { fetchSession } from "../api/session.api";
 import {
   storeCognitoSessionTokens,
@@ -47,6 +48,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (navigator.onLine === false) throw new Error(OFFLINE_SESSION_MESSAGE);
       const nextSession = await fetchSession();
       if (revision !== sessionRevision.current) return;
+      activateWorkspaceCache(
+        nextSession.selectedTenant?.tenantId ?? nextSession.tenant?.tenantId,
+        nextSession.user.id,
+      );
       setSession(nextSession);
       setStatus("authenticated");
     } catch (err) {
@@ -54,6 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const message = err instanceof Error ? err.message : "Unable to load session";
       const staleLocalSession = isSessionExpiredError(err);
       if (staleLocalSession) {
+        void clearWorkspaceCache();
         clearCognitoIdToken();
         setSession(null);
         setStatus("anonymous");
@@ -69,6 +75,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const establishSession = useCallback(
     async (tokens: CognitoSessionTokens) => {
+      void clearWorkspaceCache();
       storeCognitoSessionTokens(tokens);
       await refreshSession();
     },
@@ -77,6 +84,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     sessionRevision.current += 1;
+    void clearWorkspaceCache();
     clearCognitoIdToken();
     setSession(null);
     setStatus("anonymous");

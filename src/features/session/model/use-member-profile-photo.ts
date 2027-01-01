@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getFileDownloadUrl } from "../../storage/api/files.api";
+import { getWorkspaceImage, peekWorkspaceImage } from "./workspace-cache";
 
 const MEMBER_PROFILE_PHOTO_UPDATED_EVENT = "erp:member-profile-photo-updated";
 
@@ -10,7 +10,9 @@ export function publishMemberProfilePhoto(photoUrl: string, fileId?: string): vo
 }
 
 export function useMemberProfilePhoto(fileId: string | undefined): string | null {
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(() =>
+    peekWorkspaceImage("photo", fileId),
+  );
   const currentFileId = useRef(fileId);
   const revision = useRef(0);
 
@@ -18,14 +20,14 @@ export function useMemberProfilePhoto(fileId: string | undefined): string | null
     let active = true;
     currentFileId.current = fileId;
     revision.current += 1;
-    setPhotoUrl(null);
+    setPhotoUrl(peekWorkspaceImage("photo", fileId));
     let lastSuccess = 0;
     const refresh = () => {
       if (lastSuccess && Date.now() - lastSuccess < 40 * 60_000) return;
       const id = currentFileId.current;
       if (!id) return;
       const requestRevision = ++revision.current;
-      void getFileDownloadUrl(id)
+      void getWorkspaceImage("photo", id)
         .then((url) => {
           if (active && requestRevision === revision.current) {
             lastSuccess = Date.now();

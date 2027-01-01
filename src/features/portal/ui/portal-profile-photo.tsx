@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { Camera, LoaderCircle, Trash2, Upload } from "lucide-react";
 import { setMyPortalProfilePhoto } from "../api/portal-profile.api";
 import { usePortalContext } from "../model/use-portal-context";
-import { deleteFile, getFileDownloadUrl, uploadFile } from "../../storage/api/files.api";
+import { getWorkspaceImage, forgetWorkspaceImage } from "../../session/model/workspace-cache";
+import { deleteFile, uploadFile } from "../../storage/api/files.api";
 import {
   publishMemberProfilePhoto,
   useMemberProfilePhoto,
@@ -86,7 +87,7 @@ export function PortalProfilePhoto({
         await deleteFile(previousFileId).catch(() => undefined);
       }
       try {
-        const url = await getFileDownloadUrl(stored.id);
+        const url = await getWorkspaceImage("photo", stored.id);
         publishMemberProfilePhoto(url, stored.id);
       } catch {
         // The profile file ID is saved; the shared avatar hook will retry loading its URL.
@@ -117,6 +118,7 @@ export function PortalProfilePhoto({
       const removed = await setMyPortalProfilePhoto(null);
       if (removed !== null) throw new Error("The profile photo could not be removed.");
       setProfilePhotoFileId(null);
+      void forgetWorkspaceImage("photo");
       await deleteFile(profilePhotoFileId).catch(() => undefined);
       setMessage({ error: false, text: "Profile photo removed." });
     } catch (error) {
