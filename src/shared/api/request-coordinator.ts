@@ -1,3 +1,4 @@
+import { env } from "../config/env";
 import {
   ApiError,
   friendlyApiMessage,
@@ -11,7 +12,9 @@ const pending = new Map<string, Promise<unknown>>();
 const cache = new Map<string, { expiresAt: number; value: unknown }>();
 let cacheGeneration = 0;
 let sessionController = new AbortController();
-const MAX_CONCURRENT_REQUESTS = 6;
+// A Development request can occupy the resolver, identity and platform Lambdas.
+// Leave headroom for other users on the shared ten-execution account.
+const MAX_CONCURRENT_REQUESTS = env.deployEnvironment === "development" ? 2 : 6;
 let activeRequestCount = 0;
 const requestQueue: Array<() => void> = [];
 

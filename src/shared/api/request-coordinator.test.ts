@@ -85,7 +85,7 @@ describe("coordinatedRequest", () => {
     expect(permanent).toHaveBeenCalledTimes(1);
   });
 
-  it("bounds concurrent requests so one page cannot exhaust Lambda concurrency", async () => {
+  it("limits Development to two concurrent requests and drains every queued operation", async () => {
     let active = 0;
     let peak = 0;
     let release!: () => void;
@@ -98,7 +98,7 @@ describe("coordinatedRequest", () => {
         async () => {
           active += 1;
           peak = Math.max(peak, active);
-          if (index < 6) await gate;
+          await gate;
           active -= 1;
           return index;
         },
@@ -106,9 +106,9 @@ describe("coordinatedRequest", () => {
       ),
     );
 
-    await vi.waitFor(() => expect(peak).toBe(6));
+    await vi.waitFor(() => expect(peak).toBe(2));
     release();
     await expect(Promise.all(requests)).resolves.toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(peak).toBe(6);
+    expect(peak).toBe(2);
   });
 });
