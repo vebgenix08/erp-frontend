@@ -11,7 +11,7 @@ import {
   listSubjectPlans,
 } from "../../academic-planning/api/academic-planning.api";
 import { listClasses, listPrograms } from "../../academic-structure/api/academic-structure.api";
-import { listEmployees } from "../../staff/api/staff.api";
+import { listActiveTeachingNames, listEmployees } from "../../staff/api/staff.api";
 import { listStudents } from "../../students/api/students.api";
 import { listCampusAcademicUnits } from "../../tenant-settings/api/settings.api";
 import { useClassSetup } from "./use-class-setup";
@@ -49,7 +49,10 @@ vi.mock("../../academic-planning/api/academic-planning.api", () => ({
   updateTimetableEntry: vi.fn(),
   validateTimetable: vi.fn(),
 }));
-vi.mock("../../staff/api/staff.api", () => ({ listEmployees: vi.fn() }));
+vi.mock("../../staff/api/staff.api", () => ({
+  listActiveTeachingNames: vi.fn(),
+  listEmployees: vi.fn(),
+}));
 vi.mock("../../students/api/students.api", () => ({
   generateClassRegistrationNumbers: vi.fn(),
   generateSectionRollNumbers: vi.fn(),
@@ -97,6 +100,39 @@ describe("useClassSetup route selection", () => {
   });
 
   afterEach(cleanup);
+
+  it.each([true, false])(
+    "resolves only assigned visiting names with tenant read access (%s)",
+    async (authorized) => {
+      vi.mocked(getClassSetupWorkspace).mockResolvedValueOnce({
+        sections: [sectionA],
+        offerings: [],
+        assignments: [{ employeeId: "visiting", status: "ACTIVE" }],
+      } as never);
+      vi.mocked(listEmployeeCampusAssignments).mockResolvedValue([
+        {
+          employeeId: "visiting",
+          campusId: "campus-1",
+          availableForTeaching: true,
+          status: "ACTIVE",
+        },
+      ] as never);
+      vi.mocked(listActiveTeachingNames).mockResolvedValue([
+        { id: "visiting", fullName: "Ananya Rao" },
+        { id: "unrelated", fullName: "Devika Nair" },
+      ]);
+      const { result } = renderHook(() => useClassSetup(authorized), {
+        wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter>,
+      });
+      await waitFor(() => expect(result.current.workspace).toBeTruthy());
+      expect(result.current.employeeNames.get("visiting")).toBe(
+        authorized ? "Ananya Rao" : undefined,
+      );
+      expect(result.current.employeeNames.has("unrelated")).toBe(false);
+      expect(result.current.teachingEmployees).toHaveLength(0);
+      expect(listActiveTeachingNames).toHaveBeenCalledTimes(authorized ? 1 : 0);
+    },
+  );
 
   it("stays on the next page when Class Setup finishes loading after navigation", async () => {
     let finish!: () => void;

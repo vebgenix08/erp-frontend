@@ -246,6 +246,8 @@ export interface FinanceDashboard {
   campusId: string;
   academicYearId: string;
   totalAssignedMinor: number;
+  closedBalanceMinor?: number | null;
+  transferCreditMinor?: number | null;
   grossCollectedMinor: number;
   reversedMinor: number;
   collectedMinor: number;

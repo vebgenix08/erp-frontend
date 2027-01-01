@@ -274,7 +274,7 @@ export async function getFinanceDashboard(campusId: string, academicYearId: stri
       { financeDashboard: FinanceDashboard },
       { scope: { campusId: string; academicYearId: string } }
     >(
-      `query FinanceDashboard($scope: FeeConfigurationScopeInput!) { financeDashboard(scope:$scope) { campusId academicYearId totalAssignedMinor grossCollectedMinor reversedMinor collectedMinor outstandingMinor collectedTodayMinor openOrders paidOrders paymentCount adjustmentCount generatedAt } }`,
+      `query FinanceDashboard($scope: FeeConfigurationScopeInput!) { financeDashboard(scope:$scope) { campusId academicYearId totalAssignedMinor closedBalanceMinor transferCreditMinor grossCollectedMinor reversedMinor collectedMinor outstandingMinor collectedTodayMinor openOrders paidOrders paymentCount adjustmentCount generatedAt } }`,
       { scope: { campusId, academicYearId } },
       undefined,
       { cacheTimeMs: 0 },

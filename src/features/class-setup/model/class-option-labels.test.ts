@@ -2,6 +2,27 @@ import { describe, expect, it } from "vitest";
 import { buildClassOptionLabels } from "./class-option-labels";
 
 describe("class setup option labels", () => {
+  it("normalizes equivalent PU labels without renaming degree classes", () => {
+    const labels = buildClassOptionLabels(
+      [
+        { id: "pu1", programId: "science", name: "2nd Year" },
+        { id: "pu2", programId: "arts", name: "II PUC" },
+        { id: "bcom", programId: "degree", name: "2nd Year" },
+      ],
+      [
+        { id: "science", name: "Science", academicUnitId: "pu" },
+        { id: "arts", name: "Arts", academicUnitId: "pu" },
+        { id: "degree", name: "B.Com", academicUnitId: "college" },
+      ],
+      [
+        { id: "pu", type: "PU", name: "PU College" },
+        { id: "college", name: "Commerce College" },
+      ],
+    );
+    expect(labels.get("pu1")).toBe("II PUC · Science");
+    expect(labels.get("pu2")).toBe("II PUC · Arts");
+    expect(labels.get("bcom")).toBe("2nd Year");
+  });
   it("adds program context only when a class name is ambiguous", () => {
     const labels = buildClassOptionLabels(
       [

@@ -53,6 +53,40 @@ describe("FinanceDashboard error recovery", () => {
     vi.useRealTimers();
   });
 
+  it("separates closed balances and incoming credits from cash collected", async () => {
+    financeApi.getFinanceDashboard.mockResolvedValue({
+      ...summary,
+      totalAssignedMinor: 341000000,
+      collectedMinor: 3150000,
+      closedBalanceMinor: 3100000,
+      transferCreditMinor: 10000,
+      outstandingMinor: 334740000,
+    });
+    render(
+      <MemoryRouter>
+        <FinanceDashboard />
+      </MemoryRouter>,
+    );
+    expect(
+      (await screen.findByText("Unpaid balances on closed orders")).nextElementSibling,
+    ).toHaveTextContent("₹31,000");
+    expect(screen.getByText("Credits from previous campuses").nextElementSibling).toHaveTextContent(
+      "₹100",
+    );
+    expect(screen.queryByText(/Unreconciled difference/)).toBeNull();
+  });
+
+  it("shows residual differences down to the paise without inventing transfer credits", async () => {
+    financeApi.getFinanceDashboard.mockResolvedValue({ ...summary, outstandingMinor: 74_955 });
+    render(
+      <MemoryRouter>
+        <FinanceDashboard />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(/Unreconciled difference/)).toHaveTextContent("₹0.45");
+    expect(screen.queryByText("Credits from previous campuses")).toBeNull();
+  });
+
   it("refreshes both the total and current receipts without using a cached page", async () => {
     financeApi.getFinanceDashboard
       .mockResolvedValueOnce(summary)

@@ -38,7 +38,7 @@ const money = (minor: number) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    maximumFractionDigits: minor % 100 === 0 ? 0 : 2,
   }).format(minor / 100);
 
 const dateStr = formatAppDate;
@@ -135,7 +135,10 @@ export function FinanceDashboard({
   const totalFeeOrdersVal = data.totalAssignedMinor;
   const totalCollectionsVal = data.collectedMinor;
   const totalOutstandingVal = data.outstandingMinor;
-  const reconciliationMinor = totalFeeOrdersVal - totalCollectionsVal - totalOutstandingVal;
+  const closedBalance = data.closedBalanceMinor ?? 0;
+  const incomingCredits = data.transferCreditMinor ?? 0;
+  const reconciliationMinor =
+    totalFeeOrdersVal - totalCollectionsVal - closedBalance - incomingCredits - totalOutstandingVal;
   const todayCollectionVal = data.collectedTodayMinor;
 
   const collectionPercent =
@@ -400,11 +403,33 @@ export function FinanceDashboard({
               </span>
             </div>
           </div>
+          {(closedBalance > 0 || incomingCredits > 0) && (
+            <div className="mt-3 rounded-lg border border-slate-200 px-4 py-3 text-xs text-slate-700">
+              <h3 className="font-semibold">Other reductions to outstanding fees</h3>
+              <dl className="mt-2 space-y-1.5">
+                {closedBalance > 0 && (
+                  <div className="flex flex-wrap justify-between gap-x-3">
+                    <dt>Unpaid balances on closed orders</dt>
+                    <dd className="font-semibold tabular-nums">{money(closedBalance)}</dd>
+                  </div>
+                )}
+                {incomingCredits > 0 && (
+                  <div className="flex flex-wrap justify-between gap-x-3">
+                    <dt>Credits from previous campuses</dt>
+                    <dd className="font-semibold tabular-nums">{money(incomingCredits)}</dd>
+                  </div>
+                )}
+              </dl>
+              <p className="mt-2 text-slate-600">
+                These amounts reduce outstanding fees and are excluded from this campus’s
+                collections.
+              </p>
+            </div>
+          )}
           {reconciliationMinor !== 0 && (
-            <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
-              Reconciliation difference <strong>{money(reconciliationMinor)}</strong> · Gross fees
-              less collections and outstanding balances. Review closed orders, transfer credits and
-              adjustments.
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Unreconciled difference <strong>{money(reconciliationMinor)}</strong> · Review fee
+              orders and payment adjustments.
             </p>
           )}
         </div>

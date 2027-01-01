@@ -38,7 +38,7 @@ import type {
   SubjectComponent,
   SubjectPlan,
 } from "../../academic-planning/model/academic-planning.types";
-import { listEmployees } from "../../staff/api/staff.api";
+import { listActiveTeachingNames, listEmployees } from "../../staff/api/staff.api";
 import type { Employee } from "../../staff/model/staff.types";
 import {
   generateClassRegistrationNumbers,
@@ -91,7 +91,7 @@ export interface ClassSetupTimingInput {
   }>;
 }
 
-export function useClassSetup() {
+export function useClassSetup(canResolveVisitingTeachers = false) {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();
   const [params, setParams] = useSearchParams();
@@ -105,6 +105,7 @@ export function useClassSetup() {
   const [programs, setPrograms] = useState<Program[]>([]);
   const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [workspace, setWorkspace] = useState<ClassSetupWorkspace | null>(null);
+  const [visitingNames, setVisitingNames] = useState<Map<string, string>>(new Map());
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [responsibilities, setResponsibilities] = useState<AcademicResponsibility[]>([]);
@@ -132,8 +133,9 @@ export function useClassSetup() {
     [employees],
   );
   const employeeNames = useMemo(
-    () => new Map(employees.map((item) => [item.id, item.fullName])),
-    [employees],
+    () =>
+      new Map([...visitingNames, ...employees.map((item) => [item.id, item.fullName] as const)]),
+    [employees, visitingNames],
   );
 
   const updateUrl = useCallback((nextClassId: string, nextSectionId?: string) => {
@@ -223,6 +225,37 @@ export function useClassSetup() {
           ),
         ]);
         if (requestId !== workspaceRequest.current) return;
+        // An existing assignment can be shared by another HR campus. Resolve
+        // display names separately so this never expands the assignable roster.
+        const localIds = new Set(nextEmployees.map((employee) => employee.id));
+        const teachingIds = new Set(
+          nextCampusAssignments
+            .filter(
+              (assignment) =>
+                assignment.campusId === selectedCampus.id &&
+                assignment.status === "ACTIVE" &&
+                assignment.availableForTeaching,
+            )
+            .map((assignment) => assignment.employeeId),
+        );
+        const visitingIds = new Set(
+          [...nextWorkspace.assignments, ...nextResponsibilities]
+            .filter((assignment) => assignment.status === "ACTIVE")
+            .map((assignment) => assignment.employeeId)
+            .filter((id) => teachingIds.has(id) && !localIds.has(id)),
+        );
+        const names =
+          canResolveVisitingTeachers && visitingIds.size
+            ? await listActiveTeachingNames().catch(() => [])
+            : [];
+        if (requestId !== workspaceRequest.current) return;
+        setVisitingNames(
+          new Map(
+            names
+              .filter((teacher) => visitingIds.has(teacher.id))
+              .map((teacher) => [teacher.id, teacher.fullName]),
+          ),
+        );
         workspaceRef.current = nextWorkspace;
         setWorkspace(nextWorkspace);
         setEmployees(nextEmployees);
@@ -246,7 +279,7 @@ export function useClassSetup() {
         if (requestId === workspaceRequest.current) setLoading(false);
       }
     },
-    [selectedAcademicYear, selectedCampus, updateUrl],
+    [selectedAcademicYear, selectedCampus, updateUrl, canResolveVisitingTeachers],
   );
 
   useEffect(() => {

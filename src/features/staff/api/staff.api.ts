@@ -33,6 +33,15 @@ function normalizeEmployee(value: Employee): Employee {
     return { ...value, customFields: {} };
   }
 }
+/** Names only for teaching assignments that span HR campuses. The employee
+ * resolver requires tenant-wide read scope when no campus filter is passed. */
+export async function listActiveTeachingNames() {
+  const { employees } = await graphqlClient<{ employees: Pick<Employee, "id" | "fullName">[] }>(
+    `query ActiveTeachingNames { employees(filter: {status: ACTIVE, staffCategory: TEACHING}) { id fullName } }`,
+  );
+  return employees;
+}
+
 export async function listEmployees(filter?: EmployeeFilter) {
   const response = await graphqlClient<{ employees: Employee[] }, { filter?: EmployeeFilter }>(
     `query Employees($filter: EmployeeFilter) { employees(filter: $filter) { ${fields} } }`,

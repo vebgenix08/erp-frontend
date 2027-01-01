@@ -4,9 +4,12 @@ import type {
 } from "../../academic-structure/model/academic-structure.types";
 import type { CampusAcademicUnit } from "../../tenant-settings/model/settings.types";
 
+import { levelName } from "../../academic-promotions/study-level";
+
 type ClassOptionClass = Pick<AcademicClass, "id" | "name" | "programId">;
 type ClassOptionProgram = Pick<Program, "id" | "name" | "academicUnitId">;
-type ClassOptionUnit = Pick<CampusAcademicUnit, "id" | "name">;
+type ClassOptionUnit = Pick<CampusAcademicUnit, "id" | "name"> &
+  Partial<Pick<CampusAcademicUnit, "type">>;
 
 const normalize = (value: string) => value.trim().toLocaleLowerCase();
 
@@ -38,8 +41,14 @@ export function buildClassOptionLabels(
   const programsById = new Map(programs.map((program) => [program.id, program]));
   const unitsById = new Map(units.map((unit) => [unit.id, unit]));
 
+  const displayClassName = (item: ClassOptionClass) => {
+    const program = programsById.get(item.programId);
+    return program?.academicUnitId && unitsById.get(program.academicUnitId)?.type === "PU"
+      ? (levelName("PU", item.name) ?? item.name)
+      : item.name;
+  };
   for (const academicClass of classes) {
-    const key = normalize(academicClass.name);
+    const key = normalize(displayClassName(academicClass));
     classNameCounts.set(key, (classNameCounts.get(key) ?? 0) + 1);
   }
   for (const program of programs) {
@@ -50,8 +59,10 @@ export function buildClassOptionLabels(
   return new Map(
     classes.map((academicClass) => {
       const program = programsById.get(academicClass.programId);
-      const hasDuplicateClassName = (classNameCounts.get(normalize(academicClass.name)) ?? 0) > 1;
-      if (!hasDuplicateClassName || !program) return [academicClass.id, academicClass.name];
+      const hasDuplicateClassName =
+        (classNameCounts.get(normalize(displayClassName(academicClass))) ?? 0) > 1;
+      if (!hasDuplicateClassName || !program)
+        return [academicClass.id, displayClassName(academicClass)];
 
       const hasDuplicateProgramName = (programNameCounts.get(normalize(program.name)) ?? 0) > 1;
       const unitName = program.academicUnitId
@@ -60,7 +71,7 @@ export function buildClassOptionLabels(
       const context = hasDuplicateProgramName && unitName ? `${unitName} · ` : "";
       return [
         academicClass.id,
-        `${academicClass.name} · ${context}${compactProgramName(program.name)}`,
+        `${displayClassName(academicClass)} · ${context}${compactProgramName(program.name)}`,
       ];
     }),
   );

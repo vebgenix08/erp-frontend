@@ -90,9 +90,12 @@ type DayKey = (typeof weekDays)[number]["key"];
 const getSubjectStyle = () => "bg-blue-50 text-slate-900 border-l-4 border-l-blue-700";
 
 export function ClassSetupPage() {
-  const setup = useClassSetup();
   const location = useLocation();
   const { session } = useSession();
+  const setup = useClassSetup(
+    hasSessionPermission(session, "identity.employee.read") &&
+      !!session?.user.scopes?.some((entry) => entry.scope.scopeType === "TENANT"),
+  );
   const canOpenStudents =
     isTenantCapabilityEnabled(session, "STUDENT_MANAGEMENT") &&
     (!location.pathname.startsWith("/accountant/") ||
@@ -178,7 +181,12 @@ export function ClassSetupPage() {
       item.status === "ACTIVE",
   );
   const classTeacherEmployee = setup.employees.find((item) => item.id === classTeacher?.employeeId);
-  const classTeacherName = classTeacherEmployee?.fullName ?? "Not assigned";
+  const classTeacherName =
+    classTeacherEmployee?.fullName ??
+    (classTeacher
+      ? (setup.employeeNames.get(classTeacher.employeeId) ??
+        "Assigned teacher · details unavailable")
+      : "Not assigned");
   const classRepresentativeName =
     sectionStudents.find((item) => item.enrollment.isClassRepresentative)?.name ?? "Not assigned";
 
