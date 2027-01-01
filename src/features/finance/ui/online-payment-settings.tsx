@@ -2,7 +2,7 @@ import { CheckCircle2, Copy, ExternalLink, RefreshCw, ShieldCheck, TestTube2 } f
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { env } from "../../../shared/config/env";
 import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
+import { DecimalInput, Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { ServerPagination } from "../../../shared/ui/server-pagination";
@@ -314,11 +314,8 @@ export function OnlinePaymentSettings() {
             </div>
             <div className="max-w-sm space-y-1.5">
               <Label htmlFor="minimum-annual-installment">Minimum annual-fee payment (₹)</Label>
-              <Input
+              <DecimalInput
                 id="minimum-annual-installment"
-                type="text"
-                autoComplete="off"
-                inputMode="decimal"
                 value={minimumAnnualInstallment}
                 onChange={(event) => setMinimumAnnualInstallment(event.target.value)}
                 placeholder="Default ₹1"

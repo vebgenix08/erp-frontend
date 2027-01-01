@@ -139,6 +139,8 @@ describe("fee structure duplication", () => {
 
     const name = screen.getByLabelText("Structure name");
     const amounts = screen.getAllByPlaceholderText("Amount (₹)");
+    expect(screen.getByRole("textbox", { name: "Fee component 1 amount (₹)" })).toBe(amounts[0]);
+    expect(amounts[0]).toHaveAttribute("inputmode", "decimal");
     expect(name).toHaveValue("Tuition Plan 2026-27");
     expect(amounts[0]).toHaveValue("990.00");
     expect(screen.getByText(/payment history is not copied/i)).toBeInTheDocument();

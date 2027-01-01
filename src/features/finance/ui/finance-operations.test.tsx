@@ -339,6 +339,26 @@ describe("fee collection fee-order visibility", () => {
     );
   });
 
+  it("uses non-stepping decimal text fields for collection and manual allocations", async () => {
+    configureOnlineFeeOrder();
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Collect" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const amount = dialog.getByRole("textbox", { name: "Amount (INR)" });
+    expect(amount).toHaveAttribute("inputmode", "decimal");
+    await user.clear(amount);
+    await user.type(amount, "100.25");
+    await user.click(dialog.getByRole("button", { name: "Adjust allocation" }));
+    const allocation = dialog.getByRole("textbox", { name: "Allocate to Tuition fee" });
+    expect(allocation).toHaveAttribute("inputmode", "decimal");
+    expect(allocation).toHaveValue("100.25");
+  });
+
   it("accepts editable Razorpay installments without a configured minimum", async () => {
     configureOnlineFeeOrder();
     financeApi.getRazorpayGatewayConfig.mockResolvedValue({

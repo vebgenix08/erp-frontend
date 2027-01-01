@@ -19,7 +19,7 @@ import { useSession } from "../../session/model/session-provider";
 import { getSessionTenantLabel } from "../../session/api/session.api";
 import { useEffect, useState, useRef } from "react";
 import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
+import { DecimalInput, Input } from "../../../shared/ui/input";
 import { Badge } from "../../../shared/ui/badge";
 import { cn } from "../../../shared/ui/utils";
 import {
@@ -1690,8 +1690,8 @@ export function TemplatesManagement() {
                         />
                       )}
                       {f.type === "Number" && (
-                        <Input
-                          type="number"
+                        <DecimalInput
+                          aria-label={f.label}
                           placeholder={`Enter ${f.label.toLowerCase()}`}
                           className="h-8.5 text-xs font-medium"
                         />

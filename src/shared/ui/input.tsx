@@ -70,4 +70,12 @@ const Input = forwardRef<HTMLInputElement, InputProps>(({ className, type, ...pr
 });
 Input.displayName = "Input";
 
+// Keep the mobile decimal keypad without browser wheel or arrow-key stepping.
+// Each form validates the amount against its own limits.
+export function DecimalInput(
+  props: Omit<InputProps, "type" | "inputMode" | "step" | "min" | "max">,
+) {
+  return <Input autoComplete="off" {...props} type="text" inputMode="decimal" />;
+}
+
 export { Input };

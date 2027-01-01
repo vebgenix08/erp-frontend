@@ -49,7 +49,7 @@ import { scheduleName } from "../model/year-copy";
 import { yearLabel } from "../../academic-promotions/promotion";
 import { suggestFeeStructureCopyName } from "../model/fee-structure-copy-name";
 import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
+import { DecimalInput, Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { Badge } from "../../../shared/ui/badge";
 import {
@@ -906,9 +906,8 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
                           </option>
                         ))}
                       </select>
-                      <Input
-                        type="text"
-                        inputMode="decimal"
+                      <DecimalInput
+                        aria-label={`Fee component ${componentIndex + 1} amount (₹)`}
                         placeholder="Amount (₹)"
                         value={comp.amount}
                         onChange={(e) =>

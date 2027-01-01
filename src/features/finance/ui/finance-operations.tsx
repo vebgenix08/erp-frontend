@@ -63,7 +63,7 @@ import {
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
+import { DecimalInput, Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { DateInput } from "../../../shared/ui/date-input";
 import { ModernSelect } from "../../../shared/ui/select";
@@ -1825,11 +1825,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="col-amount">Amount (INR)</Label>
-              <Input
+              <DecimalInput
                 id="col-amount"
                 required
-                inputMode="decimal"
-                type="text"
                 value={amount}
                 aria-invalid={!collectionAmountAllowed}
                 aria-describedby="col-amount-help"
@@ -1997,9 +1995,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                       <TableCell>{money(charge.balanceMinor)}</TableCell>
                       <TableCell>
                         {adjustAllocation ? (
-                          <Input
-                            type="text"
-                            inputMode="decimal"
+                          <DecimalInput
                             value={manualAllocation[charge.id] ?? ""}
                             aria-label={`Allocate to ${charge.label}`}
                             onChange={(event) =>
@@ -2298,10 +2294,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           {adjustmentType === "REFUND" ? (
             <div className="space-y-1.5">
               <Label htmlFor="adj-amount">Refund amount (INR)</Label>
-              <Input
+              <DecimalInput
                 id="adj-amount"
-                type="text"
-                inputMode="decimal"
                 required
                 value={adjustmentAmount}
                 onChange={(event) =>

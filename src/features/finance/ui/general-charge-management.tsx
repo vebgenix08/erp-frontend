@@ -21,7 +21,7 @@ import type { Student } from "../../students/model/student.types";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { Modal } from "../../../shared/ui/modal";
 import { Button } from "../../../shared/ui/button";
-import { Input } from "../../../shared/ui/input";
+import { DecimalInput, Input } from "../../../shared/ui/input";
 import { Label } from "../../../shared/ui/label";
 import { Badge } from "../../../shared/ui/badge";
 import {
@@ -386,11 +386,9 @@ export function GeneralChargeManagement() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="chg-amount">Amount (INR)</Label>
-              <Input
+              <DecimalInput
                 id="chg-amount"
                 required
-                type="text"
-                inputMode="decimal"
                 value={amount}
                 onChange={(e) =>
                   /^\d*(\.\d{0,2})?$/.test(e.target.value) && setAmount(e.target.value)
