@@ -462,7 +462,7 @@ export function OperationalAdminDashboard() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Card 1: Today's Operational Realization Hub */}
         <Card className="lg:col-span-4 p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Today's Operational Realization
@@ -542,7 +542,7 @@ export function OperationalAdminDashboard() {
 
         {/* Card 2: Fee Collection Velocity Trend */}
         <Card className="lg:col-span-4 p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Fee Collection Velocity
@@ -555,7 +555,7 @@ export function OperationalAdminDashboard() {
               {data.paymentsToday} payments today
             </Badge>
           </CardHeader>
-          <CardContent className="p-3.5 space-y-2.5">
+          <CardContent className="@container/velocity p-3.5 space-y-2.5">
             {hasCollectionTrend ? (
               <SvgLineChart
                 labels={collectionLabels}
@@ -569,8 +569,7 @@ export function OperationalAdminDashboard() {
               </div>
             )}
 
-            {/* 3-Column Velocity Summary Ribbon */}
-            <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-2 text-center">
+            <div className="grid gap-2 border-t border-slate-100 pt-2 @min-[22rem]/velocity:grid-cols-3 @min-[22rem]/velocity:text-center [&>div]:flex [&>div]:flex-wrap [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-1 @min-[22rem]/velocity:[&>div]:block">
               <div className="p-1.5 rounded-lg bg-slate-50 border border-slate-100">
                 <p className="text-[9px] font-bold uppercase text-slate-400">Today's Realized</p>
                 <p className="text-xs font-extrabold text-emerald-700 mt-0.5">
@@ -593,7 +592,7 @@ export function OperationalAdminDashboard() {
 
         {/* Card 3: Enrolment by Class & Grade Distribution Matrix */}
         <Card className="lg:col-span-4 p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">Enrolment by Class</CardTitle>
               <p className="text-[11px] text-slate-500 font-medium">Live class-level enrolment</p>
@@ -665,7 +664,7 @@ export function OperationalAdminDashboard() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Card 5: Today's Collections & Payment Modes */}
         <Card className="p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Today's Collections & Modes
@@ -680,7 +679,7 @@ export function OperationalAdminDashboard() {
           </CardHeader>
           <CardContent className="p-3.5 space-y-3 text-xs">
             {/* Real-time Collections vs Outstanding */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
               <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 text-center space-y-0.5">
                 <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-700">
                   Collected Today
@@ -731,7 +730,7 @@ export function OperationalAdminDashboard() {
 
         {/* Card 6: Operational Health & Compliance Center */}
         <Card className="p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">Operational Health</CardTitle>
               <p className="text-[11px] text-slate-500 font-medium">
@@ -829,7 +828,7 @@ export function OperationalAdminDashboard() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* 1. Actionable Exceptions & Priority Queue */}
         <Card className="p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Actionable Exceptions
@@ -985,7 +984,7 @@ export function OperationalAdminDashboard() {
 
         {/* 2. Top Outstanding Classes Leaderboard */}
         <Card className="p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Top Outstanding Classes
@@ -1065,7 +1064,7 @@ export function OperationalAdminDashboard() {
 
         {/* 3. Access & Security Governance Log */}
         <Card className="p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Access & Security Changes
@@ -1143,7 +1142,7 @@ export function OperationalAdminDashboard() {
 
       {/* 6. COLLECTION BY PAYMENT METHOD BREAKDOWN (DUAL BAR & METHOD MATRIX) */}
       <Card className="p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-        <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+        <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
           <div>
             <CardTitle className="text-xs font-bold text-slate-900">
               Today's Collection by Payment Channel
@@ -1188,7 +1187,7 @@ export function OperationalAdminDashboard() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Finance activity is intentionally sourced from the aggregated service response. */}
         <Card className="lg:col-span-6 p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Recent Finance Activity
@@ -1266,7 +1265,7 @@ export function OperationalAdminDashboard() {
 
         {/* Live Operational & Audit Activity Stream (6 Cols) */}
         <Card className="lg:col-span-6 p-0 overflow-hidden border border-slate-200/90 shadow-xs bg-white">
-          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row items-center justify-between">
+          <CardHeader className="p-3.5 pb-2.5 border-b border-slate-100 flex-row flex-wrap gap-2 items-center justify-between">
             <div>
               <CardTitle className="text-xs font-bold text-slate-900">
                 Recent Operational Activity
