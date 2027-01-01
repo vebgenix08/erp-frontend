@@ -170,10 +170,7 @@ export function TeacherProfilePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1400px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="My Profile"
-        description="Employment identity, teaching assignments and academic responsibilities."
-      />
+      <WorkspacePageHeader title="My Profile" />
       <WorkspaceSurface className="overflow-hidden">
         <div className="h-24 bg-[#0f172a]" />
         <div className="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end">
@@ -327,7 +324,9 @@ export function TeacherProfilePage() {
               >
                 <span>
                   <strong className="block text-xs text-slate-950">{assignment.subjectName}</strong>
-                  <small className="text-[10px] text-slate-500">{assignment.campusName}</small>
+                  {workspace.campusBreakdown.length > 1 && (
+                    <small className="text-xs text-slate-500">{assignment.campusName}</small>
+                  )}
                 </span>
                 <span className="text-xs font-semibold text-slate-600">
                   {[assignment.className, assignment.sectionName ?? assignment.subjectBatchName]
@@ -354,7 +353,7 @@ export function TeacherProfilePage() {
           </div>
         ) : (
           <p className="px-4 py-10 text-center text-sm font-semibold text-slate-500">
-            No active teaching assignments exist for this academic year.
+            No class assigned. Please contact the administration.
           </p>
         )}
       </WorkspaceSurface>

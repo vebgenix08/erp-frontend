@@ -3,6 +3,7 @@ import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
   WorkspaceKpi,
+  NoClassAssigned,
   WorkspacePageHeader,
   WorkspaceStatus,
   WorkspaceSurface,
@@ -20,12 +21,11 @@ export function TeacherSelfWorkloadPage() {
   if (workspaceError) return <ErrorState message={workspaceError} />;
   if (!workspace)
     return <ErrorState message="The authenticated user is not linked to an active employee." />;
+  if (!workspace.assignments.length && !workspace.timetableEntries.length)
+    return <NoClassAssigned title="My Workload" />;
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="My Workload"
-        description="Published teaching allocation, capacity and timetable exceptions for the active academic year."
-      />
+      <WorkspacePageHeader title="My Workload" />
       <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <WorkspaceKpi
           label="Required periods"
@@ -97,7 +97,9 @@ export function TeacherSelfWorkloadPage() {
                   <span>
                     <strong className="block text-xs text-slate-950">{issue.reason}</strong>
                     <small className="mt-1 block text-[11px] text-slate-500">
-                      {issue.recommendedAction}
+                      {issue.recommendedAction === "Open Class Setup"
+                        ? "Please contact the administration."
+                        : issue.recommendedAction}
                     </small>
                   </span>
                   <WorkspaceStatus tone={issue.severity === "ERROR" ? "danger" : "warning"}>
@@ -130,7 +132,7 @@ export function TeacherSelfWorkloadPage() {
                     {[
                       assignment.className ?? assignment.programName,
                       assignment.sectionName ?? assignment.subjectBatchName,
-                      assignment.campusName,
+                      workspace.campusBreakdown.length > 1 && assignment.campusName,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

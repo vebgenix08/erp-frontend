@@ -132,7 +132,7 @@ export function TeacherWorkspacePage() {
     return <LoadingState label="Loading academic workspace" />;
   }
   const workspaceUnavailable = !workspaceLoading && (!workspace || Boolean(workspaceError));
-  if (workspaceUnavailable && !["dashboard", "profile"].includes(page.id)) {
+  if (workspaceUnavailable && page.id !== "profile") {
     return (
       <ErrorState
         message={workspaceError ?? "The academic workspace is unavailable."}
@@ -195,8 +195,16 @@ export function TeacherWorkspacePage() {
   else if (page.id === "marks_history") content = <TeacherHistoryPage mode="MARKS" />;
   else if (page.id === "formal_examinations") content = <ExaminationWorkQueuePage />;
   else if (page.id === "mentoring") content = <TeacherMentoringPage />;
-  else if (page.id === "section_workspace") content = <TeacherSectionWorkspacePage />;
-  else content = <TeacherOperationalPage page={page} />;
+  else if (page.id === "section_workspace") {
+    const state = location.state as { sectionId?: unknown; sectionTab?: unknown } | null;
+    content = (
+      <TeacherSectionWorkspacePage
+        key={location.key}
+        initialSection={state?.sectionId}
+        initialTab={state?.sectionTab}
+      />
+    );
+  } else content = <TeacherOperationalPage page={page} />;
 
   return <TeacherPageBoundary>{content}</TeacherPageBoundary>;
 }

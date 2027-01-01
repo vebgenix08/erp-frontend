@@ -250,7 +250,7 @@ export function TeacherClassWorkspacePage() {
     return (
       <EmptyState
         title="No assigned class found"
-        description="An active teaching assignment is required before a class workspace is available."
+        description="Please contact the administration."
       />
     );
   }
@@ -314,7 +314,6 @@ export function TeacherClassWorkspacePage() {
       {/* Header */}
       <WorkspacePageHeader
         title="Class Workspace"
-        description={`${group} · ${currentAssignment.subjectName} · ${currentAssignment.campusName} · ${workspace.academicYear.name} · ${readable(currentAssignment.componentType || "Theory")}`}
         actions={
           <div className="grid w-full min-w-0 grid-cols-2 items-stretch gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal [&>button]:px-2 [&_svg]:mr-0 sm:flex sm:w-auto sm:flex-wrap sm:[&>button]:px-4">
             <Button
@@ -340,7 +339,7 @@ export function TeacherClassWorkspacePage() {
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-xl sm:flex-row sm:items-center sm:gap-3">
             <span className="text-xs font-bold text-slate-700 whitespace-nowrap">
-              Switch assigned class
+              Class and subject
             </span>
             <ModernSelect
               aria-label="Assigned class"
@@ -356,11 +355,16 @@ export function TeacherClassWorkspacePage() {
             />
           </div>
 
-          <WorkspaceStatus tone={currentAssignment.status === "COMPLETE" ? "success" : "warning"}>
-            {currentAssignment.status === "COMPLETE"
-              ? "Timetable Complete"
-              : "Timetable Incomplete"}
-          </WorkspaceStatus>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-600">
+              {readable(currentAssignment.componentType || "Theory")}
+            </span>
+            <WorkspaceStatus tone={currentAssignment.status === "COMPLETE" ? "success" : "warning"}>
+              {currentAssignment.status === "COMPLETE"
+                ? "Timetable Complete"
+                : "Timetable Incomplete"}
+            </WorkspaceStatus>
+          </div>
         </div>
       </WorkspaceSurface>
 
@@ -376,11 +380,9 @@ export function TeacherClassWorkspacePage() {
               <UsersRound size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">
-            {totalStudents > 0 ? `${totalStudents} Students` : "Roster Ready"}
-          </strong>
+          <strong className="mt-2 block text-2xl font-black text-slate-900">{totalStudents}</strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
-            {totalStudents > 0 ? `${activeStudents} Active Students` : "Class Section Roster"}
+            {activeStudents} active
           </span>
         </div>
 
@@ -404,7 +406,7 @@ export function TeacherClassWorkspacePage() {
               ? `${visibleData.attendanceSummary.sessionCount} submitted session${
                   visibleData.attendanceSummary.sessionCount === 1 ? "" : "s"
                 } · ${visibleData.attendanceSummary.presentCount}/${visibleData.attendanceSummary.recordedCount} present`
-              : "No submitted roll calls for this subject and academic year"}
+              : "No attendance submitted"}
           </span>
         </div>
 
@@ -418,9 +420,9 @@ export function TeacherClassWorkspacePage() {
               <Award size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">Not available</strong>
+          <strong className="mt-2 block text-2xl font-black text-slate-900">—</strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
-            No published assessment summary is available
+            No published summary
           </span>
         </div>
 
@@ -507,12 +509,6 @@ export function TeacherClassWorkspacePage() {
                   <dt className="font-semibold text-slate-500">Component</dt>
                   <dd className="font-bold text-slate-900">
                     {readable(currentAssignment.componentType || "Theory")}
-                  </dd>
-                  <dt className="font-semibold text-slate-500">Campus Unit</dt>
-                  <dd className="font-bold text-slate-900">{currentAssignment.campusName}</dd>
-                  <dt className="font-semibold text-slate-500">Academic Year</dt>
-                  <dd className="font-bold text-slate-900">
-                    {workspace.academicYear.name.replace(/^academic year\s*/i, "")}
                   </dd>
                 </dl>
               </div>

@@ -1,5 +1,5 @@
 @media screen and (width < 64rem) {
-  [data-teacher-shell] {
+  body:has([data-teacher-shell]) {
     --teacher-inset: max(0.65rem, env(safe-area-inset-bottom, 0px));
     --teacher-nav-height: 4.25rem;
   }
@@ -56,6 +56,29 @@
   }
   [data-teacher-shell] .app-scroll-region [role="combobox"] {
     height: auto;
+    padding-block: 0.55rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.35;
+    box-shadow: none;
+  }
+  [data-teacher-shell] .app-scroll-region input[type="date"],
+  [data-teacher-shell] .app-scroll-region input::placeholder {
+    font-weight: 500;
+  }
+  [data-teacher-shell] .app-scroll-region :is(.text-xl, .text-2xl, .text-3xl, .text-4xl) {
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  [data-teacher-shell] .app-scroll-region :is(h2, h3, .text-base) {
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  [data-teacher-shell] .teacher-surface {
+    border-radius: 0.875rem;
+  }
+  [data-teacher-shell] .app-scroll-region > .space-y-5 > :not(:last-child) {
+    margin-block-end: 0.875rem;
   }
   [data-teacher-shell] .app-scroll-region button > svg {
     flex-shrink: 0;
@@ -118,52 +141,36 @@
     outline: 2px solid #2563eb;
     outline-offset: -2px;
   }
-  body:has([data-teacher-shell]) .portal-floating-prompt {
-    bottom: calc(5rem + max(0.65rem, env(safe-area-inset-bottom, 0px)));
+  body:has([data-teacher-shell]) :is(.portal-floating-prompt, [data-offline-notice]) {
+    bottom: calc(var(--teacher-nav-height) + var(--teacher-inset) + 0.65rem);
     z-index: 30;
   }
-  body:has([data-teacher-shell] [aria-modal="true"]) .portal-floating-prompt {
+  body:has([data-teacher-shell] [aria-modal="true"])
+    :is(.portal-floating-prompt, [data-offline-notice]) {
     visibility: hidden;
   }
-  body:has([data-notification-setup], [data-app-update]) [data-teacher-shell] .app-scroll-region {
+  body:has([data-notification-setup]) [data-teacher-shell] .app-scroll-region {
     padding-bottom: calc(var(--portal-alert-height, 10rem) + 1rem);
   }
+  body:has([data-app-update]) [data-teacher-shell] .app-scroll-region {
+    margin-bottom: calc(var(--app-update-height, 4.25rem) + 0.875rem);
+  }
   [data-teacher-shell] .teacher-heading {
-    gap: 0.75rem;
+    align-items: center;
+    gap: 0.625rem;
   }
   [data-teacher-shell] .teacher-heading h1 {
-    font-size: 1.1875rem;
+    font-size: 1.0625rem;
+    font-weight: 700;
     line-height: 1.35;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
   [data-teacher-shell] .teacher-heading p {
-    font-size: 0.8rem;
-    line-height: 1.5;
+    font-size: 0.8125rem;
+    line-height: 1.45;
   }
-  .teacher-overview {
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-  }
-  .teacher-overview > * {
-    margin: 0;
-  }
-  .teacher-overview > .teacher-heading {
-    order: -2;
-    padding: 1rem;
-    background: #102445;
-    border-radius: 1.125rem;
-  }
-  .teacher-overview > .teacher-heading h1 {
-    color: white;
-  }
-  .teacher-overview > .teacher-heading p {
-    color: #dbeafe;
-  }
-  .teacher-overview > .teacher-heading button {
-    background: #dceaff;
-    border: none;
-    color: #123a7d;
+  [data-teacher-shell] .app-scroll-region .teacher-actions > button:only-child {
+    min-width: 7rem;
     border-radius: 0.75rem;
   }
   .teacher-totals,
@@ -177,6 +184,34 @@
   .teacher-group-stats > div > strong {
     font-size: 1rem;
     line-height: 1.4;
+  }
+  [data-teacher-shell]
+    .teacher-overview
+    .teacher-surface
+    > div:first-child:has(h2 + p, h2):has(> button) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  [data-teacher-shell] .teacher-overview .teacher-surface > div:first-child:has(h2) > button {
+    border: 0;
+    white-space: nowrap;
+    color: #1d4ed8;
+    padding-inline: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  [data-teacher-shell] .teacher-records td > :not(:first-child) {
+    grid-column: 2;
+  }
+  [data-teacher-shell] .app-scroll-region select {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    box-shadow: none;
+    padding-block: 0.5rem;
+  }
+  [data-teacher-shell] .app-scroll-region .teacher-records td[data-label] > div {
+    min-width: 0;
   }
   .teacher-group-stats > div > div span:first-child {
     font-size: 0.7rem;
@@ -192,7 +227,7 @@
   .teacher-totals .teacher-stat,
   .teacher-roll-summary .teacher-stat {
     display: block;
-    padding: 0.75rem;
+    padding: 0.675rem;
     min-height: auto;
     border-radius: 0.875rem;
   }
@@ -207,7 +242,7 @@
   }
   :is(.teacher-totals, .teacher-roll-summary) .teacher-stat strong {
     margin-top: 0.125rem;
-    font-size: 1.25rem;
+    font-size: 1.0625rem;
     font-variant-numeric: tabular-nums;
   }
   :is(.teacher-totals, .teacher-roll-summary) .teacher-stat div > span {
@@ -215,30 +250,6 @@
     line-height: 1.4;
     font-size: 0.6875rem;
   }
-  .teacher-today {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .teacher-today > div:first-child {
-    grid-column: 1/-1;
-    padding: 0.875rem;
-  }
-  .teacher-today > div:first-child p {
-    margin-top: 0;
-  }
-  .teacher-today > div:first-child p:nth-child(2) {
-    font-size: 1rem;
-    line-height: 1.4;
-    margin-bottom: 0.375rem;
-  }
-  .teacher-today > div:not(:first-child) {
-    justify-content: center;
-    text-align: center;
-    padding: 0.625rem 0.25rem;
-    border-bottom: 0;
-    align-items: flex-start;
-  }
-  .teacher-today > div:not(:first-child) > span:first-child,
-  .teacher-today small,
   .teacher-roll-summary .teacher-stat:nth-child(n + 2) div > span {
     display: none;
   }
@@ -370,7 +381,7 @@
     .teacher-schedule-header div:first-child > p {
       display: none;
     }
-    [data-teacher-shell] {
+    body:has([data-teacher-shell]) {
       --teacher-nav-height: 3.25rem;
     }
     .teacher-dock {

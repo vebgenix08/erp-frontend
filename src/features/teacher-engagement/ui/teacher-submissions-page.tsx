@@ -115,10 +115,7 @@ export function TeacherSubmissionsPage() {
     );
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="Submission Review"
-        description="Review student coursework responses and return clear feedback without changing examination marks."
-      />
+      <WorkspacePageHeader title="Submission Review" description="Review work and give feedback." />
       {error && !selected ? (
         <div
           role="alert"
@@ -151,7 +148,7 @@ export function TeacherSubmissionsPage() {
           <LoadingState label="Loading submissions" />
         ) : items.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px]">
+            <table className="teacher-records w-full min-w-[850px]">
               <thead>
                 <tr className="border-b bg-slate-50 text-left text-[10px] font-extrabold uppercase text-slate-500">
                   <th className="px-4 py-3">Student</th>
@@ -165,25 +162,30 @@ export function TeacherSubmissionsPage() {
               <tbody>
                 {items.map((item) => (
                   <tr key={item.id} className="border-b last:border-0">
-                    <td className="px-4 py-3">
-                      <strong className="block text-sm">{item.studentName}</strong>
-                      {item.courseworkTitle && (
-                        <p className="text-xs text-slate-600">{item.courseworkTitle}</p>
-                      )}
-                      <span className="text-xs text-slate-500">
-                        {item.rollNumber ?? "Roll number not assigned"}
-                      </span>
+                    <td data-label="Student" className="px-4 py-3">
+                      <div>
+                        <strong className="block text-sm">{item.studentName}</strong>
+                        {item.courseworkTitle && (
+                          <p className="text-xs text-slate-600">{item.courseworkTitle}</p>
+                        )}
+                        <span className="text-xs text-slate-500">
+                          {item.rollNumber ?? "Roll number not assigned"}
+                        </span>
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-xs font-semibold text-slate-700">
+                    <td
+                      data-label="Class"
+                      className="px-4 py-3 text-xs font-semibold text-slate-700"
+                    >
                       {[item.className, item.sectionName, item.subjectName]
                         .filter(Boolean)
                         .join(" · ")}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
+                    <td data-label="Submitted" className="px-4 py-3 text-xs text-slate-600">
                       {formatAppDateTime(item.submittedAt)}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1">
+                    <td data-label="Files" className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
                         {!item.fileIds.length && (
                           <span className="text-slate-500" aria-label="No attachments">
                             —
@@ -202,7 +204,7 @@ export function TeacherSubmissionsPage() {
                         ))}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Status" className="px-4 py-3">
                       <Badge
                         variant={
                           item.status === "REVIEWED"
@@ -215,7 +217,7 @@ export function TeacherSubmissionsPage() {
                         {item.status}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-label="Action" className="px-4 py-3">
                       <Button size="sm" variant="outline" onClick={() => openReview(item)}>
                         Review
                       </Button>

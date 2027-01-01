@@ -230,7 +230,7 @@ export function TeacherResourcesPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Teaching Resources"
-        description="Store reusable subject material and share controlled file or web references within assigned academic groups."
+        description="Share files and links with your classes."
         actions={
           <Button onClick={openCreate} disabled={!assignments.length}>
             <Plus />
@@ -354,7 +354,7 @@ export function TeacherResourcesPage() {
       <Modal
         open={dialogOpen}
         title={form.id ? "Edit teaching resource" : "Add teaching resource"}
-        description="File uploads use the tenant document store; Academics retains the subject linkage."
+        description="Choose a subject, then add a file or link."
         onClose={() => {
           if (!busy) setDialogOpen(false);
         }}

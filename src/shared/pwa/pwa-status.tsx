@@ -23,6 +23,21 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const activatedUpdate = useRef(false);
   const serviceWorkerRegistration = useRef<ServiceWorkerRegistration | undefined>(undefined);
   const dismissedUpdate = useRef(false);
+  const banner = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const prompt = banner.current;
+    const root = prompt?.parentElement;
+    if (!prompt || !root || typeof ResizeObserver === "undefined") return;
+    const measure = () => root.style.setProperty("--app-update-height", `${prompt.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(prompt);
+    measure();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--app-update-height");
+    };
+  }, [online, needsRefresh]);
 
   useEffect(() => {
     let disposed = false;
@@ -187,7 +202,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   const updateBannerClass =
     "portal-floating-prompt fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[26rem] rounded-xl border border-slate-800 bg-slate-900 py-2.5 pr-1 pl-3.5 text-sm text-white shadow-lg min-[375px]:inset-x-4 md:inset-x-auto md:right-4 md:z-[100] md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4 md:shadow-2xl";
   return (
-    <aside data-app-update aria-live="polite" className={updateBannerClass}>
+    <aside ref={banner} data-app-update aria-live="polite" className={updateBannerClass}>
       <div className="flex items-center gap-1 md:items-start md:gap-3">
         <div className="hidden rounded-lg bg-white/10 p-2 md:block">
           <RefreshCw size={18} aria-hidden />

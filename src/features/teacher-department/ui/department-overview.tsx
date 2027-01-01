@@ -1,11 +1,5 @@
 import { formatAppDate } from "../../../shared/lib/date-format";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CalendarCheck,
-  CheckCircle2,
-  ClipboardCheck,
-} from "lucide-react";
+import { ArrowRight, CalendarCheck, CheckCircle2, ClipboardCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { TeacherDepartmentWorkspace } from "../model/teacher-department.types";
 import {
@@ -45,16 +39,6 @@ export function DepartmentOverview({
     : coordination
       ? "teaching-allocation"
       : "department-workload";
-  const scopeName = leadership
-    ? "Institution"
-    : coordination
-      ? "Academic operations"
-      : "Department";
-  const dashboardTitle = leadership
-    ? "Institution academic control"
-    : coordination
-      ? "Academic operations control"
-      : "Department academic control";
   const dailyOperationsTitle = leadership
     ? "Institution academic operations"
     : coordination
@@ -169,69 +153,63 @@ export function DepartmentOverview({
 
   return (
     <div className="space-y-5" data-testid="department-operational-overview">
-      <section className="border-y border-slate-200 py-5" aria-labelledby="academic-control-title">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-              {sectionRisks.length ? (
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
-              ) : (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              )}
-              {scopeName} status · {formatAppDate(data.date)}
-            </div>
-            <p className="text-sm font-semibold text-blue-800">{dashboardTitle}</p>
+      <section
+        className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+        aria-labelledby="academic-control-title"
+      >
+        <div className="p-4">
+          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+            <CalendarCheck size={15} className="shrink-0 text-blue-700" aria-hidden />
+            {formatAppDate(data.date)}
+            {data.scope.programName && data.availableScopes.length <= 1
+              ? ` · ${data.scope.programName}`
+              : ""}
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-3">
             <h2
               id="academic-control-title"
-              className="mt-1 text-2xl font-semibold text-slate-950 max-sm:text-lg"
+              className="text-sm font-semibold text-slate-900 lg:text-base"
             >
               {dailyOperationsTitle}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {[data.scope.programName, data.scope.campusName, data.academicYear.name]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-          <div className="flex items-baseline gap-2 lg:text-right">
-            <strong className="text-4xl font-semibold tabular-nums text-slate-950">
+            <strong className="text-base font-bold tabular-nums text-blue-800">
               {readinessScore === null ? "—" : `${readinessScore}%`}
             </strong>
-            <span className="text-sm text-slate-500">daily completion</span>
           </div>
+          {readinessScore !== null && (
+            <progress
+              aria-label="Daily completion"
+              className="mt-2 block h-1.5 w-full overflow-hidden rounded-full accent-blue-600 [&::-webkit-progress-bar]:bg-slate-100 [&::-webkit-progress-value]:bg-blue-600"
+              value={readinessScore}
+              max={100}
+            />
+          )}
         </div>
+        <dl className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 lg:grid-cols-4">
+          {[
+            ["Faculty", data.summary.faculty],
+            ["Class sections", data.summary.sections, `${data.summary.classes} classes`],
+            [
+              "Attendance submitted",
+              attendanceSubmitted,
+              `${data.summary.pendingAttendanceSections} sections pending`,
+            ],
+            ["Marks submitted", marksSubmitted, `${marksPending} registers pending`],
+          ].map(([label, value, detail]) => (
+            <div key={label} className="bg-white px-3 py-3 sm:px-4">
+              <dt className="text-xs font-medium text-slate-600">{label}</dt>
+              <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                <strong className="text-lg font-bold tabular-nums text-slate-950">{value}</strong>
+                {detail && <span className="text-xs text-slate-500">{detail}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
-
-      <dl className="grid grid-cols-2 border-y border-slate-200 xl:grid-cols-4 max-sm:[&>div]:px-2 max-sm:[&>div]:py-3 max-sm:[&>div:nth-child(2)]:border-t-0 max-sm:[&_dt]:normal-case max-sm:[&_dt]:tracking-normal">
-        {[
-          ["Faculty", data.summary.faculty, "active in this scope"],
-          ["Class sections", data.summary.sections, `${data.summary.classes} classes`],
-          [
-            "Attendance submitted",
-            attendanceSubmitted,
-            `${data.summary.pendingAttendanceSections} sections pending`,
-          ],
-          ["Marks submitted", marksSubmitted, `${marksPending} registers pending`],
-        ].map(([label, value, detail], index) => (
-          <div
-            key={label}
-            className={`px-4 py-4 ${index ? "border-t border-slate-200 sm:border-l sm:border-t-0" : ""} ${index === 2 ? "sm:border-l-0 xl:border-l" : ""}`}
-          >
-            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {label}
-            </dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-950">{value}</dd>
-            <p className="mt-1 text-xs text-slate-500">{detail}</p>
-          </div>
-        ))}
-      </dl>
 
       <WorkspaceSurface>
         <div className="border-b border-slate-200 px-4 py-3">
-          <h2 className="font-semibold text-slate-950">Daily completion</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Attendance and marks work that changes throughout the academic year.
-          </p>
+          <h2 className="text-sm font-semibold text-slate-950">Daily completion</h2>
         </div>
         <div className="grid divide-y divide-slate-100 md:grid-cols-2 md:divide-x md:divide-y-0">
           {readinessLanes.map((lane) => {
@@ -321,7 +299,7 @@ export function DepartmentOverview({
               aria-label="Section exceptions"
               tabIndex={0}
             >
-              <table className="w-full min-w-[620px] text-left text-sm">
+              <table className="teacher-records w-full min-w-[620px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Class / section</th>
@@ -332,7 +310,7 @@ export function DepartmentOverview({
                 <tbody className="divide-y divide-slate-100">
                   {sectionRisks.slice(0, 6).map(({ section, blockers, score }) => (
                     <tr key={section.sectionId} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3">
+                      <td data-label="Class / section" className="px-4 py-3">
                         <Link
                           {...target(completionPath, "attention", section.sectionId)}
                           className="font-semibold text-blue-800 hover:underline"
@@ -340,8 +318,10 @@ export function DepartmentOverview({
                           {section.className} · {section.sectionName}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{blockers.join(" · ")}</td>
-                      <td className="px-4 py-3">
+                      <td data-label="Unresolved work" className="px-4 py-3 text-slate-700">
+                        {blockers.join(" · ")}
+                      </td>
+                      <td data-label="Priority" className="px-4 py-3">
                         <WorkspaceStatus tone={score >= 7 ? "danger" : "warning"}>
                           {score >= 7 ? "High" : "Review"}
                         </WorkspaceStatus>

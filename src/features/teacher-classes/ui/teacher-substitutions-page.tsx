@@ -35,7 +35,7 @@ export function TeacherSubstitutionsPage() {
     <div className="mx-auto w-full max-w-[1400px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Substitution Center"
-        description="Temporary assigned coverage and cancelled teaching periods in the selected week."
+        description="Cover classes and cancellations this week."
       />
       <WorkspaceSurface>
         {entries.length ? (

@@ -162,7 +162,7 @@ export function TeacherDailyUpdatesPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Daily Student Updates"
-        description="Publish concise classroom updates to students and parents in your assigned academic scope."
+        description="Share class updates with students and parents."
         actions={
           <Button onClick={openCreate} disabled={!assignments.length}>
             <Plus />

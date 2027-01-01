@@ -6,6 +6,7 @@ import { ModernSelect } from "../../../shared/ui/select";
 import { useTeacherWorkspace } from "../../teacher-workspace/model/teacher-workspace-context";
 import {
   WorkspacePageHeader,
+  NoClassAssigned,
   WorkspaceStatus,
   WorkspaceSurface,
 } from "../../teacher-workspace/ui/teacher-workspace-primitives";
@@ -59,12 +60,10 @@ export function TeacherClassesPage() {
   const section = visibleNavigation
     .flatMap((group) => group.pages)
     .find((page) => page.id === "section_workspace");
+  if (!assignments.length && !hasFilters && !section) return <NoClassAssigned title="My Classes" />;
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="My Classes"
-        description="Assigned classes, sections, subjects, and teaching groups for the current academic year."
-      />
+      <WorkspacePageHeader title="My Classes" />
 
       <WorkspaceSurface>
         <div className="grid items-center gap-3 border-b border-slate-200/80 p-4 sm:grid-cols-[minmax(260px,1fr)_200px]">
@@ -118,7 +117,11 @@ export function TeacherClassesPage() {
                       </WorkspaceStatus>
                     </div>
                     <p className="mt-1.5 text-sm font-medium text-slate-500">
-                      {item.componentType || "Theory"} · {item.campusName}
+                      {item.componentType
+                        ?.toLowerCase()
+                        .replaceAll("_", " ")
+                        .replace(/^./, (letter) => letter.toUpperCase()) || "Theory"}
+                      {!operatingContext.campusId && ` · ${item.campusName}`}
                     </p>
                     <p className="mt-3 text-xs font-semibold text-slate-500">
                       {item.scheduledPeriods} of {item.requiredPeriods} weekly periods scheduled
@@ -145,7 +148,7 @@ export function TeacherClassesPage() {
                   ? "Try another subject or clear the filters."
                   : section
                     ? "Open My Section to manage your class records."
-                    : "Contact your administrator to assign a class."
+                    : "Please contact the administration."
               }
             />
             {hasFilters || section ? (

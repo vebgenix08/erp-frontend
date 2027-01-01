@@ -186,11 +186,6 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
     <div className="mx-auto w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title={title}
-        description={
-          attendance
-            ? "Saved and submitted attendance sessions in your assigned teaching scope."
-            : "Draft, returned, approved and locked marks registers in your assigned subjects."
-        }
         actions={
           <Button variant="outline" disabled={!items.length} onClick={() => download(mode, items)}>
             <Download className="mr-2 h-4 w-4" />
@@ -212,7 +207,7 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
               }}
               className="mt-1.5 h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-900"
             >
-              <option value="">All assigned classes / programs</option>
+              <option value="">All classes</option>
               {classOptions.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
@@ -282,7 +277,7 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
           <LoadingState label={`Loading ${title.toLowerCase()}`} />
         ) : items.length ? (
           <div className="overflow-x-auto">
-            <table className="min-w-[980px] w-full text-left text-xs">
+            <table className="teacher-records min-w-[980px] w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-500">
                   <th className="px-4 py-3">{attendance ? "Date and time" : "Assessment"}</th>
@@ -302,20 +297,30 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
                         const row = item as TeacherAttendanceHistoryItem;
                         return (
                           <tr key={row.id} className="border-b border-slate-100">
-                            <td className="px-4 py-3">
-                              <strong className="block">{date(row.date)}</strong>
-                              <small className="text-slate-500">
-                                {formatClockTime(row.startTime)} - {formatClockTime(row.endTime)}
-                              </small>
+                            <td data-label="Date and time" className="px-4 py-3">
+                              <span>
+                                <strong className="block">{date(row.date)}</strong>
+                                <small className="text-slate-500">
+                                  {formatClockTime(row.startTime)} - {formatClockTime(row.endTime)}
+                                </small>
+                              </span>
                             </td>
-                            <td className="px-4 py-3 font-semibold">{group(row)}</td>
-                            <td className="px-4 py-3 font-semibold">{row.subjectName}</td>
-                            <td className="px-4 py-3">{row.studentCount}</td>
-                            <td className="px-4 py-3 font-bold text-blue-950">
+                            <td data-label="Class / section" className="px-4 py-3 font-semibold">
+                              {group(row)}
+                            </td>
+                            <td data-label="Subject" className="px-4 py-3 font-semibold">
+                              {row.subjectName}
+                            </td>
+                            <td data-label="Students" className="px-4 py-3">
+                              {row.studentCount}
+                            </td>
+                            <td data-label="Present" className="px-4 py-3 font-bold text-blue-950">
                               {row.presentCount}
                             </td>
-                            <td className="px-4 py-3 font-bold text-rose-700">{row.absentCount}</td>
-                            <td className="px-4 py-3">
+                            <td data-label="Absent" className="px-4 py-3 font-bold text-rose-700">
+                              {row.absentCount}
+                            </td>
+                            <td data-label="Status" className="px-4 py-3">
                               <WorkspaceStatus
                                 tone={row.status === "SUBMITTED" ? "success" : "warning"}
                               >
@@ -329,21 +334,31 @@ export function TeacherHistoryPage({ mode }: { mode: Mode }) {
                         const row = item as TeacherMarksHistoryItem;
                         return (
                           <tr key={row.id} className="border-b border-slate-100">
-                            <td className="px-4 py-3">
-                              <strong className="block">{row.assessmentName}</strong>
-                              <small className="text-slate-500">Maximum {row.maximumMarks}</small>
+                            <td data-label="Assessment" className="px-4 py-3">
+                              <span>
+                                <strong className="block">{row.assessmentName}</strong>
+                                <small className="text-slate-500">Maximum {row.maximumMarks}</small>
+                              </span>
                             </td>
-                            <td className="px-4 py-3 font-semibold">{group(row)}</td>
-                            <td className="px-4 py-3 font-semibold">{row.subjectName}</td>
-                            <td className="px-4 py-3">{row.studentCount}</td>
-                            <td className="px-4 py-3 font-bold text-blue-950">
+                            <td data-label="Class / section" className="px-4 py-3 font-semibold">
+                              {group(row)}
+                            </td>
+                            <td data-label="Subject" className="px-4 py-3 font-semibold">
+                              {row.subjectName}
+                            </td>
+                            <td data-label="Students" className="px-4 py-3">
+                              {row.studentCount}
+                            </td>
+                            <td data-label="Recorded" className="px-4 py-3 font-bold text-blue-950">
                               {row.recordedCount}
                             </td>
-                            <td className="px-4 py-3 font-bold text-rose-700">{row.absentCount}</td>
-                            <td className="px-4 py-3 font-bold text-amber-700">
+                            <td data-label="Absent" className="px-4 py-3 font-bold text-rose-700">
+                              {row.absentCount}
+                            </td>
+                            <td data-label="Pending" className="px-4 py-3 font-bold text-amber-700">
                               {row.pendingCount}
                             </td>
-                            <td className="px-4 py-3">
+                            <td data-label="Status" className="px-4 py-3">
                               <WorkspaceStatus tone={marksHistoryStatusTone(row.status)}>
                                 {marksHistoryStatusLabel(row.status)}
                               </WorkspaceStatus>

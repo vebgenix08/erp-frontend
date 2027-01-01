@@ -30,10 +30,37 @@ body:has([data-recovery-screen], [data-account-security]) .portal-floating-promp
     visibility: hidden;
   }
 
+  body:has([data-app-update]) [data-portal-shell] main {
+    margin-bottom: calc(var(--app-update-height, 4.25rem) + 0.875rem);
+  }
+  body:has([data-teacher-shell], [data-portal-shell]) [data-app-update] {
+    left: 0;
+    right: 0;
+    width: min(35rem, calc(100% - 1.5rem));
+    max-width: none;
+    margin-inline: auto;
+    padding: 0.5rem 0.25rem 0.5rem 0.875rem;
+    border-radius: 1.125rem;
+    box-shadow: 0 6px 16px rgb(15 23 42 / 14%);
+  }
+  body:has([data-teacher-shell], [data-portal-shell]) [data-app-update] > div {
+    align-items: center;
+    gap: 0.25rem;
+  }
+  body:has([data-teacher-shell], [data-portal-shell]) [data-app-update] > div > div:nth-child(2) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  body:has([data-teacher-shell], [data-portal-shell]) [data-app-update] button {
+    margin-top: 0;
+    border-radius: 0.75rem;
+  }
+  body:has([data-teacher-shell], [data-portal-shell]):has([role="dialog"][aria-modal="true"])
+    [data-app-update] {
+    visibility: hidden;
+  }
   @media (width >= 48rem) {
-    body:has([data-app-update]) [data-portal-shell] main {
-      margin-bottom: 10rem;
-    }
     body:has([data-notification-setup]) [data-portal-shell] main {
       margin-bottom: calc(var(--portal-alert-height, 10rem) + 1.25rem);
     }
@@ -56,10 +83,6 @@ body:has([data-recovery-screen], [data-account-security]) .portal-floating-promp
   }
 
   /* Tabs take up layout space. Only the floating prompt covers the scroll area. */
-  body:has([data-app-update]):not(:has([data-recovery-screen])) [data-portal-shell] main {
-    margin-bottom: 5.75rem;
-    padding-bottom: 0.75rem;
-  }
 
   body:has([data-notification-setup]):not(:has([data-recovery-screen])) [data-portal-shell] main {
     margin-bottom: calc(var(--portal-alert-height, 9rem) + 1.25rem);

@@ -3,7 +3,6 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarClock,
-  CheckCircle2,
   ChevronRight,
   ClipboardCheck,
   GraduationCap,
@@ -20,7 +19,7 @@ import { useTeacherWorkspace } from "../model/teacher-workspace-context";
 import {
   WorkspaceButton,
   WorkspaceKpi,
-  WorkspacePageHeader,
+  NoClassAssigned,
   WorkspaceSectionHeading,
   WorkspaceStatus,
   WorkspaceSurface,
@@ -36,15 +35,8 @@ function groupLabel(item: { className?: string; sectionName?: string; subjectBat
   );
 }
 
-function scopeLabel(item: {
-  campusName: string;
-  programName?: string;
-  className?: string;
-  sectionName?: string;
-}) {
-  return [item.campusName, item.programName, item.className, item.sectionName]
-    .filter(Boolean)
-    .join(" · ");
+function scopeLabel(item: { programName?: string; className?: string; sectionName?: string }) {
+  return [item.programName, item.className, item.sectionName].filter(Boolean).join(" · ");
 }
 
 function responsibilityLabel(value: string) {
@@ -58,14 +50,8 @@ function responsibilityLabel(value: string) {
 const classWorkspacePath = "/workspace/class-workspace";
 
 export function TeacherDashboardPage() {
-  const {
-    accessLabel,
-    visibleNavigation,
-    operatingContext,
-    workspace,
-    workspaceLoading,
-    workspaceError,
-  } = useTeacherWorkspace();
+  const { visibleNavigation, operatingContext, workspace, workspaceLoading, workspaceError } =
+    useTeacherWorkspace();
   const navigate = useNavigate();
   const visiblePages = visibleNavigation.flatMap((group) => group.pages);
   const pagePath = (id: string) => {
@@ -188,240 +174,293 @@ export function TeacherDashboardPage() {
     .map((item) => ({ ...item, path: pagePath(item.id) }))
     .filter((item) => item.path);
 
+  const hasTeaching = assignments.length > 0 || timetableEntries.length > 0;
+  const sectionPath = pagePath("section_workspace");
+  const classSection = responsibilities.find(
+    (item) => item.responsibilityType === "CLASS_TEACHER" && item.sectionId,
+  );
+  const otherResponsibilities = responsibilities.filter(
+    (item) => hasTeaching || !sectionPath || item.id !== classSection?.id,
+  );
+  const dateLabel = new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date());
+  if (!hasTeaching && !responsibilities.length) {
+    return <NoClassAssigned title={workspace.teacher.fullName} />;
+  }
+
   return (
     <div className="teacher-overview mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title={`Welcome, ${workspace.teacher.fullName}`}
-        description={`${operatingContext.campusName} · ${workspace.academicYear.name} · ${accessLabel}`}
-        actions={
-          pagePath("schedule") ? (
-            <WorkspaceButton
-              variant="primary"
-              icon={CalendarClock}
-              onClick={() => navigate(pagePath("schedule")!)}
-            >
-              Open timetable
-            </WorkspaceButton>
-          ) : undefined
-        }
-      />
-
-      {accessLabel === "Teacher" &&
-      assignments.length === 0 &&
-      !responsibilities.some((item) => item.responsibilityType === "CLASS_TEACHER") ? (
-        <section
-          aria-label="Teaching assignment setup"
-          className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-        >
-          <div className="max-w-3xl">
-            <h2 className="text-sm font-extrabold text-slate-950">No teaching assignment</h2>
-            <p className="mt-1 text-sm leading-5 text-slate-700">
-              No class is assigned to you yet. Please contact your administrator.
-            </p>
-          </div>
-          {pagePath("classes") ? (
-            <WorkspaceButton onClick={() => navigate(pagePath("classes")!)}>
-              View my classes
-            </WorkspaceButton>
-          ) : null}
-        </section>
-      ) : null}
-
-      <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <WorkspaceKpi
-          label="Teaching groups"
-          value={uniqueGroups}
-          detail="Assigned classes and sections"
-          icon={GraduationCap}
-        />
-        <WorkspaceKpi
-          label="Subjects handled"
-          value={uniqueSubjects}
-          detail={`${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}`}
-          icon={BookOpen}
-        />
-        <WorkspaceKpi
-          label="Weekly periods"
-          value={timetableAvailable ? `${scheduled} / ${required}` : "—"}
-          detail={timetableAvailable ? "Scheduled / required" : "Timetable access not enabled"}
-          icon={CalendarClock}
-          tone={timetableAvailable && scheduled < required ? "amber" : "navy"}
-        />
-        <WorkspaceKpi
-          label="Responsibilities"
-          value={responsibilities.length}
-          detail={responsibilities.length ? "Current academic year" : "Teaching assignment only"}
-          icon={ShieldCheck}
-        />
-      </div>
-
-      <WorkspaceSurface>
-        <div className="teacher-today grid divide-y divide-slate-100 lg:grid-cols-[minmax(260px,1.25fr)_repeat(3,minmax(130px,0.75fr))] lg:divide-x lg:divide-y-0">
-          <div className="p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 max-lg:sr-only">
-              Daily teaching control
-            </p>
-            <p className="mt-2 text-lg font-semibold text-slate-950">
-              {!timetableAvailable
-                ? "Timetable access is not enabled for your role"
-                : todayEntries.length
-                  ? `${todayEntries.length} ${todayEntries.length === 1 ? "period" : "periods"} scheduled today`
-                  : "No teaching periods scheduled today"}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              {!timetableAvailable
-                ? "Your assigned class and subject details remain available in My Classes."
-                : todayEntries[0]
-                  ? `First session: ${formatClockTime(todayEntries[0].startTime)} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
-                  : "Use the next teaching-day schedule below to prepare upcoming work."}
-            </p>
-          </div>
-          {dailyMetrics.map((metric) => {
-            const MetricIcon = metric.icon;
-            return (
-              <div key={metric.label} className="flex items-center gap-3 p-4">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700">
-                  <MetricIcon className="h-4 w-4" />
-                </span>
-                <span>
-                  <strong className="block text-xl tabular-nums text-slate-950">
-                    {metric.value}
-                  </strong>
-                  <span className="block text-xs font-semibold text-slate-700">{metric.label}</span>
-                  <small className="text-[10px] text-slate-500">{metric.detail}</small>
-                </span>
-              </div>
-            );
-          })}
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="mb-1 text-xs font-semibold text-slate-500">{dateLabel}</p>
+          <h1 className="text-lg font-bold tracking-tight text-slate-950 lg:text-2xl">
+            {workspace.teacher.fullName}
+          </h1>
         </div>
-      </WorkspaceSurface>
+        {pagePath("schedule") && hasTeaching && (
+          <button
+            type="button"
+            onClick={() => navigate(pagePath("schedule")!)}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100 lg:min-h-11"
+          >
+            <CalendarClock size={16} aria-hidden /> Timetable
+          </button>
+        )}
+      </header>
+      {!hasTeaching && classSection && sectionPath && (
+        <WorkspaceSurface className="overflow-hidden">
+          <div className="bg-slate-900 px-4 py-4 text-white">
+            <p className="text-xs font-medium text-blue-100">My section</p>
+            <h2 className="mt-1 font-bold">{groupLabel(classSection)}</h2>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {[
+              ["STUDENTS", "Students"],
+              ["TIMETABLE", "Class timetable"],
+              ["FOLLOW_UPS", "Follow-ups"],
+              ["EXAMINATIONS", "Examination results"],
+            ].map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                className="flex min-h-12 w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold text-slate-800 hover:bg-blue-50"
+                onClick={() =>
+                  navigate(sectionPath, {
+                    state: { sectionTab: tab, sectionId: classSection.sectionId },
+                  })
+                }
+              >
+                {label}
+                <ChevronRight size={16} aria-hidden className="text-slate-400" />
+              </button>
+            ))}
+          </div>
+        </WorkspaceSurface>
+      )}
+      {hasTeaching && (
+        <>
+          <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4 max-lg:hidden">
+            <WorkspaceKpi
+              label="Teaching groups"
+              value={uniqueGroups}
+              detail="Assigned classes and sections"
+              icon={GraduationCap}
+            />
+            <WorkspaceKpi
+              label="Subjects handled"
+              value={uniqueSubjects}
+              detail={`${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}`}
+              icon={BookOpen}
+            />
+            <WorkspaceKpi
+              label="Weekly periods"
+              value={timetableAvailable ? `${scheduled} / ${required}` : "—"}
+              detail={timetableAvailable ? "Scheduled / required" : "Timetable access not enabled"}
+              icon={CalendarClock}
+              tone={timetableAvailable && scheduled < required ? "amber" : "navy"}
+            />
+            <WorkspaceKpi
+              label="Responsibilities"
+              value={responsibilities.length}
+              detail={
+                responsibilities.length ? "Current academic year" : "Teaching assignment only"
+              }
+              icon={ShieldCheck}
+            />
+          </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
-        <WorkspaceSurface>
-          <WorkspaceSectionHeading
-            title={
-              schedule.offset === 0
-                ? "Today's schedule"
-                : `Next teaching day · ${readableDay(schedule.day)}`
-            }
-            description={
-              schedule.offset === 0
-                ? `${schedule.entries.length} assigned period${schedule.entries.length === 1 ? "" : "s"} today.`
-                : "There are no assigned periods today. Your next published schedule is shown below."
-            }
-            action={
-              pagePath("schedule") ? (
-                <WorkspaceButton onClick={() => navigate(pagePath("schedule")!)}>
-                  Full timetable
-                </WorkspaceButton>
-              ) : undefined
-            }
-          />
-          {!timetableAvailable ? (
-            <p className="px-4 py-10 text-center text-sm font-semibold text-slate-600">
-              Timetable access has not been enabled for your role. Contact your institution
-              administrator if you need timetable access.
-            </p>
-          ) : schedule.entries.length ? (
-            <div className="divide-y divide-slate-100">
-              {schedule.entries.map((item) => (
+          <WorkspaceSurface className="max-lg:hidden">
+            <div className="teacher-today grid divide-y divide-slate-100 lg:grid-cols-[minmax(260px,1.25fr)_repeat(3,minmax(130px,0.75fr))] lg:divide-x lg:divide-y-0">
+              <div className="p-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 max-lg:sr-only">
+                  Daily teaching control
+                </p>
+                <p className="mt-2 text-lg font-semibold text-slate-950">
+                  {!timetableAvailable
+                    ? "Timetable access is not enabled for your role"
+                    : todayEntries.length
+                      ? `${todayEntries.length} ${todayEntries.length === 1 ? "period" : "periods"} scheduled today`
+                      : "No teaching periods scheduled today"}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {!timetableAvailable
+                    ? "Your assigned class and subject details remain available in My Classes."
+                    : todayEntries[0]
+                      ? `First session: ${formatClockTime(todayEntries[0].startTime)} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
+                      : "Use the next teaching-day schedule below to prepare upcoming work."}
+                </p>
+              </div>
+              {dailyMetrics.map((metric) => {
+                const MetricIcon = metric.icon;
+                return (
+                  <div key={metric.label} className="flex items-center gap-3 p-4">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700">
+                      <MetricIcon className="h-4 w-4" />
+                    </span>
+                    <span>
+                      <strong className="block text-xl tabular-nums text-slate-950">
+                        {metric.value}
+                      </strong>
+                      <span className="block text-xs font-semibold text-slate-700">
+                        {metric.label}
+                      </span>
+                      <small className="text-[10px] text-slate-500">{metric.detail}</small>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </WorkspaceSurface>
+
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
+            <WorkspaceSurface className="overflow-hidden">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+                <h2 className="text-sm font-bold text-slate-900">
+                  {schedule.offset === 0
+                    ? "Today's schedule"
+                    : `Next up · ${readableDay(schedule.day)}`}
+                </h2>
+                {timetableAvailable && schedule.entries.length > 0 && (
+                  <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800">
+                    {schedule.entries.length} {schedule.entries.length === 1 ? "period" : "periods"}
+                  </span>
+                )}
+              </div>
+              {!timetableAvailable ? (
+                <p className="px-4 py-10 text-center text-sm font-semibold text-slate-600">
+                  For timetable access, please contact the administration.
+                </p>
+              ) : schedule.entries.length ? (
+                <div className="divide-y divide-slate-100">
+                  {schedule.entries.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() =>
+                        navigate(classWorkspacePath, {
+                          state: { offeringId: item.subjectOfferingId },
+                        })
+                      }
+                      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-4 py-3 text-left transition-colors hover:bg-blue-50/50 sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:gap-3"
+                    >
+                      <span className="max-sm:col-span-full">
+                        <strong className="block text-xs font-semibold text-blue-800">
+                          {formatClockTime(item.startTime)} - {formatClockTime(item.endTime)}
+                        </strong>
+                        <small className="hidden text-[11px] font-semibold text-slate-500 sm:block">
+                          {readableDay(item.dayOfWeek)}
+                        </small>
+                      </span>
+                      <span className="min-w-0">
+                        <strong className="block text-sm font-semibold text-slate-950">
+                          {item.subjectName}
+                        </strong>
+                        <small className="text-xs font-medium text-slate-500">
+                          {groupLabel(item)}
+                        </small>
+                      </span>
+                      <WorkspaceStatus tone={item.state === "SUBSTITUTION" ? "warning" : "info"}>
+                        {item.state === "SUBSTITUTION"
+                          ? "Substitution"
+                          : responsibilityLabel(item.componentType || "Theory")}
+                      </WorkspaceStatus>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="px-4 py-10 text-center text-sm font-semibold text-slate-500">
+                  No timetable published yet.
+                </p>
+              )}
+            </WorkspaceSurface>
+
+            <WorkspaceSurface className="max-lg:hidden">
+              <WorkspaceSectionHeading title="Quick access" />
+              <div className="divide-y divide-slate-100">
+                {quickActions.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => navigate(item.path!)}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-blue-50/50"
+                    >
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-950">
+                        <Icon size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <strong className="block text-xs text-slate-900">{item.label}</strong>
+                        <small className="mt-0.5 block text-[11px] font-medium text-slate-500">
+                          {item.description}
+                        </small>
+                      </span>
+                      <ChevronRight size={15} className="text-slate-400" />
+                    </button>
+                  );
+                })}
+              </div>
+            </WorkspaceSurface>
+          </div>
+        </>
+      )}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
+        {assignments.length > 0 && (
+          <WorkspaceSurface className="max-lg:order-last">
+            <WorkspaceSectionHeading
+              title="My teaching assignments"
+              action={
+                pagePath("classes") ? (
+                  <WorkspaceButton onClick={() => navigate(pagePath("classes")!)}>
+                    View all classes
+                  </WorkspaceButton>
+                ) : undefined
+              }
+            />
+            <div className="divide-y divide-slate-100 lg:hidden">
+              {assignments.slice(0, 8).map((item) => (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() =>
-                    navigate(classWorkspacePath, {
-                      state: { offeringId: item.subjectOfferingId },
-                    })
+                    navigate(classWorkspacePath, { state: { offeringId: item.subjectOfferingId } })
                   }
-                  className="grid w-full gap-3 px-4 py-4 text-left transition-colors hover:bg-blue-50/50 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-1 max-sm:[&>span:first-child]:col-span-full max-sm:[&>span:first-child>small]:hidden max-sm:[&>span:nth-child(2)>strong]:whitespace-normal sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:items-center"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-blue-50"
                 >
-                  <span>
-                    <strong className="block text-xs text-slate-900">
-                      {formatClockTime(item.startTime)} - {formatClockTime(item.endTime)}
-                    </strong>
-                    <small className="text-[11px] font-semibold text-slate-500">
-                      {readableDay(item.dayOfWeek)}
-                    </small>
-                  </span>
-                  <span className="min-w-0">
-                    <strong className="block truncate text-sm text-slate-950">
+                  <span className="min-w-0 flex-1">
+                    <strong className="block text-sm font-semibold text-slate-900">
                       {item.subjectName}
                     </strong>
-                    <small className="text-xs font-medium text-slate-500">{groupLabel(item)}</small>
+                    <span className="mt-1 block text-xs text-slate-500">
+                      {groupLabel(item)} · {responsibilityLabel(item.assignmentRole)}
+                    </span>
                   </span>
-                  <WorkspaceStatus tone={item.state === "SUBSTITUTION" ? "warning" : "info"}>
-                    {item.state === "SUBSTITUTION" ? "Substitution" : item.componentType}
-                  </WorkspaceStatus>
+                  <span className="text-xs font-medium tabular-nums text-slate-600">
+                    {timetableAvailable ? `${item.scheduledPeriods}/${item.requiredPeriods}` : "—"}{" "}
+                    periods
+                  </span>
+                  <ChevronRight size={16} className="shrink-0 text-slate-400" aria-hidden />
                 </button>
               ))}
             </div>
-          ) : (
-            <p className="px-4 py-10 text-center text-sm font-semibold text-slate-500">
-              No published teaching timetable is assigned in this campus.
-            </p>
-          )}
-        </WorkspaceSurface>
-
-        <WorkspaceSurface>
-          <WorkspaceSectionHeading
-            title="Quick access"
-            description="Open the academic work available in your current scope."
-          />
-          <div className="divide-y divide-slate-100">
-            {quickActions.map((item) => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => navigate(item.path!)}
-                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-blue-50/50"
-                >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-950">
-                    <Icon size={16} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <strong className="block text-xs text-slate-900">{item.label}</strong>
-                    <small className="mt-0.5 block text-[11px] font-medium text-slate-500">
-                      {item.description}
-                    </small>
-                  </span>
-                  <ChevronRight size={15} className="text-slate-400" />
-                </button>
-              );
-            })}
-          </div>
-        </WorkspaceSurface>
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
-        <WorkspaceSurface>
-          <WorkspaceSectionHeading
-            title="My teaching assignments"
-            description="Subjects, class sections and weekly timetable coverage."
-            action={
-              pagePath("classes") ? (
-                <WorkspaceButton onClick={() => navigate(pagePath("classes")!)}>
-                  View all classes
-                </WorkspaceButton>
-              ) : undefined
-            }
-          />
-          <div className="overflow-x-auto">
-            <table className="teacher-records w-full min-w-[720px] border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-left">
-                  {["Class / Section", "Subject", "Role", "Periods", "Status"].map((label) => (
-                    <th
-                      key={label}
-                      className="px-4 py-3 text-[10px] font-extrabold uppercase text-slate-500"
-                    >
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {assignments.length ? (
-                  assignments.slice(0, 8).map((item) => (
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="teacher-records w-full min-w-[720px] border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left">
+                    {["Class / Section", "Subject", "Role", "Periods", "Status"].map((label) => (
+                      <th
+                        key={label}
+                        className="px-4 py-3 text-[10px] font-extrabold uppercase text-slate-500"
+                      >
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {assignments.slice(0, 8).map((item) => (
                     <tr
                       key={item.id}
                       onClick={() =>
@@ -481,24 +520,15 @@ export function TeacherDashboardPage() {
                         </WorkspaceStatus>
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-10 text-center text-sm font-semibold text-slate-500"
-                    >
-                      No active teaching assignments in this campus.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </WorkspaceSurface>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </WorkspaceSurface>
+        )}
 
-        <div className="space-y-5">
-          {incompleteAssignments.length || visibleIssues.length ? (
+        <div className="space-y-5 empty:hidden">
+          {hasTeaching && (incompleteAssignments.length || visibleIssues.length) ? (
             <WorkspaceSurface>
               <WorkspaceSectionHeading
                 title="Action required"
@@ -518,7 +548,9 @@ export function TeacherDashboardPage() {
                       <span className="min-w-0 flex-1">
                         <strong className="block text-xs text-slate-900">{item.reason}</strong>
                         <small className="mt-1 block text-[11px] font-medium text-slate-500">
-                          {item.recommendedAction}
+                          {item.recommendedAction === "Open Class Setup"
+                            ? "Please contact the administration."
+                            : item.recommendedAction}
                         </small>
                       </span>
                     </button>
@@ -543,21 +575,20 @@ export function TeacherDashboardPage() {
             </WorkspaceSurface>
           ) : null}
 
-          <WorkspaceSurface>
-            <WorkspaceSectionHeading
-              title="Academic responsibilities"
-              description="Leadership and student-support scope for this year."
-            />
-            {responsibilities.length ? (
+          {otherResponsibilities.length > 0 && (
+            <WorkspaceSurface>
+              <WorkspaceSectionHeading title="My responsibilities" />
               <div className="divide-y divide-slate-100">
-                {responsibilities.map((item) => {
+                {otherResponsibilities.map((item) => {
                   const path = responsibilityPath(item.responsibilityType);
                   return (
                     <button
                       type="button"
                       key={item.id}
                       disabled={!path}
-                      onClick={() => path && navigate(path)}
+                      onClick={() =>
+                        path && navigate(path, { state: { sectionId: item.sectionId } })
+                      }
                       className="flex w-full items-start gap-3 px-4 py-3.5 text-left enabled:hover:bg-blue-50/50 disabled:cursor-default"
                     >
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-950">
@@ -576,16 +607,8 @@ export function TeacherDashboardPage() {
                   );
                 })}
               </div>
-            ) : (
-              <div className="flex items-start gap-3 px-4 py-5">
-                <CheckCircle2 size={17} className="mt-0.5 text-blue-950" />
-                <p className="text-xs font-semibold leading-5 text-slate-600">
-                  No additional academic responsibility is assigned. Your access is limited to the
-                  teaching assignments listed here.
-                </p>
-              </div>
-            )}
-          </WorkspaceSurface>
+            </WorkspaceSurface>
+          )}
         </div>
       </div>
     </div>

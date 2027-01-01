@@ -211,7 +211,7 @@ const submissionLabels = {
 } satisfies Record<TeacherMarksHistoryItem["status"], string>;
 const completedStatus = (label: string) => ["Submitted", "Approved", "Locked"].includes(label);
 function AcademicReportFilters() {
-  const { operatingContext, accessLabel } = useTeacherWorkspace();
+  const { operatingContext } = useTeacherWorkspace();
   const [workspace, setWorkspace] = useState<TeacherMarksWorkspace | null>(null);
   const [attendanceHistory, setAttendanceHistory] = useState<TeacherAttendanceHistoryItem[]>([]);
   const [marksHistory, setMarksHistory] = useState<TeacherMarksHistoryItem[]>([]);
@@ -561,10 +561,7 @@ function AcademicReportFilters() {
 
   return (
     <div className="mx-auto w-full max-w-[1700px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="Academic Reports"
-        description={`${operatingContext.academicYearName} · ${operatingContext.campusName} · ${accessLabel}`}
-      />
+      <WorkspacePageHeader title="Academic Reports" />
 
       <WorkspaceSurface>
         <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4">
@@ -883,10 +880,7 @@ function AcademicReportFilters() {
             description="Select the required report type and filters, then generate the report."
           />
         ) : isTest && !workspace?.selectedOffering ? (
-          <EmptyState
-            title="No teaching assignment"
-            description="No active subject offering is assigned in the selected academic year."
-          />
+          <EmptyState title="No class assigned" description="Please contact the administration." />
         ) : isTest && !offeringId ? (
           <EmptyState
             title="Select a subject"
@@ -897,7 +891,7 @@ function AcademicReportFilters() {
         ) : isTest && !workspace?.selectedAssessment ? (
           <EmptyState
             title="No configured assessment"
-            description="Configure an assessment before generating a test report."
+            description="Please contact the administration."
           />
         ) : reportType === "DAILY_ATTENDANCE" ? (
           <WorkspaceDataTable

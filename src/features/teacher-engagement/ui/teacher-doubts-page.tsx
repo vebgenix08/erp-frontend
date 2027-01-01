@@ -142,7 +142,7 @@ export function TeacherDoubtsPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Academic Doubts"
-        description="Answer student questions within your assigned subjects and preserve the complete discussion history."
+        description="Reply to questions from your students."
       />
       {error ? (
         <div

@@ -8,6 +8,9 @@ import {
 } from "../../../shared/lib/tabular-export";
 import {
   CheckCircle2,
+  BookOpen,
+  Info,
+  AlertCircle,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -27,23 +30,45 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { cn } from "../../../shared/ui/utils";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 
+export function NoClassAssigned({ title }: { title?: string }) {
+  return (
+    <div className="mx-auto w-full max-w-[1500px] space-y-4 p-4 sm:p-5 lg:p-6">
+      {title && <WorkspacePageHeader title={title} />}
+      <section
+        role="status"
+        className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700">
+          <BookOpen size={19} aria-hidden />
+        </span>
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">No class assigned</h2>
+          <p className="mt-1 text-[13px] text-slate-600">Please contact the administration.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function WorkspacePageHeader({
   title,
   description,
   actions,
 }: {
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
 }) {
   return (
     <div className="teacher-heading flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0 flex-[1_1_26rem] [overflow-wrap:anywhere]">
+      <div className="min-w-0 flex-[1_1_26rem] [overflow-wrap:anywhere] max-sm:flex-auto">
         <h1 className="text-2xl font-extrabold text-slate-950">{title}</h1>
-        <p className="mt-1 max-w-4xl text-sm font-medium text-slate-500">{description}</p>
+        {description && (
+          <p className="mt-1 max-w-4xl text-sm font-medium text-slate-500">{description}</p>
+        )}
       </div>
       {actions ? (
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full">
+        <div className="teacher-actions flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:has-[div]:w-full">
           {actions}
         </div>
       ) : null}
@@ -93,7 +118,12 @@ export function WorkspaceSurface({
   className?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-lg border border-slate-200 bg-white", className)}>
+    <section
+      className={cn(
+        "teacher-surface min-w-0 rounded-lg border border-slate-200 bg-white",
+        className,
+      )}
+    >
       {children}
     </section>
   );
@@ -163,7 +193,7 @@ export function WorkspaceStatus({
   tone?: "success" | "warning" | "danger" | "info" | "neutral";
 }) {
   const colors = {
-    success: "border-blue-200 bg-blue-50 text-blue-950",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
     warning: "border-amber-200 bg-amber-50 text-amber-700",
     danger: "border-rose-200 bg-rose-50 text-rose-700",
     info: "border-blue-200 bg-blue-50 text-blue-700",
@@ -189,18 +219,20 @@ export function WorkspaceAlert({
   tone?: "success" | "danger" | "info";
 }) {
   const colors = {
-    success: "border-blue-200 bg-blue-50 text-blue-950",
+    success: "border-emerald-200 bg-emerald-50 text-emerald-800",
     danger: "border-rose-200 bg-rose-50 text-rose-800",
     info: "border-blue-200 bg-blue-50 text-blue-800",
   } as const;
+  const Icon = tone === "danger" ? AlertCircle : tone === "success" ? CheckCircle2 : Info;
   return (
     <div
+      role={tone === "danger" ? "alert" : "status"}
       className={cn(
-        "flex items-start gap-3 rounded-md border px-4 py-3 text-xs font-semibold",
+        "flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium",
         colors[tone],
       )}
     >
-      <CheckCircle2 size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="leading-5">{children}</div>
     </div>
   );

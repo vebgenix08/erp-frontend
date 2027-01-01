@@ -69,6 +69,9 @@ export const friendlyApiMessage = (error: unknown): string => {
   if (errorName === "AbortError" || /signal is aborted without reason/i.test(message)) {
     return "This view was interrupted while loading. Please try again.";
   }
+  if (/Task timed out after [\d.]+ seconds|Lambda:ExecutionTimeout/i.test(message)) {
+    return "The service took too long to respond. Please try again.";
+  }
   if (INTERNAL_SERVICE_DETAIL.test(message)) {
     return "The system is temporarily busy. Please try again in a moment.";
   }

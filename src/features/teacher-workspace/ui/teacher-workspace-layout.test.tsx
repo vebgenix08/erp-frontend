@@ -164,6 +164,9 @@ describe("TeacherWorkspaceLayout campus selection", () => {
       mocks.activeRole = role;
       mocks.getTeacherWorkloadWorkspace.mockResolvedValue({
         ...workspace,
+        assignments: [
+          { campusId: "campus-home" } as TeacherWorkloadWorkspace["assignments"][number],
+        ],
         teacher: {
           ...workspace.teacher,
           fullName: "teaching.staff@example.com",

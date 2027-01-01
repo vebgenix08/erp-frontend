@@ -18,6 +18,7 @@ import {
   WorkspaceAlert,
   WorkspaceButton,
   WorkspacePageHeader,
+  NoClassAssigned,
   WorkspaceStatus,
   WorkspaceSurface,
 } from "./teacher-workspace-primitives";
@@ -376,79 +377,12 @@ export function TeacherMarksPage() {
   const assessment = workspace?.selectedAssessment;
   const students = workspace?.students ?? [];
   const locked = workspace?.sheet?.status === "LOCKED";
+  if (!workspace?.selectedOffering && !workspace?.offerings.length && !error)
+    return <NoClassAssigned title="Marks Register" />;
 
   return (
     <div className="mx-auto w-full max-w-[1700px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="Marks Register"
-        description="Enter direct marks or rubric scores, import an Excel workbook, review calculated grades and submit results for moderation."
-        actions={
-          <div className="grid min-w-0 grid-cols-2 gap-2 max-sm:w-full max-sm:[&>button]:px-1.5 2xl:flex 2xl:flex-wrap">
-            <WorkspaceButton
-              icon={Download}
-              disabled={loading || !workspace?.selectedAssessment || !students.length}
-              onClick={() => void downloadTemplate()}
-            >
-              Excel template
-            </WorkspaceButton>
-            <WorkspaceButton
-              icon={Upload}
-              disabled={loading || busy || !workspace?.canEdit || !students.length}
-              onClick={() => importInputRef.current?.click()}
-            >
-              Import Excel
-            </WorkspaceButton>
-            <WorkspaceButton
-              icon={Save}
-              disabled={loading || busy || !workspace?.canEdit || !students.length}
-              onClick={() => void persist(false)}
-            >
-              Save draft
-            </WorkspaceButton>
-            <WorkspaceButton
-              variant="primary"
-              icon={Send}
-              disabled={loading || busy || !canSubmitMarks}
-              onClick={() => void persist(true)}
-            >
-              {workspace?.selectedAssessment?.moderationRequired
-                ? "Submit for moderation"
-                : "Submit marks"}
-            </WorkspaceButton>
-          </div>
-        }
-      />
-
-      <input
-        ref={importInputRef}
-        type="file"
-        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        className="hidden"
-        aria-label="Import gradebook Excel workbook"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) void importWorkbook(file);
-        }}
-      />
-
-      {notice ? <WorkspaceAlert tone="success">{notice}</WorkspaceAlert> : null}
-      {error ? <WorkspaceAlert tone="danger">{error}</WorkspaceAlert> : null}
-      {loading && workspace ? (
-        <WorkspaceAlert tone="info">Loading the selected class and assessment…</WorkspaceAlert>
-      ) : null}
-      {workspace?.sheet?.status === "CHANGES_REQUESTED" ? (
-        <WorkspaceAlert tone="info">
-          Changes requested by the moderator
-          {workspace.sheet.moderationNote ? `: ${workspace.sheet.moderationNote}` : "."}
-        </WorkspaceAlert>
-      ) : null}
-      {workspace?.canEdit && students.length > 0 && !canSubmitMarks ? (
-        <WorkspaceAlert tone="info">
-          Before submitting, enter valid marks for each student or mark them absent. Complete every
-          rubric criterion when rubric grading is used.
-        </WorkspaceAlert>
-      ) : null}
-
+      <WorkspacePageHeader title="Marks Register" />
       <WorkspaceSurface>
         <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 xl:grid-cols-4 items-center [&>div]:min-w-0">
           <div className="xl:col-span-2">
@@ -511,25 +445,101 @@ export function TeacherMarksPage() {
             </span>
             <div className="flex min-h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-2xs">
               <WorkspaceStatus tone={locked ? "success" : workspace?.sheet ? "warning" : "neutral"}>
-                Marks register · {workspace?.sheet?.status ?? "Not started"}
+                {workspace?.sheet?.status
+                  .toLowerCase()
+                  .replaceAll("_", " ")
+                  .replace(/^./, (letter) => letter.toUpperCase()) ?? "Not started"}
               </WorkspaceStatus>
             </div>
           </div>
         </div>
       </WorkspaceSurface>
+      {assessment && students.length > 0 && (
+        <>
+          <div className="grid min-w-0 grid-cols-2 gap-2 max-sm:w-full max-sm:[&>button]:px-1.5 2xl:flex 2xl:flex-wrap">
+            <WorkspaceButton
+              icon={Download}
+              disabled={loading || !workspace?.selectedAssessment || !students.length}
+              onClick={() => void downloadTemplate()}
+            >
+              Excel template
+            </WorkspaceButton>
+            {workspace?.canEdit && (
+              <>
+                {" "}
+                <WorkspaceButton
+                  icon={Upload}
+                  disabled={loading || busy || !workspace?.canEdit || !students.length}
+                  onClick={() => importInputRef.current?.click()}
+                >
+                  Import Excel
+                </WorkspaceButton>
+                <WorkspaceButton
+                  icon={Save}
+                  disabled={loading || busy || !workspace?.canEdit || !students.length}
+                  onClick={() => void persist(false)}
+                >
+                  Save draft
+                </WorkspaceButton>
+                <WorkspaceButton
+                  variant="primary"
+                  icon={Send}
+                  disabled={loading || busy || !canSubmitMarks}
+                  onClick={() => void persist(true)}
+                >
+                  {workspace?.selectedAssessment?.moderationRequired
+                    ? "Submit for moderation"
+                    : "Submit marks"}
+                </WorkspaceButton>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        className="hidden"
+        aria-label="Import gradebook Excel workbook"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) void importWorkbook(file);
+        }}
+      />
+
+      {notice ? <WorkspaceAlert tone="success">{notice}</WorkspaceAlert> : null}
+      {error ? <WorkspaceAlert tone="danger">{error}</WorkspaceAlert> : null}
+      {loading && workspace ? (
+        <WorkspaceAlert tone="info">Loading the selected class and assessment…</WorkspaceAlert>
+      ) : null}
+      {workspace?.sheet?.status === "CHANGES_REQUESTED" ? (
+        <WorkspaceAlert tone="info">
+          Changes requested by the moderator
+          {workspace.sheet.moderationNote ? `: ${workspace.sheet.moderationNote}` : "."}
+        </WorkspaceAlert>
+      ) : null}
+      {workspace?.canEdit && students.length > 0 && !canSubmitMarks ? (
+        <WorkspaceAlert tone="info">
+          Enter valid marks for each student or mark them absent.
+          {workspace.selectedAssessment?.scoringMode === "RUBRIC" &&
+            " Complete all rubric criteria."}
+        </WorkspaceAlert>
+      ) : null}
 
       {!workspace?.selectedOffering ? (
         <WorkspaceSurface>
           <EmptyState
-            title="No teaching assignment"
-            description="No active subject offering is assigned to this teacher in the selected academic year."
+            title="Select a class"
+            description="Choose a subject to see its marks register."
           />
         </WorkspaceSurface>
       ) : !assessment ? (
         <WorkspaceSurface>
           <EmptyState
             title="No configured assessment"
-            description="A Tenant Admin or authorized academic owner must open an assessment before marks can be recorded."
+            description="Please contact the administration."
           />
         </WorkspaceSurface>
       ) : !students.length ? (
@@ -551,15 +561,17 @@ export function TeacherMarksPage() {
                 absent · {students.length - recorded} pending
               </p>
             </div>
-            <WorkspaceStatus tone={assessment.status === "OPEN" ? "warning" : "neutral"}>
-              Assessment window · {assessment.status}
-            </WorkspaceStatus>
+            {!locked && (
+              <WorkspaceStatus tone={assessment.status === "OPEN" ? "success" : "neutral"}>
+                Assessment window · {assessment.status.toLowerCase().replaceAll("_", " ")}
+              </WorkspaceStatus>
+            )}
           </div>
-          <WorkspaceAlert>
-            Attendance covers {formatAppDate(assessment.attendanceWindowStart)} through{" "}
-            {formatAppDate(assessment.attendanceWindowEnd)}. It is calculated only from submitted
-            subject-attendance sessions.
-          </WorkspaceAlert>
+          <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-600">
+            Submitted attendance · {formatAppDate(assessment.attendanceWindowStart)}
+            {assessment.attendanceWindowStart !== assessment.attendanceWindowEnd &&
+              ` through ${formatAppDate(assessment.attendanceWindowEnd)}`}
+          </p>
           <div className="overflow-x-auto">
             <table className="teacher-records min-w-[1100px] w-full text-left">
               <thead>

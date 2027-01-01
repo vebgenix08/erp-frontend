@@ -211,7 +211,7 @@ export function TeacherDiaryPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Teaching Diary"
-        description="Record what was actually taught. Recorded entries are preserved as the academic delivery history."
+        description="Record lessons and homework."
         actions={
           <Button onClick={openCreate} disabled={!assignments.length}>
             <Plus />

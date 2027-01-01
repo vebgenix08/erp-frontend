@@ -220,7 +220,7 @@ export function TeacherLessonPlansPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Lesson Plans"
-        description="Prepare instruction for an assigned class and move each plan through a controlled readiness and completion lifecycle."
+        description="Plan lessons and track completion."
         actions={
           <Button onClick={openCreate} disabled={!assignments.length}>
             <Plus />

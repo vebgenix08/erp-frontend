@@ -34,7 +34,8 @@ import type {
   TeacherSectionWorkspaceResult,
 } from "../model/teacher-section.types";
 
-type Tab = "OVERVIEW" | "STUDENTS" | "EXAMINATIONS" | "TIMETABLE" | "FOLLOW_UPS";
+const tabs = ["OVERVIEW", "STUDENTS", "EXAMINATIONS", "TIMETABLE", "FOLLOW_UPS"] as const;
+type Tab = (typeof tabs)[number];
 const today = () => appDateInput();
 const dateLabel = (value?: string) =>
   value
@@ -43,11 +44,19 @@ const dateLabel = (value?: string) =>
       )
     : "Not scheduled";
 
-export function TeacherSectionWorkspacePage() {
+export function TeacherSectionWorkspacePage({
+  initialTab,
+  initialSection,
+}: {
+  initialTab?: unknown;
+  initialSection?: unknown;
+}) {
   const { operatingContext, workspace, workspaceLoading, workspaceError } = useTeacherWorkspace();
   const [data, setData] = useState<TeacherSectionWorkspaceResult | null>(null);
-  const [sectionId, setSectionId] = useState("");
-  const [tab, setTab] = useState<Tab>("OVERVIEW");
+  const [sectionId, setSectionId] = useState(
+    typeof initialSection === "string" ? initialSection : "",
+  );
+  const [tab, setTab] = useState<Tab>(() => tabs.find((item) => item === initialTab) ?? "OVERVIEW");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -170,7 +179,7 @@ export function TeacherSectionWorkspacePage() {
   if (workspace && !effectiveSectionId)
     return (
       <div className="p-6 text-sm text-slate-600">
-        No section assigned at this campus. Contact your administrator.
+        No section assigned. Please contact the administration.
       </div>
     );
   if (!workspace)
@@ -240,18 +249,16 @@ export function TeacherSectionWorkspacePage() {
           </div>
           <WorkspaceSurface>
             <div className="flex flex-wrap gap-1 border-b border-slate-200 p-2 max-sm:[&>button]:grow">
-              {(["OVERVIEW", "STUDENTS", "EXAMINATIONS", "TIMETABLE", "FOLLOW_UPS"] as Tab[]).map(
-                (item) => (
-                  <button
-                    key={item}
-                    aria-pressed={tab === item}
-                    onClick={() => setTab(item)}
-                    className={`min-h-10 whitespace-nowrap rounded-md px-4 text-xs font-extrabold ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-                  >
-                    {item.replace("_", " ")}
-                  </button>
-                ),
-              )}
+              {tabs.map((item) => (
+                <button
+                  key={item}
+                  aria-pressed={tab === item}
+                  onClick={() => setTab(item)}
+                  className={`min-h-10 whitespace-nowrap rounded-md px-4 text-xs font-extrabold ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                >
+                  {item.replace("_", " ")}
+                </button>
+              ))}
             </div>
             {tab === "OVERVIEW" ? (
               <div className="grid gap-5 p-5 xl:grid-cols-2">

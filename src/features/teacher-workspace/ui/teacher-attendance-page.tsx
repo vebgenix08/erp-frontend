@@ -36,6 +36,7 @@ import {
   WorkspaceButton,
   WorkspaceKpi,
   WorkspacePageHeader,
+  NoClassAssigned,
   WorkspaceStatus,
   WorkspaceSurface,
 } from "./teacher-workspace-primitives";
@@ -302,6 +303,8 @@ export function TeacherAttendancePage() {
 
   const selected = workspace?.selectedSession;
   const students = workspace?.students ?? [];
+  if (!classOptions.length && !selected && !workspace?.sessions.length)
+    return <NoClassAssigned title="Attendance" />;
   const locked = workspace?.attendance?.status === "SUBMITTED";
   const correctionHistory = workspace?.attendance?.correctionHistory ?? [];
   const correctionMode = locked && isCorrecting && workspace?.canCorrect === true;
@@ -322,10 +325,99 @@ export function TeacherAttendancePage() {
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5 p-4 sm:p-5 lg:p-6">
-      <WorkspacePageHeader
-        title="Student Roll Call & Attendance"
-        description="Record student attendance against assigned teaching classes and sessions. Select class and date to mark Present or Absent."
-        actions={
+      <WorkspacePageHeader title="Student Roll Call & Attendance" />
+      <WorkspaceSurface>
+        {/* Class and Session Selection Controls */}
+        <div className="grid items-start gap-3.5 border-b border-slate-100 p-4 sm:grid-cols-2 2xl:grid-cols-12">
+          {/* Class Selector */}
+          <div className="min-w-0 2xl:col-span-3">
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
+              Select Class & Subject
+            </span>
+            <ModernSelect
+              value={selectedClassOfferingId || classOptions[0]?.value || ""}
+              disabled={!classOptions.length}
+              onValueChange={onClassSelect}
+              aria-label="Select class and subject"
+              placeholder="Choose assigned class..."
+              options={classOptions}
+              className="h-auto min-h-10 w-full min-w-0 whitespace-normal py-2 [&>span]:line-clamp-2 [&>span]:whitespace-normal [&>span]:text-left"
+            />
+          </div>
+
+          {/* Date Picker */}
+          <label className="min-w-0 2xl:col-span-2">
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
+              Attendance Date
+            </span>
+            <input
+              type="date"
+              value={date}
+              max={localDateValue()}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setLessonId("");
+              }}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold shadow-2xs outline-none focus:border-brand-500"
+            />
+          </label>
+
+          {/* Session / Period Selector */}
+          <div className="min-w-0 2xl:col-span-4">
+            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
+              Class session
+            </span>
+            {sessionOptions.length ? (
+              <ModernSelect
+                value={lessonId}
+                aria-label="Class session"
+                onValueChange={(val) => {
+                  setLessonId(val);
+                  void load({ lessonId: val, offeringId: selectedClassOfferingId });
+                }}
+                placeholder="Select a class session"
+                options={sessionOptions}
+                className="h-auto min-h-10 w-full min-w-0 whitespace-normal py-2 [&>span]:line-clamp-2 [&>span]:whitespace-normal [&>span]:text-left"
+              />
+            ) : (
+              <p className="py-1 text-[13px] text-slate-600" role="status">
+                {loading ? "Loading sessions…" : "No class scheduled for this date."}
+              </p>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!classOptions.length || busy || isFutureAttendanceDate}
+              onClick={() => {
+                if (!selectedClassOfferingId && classOptions[0])
+                  setSelectedClassOfferingId(classOptions[0].value);
+                setExtraSessionOpen(true);
+              }}
+              className="mt-1 h-10 rounded-xl text-xs font-bold max-sm:mt-2 max-sm:min-h-11 max-sm:w-full"
+            >
+              <Plus className="mr-1.5 h-4 w-4" /> Add extra class
+            </Button>
+          </div>
+
+          {/* Record State */}
+          {selected && (
+            <div className="min-w-0 2xl:col-span-3">
+              <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
+                Record State
+              </span>
+              <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-2xs">
+                <WorkspaceStatus
+                  tone={locked ? "success" : workspace?.attendance ? "warning" : "neutral"}
+                >
+                  {workspace?.attendance?.status ?? "Not started"}
+                </WorkspaceStatus>
+              </div>
+            </div>
+          )}
+        </div>
+      </WorkspaceSurface>
+      {selected && students.length > 0 && (!locked || workspace?.canCorrect) && (
+        <>
           <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:px-2">
             {locked && workspace?.canCorrect && !isCorrecting ? (
               <WorkspaceButton
@@ -371,74 +463,77 @@ export function TeacherAttendancePage() {
                 Save Draft
               </WorkspaceButton>
             ) : null}
-            <WorkspaceButton
-              variant="primary"
-              icon={correctionMode ? Save : Send}
-              disabled={
-                busy ||
-                !selected ||
-                !students.length ||
-                isFutureAttendanceDate ||
-                unmarked > 0 ||
-                (locked && !correctionMode) ||
-                (correctionMode && (!hasCorrectionChanges || correctionReason.trim().length < 3))
-              }
-              onClick={() => (correctionMode ? void submitCorrection() : void persist(true))}
-            >
-              {correctionMode ? "Submit correction" : "Submit & Lock"}
-            </WorkspaceButton>
+            {(!locked || correctionMode) && (
+              <WorkspaceButton
+                variant="primary"
+                icon={correctionMode ? Save : Send}
+                disabled={
+                  busy ||
+                  !selected ||
+                  !students.length ||
+                  isFutureAttendanceDate ||
+                  unmarked > 0 ||
+                  (locked && !correctionMode) ||
+                  (correctionMode && (!hasCorrectionChanges || correctionReason.trim().length < 3))
+                }
+                onClick={() => (correctionMode ? void submitCorrection() : void persist(true))}
+              >
+                {correctionMode ? "Submit correction" : "Submit & Lock"}
+              </WorkspaceButton>
+            )}
           </div>
-        }
-      />
+        </>
+      )}
 
-      <div className="teacher-roll-summary grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <WorkspaceKpi
-          label="Enrolled Students"
-          value={students.length}
-          detail={groupLabel(selected)}
-          icon={UserCheck}
-        />
-        <WorkspaceKpi
-          label="Present"
-          value={present}
-          detail="Marked present"
-          icon={CheckCircle2}
-          tone="green"
-        />
-        <WorkspaceKpi
-          label="Absent"
-          value={absent}
-          detail="Marked absent"
-          icon={UserX}
-          tone="rose"
-        />
-        <WorkspaceKpi
-          label="Unmarked"
-          value={unmarked}
-          detail="Still needs a mark"
-          icon={AlertCircle}
-          tone="amber"
-        />
-        <WorkspaceKpi
-          label="Period Timing"
-          value={selected ? formatClockTime(selected.startTime) : "Not selected"}
-          detail={
-            selected
-              ? `${formatClockTime(selected.startTime)} - ${formatClockTime(selected.endTime)}`
-              : "No assigned period"
-          }
-          icon={Clock3}
-          tone="amber"
-        />
-      </div>
-
-      <WorkspaceAlert>
-        {locked
-          ? workspace?.canCorrect
-            ? "Submitted attendance is locked. Corrections require a reason and are recorded in the audit history."
-            : "Submitted attendance is locked. Contact an authorized academic administrator if a correction is needed."
-          : "Submitted attendance is locked after submission. Authorized staff can correct it with an audit reason."}
-      </WorkspaceAlert>
+      {selected && (
+        <div className="teacher-roll-summary grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <WorkspaceKpi
+            label="Enrolled Students"
+            value={students.length}
+            detail={groupLabel(selected)}
+            icon={UserCheck}
+          />
+          <WorkspaceKpi
+            label="Present"
+            value={present}
+            detail="Marked present"
+            icon={CheckCircle2}
+            tone="green"
+          />
+          <WorkspaceKpi
+            label="Absent"
+            value={absent}
+            detail="Marked absent"
+            icon={UserX}
+            tone="rose"
+          />
+          <WorkspaceKpi
+            label="Unmarked"
+            value={unmarked}
+            detail="Still needs a mark"
+            icon={AlertCircle}
+            tone="amber"
+          />
+          <WorkspaceKpi
+            label="Period Timing"
+            value={selected ? formatClockTime(selected.startTime) : "Not selected"}
+            detail={
+              selected
+                ? `${formatClockTime(selected.startTime)} - ${formatClockTime(selected.endTime)}`
+                : "No assigned period"
+            }
+            icon={Clock3}
+            tone="amber"
+          />
+        </div>
+      )}
+      {locked && !correctionMode && (
+        <WorkspaceAlert>
+          {workspace?.canCorrect
+            ? "Attendance locked. Corrections require a reason."
+            : "For corrections, contact an authorized academic administrator."}
+        </WorkspaceAlert>
+      )}
       {correctionMode ? (
         <WorkspaceSurface>
           <div className="space-y-2 p-4">
@@ -473,231 +568,137 @@ export function TeacherAttendancePage() {
       {selected && unmarked > 0 && !isFutureAttendanceDate ? (
         <WorkspaceAlert tone="info">
           {unmarked} {unmarked === 1 ? "student is" : "students are"} still unmarked. Save a draft
-          to keep partial work; mark every student Present or Absent before submitting.
+          or finish marking before submission.
         </WorkspaceAlert>
       ) : null}
 
-      <WorkspaceSurface>
-        {/* Class and Session Selection Controls */}
-        <div className="grid items-start gap-3.5 border-b border-slate-100 p-4 sm:grid-cols-2 2xl:grid-cols-12">
-          {/* Class Selector */}
-          <div className="min-w-0 2xl:col-span-3">
-            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Select Class & Subject
-            </span>
-            <ModernSelect
-              value={selectedClassOfferingId || classOptions[0]?.value || ""}
-              disabled={!classOptions.length}
-              onValueChange={onClassSelect}
-              aria-label="Select class and subject"
-              placeholder="Choose assigned class..."
-              options={classOptions}
-              className="h-auto min-h-10 w-full min-w-0 whitespace-normal py-2 [&>span]:line-clamp-2 [&>span]:whitespace-normal [&>span]:text-left"
+      {selected && (
+        <WorkspaceSurface>
+          {!students.length ? (
+            <EmptyState
+              title="No active students in roster"
+              description="The selected section or teaching group has no active student enrollments."
             />
-          </div>
-
-          {/* Date Picker */}
-          <label className="min-w-0 2xl:col-span-2">
-            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Attendance Date
-            </span>
-            <input
-              type="date"
-              value={date}
-              max={localDateValue()}
-              onChange={(event) => {
-                setDate(event.target.value);
-                setLessonId("");
-              }}
-              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold shadow-2xs outline-none focus:border-brand-500"
-            />
-          </label>
-
-          {/* Session / Period Selector */}
-          <div className="min-w-0 2xl:col-span-4">
-            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Class session
-            </span>
-            <ModernSelect
-              value={lessonId}
-              disabled={!sessionOptions.length}
-              aria-label="Class session"
-              onValueChange={(val) => {
-                setLessonId(val);
-                void load({ lessonId: val, offeringId: selectedClassOfferingId });
-              }}
-              placeholder={
-                sessionOptions.length ? "Select a class session" : "No session scheduled"
-              }
-              options={sessionOptions}
-              className="h-auto min-h-10 w-full min-w-0 whitespace-normal py-2 [&>span]:line-clamp-2 [&>span]:whitespace-normal [&>span]:text-left"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!classOptions.length || busy || isFutureAttendanceDate}
-              onClick={() => {
-                if (!selectedClassOfferingId && classOptions[0])
-                  setSelectedClassOfferingId(classOptions[0].value);
-                setExtraSessionOpen(true);
-              }}
-              className="mt-1 h-10 rounded-xl text-xs font-bold max-sm:mt-2 max-sm:min-h-11 max-sm:w-full"
-            >
-              <Plus className="mr-1.5 h-4 w-4" /> Add extra class
-            </Button>
-          </div>
-
-          {/* Record State */}
-          <div className="min-w-0 2xl:col-span-3">
-            <span className="mb-1.5 block text-[10px] font-extrabold uppercase text-slate-500">
-              Record State
-            </span>
-            <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-2xs">
-              <WorkspaceStatus
-                tone={locked ? "success" : workspace?.attendance ? "warning" : "neutral"}
-              >
-                {workspace?.attendance?.status ?? "Not started"}
-              </WorkspaceStatus>
-            </div>
-          </div>
-        </div>
-
-        {!selected ? (
-          <EmptyState
-            title={
-              classOptions.length ? "No class session for this date" : "No teaching assignment"
-            }
-            description={
-              !classOptions.length
-                ? "Choose another campus or contact your administrator for a class assignment."
-                : isFutureAttendanceDate
-                  ? "Choose today or an earlier date."
-                  : "Choose a date with a timetable class or add an extra class for one of your assigned subjects."
-            }
-          />
-        ) : !students.length ? (
-          <EmptyState
-            title="No active students in roster"
-            description="The selected section or teaching group has no active student enrollments."
-          />
-        ) : (
-          <div>
-            {/* Quick Bulk Actions Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 bg-slate-50/50">
-              <div className="flex items-center gap-2">
-                <Users size={15} className="text-slate-500" />
-                <span className="text-xs font-bold text-slate-700">Quick Roll-Call Actions:</span>
+          ) : (
+            <div>
+              {/* Quick Bulk Actions Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 bg-slate-50/50">
+                <div className="flex items-center gap-2">
+                  <Users size={15} className="text-slate-500" />
+                  <span className="text-xs font-bold text-slate-700">Quick Roll-Call Actions:</span>
+                </div>
+                <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-1 max-sm:[&_svg]:hidden">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canEditStatuses || isFutureAttendanceDate}
+                    onClick={() => markAll("PRESENT")}
+                    className="rounded-xl border-emerald-200 bg-white text-xs font-bold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Mark All
+                    Present
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canEditStatuses || isFutureAttendanceDate}
+                    onClick={() => markAll("ABSENT")}
+                    className="rounded-xl text-xs font-bold bg-white text-rose-700 hover:bg-rose-50 border-rose-200"
+                  >
+                    <UserX className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> Mark All Absent
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:whitespace-normal max-sm:[&>button]:px-1 max-sm:[&_svg]:hidden">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!canEditStatuses || isFutureAttendanceDate}
-                  onClick={() => markAll("PRESENT")}
-                  className="rounded-xl border-emerald-200 bg-white text-xs font-bold text-emerald-700 hover:bg-emerald-50"
-                >
-                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" /> Mark All Present
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!canEditStatuses || isFutureAttendanceDate}
-                  onClick={() => markAll("ABSENT")}
-                  className="rounded-xl text-xs font-bold bg-white text-rose-700 hover:bg-rose-50 border-rose-200"
-                >
-                  <UserX className="mr-1.5 h-3.5 w-3.5 text-rose-600" /> Mark All Absent
-                </Button>
-              </div>
-            </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs max-sm:[&_thead]:sr-only max-sm:[&_tr]:block max-sm:[&_td]:block max-sm:[&_td:first-child]:hidden max-sm:[&_td:last-child]:pt-0 max-sm:[&_td:last-child]:text-left max-sm:[&_button]:min-h-11">
-                <thead>
-                  <tr className="bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-200">
-                    <th className="px-4 py-3.5 w-24">Roll No.</th>
-                    <th className="px-4 py-3.5">Student</th>
-                    <th className="px-4 py-3.5 text-right pr-6">Attendance Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {students.map((student) => {
-                    const status = attendance[student.studentId] ?? "UNMARKED";
-                    const isPresent = status === "PRESENT";
-                    const isAbsent = status === "ABSENT";
-                    return (
-                      <tr
-                        key={student.studentId}
-                        className="hover:bg-slate-50/50 transition-colors"
-                      >
-                        <td className="px-4 py-3.5 font-bold text-slate-900">
-                          {student.rollNumber ?? "Not assigned"}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-2.5">
-                            <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-700 text-[10px] font-extrabold border border-brand-100">
-                              {student.studentName.slice(0, 2).toUpperCase()}
-                            </span>
-                            <div>
-                              <strong className="block text-xs font-bold text-slate-950">
-                                {student.studentName}
-                              </strong>
-                              <span className="text-[10px] font-medium text-slate-400">
-                                Roll: {student.rollNumber ?? "Not assigned"}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs max-sm:[&_thead]:sr-only max-sm:[&_tr]:block max-sm:[&_td]:block max-sm:[&_td:first-child]:hidden max-sm:[&_td:last-child]:pt-0 max-sm:[&_td:last-child]:text-left max-sm:[&_button]:min-h-11">
+                  <thead>
+                    <tr className="bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-200">
+                      <th className="px-4 py-3.5 w-24">Roll No.</th>
+                      <th className="px-4 py-3.5">Student</th>
+                      <th className="px-4 py-3.5 text-right pr-6">Attendance Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {students.map((student) => {
+                      const status = attendance[student.studentId] ?? "UNMARKED";
+                      const isPresent = status === "PRESENT";
+                      const isAbsent = status === "ABSENT";
+                      return (
+                        <tr
+                          key={student.studentId}
+                          className="hover:bg-slate-50/50 transition-colors"
+                        >
+                          <td className="px-4 py-3.5 font-bold text-slate-900">
+                            {student.rollNumber ?? "Not assigned"}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2.5">
+                              <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand-50 text-brand-700 text-[10px] font-extrabold border border-brand-100">
+                                {student.studentName.slice(0, 2).toUpperCase()}
                               </span>
+                              <div>
+                                <strong className="block text-xs font-bold text-slate-950">
+                                  {student.studentName}
+                                </strong>
+                                <span className="text-[10px] font-medium text-slate-400">
+                                  Roll: {student.rollNumber ?? "Not assigned"}
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 text-right pr-6">
-                          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs max-sm:w-full max-sm:[&>button]:flex-1">
-                            <button
-                              type="button"
-                              disabled={!canEditStatuses || isFutureAttendanceDate}
-                              aria-description={student.studentName}
-                              aria-pressed={isPresent}
-                              onClick={() =>
-                                setAttendance((current) => ({
-                                  ...current,
-                                  [student.studentId]: "PRESENT",
-                                }))
-                              }
-                              className={`min-h-8 min-w-20 rounded-lg px-3 text-xs font-bold transition-all ${
-                                isPresent
-                                  ? "bg-emerald-600 text-white shadow-xs"
-                                  : "text-slate-600 hover:text-slate-900"
-                              }`}
-                            >
-                              Present
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!canEditStatuses || isFutureAttendanceDate}
-                              aria-description={student.studentName}
-                              aria-pressed={isAbsent}
-                              onClick={() =>
-                                setAttendance((current) => ({
-                                  ...current,
-                                  [student.studentId]: "ABSENT",
-                                }))
-                              }
-                              className={`min-h-8 min-w-20 rounded-lg px-3 text-xs font-bold transition-all ${
-                                isAbsent
-                                  ? "bg-rose-600 text-white shadow-xs"
-                                  : "text-slate-600 hover:text-slate-900"
-                              }`}
-                            >
-                              Absent
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="px-4 py-3.5 text-right pr-6">
+                            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 shadow-2xs max-sm:w-full max-sm:[&>button]:flex-1">
+                              <button
+                                type="button"
+                                disabled={!canEditStatuses || isFutureAttendanceDate}
+                                aria-description={student.studentName}
+                                aria-pressed={isPresent}
+                                onClick={() =>
+                                  setAttendance((current) => ({
+                                    ...current,
+                                    [student.studentId]: "PRESENT",
+                                  }))
+                                }
+                                className={`min-h-8 min-w-20 rounded-lg px-3 text-xs font-bold transition-all ${
+                                  isPresent
+                                    ? "bg-emerald-600 text-white shadow-xs"
+                                    : "text-slate-600 hover:text-slate-900"
+                                }`}
+                              >
+                                Present
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canEditStatuses || isFutureAttendanceDate}
+                                aria-description={student.studentName}
+                                aria-pressed={isAbsent}
+                                onClick={() =>
+                                  setAttendance((current) => ({
+                                    ...current,
+                                    [student.studentId]: "ABSENT",
+                                  }))
+                                }
+                                className={`min-h-8 min-w-20 rounded-lg px-3 text-xs font-bold transition-all ${
+                                  isAbsent
+                                    ? "bg-rose-600 text-white shadow-xs"
+                                    : "text-slate-600 hover:text-slate-900"
+                                }`}
+                              >
+                                Absent
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        )}
-      </WorkspaceSurface>
+          )}
+        </WorkspaceSurface>
+      )}
       {correctionHistory.length ? (
         <WorkspaceSurface>
           <div className="border-b border-slate-200 px-4 py-3">
@@ -739,7 +740,7 @@ export function TeacherAttendancePage() {
         open={extraSessionOpen}
         className="max-sm:[&_button]:min-h-11 max-sm:[&_input]:h-11 max-sm:[&_input]:text-base max-sm:[&_button]:min-w-11"
         title="Add an extra class"
-        description="Add a one-time session for an assigned class when it is not on the timetable. Overlapping sessions are blocked."
+        description="Choose a time that does not overlap another class."
         onClose={() => {
           if (!busy) setExtraSessionOpen(false);
         }}

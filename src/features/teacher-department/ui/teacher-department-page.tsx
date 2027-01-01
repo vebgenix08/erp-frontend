@@ -522,7 +522,10 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
     );
 
   const scopeOptions = (displayData?.availableScopes ?? []).map((item) => ({
-    label: `${item.programName ?? "Academic Unit"} · ${item.campusName}`,
+    label:
+      item.campusId === operatingContext.campusId
+        ? item.programName || "All programmes"
+        : [item.programName, item.campusName].filter(Boolean).join(" · "),
     value: item.responsibilityId,
   }));
 
@@ -574,7 +577,9 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
         {/* Header */}
         <WorkspacePageHeader
           title={page.title}
-          description={page.description}
+          {...(!["leadership_dashboard", "dept_overview", "coord_overview"].includes(page.id) && {
+            description: page.description,
+          })}
           actions={
             scopeOptions.length > 1 ? (
               <div className="flex w-full min-w-0 items-center gap-2 sm:w-80">
@@ -1016,7 +1021,7 @@ function FacultyDetailsWorkspace({
                   </>
                 ) : null}
                 <div className="overflow-x-auto rounded-md border border-slate-200">
-                  <table className="w-full min-w-[620px] border-collapse text-left">
+                  <table className="teacher-records w-full min-w-[620px] border-collapse text-left">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50">
                         {[
@@ -1043,22 +1048,40 @@ function FacultyDetailsWorkspace({
                             key={allocation.teachingAssignmentId}
                             className="border-b border-slate-100 last:border-0"
                           >
-                            <td className="px-3 py-3 text-xs font-bold text-slate-900">
+                            <td
+                              data-label="Subject"
+                              className="px-3 py-3 text-xs font-bold text-slate-900"
+                            >
                               {allocation.subjectName}
                             </td>
-                            <td className="px-3 py-3 text-xs font-semibold text-slate-700">
+                            <td
+                              data-label="Class"
+                              className="px-3 py-3 text-xs font-semibold text-slate-700"
+                            >
                               {allocation.className}
                             </td>
-                            <td className="px-3 py-3 text-xs font-semibold text-slate-700">
+                            <td
+                              data-label="Section"
+                              className="px-3 py-3 text-xs font-semibold text-slate-700"
+                            >
                               {allocation.sectionName ?? "Not assigned"}
                             </td>
-                            <td className="px-3 py-3 text-xs font-semibold text-slate-700">
+                            <td
+                              data-label="Required periods"
+                              className="px-3 py-3 text-xs font-semibold text-slate-700"
+                            >
                               {allocation.requiredPeriods}
                             </td>
-                            <td className="px-3 py-3 text-xs font-semibold text-slate-700">
+                            <td
+                              data-label="Scheduled periods"
+                              className="px-3 py-3 text-xs font-semibold text-slate-700"
+                            >
                               {allocation.scheduledPeriods}
                             </td>
-                            <td className="px-3 py-3 text-xs font-semibold text-slate-700">
+                            <td
+                              data-label="Difference"
+                              className="px-3 py-3 text-xs font-semibold text-slate-700"
+                            >
                               {allocation.scheduledPeriods === allocation.requiredPeriods
                                 ? "Balanced"
                                 : allocation.scheduledPeriods < allocation.requiredPeriods
@@ -1184,7 +1207,7 @@ function FacultyDetailsWorkspace({
                     </div>
                   ) : (
                     <div className="max-h-[520px] overflow-auto rounded-md border border-slate-200">
-                      <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                      <table className="teacher-records w-full min-w-[680px] border-collapse text-left text-xs">
                         <thead className="sticky top-0 bg-slate-50 text-slate-600">
                           <tr>
                             {["Day", "Time", "Period", "Subject", "Class & Section"].map(
@@ -1200,18 +1223,23 @@ function FacultyDetailsWorkspace({
                           {teacherSchedule.length ? (
                             teacherSchedule.map((lesson) => (
                               <tr key={lesson.id} className="border-t border-slate-100">
-                                <td className="px-3 py-2 font-semibold">
+                                <td data-label="Day" className="px-3 py-2 font-semibold">
                                   {lesson.dayOfWeek[0] + lesson.dayOfWeek.slice(1).toLowerCase()}
                                 </td>
-                                <td className="px-3 py-2">
+                                <td data-label="Time" className="px-3 py-2">
                                   {formatClockTime(lesson.startTime)} -{" "}
                                   {formatClockTime(lesson.endTime)}
                                 </td>
-                                <td className="px-3 py-2">{lesson.periodLabel}</td>
-                                <td className="px-3 py-2 font-semibold text-slate-900">
+                                <td data-label="Period" className="px-3 py-2">
+                                  {lesson.periodLabel}
+                                </td>
+                                <td
+                                  data-label="Subject"
+                                  className="px-3 py-2 font-semibold text-slate-900"
+                                >
                                   {lesson.subjectName}
                                 </td>
-                                <td className="px-3 py-2">
+                                <td data-label="Class & section" className="px-3 py-2">
                                   {lesson.className} - {lesson.sectionName}
                                 </td>
                               </tr>

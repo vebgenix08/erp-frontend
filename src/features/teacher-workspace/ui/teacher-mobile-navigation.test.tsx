@@ -5,6 +5,32 @@ import { TeacherMobileNavigation } from "./teacher-mobile-navigation";
 
 afterEach(cleanup);
 
+it("gives a section-only teacher useful shortcuts without offering empty subject tools", () => {
+  const groups = getVisibleTeacherNavigation({
+    hasEmployee: true,
+    hasTeachingAssignments: false,
+    hasFormalExaminationAccess: false,
+    responsibilityTypes: new Set(["CLASS_TEACHER", "MENTOR"]),
+    roleCodes: new Set(["CLASS_TEACHER"]),
+  });
+  render(
+    <TeacherMobileNavigation
+      groups={groups}
+      hasSubjectClasses={false}
+      currentId="section_workspace"
+      open={false}
+      onSelect={vi.fn()}
+      onMore={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "My Section" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(screen.getByRole("button", { name: "Mentoring" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Attendance|Marks|Classes/ })).toBeNull();
+});
+
 it.each([
   ["CLASS_TEACHER", "CLASS_TEACHER", "dashboard"],
   ["TEACHER", "MENTOR", "dashboard"],

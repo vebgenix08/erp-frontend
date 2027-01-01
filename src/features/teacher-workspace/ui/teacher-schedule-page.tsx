@@ -4,7 +4,12 @@ import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-st
 import { formatClockTime } from "../../../shared/lib/time-format";
 import { cn } from "../../../shared/ui/utils";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
-import { WorkspaceButton, WorkspaceStatus, WorkspaceSurface } from "./teacher-workspace-primitives";
+import {
+  NoClassAssigned,
+  WorkspaceButton,
+  WorkspaceStatus,
+  WorkspaceSurface,
+} from "./teacher-workspace-primitives";
 
 const days = [
   ["MONDAY", "Monday"],
@@ -81,6 +86,15 @@ export function TeacherSchedulePage() {
     );
   }
 
+  if (
+    !entries.length &&
+    !workspace.assignments.some(
+      (item) => !operatingContext.campusId || item.campusId === operatingContext.campusId,
+    )
+  ) {
+    return <NoClassAssigned title="My Teaching Timetable" />;
+  }
+
   const downloadSchedule = () => {
     const rows = [
       ["Day", "Start", "End", "Subject", "Class / section", "Campus", "State"],
@@ -124,11 +138,8 @@ export function TeacherSchedulePage() {
         <div>
           <h1 className="text-lg font-bold leading-tight text-slate-950">My Teaching Timetable</h1>
           <p className="mt-1 text-sm font-medium text-slate-600">
-            All {entries.length} assigned periods across {assignedGroups} class or section
-            {assignedGroups === 1 ? "" : "s"} at {operatingContext.campusName}.
-          </p>
-          <p className="mt-0.5 text-xs font-semibold text-slate-500">
-            {workspace.teacher.fullName} · {workspace.academicYear.name}
+            {entries.length} {entries.length === 1 ? "period" : "periods"} · {assignedGroups}{" "}
+            {assignedGroups === 1 ? "class" : "classes"}
           </p>
         </div>
 
@@ -169,7 +180,7 @@ export function TeacherSchedulePage() {
         {!entries.length ? (
           <EmptyState
             title="No published teaching periods"
-            description="Published periods assigned to this teacher for the selected campus will appear here."
+            description="Your timetable will appear here when published."
           />
         ) : view === "table" ? (
           <div className={cn("w-full overflow-auto", focusMode && "h-full")}>

@@ -785,11 +785,34 @@ describe("teacher workspace pages", () => {
     expect(screen.getByText("Academic service is temporarily unavailable")).toBeInTheDocument();
   });
 
+  it("uses a readable timeout message when the dashboard cannot load", () => {
+    renderPage("/workspace/dashboard", null, ["TEACHER"], {
+      workspaceError: "RequestId: abc-123 Error: Task timed out after 25.00 seconds",
+    });
+    expect(screen.getByText(/service took too long/i)).toBeInTheDocument();
+    expect(screen.queryByText(/RequestId|No class assigned/i)).toBeNull();
+  });
+
+  it.each([
+    "/workspace/dashboard",
+    "/workspace/schedule",
+    "/workspace/classes",
+    "/workspace/workload",
+  ])("keeps the unassigned teacher view concise on %s", async (path) => {
+    renderPage(path, emptyTeacherWorkspace);
+    expect(await screen.findByText("No class assigned")).toBeInTheDocument();
+    expect(screen.getByText("Please contact the administration.")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Class Setup|Teaching groups|Weekly periods|Open timetable/i),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders real teaching context instead of repeating workload-only dashboard cards", async () => {
     renderPage("/workspace/dashboard", assignedTeacherWorkspace);
 
     expect(await screen.findByText("Teaching groups", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByText("Subjects handled")).toBeInTheDocument();
+    expect(screen.queryByText(/Vidyapeetha Campus/)).not.toBeInTheDocument();
     expect(screen.getByText("Weekly periods")).toBeInTheDocument();
     expect(screen.getByText("Daily teaching control")).toBeInTheDocument();
     expect(screen.getByText("Periods today")).toBeInTheDocument();
@@ -841,6 +864,36 @@ describe("teacher workspace pages", () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent("/workspace/workload"),
+    );
+  });
+
+  it("opens the roster for a class teacher with only a section assignment", async () => {
+    renderPage(
+      "/workspace/dashboard",
+      {
+        ...emptyTeacherWorkspace,
+        responsibilities: [
+          {
+            id: "class-owner",
+            responsibilityType: "CLASS_TEACHER",
+            campusId: "campus-1",
+            campusName: "Vidyapeetha Campus",
+            className: "Grade 8",
+            sectionId: "section-1",
+            sectionName: "Section A",
+            effectiveFrom: "2026-06-01",
+          },
+        ],
+      },
+      ["CLASS_TEACHER"],
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Students" }));
+    expect(await screen.findByRole("button", { name: "STUDENTS" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(getTeacherSectionWorkspace).toHaveBeenCalledWith(
+      expect.objectContaining({ sectionId: "section-1" }),
     );
   });
 
@@ -1954,7 +2007,7 @@ describe("teacher workspace pages", () => {
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
     });
-    expect(screen.getByText("Academic operations control")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Daily academic operations" })).toBeInTheDocument();
   });
 
   it("redirects a coordinator dashboard to academic operations", async () => {
@@ -1989,7 +2042,9 @@ describe("teacher workspace pages", () => {
       dateFrom: expect.any(String),
       dateTo: expect.any(String),
     });
-    expect(screen.getByText("Institution academic control")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Institution academic operations" }),
+    ).toBeInTheDocument();
   });
 
   it("redirects a principal dashboard to the institution overview", async () => {

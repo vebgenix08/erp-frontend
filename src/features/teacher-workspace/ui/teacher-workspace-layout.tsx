@@ -676,6 +676,11 @@ function TeacherWorkspaceShell() {
           </div>
           <TeacherMobileNavigation
             groups={visibleNavigation}
+            hasSubjectClasses={Boolean(
+              workspace?.assignments.some(
+                (item) => !operatingContext.campusId || item.campusId === operatingContext.campusId,
+              ),
+            )}
             currentId={page.id}
             onSelect={navigateToTeacherPage}
             onMore={openNavigation}

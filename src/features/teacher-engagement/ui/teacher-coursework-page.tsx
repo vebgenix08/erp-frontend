@@ -250,7 +250,7 @@ export function TeacherCourseworkPage() {
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
         title="Coursework"
-        description="Prepare, publish and close student work for classes and subjects you are assigned to teach."
+        description="Set tasks and manage deadlines."
         actions={
           <Button onClick={create} disabled={!assignments.length}>
             <Plus />

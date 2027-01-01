@@ -4,33 +4,54 @@ import type {
   TeacherPageDefinition,
 } from "../model/teacher-workspace.types";
 
-function shortcuts(pages: TeacherPageDefinition[]) {
+function shortcuts(pages: TeacherPageDefinition[], hasSubjectClasses: boolean) {
   // Mirror the workspace landing page when one person has several responsibilities.
   const home = ["leadership_dashboard", "dept_overview", "coord_overview", "dashboard"].find((id) =>
     pages.some((page) => page.id === id),
   );
-  const tabs = [
-    { id: home, label: "Home" },
-    pages.some((page) => page.id === "section_workspace")
-      ? { id: "section_workspace", label: "My Section" }
-      : { id: "classes", label: "Classes" },
-    { id: "attendance", label: "Attendance" },
-    { id: "marks_entry", label: "Marks" },
-  ];
-  return tabs.flatMap(({ id, label }) => {
-    const page = pages.find((item) => item.id === id);
-    return page ? [{ page, label }] : [];
-  });
+  const tabs = [{ id: home, label: "Home" }];
+  if (pages.some((page) => page.id === "section_workspace")) {
+    tabs.push({ id: "section_workspace", label: "My Section" });
+  } else if (hasSubjectClasses) {
+    tabs.push({ id: "classes", label: "Classes" });
+  }
+  if (hasSubjectClasses) {
+    tabs.push({ id: "attendance", label: "Attendance" }, { id: "marks_entry", label: "Marks" });
+  } else {
+    // A role alone never grants access. Only show links already in the scoped menu.
+    tabs.push(
+      { id: "mentoring", label: "Mentoring" },
+      { id: "dept_faculty", label: "Faculty" },
+      { id: "leadership_faculty", label: "Faculty" },
+      { id: "coord_attendance", label: "Attendance" },
+      { id: "coord_marks", label: "Marks" },
+      { id: "academic_overview", label: "Academics" },
+      { id: "dept_timetable", label: "Timetable" },
+      { id: "dept_reports", label: "Reports" },
+      { id: "coord_reports", label: "Reports" },
+      { id: "leadership_reports", label: "Reports" },
+      { id: "formal_examinations", label: "Exams" },
+      { id: "profile", label: "Profile" },
+    );
+  }
+  return tabs
+    .flatMap(({ id, label }) => {
+      const page = pages.find((item) => item.id === id);
+      return page ? [{ page, label }] : [];
+    })
+    .slice(0, 4);
 }
 
 export function TeacherMobileNavigation({
   groups,
+  hasSubjectClasses = true,
   currentId,
   onSelect,
   onMore,
   open,
 }: {
   groups: TeacherNavigationGroup[];
+  hasSubjectClasses?: boolean;
   currentId: string;
   onSelect: (page: TeacherPageDefinition) => void;
   onMore: () => void;
@@ -39,7 +60,7 @@ export function TeacherMobileNavigation({
   // Use the same scoped, capability-filtered pages as the desktop navigation.
   const pages = groups.flatMap((group) => group.pages);
   const active = currentId === "class_workspace" ? "classes" : currentId;
-  const items = shortcuts(pages);
+  const items = shortcuts(pages, hasSubjectClasses);
   return (
     <nav aria-label="Teaching shortcuts" className="teacher-dock lg:hidden">
       {items.map(({ page, label }) => {
