@@ -2579,8 +2579,8 @@ function ReceiptTable({
       <Table
         className={
           openReceipt || reviewPayment
-            ? "sm:[&_tr>*:last-child]:sticky sm:[&_tr>*:last-child]:right-0 sm:[&_tr>*:last-child]:bg-white sm:[&_tr>*:last-child]:border-l"
-            : ""
+            ? "mobile-records sm:[&_tr>*:last-child]:sticky sm:[&_tr>*:last-child]:right-0 sm:[&_tr>*:last-child]:bg-white sm:[&_tr>*:last-child]:border-l"
+            : "mobile-records"
         }
       >
         <TableHeader>
@@ -2600,7 +2600,7 @@ function ReceiptTable({
           {payments.map((payment) => (
             <TableRow key={payment.id}>
               {visibleColumns.has("receipt") && (
-                <TableCell className="font-semibold text-slate-900">
+                <TableCell data-label="Receipt" className="font-semibold text-slate-900">
                   {payment.receiptNumber}
                   {payment.campusId !== campusId && (
                     <span className="block text-xs font-medium text-blue-700">Previous campus</span>
@@ -2608,42 +2608,49 @@ function ReceiptTable({
                 </TableCell>
               )}
               {visibleColumns.has("student") && (
-                <TableCell className="text-slate-750">{payment.studentName}</TableCell>
+                <TableCell data-label="Student" className="text-slate-750">
+                  {payment.studentName}
+                </TableCell>
               )}
               {visibleColumns.has("paid") && (
-                <TableCell className="text-slate-650 text-sm">
+                <TableCell data-label="Paid" className="text-slate-650 text-sm">
                   {money(payment.amountMinor)}
                 </TableCell>
               )}
               {visibleColumns.has("reversed") && (
-                <TableCell className="text-slate-650 text-sm">
+                <TableCell data-label="Reversed" className="text-slate-650 text-sm">
                   {money(payment.reversedMinor)}
                 </TableCell>
               )}
               {visibleColumns.has("method") && (
-                <TableCell className="text-slate-650 text-sm">
+                <TableCell data-label="Method" className="text-slate-650 text-sm">
                   {payment.method.replaceAll("_", " ")}
                 </TableCell>
               )}
               {visibleColumns.has("status") && (
-                <TableCell>
+                <TableCell data-label="Status">
                   <Badge variant={payment.status === "SUCCESS" ? "success" : "secondary"}>
                     {payment.status.replaceAll("_", " ")}
                   </Badge>
                 </TableCell>
               )}
               {visibleColumns.has("date") && (
-                <TableCell className="text-slate-500 text-xs">{date(payment.paidAt)}</TableCell>
+                <TableCell data-label="Date" className="text-slate-500 text-xs">
+                  {date(payment.paidAt)}
+                </TableCell>
               )}
               {visibleColumns.has("reference") && (
-                <TableCell className="max-w-[260px] whitespace-normal text-xs text-slate-650">
+                <TableCell
+                  data-label="Note / Reference"
+                  className="max-w-[260px] whitespace-normal text-xs text-slate-650"
+                >
                   {payment.reference && payment.note
                     ? `${payment.reference} · ${payment.note}`
                     : payment.reference || payment.note || "—"}
                 </TableCell>
               )}
               {openReceipt || reviewPayment ? (
-                <TableCell>
+                <TableCell data-label="Actions">
                   <div className="flex items-center gap-1.5">
                     {openReceipt ? (
                       <Button

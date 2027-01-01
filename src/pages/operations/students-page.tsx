@@ -179,7 +179,7 @@ export function RoleWorkspaceStudentsPage() {
       ) : result?.items.length ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <Table>
+            <Table className="mobile-records">
               <TableHeader>
                 <TableRow className="bg-slate-50">
                   <TableHead>Student</TableHead>
@@ -191,10 +191,14 @@ export function RoleWorkspaceStudentsPage() {
               <TableBody>
                 {result.items.map((student) => (
                   <TableRow key={student.id}>
-                    <TableCell className="font-semibold text-slate-900">{student.name}</TableCell>
-                    <TableCell>{student.className}</TableCell>
-                    <TableCell>{student.sectionName ?? "Not placed"}</TableCell>
-                    <TableCell>
+                    <TableCell data-label="Student" className="font-semibold text-slate-900">
+                      {student.name}
+                    </TableCell>
+                    <TableCell data-label="Class">{student.className}</TableCell>
+                    <TableCell data-label="Section">
+                      {student.sectionName ?? "Not placed"}
+                    </TableCell>
+                    <TableCell data-label="Status">
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
                         {statusLabel(student.status)}
                       </span>

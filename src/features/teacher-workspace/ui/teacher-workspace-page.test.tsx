@@ -2007,7 +2007,7 @@ describe("teacher workspace pages", () => {
     expect(screen.getByRole("columnheader", { name: "Subject Coverage" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Attendance Today" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Grade 8" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "1 / 1 ready" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "1 / 1 assignments recorded" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Next Action" })).not.toBeInTheDocument();
   });
 

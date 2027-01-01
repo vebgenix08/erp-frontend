@@ -5,6 +5,8 @@ import { useSession } from "../model/session-provider";
 import { AccountPassword } from "./account-password";
 
 function readableRole(role?: string) {
+  if (role === "HR_MANAGER") return "HR Manager";
+  if (role === "HOD") return "HOD";
   return (
     role
       ?.replaceAll("_", " ")
@@ -18,8 +20,9 @@ export function RoleProfilePage() {
   const user = session?.user;
   const name = user?.fullName?.trim() || user?.email?.split("@")[0] || "Account user";
   const tenant = session?.selectedTenant ?? session?.tenant ?? null;
-  const { name: profileName } = useInstitutionBranding(tenant?.tenantId);
-  const institution = profileName || getSessionTenantLabel(tenant);
+  const { name: profileName, logoLoading } = useInstitutionBranding(tenant?.tenantId);
+  const institution =
+    profileName || (logoLoading ? "Loading institution…" : getSessionTenantLabel(tenant));
 
   const platform = user?.role === "SUPER_ADMIN";
   const details = [

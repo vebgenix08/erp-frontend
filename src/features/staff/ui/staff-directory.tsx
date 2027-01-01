@@ -436,13 +436,13 @@ export function StaffDirectory() {
   const renderStaffCell = (employee: Employee, column: StaffColumn) => {
     if (column.id === "employee") {
       return (
-        <div className="flex min-w-[220px] items-center gap-3">
+        <div className="flex min-w-0 sm:min-w-[220px] items-center gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600">
             <UserRound size={16} />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-bold text-slate-900">{employee.fullName}</p>
-            <p className="truncate text-[11px] font-normal text-slate-500">
+            <p className="sm:truncate font-bold text-slate-900">{employee.fullName}</p>
+            <p className="sm:truncate text-[11px] font-normal text-slate-500">
               {employee.email ?? "No email recorded"}
             </p>
           </div>
@@ -748,7 +748,7 @@ export function StaffDirectory() {
       {visible.length ? (
         <div className="max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
           <div className="w-full overflow-x-auto overscroll-x-contain">
-            <Table className="min-w-max sm:[&_tr>*:last-child]:sticky sm:[&_tr>*:last-child]:right-0 sm:[&_tr>*:last-child]:bg-white sm:[&_tr>*:last-child]:border-l">
+            <Table className="mobile-records sm:min-w-max sm:[&_tr>*:last-child]:sticky sm:[&_tr>*:last-child]:right-0 sm:[&_tr>*:last-child]:bg-white sm:[&_tr>*:last-child]:border-l">
               <TableHeader className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-xs">
                 <TableRow>
                   <TableHead className="w-10">
@@ -792,7 +792,7 @@ export function StaffDirectory() {
                         navigate(staffDetailPath(location.pathname, employee.id));
                     }}
                   >
-                    <TableCell onClick={(e) => e.stopPropagation()}>
+                    <TableCell data-label="Select" onClick={(e) => e.stopPropagation()}>
                       <input
                         aria-label={`Select ${employee.fullName}`}
                         type="checkbox"
@@ -802,11 +802,19 @@ export function StaffDirectory() {
                       />
                     </TableCell>
                     {visibleColumns.map((column) => (
-                      <TableCell key={column.id} className="whitespace-nowrap">
+                      <TableCell
+                        data-label={column.label}
+                        key={column.id}
+                        className="sm:whitespace-nowrap"
+                      >
                         {renderStaffCell(employee, column)}
                       </TableCell>
                     ))}
-                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <TableCell
+                      data-label="Actions"
+                      className="text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <Button
                         size="sm"
                         variant="outline"

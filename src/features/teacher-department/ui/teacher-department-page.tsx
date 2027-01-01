@@ -343,7 +343,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
           id: item.sectionId,
           className: item.className,
           sectionName: item.sectionName,
-          subjectCoverage: `${readyOfferings} / ${sectionCoverage.length} ready`,
+          subjectCoverage: `${readyOfferings} / ${sectionCoverage.length} assignments recorded`,
           timetableStatus: timetable?.status.replaceAll("_", " ") ?? "NOT CREATED",
           attendanceStatus: item.attendanceStatus,
           attendanceSessions: item.submittedAttendanceSessions,
@@ -648,7 +648,7 @@ export function TeacherDepartmentPage({ page }: { page: TeacherPageDefinition })
                       ],
                       [
                         "Teaching coverage",
-                        `${displayData.coverage.filter((item) => item.status === "READY").length} / ${displayData.summary.subjectOfferings} ready`,
+                        `${displayData.coverage.filter((item) => item.status === "READY").length} / ${displayData.summary.subjectOfferings} assignments recorded`,
                       ],
                       [
                         "Published timetables",
