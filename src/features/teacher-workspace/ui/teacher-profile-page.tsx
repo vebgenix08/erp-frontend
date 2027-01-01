@@ -154,7 +154,9 @@ export function TeacherProfilePage() {
   if (!workspace || workspaceError) return <RoleProfilePage />;
   const teacher = workspace.teacher;
   const visibleResponsibilities = workspace.responsibilities.filter(
-    (item) => item.responsibilityType !== "SECTION_INCHARGE",
+    (item) =>
+      item.responsibilityType !== "SECTION_INCHARGE" &&
+      (!operatingContext.campusId || item.campusId === operatingContext.campusId),
   );
   const initials = teacher.fullName
     .split(" ")
@@ -357,7 +359,7 @@ export function TeacherProfilePage() {
       <WorkspaceSurface>
         <WorkspaceSectionHeading
           title="Academic responsibilities"
-          description="Current non-teaching academic responsibilities and scope."
+          description="Responsibilities in the selected campus."
           action={<ShieldCheck size={17} className="text-blue-950" />}
         />
         {visibleResponsibilities.length ? (

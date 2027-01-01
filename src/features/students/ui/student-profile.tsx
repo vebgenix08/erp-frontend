@@ -173,12 +173,19 @@ function openPrintableReceipt(receipt: FinanceReceipt) {
 }
 
 export function StudentProfile() {
+  const { selectedAcademicYearId } = useSelectedAcademicYear();
+  const { studentId } = useParams();
+  return <YearProfile key={studentId + "-" + selectedAcademicYearId} />;
+}
+function YearProfile() {
+  const [historical, setHistorical] = useState(false);
   const { studentId = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { session } = useSession();
-  const canUpdateStudent = hasSessionPermission(session, "academics.student.update");
-  const canTransfer = hasSessionPermission(session, "academics.campus-transfer.create");
+  const canUpdateStudent = !historical && hasSessionPermission(session, "academics.student.update");
+  const canTransfer =
+    !historical && hasSessionPermission(session, "academics.campus-transfer.create");
   const canReadTransfers = hasSessionPermission(session, "academics.campus-transfer.read");
   const [placements, setPlacements] = useState<PlacementHistory[] | null>(null);
   const [pastLabels, setPastLabels] = useState(new Map<string, string>());
@@ -205,13 +212,16 @@ export function StudentProfile() {
     session,
     "identity.student-access.reset-password",
   );
-  const { academicYears } = useSelectedAcademicYear();
+  const { academicYears, selectedAcademicYearId } = useSelectedAcademicYear();
   const [semesterHistory, setSemesterHistory] = useState<Enrollment[] | null>(null);
   const [tab, setTab] = useState<Tab>("summary");
   const [academicSubTab, setAcademicSubTab] = useState<"SUBJECTS" | "HISTORY" | "DOCS">("SUBJECTS");
   const [student, setStudent] = useState<Student | null>(null);
   const canChangeEnrollment =
-    canEnroll && student?.status === "ACTIVE" && student.enrollment.status === "ACTIVE";
+    !historical &&
+    canEnroll &&
+    student?.status === "ACTIVE" &&
+    student.enrollment.status === "ACTIVE";
   const canCollectFees = hasSessionPermission(session, "finance.payment.collect");
   const [withdrawing, setWithdrawing] = useState(false);
   const [exitReason, setExitReason] = useState("");
@@ -296,7 +306,26 @@ export function StudentProfile() {
       setError(null);
       setProfileDetailsLoading(true);
       setProfileDetailIssues([]);
-      const record = await getStudent(studentId);
+      let record = await getStudent(studentId);
+      const useHistory =
+        !!selectedAcademicYearId && selectedAcademicYearId !== record.enrollment.academicYearId;
+      if (useHistory) {
+        const campusId = record.enrollment.campusId;
+        const match = (await getEnrollmentHistory(studentId))
+          .filter(
+            (item) =>
+              item.campusId === campusId &&
+              item.academicYearId === selectedAcademicYearId &&
+              item.status !== "CANCELLED",
+          )
+          .sort((x, y) => Date.parse(y.enrolledAt) - Date.parse(x.enrolledAt))[0];
+        if (!match)
+          throw new Error(
+            "No placement in this campus for the selected academic year. Choose a different year.",
+          );
+        record = { ...record, enrollment: { ...match, isClassRepresentative: false } };
+      }
+      setHistorical(useHistory);
       loadedResources.current.clear();
       setSemesterHistory(null);
       setPlacements(null);
@@ -377,6 +406,9 @@ export function StudentProfile() {
           (row) =>
             (row.campusId !== record.enrollment.campusId ||
               row.academicYearId !== record.enrollment.academicYearId) &&
+            (academicYears.find((y) => y.id === row.academicYearId)?.startDate ?? "") <=
+              (academicYears.find((y) => y.id === record.enrollment.academicYearId)?.startDate ??
+                "9999") &&
             row.balanceMinor > 0 &&
             ["OPEN", "PARTIALLY_PAID"].includes(row.status),
         ),
@@ -422,6 +454,8 @@ export function StudentProfile() {
     canReadStudentAccess,
     canReadStudentFiles,
     studentId,
+    academicYears,
+    selectedAcademicYearId,
   ]);
 
   async function saveNote() {
@@ -964,7 +998,9 @@ export function StudentProfile() {
 
       {!canUpdateStudent ? (
         <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-600">
-          View-only access: you can review this student profile but cannot change it.
+          {historical
+            ? "Showing the placement and fees for the selected academic year. Switch to the latest placement to edit student details."
+            : "View-only access. You can review this profile but cannot change it."}
         </div>
       ) : null}
 
@@ -1293,10 +1329,15 @@ export function StudentProfile() {
                     <strong className="text-xs font-black">{feeSummaryValue(totals.total)}</strong>
                   </div>
                   <div className="p-2.5 rounded-lg bg-brand-50 text-brand-900">
-                    <span className="text-[10px] font-bold block text-brand-700">Total Paid</span>
+                    <span className="text-[10px] font-bold block text-brand-700">
+                      Total applied
+                    </span>
                     <strong className="text-xs font-black">
                       {feeSummaryValue(totals.paid + totals.credit)}
                     </strong>
+                    {totals.credit > 0 && (
+                      <span className="block">Paid here {feeSummaryValue(totals.paid)}</span>
+                    )}
                     <TransferCredit included minor={totals.credit} residual={totals.residual} />
                   </div>
                   <div className="p-2.5 rounded-lg bg-amber-50 text-amber-900">
@@ -2039,11 +2080,14 @@ export function StudentProfile() {
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">
-                  Total Paid
+                  Total applied
                 </span>
                 <strong className="text-sm font-black text-emerald-600 block mt-0.5">
                   {feeSummaryValue(totals.paid + totals.credit)}
                 </strong>
+                {totals.credit > 0 && (
+                  <span className="block">Paid here {feeSummaryValue(totals.paid)}</span>
+                )}
                 <TransferCredit included minor={totals.credit} residual={totals.residual} />
               </div>
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
@@ -2167,7 +2211,7 @@ export function StudentProfile() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          {order.balanceMinor > 0 && (
+                          {canCollectFees && order.balanceMinor > 0 && (
                             <Button
                               size="sm"
                               variant="brand"
@@ -2211,7 +2255,7 @@ export function StudentProfile() {
               <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold max-2xl:[&>button]:w-auto max-2xl:[&>button]:border max-2xl:[&>button]:border-slate-200">
                 <button
                   type="button"
-                  disabled={openOrders.length === 0 || feeOrdersUnavailable}
+                  disabled={!canCollectFees || openOrders.length === 0 || feeOrdersUnavailable}
                   onClick={() => openOrders[0] && beginCollection(openOrders[0])}
                   title={
                     openOrders.length > 0

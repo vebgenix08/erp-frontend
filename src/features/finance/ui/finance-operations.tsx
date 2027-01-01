@@ -440,6 +440,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }
 
   const [selected, setSelected] = useState<FeeOrder | null>(null);
+  const [loadingReceiptId, setLoadingReceiptId] = useState<string | null>(null);
   const [historyStudent, setHistoryStudent] = useState<FeeOrder | null>(null);
   const [historyPayments, setHistoryPayments] = useState<FinancePayment[]>([]);
   const [historyTotal, setHistoryTotal] = useState(0);
@@ -1030,11 +1031,16 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }
 
   async function openReceipt(id: string) {
+    if (loadingReceiptId) return;
+    setLoadingReceiptId(id);
     setError(null);
     try {
       setReceipt(await getFinanceReceipt(id));
+      setHistoryStudent(null);
     } catch (value) {
       setError(value instanceof Error ? value.message : "Receipt document could not be retrieved");
+    } finally {
+      setLoadingReceiptId(null);
     }
   }
 
@@ -1095,11 +1101,12 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     false;
 
   const parsedCollectionMinor = Math.round(Number(amount || "0") * 100);
-  const onlineInstallmentMinimumMinor = razorpayConfig?.minimumAnnualInstallmentMinor ?? 0;
+  const onlineInstallmentMinimumMinor = Math.max(
+    100,
+    razorpayConfig?.minimumAnnualInstallmentMinor ?? 0,
+  );
   const onlineInstallmentsAllowed = Boolean(
-    selected?.sourceType === "ANNUAL" &&
-      selected.collectionPolicy === "PARTIAL_ALLOWED" &&
-      onlineInstallmentMinimumMinor > 0,
+    selected?.sourceType === "ANNUAL" && selected.collectionPolicy === "PARTIAL_ALLOWED",
   );
   const onlineAmountAllowed = Boolean(
     method !== "ONLINE" ||
@@ -2209,12 +2216,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                       variant="outline"
                       size="sm"
                       className="h-7 px-2 text-[11px]"
-                      onClick={() => {
-                        setHistoryStudent(null);
-                        void openReceipt(payment.id);
-                      }}
+                      disabled={!!loadingReceiptId}
+                      onClick={() => void openReceipt(payment.id)}
                     >
-                      <FileText size={13} /> Generate receipt
+                      <FileText size={13} />{" "}
+                      {loadingReceiptId === payment.id ? "Loading receipt…" : "Generate receipt"}
                     </Button>
                   )}
                 </div>
@@ -2570,7 +2576,13 @@ function ReceiptTable({
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-      <Table>
+      <Table
+        className={
+          openReceipt || reviewPayment
+            ? "sm:[&_tr>*:last-child]:sticky sm:[&_tr>*:last-child]:right-0 sm:[&_tr>*:last-child]:bg-white sm:[&_tr>*:last-child]:border-l"
+            : ""
+        }
+      >
         <TableHeader>
           <TableRow>
             {visibleColumns.has("receipt") && <TableHead>Receipt</TableHead>}

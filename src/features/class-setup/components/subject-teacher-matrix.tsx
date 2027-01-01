@@ -377,7 +377,7 @@ export function SubjectTeacherMatrix({
                     className={`mt-1 text-xs font-medium ${component.status === "READY" ? "text-emerald-700" : "text-amber-700"}`}
                   >
                     {component.status === "READY"
-                      ? "Ready"
+                      ? "Assignment recorded"
                       : component.offeringCount < component.sectionCount
                         ? "Section setup required"
                         : "Teacher assignment required"}
@@ -412,6 +412,13 @@ export function SubjectTeacherMatrix({
                           }}
                         >
                           <option value="">Not assigned</option>
+                          {assignment &&
+                            !employees.some((emp) => emp.id === assignment.employeeId) && (
+                              <option disabled value={assignment.employeeId}>
+                                {employeeNames.get(assignment.employeeId) ??
+                                  "Assigned teacher · check staff access"}
+                              </option>
+                            )}
                           {employees.map((employee) => (
                             <option key={employee.id} value={employee.id}>
                               {employee.fullName}

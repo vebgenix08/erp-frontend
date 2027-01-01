@@ -884,7 +884,7 @@ describe("teacher workspace pages", () => {
   it("renders assessment entry with the configured attendance interval", async () => {
     renderPage("/workspace/marks-entry", assignedTeacherWorkspace);
     expect(await screen.findByRole("heading", { name: "Marks Register" })).toBeInTheDocument();
-    expect(await screen.findByText(/2027-02-07 through 2027-03-07/i)).toBeInTheDocument();
+    expect(await screen.findByText(/7 Feb 2027 through 7 Mar 2027/i)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Assessment" })).toBeInTheDocument();
     expect(screen.getByText(/Final Examination · 120 marks/i)).toBeInTheDocument();
     expect(screen.getByText("17 / 18")).toBeInTheDocument();

@@ -809,6 +809,7 @@ export function EnquiryWorkspace({
                 if (field.label.toLowerCase().includes("current class")) {
                   return (
                     <Input
+                      aria-label={field.label}
                       required={field.required}
                       value={String(customFields[field.key] ?? "")}
                       placeholder="Enter current class, grade, year or semester"
@@ -820,6 +821,7 @@ export function EnquiryWorkspace({
                 if (field.key === "academicTargetId") {
                   return (
                     <select
+                      aria-label={field.label}
                       required={field.required}
                       value={form.academicTargetId}
                       onChange={(event) =>
@@ -842,6 +844,7 @@ export function EnquiryWorkspace({
                 if (field.key === "campusId" || field.key === "academicYearId") {
                   return (
                     <Input
+                      aria-label={field.label}
                       value={
                         field.key === "campusId"
                           ? (selectedCampus?.name ?? "")

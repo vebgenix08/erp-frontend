@@ -1,3 +1,4 @@
+import { levelName } from "../../academic-promotions/study-level";
 import type { PortalStudentSummary } from "./portal.types";
 
 export type PortalAcademicUnitType = NonNullable<PortalStudentSummary["academicUnitType"]>;
@@ -68,16 +69,21 @@ export function getPortalAcademicPresentation(
       return {
         unitType,
         unitLabel: student.academicUnitName || "Pre-university",
-        levelLabel: student.className || "PU year not assigned",
+        levelLabel:
+          levelName("PU", student.className ?? "") ?? (student.className || "PU year not assigned"),
         levelFieldLabel: "PU year / class",
-        programLabel: "Stream",
+        programLabel: /^(pre[- ]?university( college)?|pu(c| college)?)$/i.test(
+          student.programName?.trim() ?? "",
+        )
+          ? "Programme"
+          : "Stream",
         sectionLabel: "Class group",
         timetableLabel: "College timetable",
         resultsLabel: "Tests & results",
         resourcesLabel: "Study materials",
         groupLabel: [
           student.programName,
-          student.className,
+          levelName("PU", student.className ?? "") ?? student.className,
           formatPortalSectionLabel("Class group", student.sectionName),
         ]
           .filter(Boolean)

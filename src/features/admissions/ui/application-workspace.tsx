@@ -1079,6 +1079,7 @@ export function ApplicationWorkspace({
                   if (field.label.toLowerCase().includes("last grade attended")) {
                     return (
                       <Input
+                        aria-label={field.label}
                         required={field.required}
                         value={String(customFields[field.key] ?? "")}
                         placeholder="Enter previous class, grade, year or semester"
@@ -1090,6 +1091,7 @@ export function ApplicationWorkspace({
                   if (field.key === "academicTargetId") {
                     return (
                       <select
+                        aria-label={field.label}
                         required={field.required}
                         value={form.academicTargetId}
                         onChange={(event) =>
@@ -1113,6 +1115,7 @@ export function ApplicationWorkspace({
                   if (field.key === "sectionId") {
                     return (
                       <select
+                        aria-label={field.label}
                         value={form.sectionId}
                         onChange={(event) =>
                           setForm((current) => ({ ...current, sectionId: event.target.value }))
@@ -1136,6 +1139,7 @@ export function ApplicationWorkspace({
                   if (field.key === "campusId" || field.key === "academicYearId") {
                     return (
                       <Input
+                        aria-label={field.label}
                         value={
                           field.key === "campusId"
                             ? (selectedCampus?.name ?? "")
@@ -1148,6 +1152,7 @@ export function ApplicationWorkspace({
                   if (field.label.toLowerCase() === "academic year") {
                     return (
                       <Input
+                        aria-label={field.label}
                         value={selectedAcademicYear?.name ?? ""}
                         disabled
                         className="h-9 text-xs"

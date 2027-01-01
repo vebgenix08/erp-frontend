@@ -1,3 +1,4 @@
+import { formatAppDate } from "../../../shared/lib/date-format";
 import {
   AlertTriangle,
   ArrowRight,
@@ -177,7 +178,7 @@ export function DepartmentOverview({
               ) : (
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               )}
-              {scopeName} status · {data.date}
+              {scopeName} status · {formatAppDate(data.date)}
             </div>
             <p className="text-sm font-semibold text-blue-800">{dashboardTitle}</p>
             <h2 id="academic-control-title" className="mt-1 text-2xl font-semibold text-slate-950">

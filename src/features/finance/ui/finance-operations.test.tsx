@@ -339,7 +339,7 @@ describe("fee collection fee-order visibility", () => {
     );
   });
 
-  it("blocks partial Razorpay payments when the institution has not enabled installments", async () => {
+  it("accepts editable Razorpay installments without a configured minimum", async () => {
     configureOnlineFeeOrder();
     financeApi.getRazorpayGatewayConfig.mockResolvedValue({
       enabled: true,
@@ -369,8 +369,7 @@ describe("fee collection fee-order visibility", () => {
     await user.clear(amount);
     await user.type(amount, "10.00");
 
-    expect(within(dialog).getByText(/full outstanding balance/i)).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Open Razorpay Checkout" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Open Razorpay Checkout" })).toBeEnabled();
     expect(financeApi.createRazorpayOrder).not.toHaveBeenCalled();
     expect(screen.queryByText("Unable to load this view")).toBeNull();
   });

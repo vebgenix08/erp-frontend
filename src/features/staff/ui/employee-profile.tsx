@@ -1,3 +1,4 @@
+import { formatAppDateTime, formatAppDate } from "../../../shared/lib/date-format";
 import {
   ArrowLeft,
   BookOpen,
@@ -702,7 +703,7 @@ export function EmployeeProfile() {
                         Joining Date
                       </dt>
                       <dd className="mt-1 font-bold text-slate-900">
-                        {new Date(employee.joiningDate).toLocaleDateString()}
+                        {formatAppDate(employee.joiningDate)}
                       </dd>
                     </div>
                     <div>
@@ -938,7 +939,7 @@ export function EmployeeProfile() {
                       </dt>
                       <dd className="mt-1 font-bold text-slate-900">
                         {employee.lastInviteAttemptAt
-                          ? new Date(employee.lastInviteAttemptAt).toLocaleString()
+                          ? formatAppDateTime(employee.lastInviteAttemptAt)
                           : "Not sent"}
                       </dd>
                     </div>
@@ -968,7 +969,7 @@ export function EmployeeProfile() {
                               </span>
                             </p>
                             <p className="text-[11px] text-slate-400 mt-0.5">
-                              {new Date(attempt.createdAt).toLocaleString()}{" "}
+                              {formatAppDateTime(attempt.createdAt)}{" "}
                               {attempt.error ? `• ${attempt.error}` : ""}
                             </p>
                           </div>
@@ -998,7 +999,7 @@ export function EmployeeProfile() {
                             </p>
                           </div>
                           <time className="shrink-0 text-[11px] text-slate-500">
-                            {new Date(event.occurredAt).toLocaleString()}
+                            {formatAppDateTime(event.occurredAt)}
                           </time>
                         </div>
                       ))}
@@ -1022,7 +1023,7 @@ export function EmployeeProfile() {
                     <div>
                       <p className="font-bold text-slate-900">Employee record created</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        {new Date(employee.createdAt).toLocaleString()}
+                        {formatAppDateTime(employee.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -1034,7 +1035,7 @@ export function EmployeeProfile() {
                     <div>
                       <p className="font-bold text-slate-900">Joined the institution</p>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        {new Date(employee.joiningDate).toLocaleDateString()}
+                        {formatAppDate(employee.joiningDate)}
                       </p>
                     </div>
                   </div>
@@ -1047,7 +1048,7 @@ export function EmployeeProfile() {
                       <div>
                         <p className="font-bold text-slate-900">Login invitation sent</p>
                         <p className="text-[11px] text-slate-400 mt-0.5">
-                          {new Date(employee.invitedAt).toLocaleString()}
+                          {formatAppDateTime(employee.invitedAt)}
                         </p>
                       </div>
                     </div>

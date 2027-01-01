@@ -482,6 +482,8 @@ export type PlacementHistory = Pick<
   | "id"
   | "campusId"
   | "academicYearId"
+  | "programId"
+  | "degree"
   | "classId"
   | "sectionId"
   | "rollNumber"
@@ -491,7 +493,7 @@ export type PlacementHistory = Pick<
 export async function getEnrollmentHistory(id: string) {
   return (
     await graphqlClient<{ enrollmentHistory: PlacementHistory[] }, { id: string }>(
-      "query EnrollmentHistory($id:ID!){enrollmentHistory(id:$id){id campusId academicYearId classId sectionId rollNumber status enrolledAt promotionOutcome}}",
+      "query EnrollmentHistory($id:ID!){enrollmentHistory(id:$id){id campusId academicYearId programId degree {batchId batchName semesterNumber studyYear} classId sectionId rollNumber status enrolledAt promotionOutcome}}",
       { id },
       undefined,
       { bypassCache: true },

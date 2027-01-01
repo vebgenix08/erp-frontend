@@ -154,8 +154,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     if (
       order.sourceType !== "ANNUAL" ||
       order.collectionPolicy !== "PARTIAL_ALLOWED" ||
-      paymentAvailability.minimumAnnualInstallmentMinor <= 0 ||
-      amountMinor < paymentAvailability.minimumAnnualInstallmentMinor
+      amountMinor < Math.max(100, paymentAvailability.minimumAnnualInstallmentMinor)
     )
       return null;
     return amountMinor;
@@ -288,7 +287,8 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
             <SelectContent>
               {studyYears.map((y) => (
                 <SelectItem key={y.id} value={y.id}>
-                  {formatPortalYear(y.name)} / Year {y.studyYear}
+                  {formatPortalYear(y.name)}
+                  {y.studyYear > 0 ? " / Year " + y.studyYear : ""}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -391,11 +391,13 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                 {ledger.orders.length ? (
                   ledger.orders.map((order) => {
                     const balanceMinor = Math.round(order.balance * 100);
-                    const minimumMinor = paymentAvailability.minimumAnnualInstallmentMinor;
+                    const minimumMinor = Math.max(
+                      100,
+                      paymentAvailability.minimumAnnualInstallmentMinor,
+                    );
                     const allowsInstallments =
                       order.sourceType === "ANNUAL" &&
                       order.collectionPolicy === "PARTIAL_ALLOWED" &&
-                      minimumMinor > 0 &&
                       balanceMinor > minimumMinor;
                     const selectedAmountMinor = paymentAmountMinor(order);
                     const enteredAmount =
@@ -445,65 +447,71 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                           ))}
                         </dl>
                         <TransferCredit minor={order.transferCreditMinor} />
-                        {!previousYear && paymentAvailability.enabled && order.balance > 0 && (
-                          <div className="flex w-full flex-col gap-2 lg:max-w-sm">
-                            {allowsInstallments ? (
-                              <div className="space-y-1">
-                                <Label htmlFor={`portal-payment-amount-${order.feeOrderId}`}>
-                                  Amount to pay (₹)
-                                </Label>
-                                <Input
-                                  id={`portal-payment-amount-${order.feeOrderId}`}
-                                  type="number"
-                                  className="min-h-11 text-base"
-                                  min={(minimumMinor / 100).toFixed(2)}
-                                  max={order.balance.toFixed(2)}
-                                  step="0.01"
-                                  inputMode="decimal"
-                                  value={enteredAmount}
-                                  onChange={(event) =>
-                                    setPaymentAmounts((current) => ({
-                                      ...current,
-                                      [order.feeOrderId]: event.target.value,
-                                    }))
-                                  }
-                                  aria-describedby={`portal-payment-help-${order.feeOrderId}`}
-                                />
-                                <p
-                                  id={`portal-payment-help-${order.feeOrderId}`}
-                                  className="text-xs text-slate-500"
-                                >
-                                  Minimum {amount(minimumMinor / 100)} · Maximum{" "}
-                                  {amount(order.balance)}
+                        {!previousYear &&
+                          selectedStudent?.currentAcademicYearId !== null &&
+                          paymentAvailability.enabled &&
+                          order.balance > 0 && (
+                            <div className="flex w-full flex-col gap-2 lg:max-w-sm">
+                              {allowsInstallments ? (
+                                <div className="space-y-1">
+                                  <Label htmlFor={`portal-payment-amount-${order.feeOrderId}`}>
+                                    Amount to pay (₹)
+                                  </Label>
+                                  <Input
+                                    id={`portal-payment-amount-${order.feeOrderId}`}
+                                    type="number"
+                                    className="min-h-11 text-base"
+                                    min={(minimumMinor / 100).toFixed(2)}
+                                    max={order.balance.toFixed(2)}
+                                    step="0.01"
+                                    inputMode="decimal"
+                                    disabled={!!paymentBusy}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    value={enteredAmount}
+                                    onChange={(event) =>
+                                      setPaymentAmounts((current) => ({
+                                        ...current,
+                                        [order.feeOrderId]: event.target.value,
+                                      }))
+                                    }
+                                    aria-describedby={`portal-payment-help-${order.feeOrderId}`}
+                                  />
+                                  <p
+                                    id={`portal-payment-help-${order.feeOrderId}`}
+                                    className="text-xs text-slate-500"
+                                  >
+                                    Minimum {amount(minimumMinor / 100)} · Maximum{" "}
+                                    {amount(order.balance)}
+                                  </p>
+                                </div>
+                              ) : null}
+                              <Button
+                                type="button"
+                                className="min-h-12 w-full rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
+                                disabled={!online || !!paymentBusy || selectedAmountMinor === null}
+                                onClick={() =>
+                                  selectedAmountMinor !== null &&
+                                  void payFeeOrder(order, selectedAmountMinor)
+                                }
+                              >
+                                {paymentBusy === order.feeOrderId ? (
+                                  "Opening secure checkout…"
+                                ) : selectedAmountMinor === null ? (
+                                  "Pay"
+                                ) : (
+                                  <>
+                                    Pay {amount(selectedAmountMinor / 100)}{" "}
+                                    <ArrowUpRight size={16} />
+                                  </>
+                                )}
+                              </Button>
+                              {selectedAmountMinor === null ? (
+                                <p role="alert" className="text-xs text-rose-700">
+                                  Enter the full balance or an installment at or above the minimum.
                                 </p>
-                              </div>
-                            ) : null}
-                            <Button
-                              type="button"
-                              className="min-h-12 w-full rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
-                              disabled={!online || !!paymentBusy || selectedAmountMinor === null}
-                              onClick={() =>
-                                selectedAmountMinor !== null &&
-                                void payFeeOrder(order, selectedAmountMinor)
-                              }
-                            >
-                              {paymentBusy === order.feeOrderId ? (
-                                "Opening secure checkout…"
-                              ) : selectedAmountMinor === null ? (
-                                "Pay"
-                              ) : (
-                                <>
-                                  Pay {amount(selectedAmountMinor / 100)} <ArrowUpRight size={16} />
-                                </>
-                              )}
-                            </Button>
-                            {selectedAmountMinor === null ? (
-                              <p role="alert" className="text-xs text-rose-700">
-                                Enter the full balance or an installment at or above the minimum.
-                              </p>
-                            ) : null}
-                          </div>
-                        )}
+                              ) : null}
+                            </div>
+                          )}
                       </article>
                     );
                   })

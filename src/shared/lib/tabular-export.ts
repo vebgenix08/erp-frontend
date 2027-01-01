@@ -91,7 +91,11 @@ export async function exportRowsToExcel<Row>(
   if (context) {
     const text = [
       context.title,
-      [context.scope, formatAppDateTime(context.generatedAt) + " IST", rows.length + " records"]
+      [
+        context.scope,
+        formatAppDateTime(context.generatedAt) + " IST",
+        rows.length + (rows.length === 1 ? " record" : " records"),
+      ]
         .filter(Boolean)
         .join(" · "),
     ];
@@ -188,7 +192,7 @@ export async function exportRowsToPdf<Row>(
     formatAppDateTime(context?.generatedAt ?? new Date()) +
     " IST   |   " +
     rows.length +
-    " records";
+    (rows.length === 1 ? " record" : " records");
   pdf.setProperties({ title: reportTitle });
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(15);

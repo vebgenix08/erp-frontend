@@ -1,3 +1,4 @@
+import { useNavigationDrawer } from "../../shared/ui/use-navigation-drawer";
 import {
   Activity,
   Building2,
@@ -27,6 +28,7 @@ export function PlatformLayout() {
   const { session } = useSession();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 768);
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
   const links = [
@@ -65,6 +67,11 @@ export function PlatformLayout() {
 
         {/* Sidebar */}
         <aside
+          ref={navigationDrawer}
+          tabIndex={-1}
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen || undefined}
+          aria-label="Workspace navigation"
           className={cn(
             "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 transition-transform duration-200",
             "md:visible md:relative md:translate-x-0",

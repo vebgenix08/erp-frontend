@@ -1,3 +1,4 @@
+import { formatAppDate } from "../../../shared/lib/date-format";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -66,11 +67,10 @@ const label = (value: string) =>
 
 function displayDateOfBirth(value: unknown) {
   if (typeof value !== "string" || !value.trim()) return "Not recorded";
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value)) return value;
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(value))
+    return formatAppDate(value.split("/").reverse().join("-"));
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime())
-    ? "Not recorded"
-    : new Intl.DateTimeFormat("en-IN", { dateStyle: "short", timeZone: "UTC" }).format(parsed);
+  return Number.isNaN(parsed.getTime()) ? "Not recorded" : formatAppDate(parsed);
 }
 
 export function ApplicationDetail({
@@ -113,15 +113,9 @@ export function ApplicationDetail({
     setError(null);
     try {
       const data = await getApplication(applicationId);
-      const admittedStudent =
-        data.status === "CONFIRMED"
-          ? await getStudentByAdmissionApplicationId(data.id).catch(() => null)
-          : null;
-      const effectiveCampusId = admittedStudent?.enrollment.campusId ?? data.campusId;
-      const effectiveClassId = admittedStudent?.enrollment.classId ?? data.academicTargetId;
-      const effectiveSectionId = admittedStudent
-        ? admittedStudent.enrollment.sectionId
-        : data.sectionId;
+      const effectiveCampusId = data.campusId;
+      const effectiveClassId = data.academicTargetId;
+      const effectiveSectionId = data.sectionId;
       const [classRows, sectionRows, templates] = await Promise.all([
         listClassesWithProgramContext(effectiveCampusId),
         listSections(effectiveCampusId),

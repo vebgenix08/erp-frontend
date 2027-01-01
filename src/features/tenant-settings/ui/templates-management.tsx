@@ -13,7 +13,11 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useInstitutionBranding } from "../model/use-institution-branding";
+import { useSelectedCampus } from "../model/selected-campus-provider";
+import { useSession } from "../../session/model/session-provider";
+import { getSessionTenantLabel } from "../../session/api/session.api";
+import { useEffect, useState, useRef } from "react";
 import { Button } from "../../../shared/ui/button";
 import { Input } from "../../../shared/ui/input";
 import { Badge } from "../../../shared/ui/badge";
@@ -708,9 +712,17 @@ const INITIAL_STAFF_SECTIONS: FormSectionItem[] = [
 ];
 
 export function TemplatesManagement() {
+  const { session } = useSession();
+  const tenant = session?.selectedTenant ?? session?.tenant ?? null;
+  const { name: institutionName } = useInstitutionBranding(tenant?.tenantId);
+  const { selectedCampus } = useSelectedCampus();
+  const preview = useRef<HTMLDialogElement>(null);
   const [templateType, setTemplateType] = useState<TemplateType>("ENQUIRY");
   const [tabMode, setTabMode] = useState<TabMode>("SECTIONS");
   const [previewModal, setPreviewModal] = useState(false);
+  useEffect(() => {
+    if (previewModal) preview.current?.showModal();
+  }, [previewModal]);
   const [previewStep, setPreviewStep] = useState(0);
   const [savedNotice, setSavedNotice] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1395,6 +1407,7 @@ export function TemplatesManagement() {
                                 {!field.system && (
                                   <button
                                     type="button"
+                                    aria-label={"Remove " + field.label}
                                     onClick={() => removeField(sec.id, field.id)}
                                     className="text-rose-500 hover:text-rose-700 transition-colors p-1 rounded hover:bg-rose-50"
                                   >
@@ -1552,8 +1565,13 @@ export function TemplatesManagement() {
 
       {/* Interactive Multi-Step Live Form Preview Modal with Previous & Next Navigation */}
       {previewModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden border border-slate-300 space-y-0 my-8">
+        <dialog
+          ref={preview}
+          aria-label="Form preview"
+          onCancel={() => setPreviewModal(false)}
+          className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl bg-transparent backdrop:bg-slate-900/60 overflow-y-auto overscroll-contain"
+        >
+          <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden border border-slate-300 space-y-0">
             {/* Modal Top Header */}
             <div className="bg-slate-900 px-6 py-3 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1564,6 +1582,7 @@ export function TemplatesManagement() {
               </div>
               <button
                 type="button"
+                aria-label="Close preview"
                 onClick={() => setPreviewModal(false)}
                 className="text-slate-400 hover:text-white transition-colors"
               >
@@ -1574,9 +1593,9 @@ export function TemplatesManagement() {
             {/* Form Page Header */}
             <header className="p-6 text-center border-b border-slate-200 bg-white space-y-1">
               <h1 className="text-lg font-black text-slate-900 tracking-tight uppercase">
-                {"{{institution.name}}"}
+                {institutionName || getSessionTenantLabel(tenant)}
               </h1>
-              <p className="text-xs font-bold text-slate-800">{"{{campus.name}}"}</p>
+              <p className="text-xs font-bold text-slate-800">{selectedCampus?.name}</p>
             </header>
 
             {/* Dark Color Form Title Banner */}
@@ -1769,7 +1788,7 @@ export function TemplatesManagement() {
                   </Button>
                 ) : (
                   <span className="text-[10px] text-slate-500 font-medium">
-                    📞 Need help? Call us at 080-12345678 or email info@wisdomera.edu.in
+                    Preview only. No application will be submitted.
                   </span>
                 )}
 
@@ -1793,13 +1812,13 @@ export function TemplatesManagement() {
                     }}
                     className="h-8 text-xs font-bold px-6 ml-auto bg-emerald-700 hover:bg-emerald-800 text-white"
                   >
-                    Submit Form ✓
+                    Close preview
                   </Button>
                 )}
               </div>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
     </section>
   );

@@ -191,7 +191,7 @@ export function TeacherDashboardPage() {
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
-        title={`Good morning, ${workspace.teacher.fullName}`}
+        title={`Welcome, ${workspace.teacher.fullName}`}
         description={`${operatingContext.campusName} · ${workspace.academicYear.name} · ${accessLabel}`}
         actions={
           pagePath("schedule") ? (

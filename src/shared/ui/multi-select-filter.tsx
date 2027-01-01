@@ -68,7 +68,7 @@ export function MultiSelectFilter({
           >
             <span className="min-w-0 truncate">{summary}</span>
             <span className="flex shrink-0 items-center gap-2">
-              {value.length > 0 && !allSelected ? (
+              {value.length === 1 && !allSelected ? (
                 <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
                   {value.length}
                 </span>

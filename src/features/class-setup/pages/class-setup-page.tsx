@@ -219,7 +219,12 @@ export function ClassSetupPage() {
       weeklyPeriods: subject.periodsPerWeek,
       offeringId: offering?.id,
       teacherId: employee?.id,
-      teacherName: employee?.fullName ?? "Not assigned",
+      teacherName:
+        employee?.fullName ??
+        (assignment
+          ? (setup.employeeNames.get(assignment.employeeId) ??
+            "Assigned teacher · check staff access")
+          : "Not assigned"),
       teacherEmail: employee?.email ?? "No email available",
     };
   });
@@ -245,7 +250,12 @@ export function ClassSetupPage() {
         entryId: entry.id,
         offeringId: entry.subjectOfferingId,
         subject,
-        teacher: employee?.fullName ?? "Review lesson teacher",
+        teacher:
+          employee?.fullName ??
+          (assignment
+            ? (setup.employeeNames.get(assignment.employeeId) ??
+              "Assigned teacher · details unavailable")
+            : "Review lesson teacher"),
         style: getSubjectStyle(),
       };
     }
@@ -908,7 +918,7 @@ export function ClassSetupPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-900 text-[11px] leading-tight">
-                      {assignedSubjectCount}/{subjectRows.length} subjects ready for scheduling
+                      {assignedSubjectCount}/{subjectRows.length} subjects with assigned teachers
                     </div>
                     <div className="text-[10px] text-slate-400 font-medium mt-0.5 leading-tight">
                       Each component needs one offering and a primary teacher

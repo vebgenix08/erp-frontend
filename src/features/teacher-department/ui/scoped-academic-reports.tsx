@@ -278,6 +278,7 @@ export function ScopedAcademicReports({
     previous: TeacherDepartmentWorkspace["attendanceHistory"];
   } | null>(null);
   const reportRequest = useRef(0);
+  const [visibleCount, setVisibleCount] = useState<number | null>(null);
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
   const [generatedContextKey, setGeneratedContextKey] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -1043,6 +1044,7 @@ export function ScopedAcademicReports({
               ) : (
                 <BarChart3 size={14} aria-hidden="true" />
               )}
+              {visibleCount !== null && visibleCount !== rows.length ? visibleCount + " of " : ""}
               {rows.length} record{rows.length === 1 ? "" : "s"}
             </span>
           ) : null}
@@ -1064,6 +1066,7 @@ export function ScopedAcademicReports({
           </div>
         ) : (
           <WorkspaceDataTable
+            onVisibleCountChange={setVisibleCount}
             reportContext={{
               title: selectedReport.label,
               scope: [

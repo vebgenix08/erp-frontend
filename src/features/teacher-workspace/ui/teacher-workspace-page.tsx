@@ -160,8 +160,10 @@ export function TeacherWorkspacePage() {
   }
   let content: ReactNode;
   if (page.id === "dept_gradebook") content = <GradebookModerationPage />;
-  else if (page.id.startsWith("dept_")) content = <TeacherDepartmentPage page={page} />;
-  else if (page.id.startsWith("coord_")) content = <TeacherDepartmentPage page={page} />;
+  else if (page.id.startsWith("dept_"))
+    content = <TeacherDepartmentPage key={page.id} page={page} />;
+  else if (page.id.startsWith("coord_"))
+    content = <TeacherDepartmentPage key={page.id} page={page} />;
   else if (
     [
       "leadership_dashboard",
@@ -171,7 +173,7 @@ export function TeacherWorkspacePage() {
       "leadership_reports",
     ].includes(page.id)
   )
-    content = <TeacherDepartmentPage page={page} />;
+    content = <TeacherDepartmentPage key={page.id} page={page} />;
   else if (page.kind === "dashboard") content = <TeacherDashboardPage />;
   else if (page.kind === "schedule") content = <TeacherSchedulePage />;
   else if (page.kind === "marks") content = <TeacherMarksPage />;

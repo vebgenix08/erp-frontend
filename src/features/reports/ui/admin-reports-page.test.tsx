@@ -189,7 +189,7 @@ describe("AdminReportsPage", () => {
 
     await waitFor(() => expect(listStudentPage).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole("cell", { name: "Ananya Rao" })).toBeInTheDocument();
-    expect(screen.getByText(/1 records/)).toBeInTheDocument();
+    expect(screen.getByText(/1 record/)).toBeInTheDocument();
   });
 
   it("filters generated report rows and resets all result filters", async () => {
@@ -209,7 +209,7 @@ describe("AdminReportsPage", () => {
 
     await user.type(screen.getByLabelText("Search report records"), "missing student");
     expect(screen.getByText("No matching records")).toBeInTheDocument();
-    expect(screen.getByText(/0 of 1 records/)).toBeInTheDocument();
+    expect(screen.getByText(/0 of 1 record/)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear all filters" }));
     expect(screen.getByLabelText("Search report records")).toHaveValue("");

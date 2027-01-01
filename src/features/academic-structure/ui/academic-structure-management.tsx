@@ -429,7 +429,9 @@ export function AcademicStructureManagement() {
                               <School size={15} className="text-violet-600" />
                               <div>
                                 <p className="text-xs font-bold text-slate-900">
-                                  {academicClass.name}
+                                  {selectedAcademicUnit?.type === "PU"
+                                    ? (levelName("PU", academicClass.name) ?? academicClass.name)
+                                    : academicClass.name}
                                 </p>
                                 <p className="text-[11px] text-slate-500">
                                   {classSections.length} sections

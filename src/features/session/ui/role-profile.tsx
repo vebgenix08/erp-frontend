@@ -1,4 +1,6 @@
 import { Building2, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { useInstitutionBranding } from "../../tenant-settings/model/use-institution-branding";
+import { getSessionTenantLabel } from "../api/session.api";
 import { useSession } from "../model/session-provider";
 import { AccountPassword } from "./account-password";
 
@@ -15,7 +17,9 @@ export function RoleProfilePage() {
   const { session } = useSession();
   const user = session?.user;
   const name = user?.fullName?.trim() || user?.email?.split("@")[0] || "Account user";
-  const institution = session?.selectedTenant?.displayName ?? session?.tenant?.displayName;
+  const tenant = session?.selectedTenant ?? session?.tenant ?? null;
+  const { name: profileName } = useInstitutionBranding(tenant?.tenantId);
+  const institution = profileName || getSessionTenantLabel(tenant);
 
   const platform = user?.role === "SUPER_ADMIN";
   const details = [

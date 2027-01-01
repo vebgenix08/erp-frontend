@@ -46,6 +46,7 @@ export interface TeacherWorkspaceCapabilities {
   hasEmployee: boolean;
   hasTeachingAssignments: boolean;
   hasFormalExaminationAccess: boolean;
+  hasContentAccess?: boolean;
   responsibilityTypes: ReadonlySet<string>;
   roleCodes: ReadonlySet<string>;
   tenantCapabilities?: Partial<Record<TenantCapabilityCode, boolean>>;

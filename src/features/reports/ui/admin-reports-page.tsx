@@ -1,7 +1,7 @@
 import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import { useReportColumns } from "../../../shared/ui/report-columns";
 import { ChevronRight, FileDown, FileSpreadsheet, Play } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
   listClasses,
@@ -240,6 +240,13 @@ export function AdminReportsPage() {
   });
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
+  const reportStart = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (generated) {
+      reportStart.current?.focus({ preventScroll: true });
+      reportStart.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [generated]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultSearch, setResultSearch] = useState(initialPreferences.search ?? "");
@@ -1711,13 +1718,18 @@ export function AdminReportsPage() {
           description="Expand a report and select Generate report. No report records are loaded before generation."
         />
       ) : (
-        <section className="rounded-lg border border-slate-200 bg-white">
+        <section
+          ref={reportStart}
+          aria-label="Generated report"
+          tabIndex={-1}
+          className="scroll-mt-4 rounded-lg border border-slate-200 bg-white"
+        >
           <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="font-bold text-slate-950">{generated.definition.label}</h2>
               <p className="text-xs text-slate-500">
                 Generated {formatAppDateTime(generated.generatedAt)} · {filteredRows.length} of{" "}
-                {generated.rows.length} records
+                {generated.rows.length} {generated.rows.length === 1 ? "record" : "records"}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

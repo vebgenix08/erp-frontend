@@ -1,3 +1,4 @@
+import { useNavigationDrawer } from "../../shared/ui/use-navigation-drawer";
 import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import {
   BadgeIndianRupee,
@@ -63,6 +64,7 @@ function TenantWorkspace() {
 
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 768);
 
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const {
@@ -242,6 +244,11 @@ function TenantWorkspace() {
 
         {/* Shared dark navy sidebar */}
         <aside
+          ref={navigationDrawer}
+          tabIndex={-1}
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen || undefined}
+          aria-label="Workspace navigation"
           className={cn(
             "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
             "md:visible md:relative md:translate-x-0",
@@ -399,6 +406,7 @@ function SidebarGroup({
         <NavLink
           key={to}
           to={to}
+          end={to === "/admin/examinations"}
           className={({ isActive }: NavLinkRenderProps) =>
             cn(
               "flex min-h-10 items-center gap-3 rounded-lg px-3 text-[14px] font-medium leading-5 transition-colors",

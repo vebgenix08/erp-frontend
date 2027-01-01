@@ -1,3 +1,4 @@
+import { useNavigationDrawer } from "../../shared/ui/use-navigation-drawer";
 import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import {
   BadgeIndianRupee,
@@ -117,6 +118,7 @@ function RoleWorkspace() {
   const { session } = useSession();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 768);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const {
     name: institutionName,
@@ -236,6 +238,11 @@ function RoleWorkspace() {
 
         {/* Sidebar */}
         <aside
+          ref={navigationDrawer}
+          tabIndex={-1}
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen || undefined}
+          aria-label="Workspace navigation"
           className={cn(
             "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-transform duration-200",
             "md:visible md:relative md:translate-x-0",

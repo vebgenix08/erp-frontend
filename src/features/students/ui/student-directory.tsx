@@ -745,7 +745,7 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
                 e.preventDefault();
                 updateQuery({ search: draftSearch.trim() });
               }}
-              className="relative min-w-0 flex-[2_1_15rem]"
+              className="relative flex gap-2 min-w-0 flex-[2_1_15rem]"
             >
               <Search
                 size={14}
@@ -755,9 +755,12 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
                 aria-label="Search students"
                 value={draftSearch}
                 onChange={(e) => setDraftSearch(e.target.value)}
-                placeholder="Search name, PEN, or mobile..."
+                placeholder="Name, PEN or mobile"
                 className="pl-8.5 h-9 text-xs font-semibold rounded-xl bg-slate-50/50 border-slate-200"
               />
+              <Button type="submit" size="sm" className="h-9">
+                Search
+              </Button>
             </form>
 
             {(hasDegrees || batchId || semester) && (

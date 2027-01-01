@@ -756,9 +756,10 @@ export function TeacherClassWorkspacePage() {
                       <th className="px-4 py-3">Assessment</th>
                       <th className="px-4 py-3">Maximum</th>
                       <th className="px-4 py-3">Students</th>
-                      <th className="px-4 py-3">Recorded</th>
+                      <th className="px-4 py-3">Scored</th>
+                      <th className="px-4 py-3">Absent</th>
                       <th className="px-4 py-3">Pending</th>
-                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Marks register</th>
                       <th className="px-4 py-3">Action</th>
                     </tr>
                   </thead>
@@ -771,6 +772,7 @@ export function TeacherClassWorkspacePage() {
                         <td className="px-4 py-3">{row.maximumMarks}</td>
                         <td className="px-4 py-3">{row.studentCount}</td>
                         <td className="px-4 py-3">{row.recordedCount}</td>
+                        <td className="px-4 py-3">{row.absentCount}</td>
                         <td className="px-4 py-3">{row.pendingCount}</td>
                         <td className="px-4 py-3">
                           <WorkspaceStatus

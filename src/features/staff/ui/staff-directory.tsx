@@ -335,6 +335,8 @@ export function StaffDirectory() {
   const totalPages = Math.max(1, pageData.totalPages);
   const safePage = Math.min(pageData.page, totalPages);
   const visible = employees;
+  const canOpenEmployee = (employee: Employee) =>
+    !employee.primaryCampusId || campuses.some((c) => c.id === employee.primaryCampusId);
   const pageSelected = visible.length > 0 && visible.every((item) => selected.has(item.id));
 
   const counts = pageData.summary;
@@ -746,7 +748,7 @@ export function StaffDirectory() {
       {visible.length ? (
         <div className="max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
           <div className="w-full overflow-x-auto overscroll-x-contain">
-            <Table className="min-w-max">
+            <Table className="min-w-max sm:[&_tr>*:last-child]:sticky sm:[&_tr>*:last-child]:right-0 sm:[&_tr>*:last-child]:bg-white sm:[&_tr>*:last-child]:border-l">
               <TableHeader className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-xs">
                 <TableRow>
                   <TableHead className="w-10">
@@ -770,12 +772,23 @@ export function StaffDirectory() {
                 {visible.map((employee) => (
                   <TableRow
                     key={employee.id}
-                    role="link"
-                    tabIndex={0}
-                    className="cursor-pointer hover:bg-slate-50/60 transition-all"
-                    onClick={() => navigate(staffDetailPath(location.pathname, employee.id))}
+                    role={canOpenEmployee(employee) ? "link" : undefined}
+                    tabIndex={canOpenEmployee(employee) ? 0 : undefined}
+                    className={
+                      canOpenEmployee(employee)
+                        ? "cursor-pointer hover:bg-slate-50/60 transition-all"
+                        : "bg-slate-50"
+                    }
+                    onClick={() =>
+                      canOpenEmployee(employee) &&
+                      navigate(staffDetailPath(location.pathname, employee.id))
+                    }
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ")
+                      if (
+                        canOpenEmployee(employee) &&
+                        e.currentTarget === e.target &&
+                        (e.key === "Enter" || e.key === " ")
+                      )
                         navigate(staffDetailPath(location.pathname, employee.id));
                     }}
                   >
@@ -797,10 +810,12 @@ export function StaffDirectory() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={!canOpenEmployee(employee)}
                         onClick={() => navigate(staffDetailPath(location.pathname, employee.id))}
                         className="h-7 text-xs font-semibold text-blue-600 border-blue-200 hover:bg-blue-50"
                       >
-                        <Eye className="h-3 w-3 mr-1" /> View Profile
+                        <Eye className="h-3 w-3 mr-1" />{" "}
+                        {canOpenEmployee(employee) ? "View Profile" : "Outside access"}
                       </Button>
                     </TableCell>
                   </TableRow>

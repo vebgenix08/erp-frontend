@@ -748,8 +748,8 @@ function Group({
             onChange={(e) => setQuery(e.target.value)}
           />
           <span aria-live="polite" className="text-sm text-slate-600">
-            {heldCount > 0 && heldCount + " held / "}
-            {selected.length} selected · {completed} moved
+            {requested.length} selected · {selected.length} eligible · {heldCount} held ·{" "}
+            {completed} moved
           </span>
           {completed > 0 && readFees && (
             <Button
@@ -807,7 +807,7 @@ function Group({
               <TableHead>Current section</TableHead>
               {readFees && (
                 <>
-                  <TableHead className="text-right">Paid through {startLabel}</TableHead>
+                  <TableHead className="text-right">Paid here through {startLabel}</TableHead>
                   <TableHead className="text-right">Due through {startLabel}</TableHead>
                   <TableHead className="text-right">Order · {endLabel}</TableHead>
                 </>
@@ -848,8 +848,13 @@ function Group({
                   {readFees && (
                     <>
                       <TableCell className="text-right tabular-nums">
-                        <TransferCredit minor={balance?.credit} />
                         {balance ? money(balance.paid) : "—"}
+                        <TransferCredit minor={balance?.credit} />
+                        {balance?.credit ? (
+                          <span className="block font-semibold">
+                            Total applied {money(balance.paid + balance.credit)}
+                          </span>
+                        ) : null}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {balance ? money(balance.due) : "—"}

@@ -144,7 +144,13 @@ describe("portal fee ledger payment visibility", () => {
 
     render(<PortalFeeLedgerPage audience="parent" />);
 
-    expect(await screen.findByRole("button", { name: /Pay/ })).toBeInTheDocument();
+    const input = await screen.findByLabelText("Amount to pay (₹)");
+    for (const value of ["", "0", "0.99", "1500.01", "1.001"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(screen.getByRole("button", { name: /Pay/ })).toBeDisabled();
+    }
+    fireEvent.change(input, { target: { value: "735.55" } });
+    expect(screen.getByRole("button", { name: /Pay ₹735\.55/ })).toBeEnabled();
   });
 
   it("allows students to pay online when checkout is ready", async () => {

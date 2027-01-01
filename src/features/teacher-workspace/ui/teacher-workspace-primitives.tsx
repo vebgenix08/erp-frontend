@@ -252,6 +252,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   filters = [],
   initialFilters = {},
   onFiltersChange,
+  onVisibleCountChange,
 }: {
   rows: Row[];
   columns: WorkspaceTableColumn<Row>[];
@@ -260,6 +261,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
   onOpen?: (row: Row) => void;
   filters?: WorkspaceTableFilter<Row>[];
   initialFilters?: Record<string, string>;
+  onVisibleCountChange?: (count: number) => void;
   onFiltersChange?: (filters: Record<string, string>) => void;
 }) {
   const signature = columns.map((column) => column.key).join("|");
@@ -342,6 +344,9 @@ export function WorkspaceDataTable<Row extends { id: string }>({
       return sort.descending ? -order : order;
     });
   }, [activeFilters, query, rows, sort]);
+  useEffect(() => {
+    onVisibleCountChange?.(filtered.length);
+  }, [filtered.length, onVisibleCountChange]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -558,7 +563,7 @@ export function WorkspaceDataTable<Row extends { id: string }>({
         role="region"
         aria-label="Records table"
       >
-        <table className="w-full min-w-[760px] border-collapse">
+        <table className="w-full min-w-[760px] border-collapse max-lg:[&_tr>*:first-child]:sticky max-lg:[&_tr>*:first-child]:left-0 max-lg:[&_tr>*:first-child]:bg-white max-lg:[&_tr>*:first-child]:z-[1] max-lg:[&_tr>*:first-child]:max-w-32 max-lg:[&_tr>*:first-child]:whitespace-normal">
           <thead className="sticky top-0 z-10 bg-slate-50">
             <tr className="border-b border-slate-200 bg-slate-50 text-left">
               <th className="w-12 px-3 py-3">

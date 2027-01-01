@@ -564,8 +564,16 @@ export function TeacherAttendancePage() {
 
         {!selected ? (
           <EmptyState
-            title="No class session for this date"
-            description="Choose a date with a timetable class or add an extra class for one of your assigned subjects."
+            title={
+              classOptions.length ? "No class session for this date" : "No teaching assignment"
+            }
+            description={
+              !classOptions.length
+                ? "Choose another campus or contact your administrator for a class assignment."
+                : isFutureAttendanceDate
+                  ? "Choose today or an earlier date."
+                  : "Choose a date with a timetable class or add an extra class for one of your assigned subjects."
+            }
           />
         ) : !students.length ? (
           <EmptyState
@@ -603,7 +611,7 @@ export function TeacherAttendancePage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="min-w-[680px] w-full text-left text-xs">
+              <table className="w-full text-left text-xs max-sm:[&_thead]:sr-only max-sm:[&_tr]:block max-sm:[&_td]:block max-sm:[&_td:first-child]:hidden max-sm:[&_td:last-child]:pt-0 max-sm:[&_td:last-child]:text-left max-sm:[&_button]:min-h-11">
                 <thead>
                   <tr className="bg-slate-50/80 text-[11px] font-bold uppercase text-slate-600 border-b border-slate-200">
                     <th className="px-4 py-3.5 w-24">Roll No.</th>
@@ -644,6 +652,7 @@ export function TeacherAttendancePage() {
                             <button
                               type="button"
                               disabled={!canEditStatuses || isFutureAttendanceDate}
+                              aria-description={student.studentName}
                               aria-pressed={isPresent}
                               onClick={() =>
                                 setAttendance((current) => ({
@@ -662,6 +671,7 @@ export function TeacherAttendancePage() {
                             <button
                               type="button"
                               disabled={!canEditStatuses || isFutureAttendanceDate}
+                              aria-description={student.studentName}
                               aria-pressed={isAbsent}
                               onClick={() =>
                                 setAttendance((current) => ({

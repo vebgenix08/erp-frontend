@@ -1,3 +1,4 @@
+import { formatAppDateTime } from "../../../shared/lib/date-format";
 import { Activity } from "lucide-react";
 import type { PlatformAuditLogItem } from "../model/platform-audit-log.types";
 import { EmptyState } from "../../../shared/ui/page-state";
@@ -32,7 +33,7 @@ export function PlatformAuditLogList({ items }: { items: PlatformAuditLogItem[] 
                 {item.action.replaceAll("_", " ")}
               </strong>
               <time className="shrink-0 text-xs text-slate-400">
-                {new Date(item.createdAt).toLocaleString()}
+                {formatAppDateTime(item.createdAt)}
               </time>
             </div>
             <p className="mt-0.5 text-sm text-slate-600">

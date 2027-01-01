@@ -1,3 +1,4 @@
+import { useNavigationDrawer } from "../../../shared/ui/use-navigation-drawer";
 import { InstitutionLetterhead } from "../../tenant-settings/model/institution-letterhead";
 import {
   ChevronLeft,
@@ -81,6 +82,7 @@ function TeacherWorkspaceShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 1024);
   const [collapsed, setCollapsed] = useState(false);
 
   const [workspace, setWorkspace] = useState<TeacherWorkloadWorkspace | null>(null);
@@ -134,6 +136,7 @@ function TeacherWorkspaceShell() {
     () => ({
       hasEmployee: Boolean(workspace?.teacher.id),
       hasTeachingAssignments: Boolean(workspace?.assignments.length),
+      hasContentAccess: hasSessionPermission(session, "academics.teacher-content.read"),
       hasFormalExaminationAccess:
         hasSessionPermission(session, "academics.examination.evaluate") ||
         hasSessionPermission(session, "academics.marks.approve"),
@@ -348,11 +351,13 @@ function TeacherWorkspaceShell() {
               : responsibilityTypes.has("PROGRAM_COORDINATOR") ||
                   roleCodes.has("ACADEMIC_COORDINATOR")
                 ? "Academic Coordinator"
-                : responsibilityTypes.has("CLASS_TEACHER") || roleCodes.has("CLASS_TEACHER")
+                : responsibilityTypes.has("CLASS_TEACHER")
                   ? "Class Teacher"
                   : responsibilityTypes.has("MENTOR")
                     ? "Mentor"
-                    : workspace?.assignments.length || roleCodes.has("TEACHER")
+                    : workspace?.assignments.length ||
+                        roleCodes.has("TEACHER") ||
+                        roleCodes.has("CLASS_TEACHER")
                       ? "Teacher"
                       : readableResponsibility(workspace?.teacher.staffType ?? "ACADEMIC_STAFF");
   const accessLabel = primaryAccessLabel;
@@ -393,6 +398,11 @@ function TeacherWorkspaceShell() {
         ) : null}
 
         <aside
+          ref={navigationDrawer}
+          tabIndex={-1}
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen || undefined}
+          aria-label="Workspace navigation"
           className={cn(
             "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-800 bg-slate-900 text-slate-100 shadow-xl transition-all lg:visible lg:relative lg:translate-x-0",
             mobileOpen ? "translate-x-0" : "invisible -translate-x-full",

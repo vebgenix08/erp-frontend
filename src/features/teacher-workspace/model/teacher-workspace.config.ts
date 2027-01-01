@@ -671,6 +671,18 @@ export function canAccessTeacherPage(
   if (page.id === "profile") return true;
   if (!capabilities.hasEmployee) return false;
   if (
+    capabilities.hasContentAccess === false &&
+    [
+      "coursework",
+      "submission_review",
+      "teaching_resources",
+      "lesson_plans",
+      "teaching_diary",
+      "academic_doubts",
+    ].includes(page.id)
+  )
+    return false;
+  if (
     !areTenantCapabilitiesEnabled(
       capabilities.tenantCapabilities,
       requiredTenantCapabilities(page.id),

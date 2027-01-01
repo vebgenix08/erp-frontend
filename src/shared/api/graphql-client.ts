@@ -155,6 +155,7 @@ export async function graphqlClient<
       cacheTimeMs: readOnly ? (options.cacheTimeMs ?? DEFAULT_QUERY_CACHE_MS) : 0,
       ...(options.bypassCache ? { bypassCache: true } : {}),
       readOnly,
+      retryBusyRead: readOnly,
       ...(signal ? { signal } : {}),
     },
   );

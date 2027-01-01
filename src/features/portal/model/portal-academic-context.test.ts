@@ -65,7 +65,7 @@ describe("portal academic presentation", () => {
 
     expect(academic.programLabel).toBe("Stream");
     expect(academic.resultsLabel).toBe("Tests & results");
-    expect(academic.groupLabel).toBe("PCMB · 1st PUC");
+    expect(academic.groupLabel).toBe("PCMB · I PUC");
   });
 
   it("uses degree programme and semester language", () => {

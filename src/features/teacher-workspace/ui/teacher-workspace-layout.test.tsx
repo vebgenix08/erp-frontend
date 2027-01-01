@@ -157,9 +157,9 @@ describe("TeacherWorkspaceLayout campus selection", () => {
 
   it.each([
     ["TEACHER", "Teacher"],
-    ["CLASS_TEACHER", "Class Teacher"],
+    ["CLASS_TEACHER", "Teacher"],
   ])(
-    "shows a readable account name above the %s role without exposing the email",
+    "shows subject teaching for %s without a class responsibility at the selected campus",
     async (role, label) => {
       mocks.activeRole = role;
       mocks.getTeacherWorkloadWorkspace.mockResolvedValue({

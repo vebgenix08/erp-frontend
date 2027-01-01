@@ -98,6 +98,7 @@ function TemplateInput({
   if (field.type === "textarea") {
     return (
       <textarea
+        aria-label={field.label}
         required={field.required}
         value={fieldValue(value)}
         placeholder={field.placeholder}
@@ -111,6 +112,7 @@ function TemplateInput({
   if (field.type === "select") {
     return (
       <select
+        aria-label={field.label}
         required={field.required}
         value={fieldValue(value)}
         onChange={(event) => onChange(event.target.value)}
@@ -150,6 +152,7 @@ function TemplateInput({
       <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 py-1">
         <input
           type="checkbox"
+          aria-label={field.label}
           required={required}
           checked={value === true}
           onChange={(event) => onChange(event.target.checked)}
@@ -188,6 +191,7 @@ function TemplateInput({
   return (
     <input
       type={type}
+      aria-label={field.label}
       inputMode={field.type === "number" ? "decimal" : undefined}
       required={field.required}
       value={fieldValue(value)}

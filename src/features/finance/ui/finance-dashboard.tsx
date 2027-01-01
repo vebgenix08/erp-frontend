@@ -135,6 +135,7 @@ export function FinanceDashboard({
   const totalFeeOrdersVal = data.totalAssignedMinor;
   const totalCollectionsVal = data.collectedMinor;
   const totalOutstandingVal = data.outstandingMinor;
+  const reconciliationMinor = totalFeeOrdersVal - totalCollectionsVal - totalOutstandingVal;
   const todayCollectionVal = data.collectedTodayMinor;
 
   const collectionPercent =
@@ -369,14 +370,12 @@ export function FinanceDashboard({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Total Fee Assigned
+                Total Fee Assigned (gross)
               </span>
               <strong className="text-lg font-black text-slate-900 block">
                 {money(totalFeeOrdersVal)}
               </strong>
-              <span className="text-[11px] text-slate-500 font-medium">
-                {data.openOrders + data.paidOrders} fee orders
-              </span>
+              <span className="text-[11px] text-slate-500 font-medium">Includes closed orders</span>
             </div>
             <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-1">
               <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">
@@ -401,6 +400,13 @@ export function FinanceDashboard({
               </span>
             </div>
           </div>
+          {reconciliationMinor !== 0 && (
+            <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+              Reconciliation difference <strong>{money(reconciliationMinor)}</strong> · Gross fees
+              less collections and outstanding balances. Review closed orders, transfer credits and
+              adjustments.
+            </p>
+          )}
         </div>
 
         {/* Quick Navigation Card (4 Cols) */}

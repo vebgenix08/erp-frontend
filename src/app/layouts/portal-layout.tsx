@@ -1,3 +1,4 @@
+import { useNavigationDrawer } from "../../shared/ui/use-navigation-drawer";
 import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import { PortalRecovery } from "../../shared/ui/portal-recovery";
 import { portalReadFailure } from "../../shared/lib/portal-recovery";
@@ -89,6 +90,7 @@ function PortalWorkspace() {
   const { session } = useSession();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 1024);
   const [childDropdownOpen, setChildDropdownOpen] = useState(false);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const {
@@ -255,7 +257,7 @@ function PortalWorkspace() {
       {/* Mobile scrim */}
       {mobileOpen && (
         <button
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs md:hidden"
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden"
           aria-label="Close navigation"
           onClick={() => setMobileOpen(false)}
         />
@@ -263,10 +265,15 @@ function PortalWorkspace() {
 
       {/* Institutional Dark Sidebar */}
       <aside
+        ref={navigationDrawer}
+        tabIndex={-1}
+        role={mobileOpen ? "dialog" : undefined}
+        aria-modal={mobileOpen || undefined}
+        aria-label="Workspace navigation"
         id="portal-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-80 max-w-[88vw] md:w-64 shrink-0 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 md:relative md:translate-x-0",
-          mobileOpen ? "translate-x-0" : "invisible -translate-x-full md:visible",
+          "fixed inset-y-0 left-0 z-50 flex w-80 max-w-[88vw] lg:w-64 shrink-0 flex-col bg-slate-900 text-slate-100 shadow-xl transition-transform duration-300 lg:relative lg:translate-x-0",
+          mobileOpen ? "translate-x-0" : "invisible -translate-x-full lg:visible",
         )}
       >
         {/* Brand Header */}
@@ -294,7 +301,7 @@ function PortalWorkspace() {
             </div>
           </div>
           <button
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white md:hidden"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
             ref={closeButton}
             aria-label="Close menu"
             onClick={() => setMobileOpen(false)}
@@ -368,7 +375,7 @@ function PortalWorkspace() {
           })}
         </nav>
 
-        <div className="border-t border-slate-800 bg-slate-950/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:pb-[var(--portal-bottom-inset)]">
+        <div className="border-t border-slate-800 bg-slate-950/60 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pb-[var(--portal-bottom-inset)]">
           <a
             href="/logout"
             className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
@@ -384,7 +391,7 @@ function PortalWorkspace() {
         <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-1 sm:gap-3">
             <button
-              className="inline-flex shrink-0 min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
+              className="inline-flex shrink-0 min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden"
               ref={menuButton}
               aria-label="Open menu"
               aria-expanded={mobileOpen}
@@ -518,7 +525,7 @@ function PortalWorkspace() {
         {!online && <ConnectionNotice />}
         <main
           ref={mainRef}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6 md:pb-8 lg:p-8"
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [overflow-wrap:anywhere] sm:p-6 lg:p-8"
         >
           <div className="mx-auto max-w-7xl">
             <RouteContentBoundary
@@ -539,7 +546,7 @@ function PortalWorkspace() {
         </main>
         <nav
           aria-label="Quick navigation"
-          className="relative z-30 grid shrink-0 grid-cols-5 border-t border-slate-200 bg-white px-2 pb-[var(--portal-bottom-inset)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur md:hidden"
+          className="relative z-30 grid shrink-0 grid-cols-5 border-t border-slate-200 bg-white px-2 pb-[var(--portal-bottom-inset)] pt-1 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur lg:hidden"
         >
           {mobileLinks.map((link) => {
             const Icon = link.icon;

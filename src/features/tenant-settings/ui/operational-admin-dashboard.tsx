@@ -323,7 +323,7 @@ export function OperationalAdminDashboard() {
       </header>
 
       {/* 2. 10 SLEEK RO-STYLE KPI CARDS GRID */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           const CardInner = (
@@ -348,7 +348,7 @@ export function OperationalAdminDashboard() {
               </div>
 
               <div className="mt-2.5">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider break-words">
                   {card.title}
                 </p>
                 <p className="text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
@@ -357,7 +357,7 @@ export function OperationalAdminDashboard() {
               </div>
 
               <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] text-slate-400 font-medium">
-                <span className="truncate">{card.subtext}</span>
+                <span className="break-words">{card.subtext}</span>
                 <ArrowUpRight size={12} className="text-slate-400 shrink-0" />
               </div>
             </Card>

@@ -1,3 +1,4 @@
+import { formatAppDate } from "../../../shared/lib/date-format";
 import { Download, Save, Send, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -134,6 +135,7 @@ export function TeacherMarksPage() {
     });
   }, [load, requestedAssessmentId, requestedOfferingId]);
 
+  const absent = Object.values(draft).filter((entry) => entry.status === "ABSENT").length;
   const recorded = useMemo(
     () => Object.values(draft).filter((entry) => entry.status !== "NOT_RECORDED").length,
     [draft],
@@ -507,7 +509,7 @@ export function TeacherMarksPage() {
             </span>
             <div className="flex h-10 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 shadow-2xs">
               <WorkspaceStatus tone={locked ? "success" : workspace?.sheet ? "warning" : "neutral"}>
-                {workspace?.sheet?.status ?? "Not started"}
+                Marks register · {workspace?.sheet?.status ?? "Not started"}
               </WorkspaceStatus>
             </div>
           </div>
@@ -543,21 +545,21 @@ export function TeacherMarksPage() {
                 {assessment.name} · {groupName(workspace)}
               </h2>
               <p className="mt-1 text-xs font-medium text-slate-500">
-                Maximum {assessment.maximumMarks} marks · {recorded} of {students.length} students
-                recorded
+                Maximum {assessment.maximumMarks} marks · {recorded - absent} scored · {absent}{" "}
+                absent · {students.length - recorded} pending
               </p>
             </div>
             <WorkspaceStatus tone={assessment.status === "OPEN" ? "warning" : "neutral"}>
-              {assessment.status}
+              Assessment window · {assessment.status}
             </WorkspaceStatus>
           </div>
           <WorkspaceAlert>
-            Attendance covers {assessment.attendanceWindowStart} through{" "}
-            {assessment.attendanceWindowEnd}. It is calculated only from submitted
+            Attendance covers {formatAppDate(assessment.attendanceWindowStart)} through{" "}
+            {formatAppDate(assessment.attendanceWindowEnd)}. It is calculated only from submitted
             subject-attendance sessions.
           </WorkspaceAlert>
           <div className="overflow-x-auto">
-            <table className="min-w-[1100px] w-full text-left">
+            <table className="min-w-[1100px] w-full text-left max-lg:[&_tr>*:nth-child(2)]:sticky max-lg:[&_tr>*:nth-child(2)]:left-0 max-lg:[&_tr>*:nth-child(2)]:bg-white max-lg:[&_tr>*:nth-child(2)]:z-10 max-lg:[&_tr>*:nth-child(2)]:border-r max-lg:[&_tr>*:nth-child(2)]:w-28 max-lg:[&_tr>*:nth-child(2)]:px-2 max-lg:[&_tr>*:nth-child(2)]:break-words">
               <thead>
                 <tr className="bg-slate-50 text-[10px] font-extrabold uppercase text-slate-500">
                   <th className="px-4 py-3">Roll / Registration</th>

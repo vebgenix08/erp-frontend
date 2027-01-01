@@ -312,8 +312,9 @@ export function OnlinePaymentSettings() {
               <h2 className="text-base font-extrabold text-slate-900">Annual fee installments</h2>
               <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
                 Set the minimum amount a parent or student may pay toward an annual fee order whose
-                fee schedule allows installments. Leave this blank to require the full balance. Exam
-                fees and other charges always require full payment online.
+                fee schedule allows installments. Leave blank for a ₹1 minimum. To require full
+                payment, choose Full only in the fee schedule. Exam fees and other charges always
+                require full payment online.
               </p>
             </div>
             <div className="max-w-sm space-y-1.5">
@@ -326,7 +327,7 @@ export function OnlinePaymentSettings() {
                 inputMode="decimal"
                 value={minimumAnnualInstallment}
                 onChange={(event) => setMinimumAnnualInstallment(event.target.value)}
-                placeholder="Leave blank to require full payment"
+                placeholder="Default ₹1"
               />
             </div>
           </section>
