@@ -2416,20 +2416,22 @@ function OrderTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-10">
-              <input
-                type="checkbox"
-                aria-label="Select all displayed fee records"
-                checked={orders.length > 0 && orders.every((order) => selected.has(order.id))}
-                onChange={() => {
-                  const next = new Map(selected);
-                  if (orders.every((order) => selected.has(order.id)))
-                    orders.forEach((order) => next.delete(order.id));
-                  else orders.forEach((order) => next.set(order.id, order));
-                  setSelected(next);
-                }}
-                className="h-4 w-4 rounded border-slate-300"
-              />
+            <TableHead className="w-12 px-1 text-center">
+              <label className="inline-grid size-10 cursor-pointer place-items-center rounded-lg align-middle hover:bg-slate-100 focus-within:ring-2 focus-within:ring-brand-600">
+                <input
+                  type="checkbox"
+                  aria-label="Select all displayed fee records"
+                  checked={orders.length > 0 && orders.every((order) => selected.has(order.id))}
+                  onChange={() => {
+                    const next = new Map(selected);
+                    if (orders.every((order) => selected.has(order.id)))
+                      orders.forEach((order) => next.delete(order.id));
+                    else orders.forEach((order) => next.set(order.id, order));
+                    setSelected(next);
+                  }}
+                  className="size-5 cursor-pointer accent-brand-600"
+                />
+              </label>
             </TableHead>
             {allPending && <TableHead>Academic year</TableHead>}
             {visibleColumns.has("student") && <TableHead>Student</TableHead>}
@@ -2463,20 +2465,25 @@ function OrderTable({
                 className={canCollect ? "cursor-pointer" : undefined}
                 onClick={canCollect ? () => collect?.(order) : undefined}
               >
-                <TableCell onClick={(event) => event.stopPropagation()}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select fee record for ${order.studentName}`}
-                    checked={selected.has(order.id)}
-                    onChange={() => toggleOrder(order)}
-                    className="h-4 w-4 rounded border-slate-300"
-                  />
+                <TableCell
+                  className="px-1 py-1 text-center"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <label className="inline-grid size-10 cursor-pointer place-items-center rounded-lg align-middle hover:bg-slate-100 focus-within:ring-2 focus-within:ring-brand-600">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select fee record for ${order.studentName}`}
+                      checked={selected.has(order.id)}
+                      onChange={() => toggleOrder(order)}
+                      className="size-5 cursor-pointer accent-brand-600"
+                    />
+                  </label>
                 </TableCell>
                 {allPending && <TableCell>{labelForYear(order.academicYearId)}</TableCell>}
                 {visibleColumns.has("student") && (
                   <TableCell>
                     <Link
-                      className="font-semibold text-slate-900 hover:text-accent-600 transition-colors"
+                      className="inline-flex min-h-8 items-center font-semibold text-slate-900 underline-offset-4 transition-colors hover:text-accent-600 hover:underline"
                       to={studentDetailPath(location.pathname, order.studentId)}
                       onClick={(event) => event.stopPropagation()}
                     >

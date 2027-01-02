@@ -45,6 +45,18 @@
   align-items: center;
   gap: 0.5rem;
 }
+.hub-panel h2 a {
+  min-height: 2rem;
+  text-underline-offset: 0.2em;
+}
+.hub-panel h2 a:hover {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .hub-panel h2 a {
+    min-height: 2.75rem;
+  }
+}
 .hub-tools a {
   border: 1px solid var(--ui-line);
   color: #243a55;

@@ -165,7 +165,7 @@ export function PortalProfilePhoto({
           type="file"
           accept="image/jpeg,image/png,image/webp"
           aria-label="Choose profile photo"
-          className="sr-only"
+          hidden
           disabled={saving || !online}
           onChange={(event) => selectPhoto(event.target.files?.[0])}
         />
