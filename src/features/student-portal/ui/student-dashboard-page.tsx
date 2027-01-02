@@ -1,3 +1,5 @@
+import { DailyLearning } from "../../portal/ui/daily-learning";
+import { useClassClock, classPosition } from "../../../shared/lib/class-clock";
 import { CalendarDays, MoveRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getPortalAcademicPresentation } from "../../portal/model/portal-academic-context";
@@ -11,20 +13,23 @@ const dayKeys = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY
 
 export function StudentDashboardPage() {
   const { selectedStudent } = usePortalContext();
+  const { day, time, weekday } = useClassClock();
   if (!selectedStudent) return null;
 
   const academic = getPortalAcademicPresentation(selectedStudent);
   const attendance = selectedStudent.attendance;
-  const today = dayKeys[new Date().getDay()];
+  const today = dayKeys[weekday];
   const todayEntries = selectedStudent.timetable
     .filter((entry) => entry.dayOfWeek.toUpperCase() === today)
     .sort((left, right) =>
       left.startTime.padStart(5, "0").localeCompare(right.startTime.padStart(5, "0")),
     );
+  const { current, next } = classPosition(todayEntries, time);
   const recent = attendance.recentSessions.slice(0, 4);
   return (
     <div className="portal-page">
       <PortalOverview student={selectedStudent} audience="student" />
+      <DailyLearning notices={selectedStudent.notices} day={day} />
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr] lg:gap-6">
         <section
           aria-labelledby="today-heading"
@@ -54,7 +59,7 @@ export function StudentDashboardPage() {
             <ol className="divide-y divide-slate-200">
               {todayEntries.map((entry, index) => (
                 <li
-                  key={`${entry.startTime}-${entry.subjectName}-${index}`}
+                  key={`${entry.startTime}-${entry.subjectName}{entry===current?" · In progress":entry===next?" · Next":""}-${index}`}
                   className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3 py-4 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-5"
                 >
                   <span className="text-xs font-semibold tabular-nums text-slate-500">
@@ -63,6 +68,7 @@ export function StudentDashboardPage() {
                   <div className="min-w-0 border-l-2 border-emerald-300 pl-3 sm:pl-4">
                     <p className="text-sm font-semibold text-slate-950 [overflow-wrap:anywhere]">
                       {entry.subjectName}
+                      {entry === current ? " · In progress" : entry === next ? " · Next" : ""}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
                       Until {clock(entry.endTime)}

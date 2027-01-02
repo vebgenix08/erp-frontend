@@ -1,4 +1,4 @@
-const institutionTimeZone = "Asia/Kolkata";
+export const institutionTimeZone = "Asia/Kolkata";
 
 /** Return a YYYY-MM-DD value for date inputs using the institution's calendar day. */
 export function appDateInput(value: Date = new Date()) {

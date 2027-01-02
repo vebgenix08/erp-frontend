@@ -1,5 +1,5 @@
 import { PullRefresh } from "../../../shared/ui/pull-refresh";
-import { appDateInput } from "../../../shared/lib/date-format";
+import { useClassClock, classPosition } from "../../../shared/lib/class-clock";
 import {
   ArrowUpRight,
   AlertTriangle,
@@ -68,7 +68,7 @@ export function TeacherDashboardPage() {
     return page ? `/workspace/${page.slug}` : undefined;
   };
   const campusId = operatingContext.campusId;
-  const todayIndex = new Date(appDateInput() + "T00:00:00Z").getUTCDay();
+  const { weekday: todayIndex, time } = useClassClock();
   const today = dayNames[todayIndex] ?? "MONDAY";
   const assignments = useMemo(
     () => workspace?.assignments.filter((item) => !campusId || item.campusId === campusId) ?? [],
@@ -138,7 +138,8 @@ export function TeacherDashboardPage() {
     return undefined;
   };
   const schedulePath = timetableAvailable ? pagePath("schedule") : undefined;
-  const first = todayEntries[0];
+  const { current, next } = classPosition(todayEntries, time);
+  const period = current ?? next;
   const summary = [
     {
       label: "Periods today",
@@ -151,10 +152,14 @@ export function TeacherDashboardPage() {
       path: schedulePath,
     },
     {
-      label: "First period",
+      label: current ? "In progress" : next ? "Next period" : "Day summary",
       requiresTimetable: true,
-      value: first ? formatClockTime(first.startTime) : "—",
-      detail: first ? first.subjectName + " · " + groupLabel(first) : "No periods today",
+      value: period ? formatClockTime(period.startTime) : todayEntries.length ? "Finished" : "—",
+      detail: period
+        ? period.subjectName + " · " + groupLabel(period)
+        : todayEntries.length
+          ? "No more periods"
+          : "No periods today",
       icon: BookOpen,
       badge: "Today",
       tone: "bg-emerald-50 text-emerald-700 border-emerald-200",

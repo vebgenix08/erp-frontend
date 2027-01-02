@@ -1,3 +1,4 @@
+import { appDateInput } from "../../../shared/lib/date-format";
 import { Archive, Edit3, Megaphone, Plus, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
@@ -28,15 +29,9 @@ interface UpdateForm {
   message: string;
 }
 
-const localDate = () => {
-  const current = new Date();
-  const offset = current.getTimezoneOffset() * 60_000;
-  return new Date(current.getTime() - offset).toISOString().slice(0, 10);
-};
-
 const emptyForm = (subjectOfferingId = ""): UpdateForm => ({
   subjectOfferingId,
-  updateDate: localDate(),
+  updateDate: appDateInput(),
   title: "",
   message: "",
 });
@@ -161,7 +156,7 @@ export function TeacherDailyUpdatesPage() {
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
       <WorkspacePageHeader
-        title="Daily Student Updates"
+        title="Daily Learning Journal"
         description="Share class updates with students and parents."
         actions={
           <Button onClick={openCreate} disabled={!assignments.length}>
@@ -378,7 +373,7 @@ export function TeacherDailyUpdatesPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="daily-update-title">Title</Label>
+            <Label htmlFor="daily-update-title">Topic or title</Label>
             <Input
               id="daily-update-title"
               required
@@ -391,7 +386,7 @@ export function TeacherDailyUpdatesPage() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="daily-update-message">Update</Label>
+            <Label htmlFor="daily-update-message">What students learned</Label>
             <textarea
               id="daily-update-message"
               required
@@ -402,9 +397,30 @@ export function TeacherDailyUpdatesPage() {
                 setForm((current) => ({ ...current, message: event.target.value }))
               }
               className="w-full resize-y rounded-md border border-slate-200 bg-white px-3 py-2 text-sm leading-6 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              placeholder="Summarize classroom work, preparation or a reminder."
+              placeholder="Describe the work covered in class."
             />
-            <p className="text-right text-xs font-medium text-slate-400">
+            <div className="flex flex-wrap items-center gap-2">
+              {["Homework", "Study materials", "Next class"].map((label) => (
+                <Button
+                  key={label}
+                  type="button"
+                  variant="outline"
+                  disabled={busy || form.message.length + label.length + 4 > 3000}
+                  onClick={() => {
+                    const field = document.getElementById("daily-update-message");
+                    const prefix = form.message.trimEnd();
+                    setForm((current) => ({
+                      ...current,
+                      message: (prefix ? prefix + "\n\n" : "") + label + ": ",
+                    }));
+                    field?.focus();
+                  }}
+                >
+                  + {label}
+                </Button>
+              ))}
+            </div>
+            <p className="text-right text-xs font-medium text-slate-600">
               {form.message.length} / 3000
             </p>
           </div>

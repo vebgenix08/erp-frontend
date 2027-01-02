@@ -1,10 +1,9 @@
-import { portalInitials } from "../../portal/model/portal-format";
-import { ArrowUpRight, Bell, CalendarDays, ChevronRight } from "lucide-react";
+import { DailyLearning } from "../../portal/ui/daily-learning";
+import { useClassClock, classPosition } from "../../../shared/lib/class-clock";
+import { portalInitials, portalTime } from "../../portal/model/portal-format";
+import { ArrowUpRight, CalendarDays, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  getPortalAcademicPath,
-  getPortalAcademicPresentation,
-} from "../../../features/portal/model/portal-academic-context";
+import { getPortalAcademicPath } from "../../../features/portal/model/portal-academic-context";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
 import { formatAppDate } from "../../../shared/lib/date-format";
 import { PortalOverview } from "../../portal/ui/portal-overview";
@@ -12,11 +11,18 @@ import { PortalEmptyState } from "../../portal/ui/portal-components";
 
 export function ParentDashboardPage() {
   const { selectedStudent, availableStudents, selectStudent } = usePortalContext();
+  const { day, time, weekday } = useClassClock();
   if (!selectedStudent) return null;
 
-  const academic = getPortalAcademicPresentation(selectedStudent);
   const attendance = selectedStudent.attendance;
-  const latestUpdate = selectedStudent.notices[0];
+  const entries = selectedStudent.timetable
+    .filter(
+      (e) =>
+        e.dayOfWeek.toUpperCase() ===
+        ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"][weekday],
+    )
+    .sort((a, b) => a.startTime.padStart(5, "0").localeCompare(b.startTime.padStart(5, "0")));
+  const { current, next } = classPosition(entries, time);
 
   return (
     <div className="portal-page">
@@ -74,6 +80,27 @@ export function ParentDashboardPage() {
         </section>
       ) : null}
 
+      {entries.length > 0 && (
+        <details className="portal-paper px-4 py-3">
+          <summary className="cursor-pointer py-2 text-sm font-semibold">
+            Today’s schedule · {current ? "Now: " + current.subjectName : ""}
+            {next
+              ? (current ? " · " : "") +
+                "Next: " +
+                next.subjectName +
+                " at " +
+                portalTime(next.startTime)
+              : current
+                ? ""
+                : "Finished"}
+          </summary>
+          {entries.map((e, i) => (
+            <p key={i} className="border-t border-slate-200 py-2 text-sm">
+              {portalTime(e.startTime)} – {portalTime(e.endTime)} · {e.subjectName}
+            </p>
+          ))}
+        </details>
+      )}
       <section aria-label="Recent activity">
         <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
           <div className="portal-paper px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
@@ -125,46 +152,12 @@ export function ParentDashboardPage() {
             )}
           </div>
 
-          <div className="portal-paper px-4 pb-1 pt-3 sm:px-5 sm:pt-4">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
-              <div>
-                <h3 className="text-lg font-bold tracking-tight text-slate-950">Latest update</h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Updates shared with this{" "}
-                  {academic.unitType === "DEGREE" || academic.unitType === "DIPLOMA"
-                    ? "programme"
-                    : "class"}
-                </p>
-              </div>
-              <Bell size={17} className="text-emerald-700" />
-            </div>
-            {latestUpdate ? (
-              <article className="py-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                  {formatAppDate(latestUpdate.date)} · {latestUpdate.subjectName}
-                </p>
-                <h4 className="mt-2 text-lg font-semibold leading-snug text-slate-950">
-                  {latestUpdate.title}
-                </h4>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
-                  {latestUpdate.message}
-                </p>
-                <Link
-                  to="/parent/notices"
-                  className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
-                >
-                  All updates <ArrowUpRight size={15} />
-                </Link>
-              </article>
-            ) : (
-              <div className="py-1">
-                <PortalEmptyState
-                  title="No updates published"
-                  message="Institution updates for this student will appear here."
-                />
-              </div>
-            )}
-          </div>
+          <DailyLearning
+            key={selectedStudent.studentId}
+            notices={selectedStudent.notices}
+            day={day}
+            parent
+          />
         </div>
       </section>
     </div>
