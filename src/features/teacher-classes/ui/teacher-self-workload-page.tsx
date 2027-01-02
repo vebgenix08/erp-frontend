@@ -62,20 +62,27 @@ export function TeacherSelfWorkloadPage() {
           </div>
           <div className="divide-y divide-slate-100">
             {workspace.dailyBreakdown.length ? (
-              workspace.dailyBreakdown.map((day) => (
-                <div
-                  key={day.dayOfWeek}
-                  className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-3 py-3 text-xs sm:grid-cols-[1fr_110px_110px] sm:gap-3 sm:px-4 max-sm:[&>span]:max-w-16"
-                >
-                  <strong>{readable(day.dayOfWeek)}</strong>
-                  <span className="text-right font-semibold text-slate-600">
-                    {day.scheduledPeriods} scheduled
-                  </span>
-                  <span className="text-right font-semibold text-slate-600">
-                    {day.actualPeriods} actual
-                  </span>
-                </div>
-              ))
+              <table
+                aria-label="Daily allocation"
+                className="w-full text-right text-xs tabular-nums text-slate-700 [&_th]:py-3 [&_td]:py-3 [&_tr>:last-child]:pr-3 [&_tr>:first-child]:pl-3 [&_tr>:first-child]:text-left"
+              >
+                <thead className="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Scheduled</th>
+                    <th scope="col">Actual</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {workspace.dailyBreakdown.map((day) => (
+                    <tr key={day.dayOfWeek}>
+                      <th scope="row">{readable(day.dayOfWeek)}</th>
+                      <td>{day.scheduledPeriods}</td>
+                      <td>{day.actualPeriods}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ) : (
               <p className="px-4 py-10 text-center text-xs font-semibold text-slate-500">
                 No published daily allocation exists.

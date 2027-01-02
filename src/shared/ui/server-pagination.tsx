@@ -36,13 +36,13 @@ export function ServerPagination({
         of <strong>{total}</strong> records
       </span>
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
-        <div className="flex items-center gap-2 text-slate-600 text-xs font-semibold">
-          <span>Rows</span>
+        <div className="flex shrink-0 items-center gap-2 text-slate-600 text-xs font-semibold [&>button]:w-20">
+          <span className="shrink-0 whitespace-nowrap">Rows</span>
           <ModernSelect
             aria-label="Rows per page"
             value={String(pageSize)}
             onValueChange={(val) => onPageSizeChange(Number(val))}
-            className="min-h-11 min-w-[70px] text-xs font-bold"
+            className="min-h-11 w-20 min-w-[70px] text-xs font-bold"
             options={[
               { label: "10", value: "10" },
               { label: "25", value: "25" },

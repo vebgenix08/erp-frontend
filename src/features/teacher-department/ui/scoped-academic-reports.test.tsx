@@ -238,7 +238,7 @@ describe("ScopedAcademicReports", () => {
     expect(screen.getByTestId("location")).toHaveAttribute("data-scope-id", scopeId);
     expect(screen.getByTestId("location")).toHaveTextContent("table_filterClass=Class+1");
     expect(screen.getByTestId("location")).toHaveTextContent("table_filterSection=B");
-    expect(screen.getByText("Primary School · Campus A")).toBeInTheDocument();
+    expect(screen.queryByText("Primary School · Campus A")).not.toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Class 1 · B/ })).toBeInTheDocument();
   });
 

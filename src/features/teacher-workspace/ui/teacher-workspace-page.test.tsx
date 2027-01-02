@@ -888,7 +888,7 @@ describe("teacher workspace pages", () => {
       ["CLASS_TEACHER"],
     );
     fireEvent.click(await screen.findByRole("button", { name: "Students" }));
-    expect(await screen.findByRole("button", { name: "STUDENTS" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "Students", pressed: true })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

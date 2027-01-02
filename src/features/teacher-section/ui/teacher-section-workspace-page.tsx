@@ -36,6 +36,13 @@ import type {
 
 const tabs = ["OVERVIEW", "STUDENTS", "EXAMINATIONS", "TIMETABLE", "FOLLOW_UPS"] as const;
 type Tab = (typeof tabs)[number];
+const tabLabels: Record<Tab, string> = {
+  OVERVIEW: "Overview",
+  STUDENTS: "Students",
+  EXAMINATIONS: "Exams",
+  TIMETABLE: "Timetable",
+  FOLLOW_UPS: "Follow-ups",
+};
 const today = () => appDateInput();
 const dateLabel = (value?: string) =>
   value
@@ -218,7 +225,9 @@ export function TeacherSectionWorkspacePage({
         <LoadingState label="Loading assigned section" />
       ) : data ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 max-sm:grid-cols-2 max-sm:gap-2 max-sm:[&>*]:block max-sm:[&>*]:min-h-0 max-sm:[&>*]:p-3 max-sm:[&>*>span]:hidden max-sm:[&>*>div>span]:hidden">
+          <div
+            className={`grid gap-3 sm:grid-cols-2 xl:grid-cols-4 max-sm:grid-cols-2 max-sm:gap-2 max-sm:[&>*]:block max-sm:[&>*]:min-h-0 max-sm:[&>*]:p-3 max-sm:[&>*>span]:hidden max-sm:[&>*>div>span]:hidden ${tab === "OVERVIEW" ? "" : "max-lg:hidden"}`}
+          >
             <WorkspaceKpi
               label="Students"
               value={data.summary.totalStudents}
@@ -248,15 +257,15 @@ export function TeacherSectionWorkspacePage({
             />
           </div>
           <WorkspaceSurface>
-            <div className="flex flex-wrap gap-1 border-b border-slate-200 p-2 max-sm:[&>button]:grow">
+            <div className="flex flex-wrap gap-1 border-b border-slate-200 p-2 max-sm:grid max-sm:grid-cols-6 max-sm:[&>button]:col-span-2 max-sm:[&>button:nth-child(n+4)]:col-span-3">
               {tabs.map((item) => (
                 <button
                   key={item}
                   aria-pressed={tab === item}
                   onClick={() => setTab(item)}
-                  className={`min-h-10 whitespace-nowrap rounded-md px-4 text-xs font-extrabold ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+                  className={`min-h-10 rounded-lg px-1 text-xs font-semibold sm:px-4 ${tab === item ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
                 >
-                  {item.replace("_", " ")}
+                  {tabLabels[item]}
                 </button>
               ))}
             </div>

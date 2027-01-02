@@ -197,7 +197,7 @@ export function TeacherDashboardPage() {
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="mb-1 text-xs font-semibold text-slate-500">{dateLabel}</p>
-          <h1 className="text-lg font-bold tracking-tight text-slate-950 lg:text-2xl">
+          <h1 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg lg:text-2xl">
             {workspace.teacher.fullName}
           </h1>
         </div>
@@ -207,7 +207,8 @@ export function TeacherDashboardPage() {
             onClick={() => navigate(pagePath("schedule")!)}
             className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-3 text-xs font-semibold text-blue-800 hover:bg-blue-100 lg:min-h-11"
           >
-            <CalendarClock size={16} aria-hidden /> Timetable
+            <CalendarClock size={16} aria-hidden />
+            <span className="max-[360px]:sr-only">Timetable</span>
           </button>
         )}
       </header>

@@ -80,6 +80,21 @@ describe("ExaminationWorkQueuePage", () => {
     expect(getExaminationMarkReviewQueue).not.toHaveBeenCalled();
   });
 
+  it("omits redundant pagination for an empty queue but keeps the refresh action", async () => {
+    sessionState.current = {
+      user: { role: "TEACHER", roles: [], permissions: ["academics.examination.evaluate"] },
+    };
+    vi.mocked(getExaminationEvaluatorQueue).mockResolvedValue({ ...queue, total: 0, items: [] });
+    render(
+      <MemoryRouter>
+        <ExaminationWorkQueuePage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("No papers are assigned to you.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Rows per page" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh" })).toBeEnabled();
+  });
+
   it("shows separate evaluation and moderation queues to an HOD with both permissions", async () => {
     sessionState.current = {
       user: {

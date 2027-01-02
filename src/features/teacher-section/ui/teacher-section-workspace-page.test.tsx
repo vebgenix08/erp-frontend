@@ -137,7 +137,7 @@ describe("TeacherSectionWorkspacePage examination overview", () => {
     render(<TeacherSectionWorkspacePage />);
     await screen.findByText("Section Workspace");
     expect(getTeacherSectionExaminationWorkspace).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "EXAMINATIONS" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exams" }));
     expect(await screen.findByText("Examination marks overview")).toBeTruthy();
     expect(await screen.findByText("Aarav Sharma")).toBeTruthy();
     expect(screen.getByText("82 / 100")).toBeTruthy();

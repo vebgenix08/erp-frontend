@@ -871,34 +871,11 @@ export function ScopedAcademicReports({
               options={availableReports.map(({ id, label }) => ({ value: id, label }))}
             />
           </div>
-          <div className="flex items-end justify-start lg:justify-end">
-            <WorkspaceButton
-              variant="primary"
-              icon={BarChart3}
-              disabled={generating || invalidRange}
-              onClick={() => void generateReport()}
-            >
-              {generating ? "Generating report..." : "Generate report"}
-            </WorkspaceButton>
-          </div>
-          <dl className="grid gap-3 text-xs sm:grid-cols-2 lg:col-span-2 xl:grid-cols-4">
-            <div>
-              <dt className="font-bold uppercase tracking-wide text-slate-400">Scope</dt>
-              <dd className="mt-1 font-semibold text-slate-800">{scopeLabel}</dd>
-            </div>
-            <div>
-              <dt className="font-bold uppercase tracking-wide text-slate-400">Academic year</dt>
-              <dd className="mt-1 font-semibold text-slate-800">{data.academicYear.name}</dd>
-            </div>
-            <div>
-              <dt className="font-bold uppercase tracking-wide text-slate-400">Access</dt>
-              <dd className="mt-1 font-semibold text-slate-800">{page.title}</dd>
-            </div>
-            <div>
-              <dt className="font-bold uppercase tracking-wide text-slate-400">As of</dt>
-              <dd className="mt-1 font-semibold text-slate-800">{formatAppDate(data.date)}</dd>
-            </div>
-          </dl>
+          {!usesDateRange ? (
+            <p className="text-xs font-medium text-slate-500 lg:pb-3 lg:text-right">
+              As of {formatAppDate(data.date)}
+            </p>
+          ) : null}
         </div>
       </WorkspaceSurface>
 
@@ -985,8 +962,18 @@ export function ScopedAcademicReports({
         </WorkspaceSurface>
       ) : null}
 
+      <div className="flex lg:justify-end max-lg:[&>button]:w-full">
+        <WorkspaceButton
+          variant="primary"
+          icon={BarChart3}
+          disabled={generating || invalidRange}
+          onClick={() => void generateReport()}
+        >
+          {generating ? "Generating report..." : "Generate report"}
+        </WorkspaceButton>
+      </div>
       {currentGeneratedAt ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 max-sm:[&>.teacher-stat]:block max-sm:[&>.teacher-stat]:min-h-0 max-sm:[&>.teacher-stat]:p-3 max-sm:[&>.teacher-stat>span]:hidden max-sm:[&>.teacher-stat>div>span]:whitespace-normal">
           <WorkspaceKpi
             label="Faculty"
             value={data.summary.faculty}
@@ -1026,16 +1013,14 @@ export function ScopedAcademicReports({
       ) : null}
 
       <WorkspaceSurface>
-        <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <h2 className="text-sm font-extrabold text-slate-950">{selectedReport.label}</h2>
-            <p className="mt-1 text-xs font-medium text-slate-500">
-              {currentGeneratedAt
-                ? `${selectedReport.description} Generated ${formatAppDateTime(currentGeneratedAt)}.`
-                : "Choose the report type and filters, then select Generate report to create the preview."}
-            </p>
-          </div>
-          {currentGeneratedAt ? (
+        {currentGeneratedAt && (
+          <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-sm font-extrabold text-slate-950">{selectedReport.label}</h2>
+              <p className="mt-1 text-xs font-medium text-slate-500">
+                {`${selectedReport.description} Generated ${formatAppDateTime(currentGeneratedAt)}.`}
+              </p>
+            </div>
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               {reportType === "DAILY_ATTENDANCE" || reportType === "ATTENDANCE_HISTORY" ? (
                 <CalendarCheck size={14} aria-hidden="true" />
@@ -1047,8 +1032,8 @@ export function ScopedAcademicReports({
               {visibleCount !== null && visibleCount !== rows.length ? visibleCount + " of " : ""}
               {rows.length} record{rows.length === 1 ? "" : "s"}
             </span>
-          ) : null}
-        </div>
+          </div>
+        )}
         {generationError ? (
           <div className="p-4 text-sm font-semibold text-rose-700" role="alert">
             {generationError}
@@ -1058,11 +1043,10 @@ export function ScopedAcademicReports({
             Generating report...
           </div>
         ) : !currentGeneratedAt ? (
-          <div className="p-8 text-center">
-            <strong className="block text-sm text-slate-900">Report not generated</strong>
-            <p className="mt-1 text-xs font-medium text-slate-500">
-              The ERP will show report data only after you select Generate report.
-            </p>
+          <div className="p-4">
+            <h2 className="text-sm font-bold text-slate-900">{selectedReport.label}</h2>
+            <span className="sr-only">Report not generated</span>
+            <p className="mt-1 text-xs font-medium text-slate-500">{selectedReport.description}</p>
           </div>
         ) : (
           <WorkspaceDataTable

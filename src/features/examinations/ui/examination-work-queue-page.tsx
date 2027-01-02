@@ -91,20 +91,12 @@ export function ExaminationWorkQueuePage() {
 
   return (
     <main
-      className="mx-auto max-w-[1500px] space-y-6 p-4 sm:p-6"
+      className="mx-auto max-w-[1500px] space-y-4 p-4 lg:space-y-6 lg:p-6"
       aria-label="Formal examination work queues"
     >
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Institution examinations
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Formal examination work</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Assigned paper evaluation and marks moderation, scoped to your role and campuses.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-3 max-lg:!px-0">
+        <h1 className="text-2xl font-bold text-slate-900">Exam work queue</h1>
+        <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>a]:grow max-sm:[&>a]:min-h-11">
           {hasSessionPermission(session, "academics.examination.read") || canReview ? (
             <Button asChild variant="outline">
               <Link to="/examinations/results">Results and approvals</Link>
@@ -112,10 +104,12 @@ export function ExaminationWorkQueuePage() {
           ) : null}
           <Button
             variant="outline"
+            className="min-w-11 max-sm:px-3"
             onClick={() => setRefreshKey((value) => value + 1)}
             disabled={loading}
           >
-            <RefreshCw size={16} /> Refresh
+            <RefreshCw size={16} className={loading ? "animate-spin" : ""} aria-hidden />
+            <span className="max-sm:sr-only">Refresh</span>
           </Button>
         </div>
       </header>
@@ -135,7 +129,6 @@ export function ExaminationWorkQueuePage() {
       {canEvaluate ? (
         <QueueSection
           title="Papers assigned to me"
-          description="Only papers assigned to your employee profile appear here."
           queue={evaluation}
           page={evaluationPage}
           onPage={setEvaluationPage}
@@ -176,7 +169,7 @@ function QueueSection({
   review = false,
 }: {
   title: string;
-  description: string;
+  description?: string;
   queue: ExaminationMarkQueuePage;
   page: number;
   onPage: (page: number) => void;
@@ -188,11 +181,11 @@ function QueueSection({
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       <div className="border-b border-slate-200 p-4">
         <h2 className="font-semibold text-slate-900">{title}</h2>
-        <p className="mt-1 text-sm text-slate-600">{description}</p>
+        {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
       </div>
       {queue.items.length ? (
         <div className="overflow-x-auto">
-          <Table>
+          <Table className="teacher-records">
             <TableHeader>
               <TableRow>
                 <TableHead>Examination / paper</TableHead>
@@ -205,7 +198,7 @@ function QueueSection({
             <TableBody>
               {queue.items.map((item) => (
                 <TableRow key={`${item.eventId}-${item.paperId}`}>
-                  <TableCell>
+                  <TableCell data-label="Paper">
                     <div className="font-medium text-slate-900">{item.eventName}</div>
                     <div className="text-xs text-slate-600">
                       {[item.className, item.sectionName].filter(Boolean).join(" · ") ||
@@ -215,17 +208,17 @@ function QueueSection({
                       {item.subjectName} · maximum {item.paperMaximumMarks}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Date">
                     <div>{formatExamDate(item.examDate)}</div>
                     <div className="text-xs text-slate-500">{formatClockTime(item.startTime)}</div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Progress">
                     <div>
                       {item.enteredCount} of {item.candidateCount} statuses entered
                     </div>
                     <div className="text-xs text-slate-500">{item.missingCount} remaining</div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell data-label="Status">
                     <Badge
                       variant={
                         item.sheetStatus === "APPROVED"
@@ -241,7 +234,10 @@ function QueueSection({
                       {formatStatus(item.eventStatus)}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell
+                    data-label="Action"
+                    className="text-right max-sm:[&>a]:min-h-11 max-sm:[&>a]:h-auto max-sm:[&>a]:whitespace-normal max-sm:[&>a]:text-left"
+                  >
                     <Button asChild size="sm" variant="outline">
                       <Link
                         to={`/examinations/events/${item.eventId}/papers/${item.paperId}/marks`}
@@ -264,17 +260,19 @@ function QueueSection({
           <p className="mt-1 text-xs text-slate-500">
             {review
               ? "Submitted sheets will appear here for authorized reviewers."
-              : "Ask the examination office to assign you to the paper."}
+              : "New assignments will appear here."}
           </p>
         </div>
       )}
-      <ServerPagination
-        page={queue.page || page}
-        pageSize={queue.pageSize || 25}
-        total={queue.total}
-        onPageChange={onPage}
-        onPageSizeChange={onPageSize}
-      />
+      {queue.total > 0 && (
+        <ServerPagination
+          page={queue.page || page}
+          pageSize={queue.pageSize || 25}
+          total={queue.total}
+          onPageChange={onPage}
+          onPageSizeChange={onPageSize}
+        />
+      )}
     </section>
   );
 }
