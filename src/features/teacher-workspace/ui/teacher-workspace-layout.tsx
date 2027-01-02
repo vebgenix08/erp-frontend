@@ -417,7 +417,7 @@ function TeacherWorkspaceShell() {
     >
       <div
         data-teacher-shell
-        className="flex h-screen h-dvh min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900"
+        className="flex h-dvh min-h-0 w-full overflow-hidden bg-slate-50 text-slate-900"
       >
         {mobileOpen ? (
           <button
@@ -677,6 +677,7 @@ function TeacherWorkspaceShell() {
             </RouteContentBoundary>
           </div>
           <TeacherMobileNavigation
+            loading={workspaceLoading && !workspace}
             groups={visibleNavigation}
             hasSubjectClasses={Boolean(
               workspace?.assignments.some(

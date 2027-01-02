@@ -44,6 +44,7 @@ function shortcuts(pages: TeacherPageDefinition[], hasSubjectClasses: boolean) {
 }
 
 export function TeacherMobileNavigation({
+  loading = false,
   groups,
   hasSubjectClasses = true,
   currentId,
@@ -51,6 +52,7 @@ export function TeacherMobileNavigation({
   onMore,
   open,
 }: {
+  loading?: boolean;
   groups: TeacherNavigationGroup[];
   hasSubjectClasses?: boolean;
   currentId: string;
@@ -61,6 +63,20 @@ export function TeacherMobileNavigation({
   // Use the same scoped, capability-filtered pages as the desktop navigation.
   const pages = groups.flatMap((group) => group.pages);
   const indicator = useActiveIndicator();
+  if (loading) {
+    return (
+      <div
+        role="status"
+        aria-label="Loading teaching shortcuts"
+        aria-busy="true"
+        className="teacher-dock items-center justify-around lg:hidden"
+      >
+        {[0, 1, 2, 3, 4].map((slot) => (
+          <span key={slot} className="size-7 rounded-lg bg-slate-100 motion-safe:animate-pulse" />
+        ))}
+      </div>
+    );
+  }
   const active = currentId === "class_workspace" ? "classes" : currentId;
   const items = shortcuts(pages, hasSubjectClasses);
   return (

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PwaStatus } from "./pwa-status";
 import {
+  currentReleaseMatches,
   PWA_UPDATE_CHECK_INTERVAL_MS,
   runningLatestDocument,
   scheduleUpdateReloadFallback,
@@ -94,10 +95,10 @@ describe("PwaStatus", () => {
     expect(screen.getByText("Application update available")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update now" })).toBeInTheDocument();
     expect(onUpdateAvailabilityChange).toHaveBeenCalledWith(true);
-    expect(registration.update).toHaveBeenCalledOnce();
+    expect(registration.update).not.toHaveBeenCalled();
   });
 
-  it("checks for updates on focus, restored pages, and the short background interval", async () => {
+  it("coalesces focus and pageshow and skips hidden or offline checks", async () => {
     vi.useFakeTimers();
     originalServiceWorkerDescriptor = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
     Object.defineProperty(navigator, "serviceWorker", {
@@ -116,20 +117,31 @@ describe("PwaStatus", () => {
       onRegisteredSW?.("/sw.js", registration);
       await Promise.resolve();
     });
-    expect(registration.update).toHaveBeenCalledTimes(1);
+    expect(registration.update).not.toHaveBeenCalled();
 
     await act(async () => {
       window.dispatchEvent(new Event("focus"));
       window.dispatchEvent(new Event("pageshow"));
       await Promise.resolve();
     });
-    expect(registration.update).toHaveBeenCalledTimes(3);
+    expect(registration.update).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       vi.advanceTimersByTime(PWA_UPDATE_CHECK_INTERVAL_MS);
       await Promise.resolve();
     });
-    expect(registration.update).toHaveBeenCalledTimes(4);
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await vi.advanceTimersByTimeAsync(PWA_UPDATE_CHECK_INTERVAL_MS);
+    visibility.mockRestore();
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await vi.advanceTimersByTimeAsync(PWA_UPDATE_CHECK_INTERVAL_MS);
+    expect(registration.update).toHaveBeenCalledTimes(2);
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(registration.update).toHaveBeenCalledTimes(3);
     vi.useRealTimers();
   });
 
@@ -238,6 +250,31 @@ describe("Live app updates", () => {
     script.dataset.entryTest = "yes";
     document.head.append(script);
   }
+  it("compares a lightweight version marker and falls back safely for unavailable markers", async () => {
+    const meta = document.createElement("meta");
+    meta.name = "app-version";
+    meta.content = "abc12345678901234567";
+    meta.dataset.entryTest = "yes";
+    document.head.append(meta);
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ version: meta.content }))
+      .mockResolvedValueOnce(Response.json({ version: "def12345678901234567" }))
+      .mockResolvedValueOnce(new Response("<html>offline</html>"))
+      .mockRejectedValueOnce(new Error("Unavailable"));
+    vi.stubGlobal("fetch", fetch);
+    expect(await currentReleaseMatches()).toBe(true);
+    expect(await currentReleaseMatches()).toBe(false);
+    expect(await currentReleaseMatches()).toBeUndefined();
+    expect(await currentReleaseMatches()).toBeUndefined();
+    expect(fetch).toHaveBeenCalledWith(
+      "/version.json",
+      expect.objectContaining({
+        credentials: "omit",
+        cache: "no-store",
+      }),
+    );
+  });
   it("compares only the entry script without reloading a tab that already has the latest build", async () => {
     entry();
     const fetch = vi
@@ -254,6 +291,25 @@ describe("Live app updates", () => {
     expect(await runningLatestDocument()).toBe(false);
     expect(await runningLatestDocument()).toBe(false);
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+  it("recognizes a stylesheet-only release even when the entry script stays the same", async () => {
+    entry();
+    const meta = document.createElement("meta");
+    meta.name = "app-version";
+    meta.dataset.entryTest = "yes";
+    meta.content = "old";
+    document.head.append(meta);
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            '<meta name="app-version" content="new"><script type="module" src="/assets/index-old.js"></script>',
+          ),
+        ),
+    );
+    expect(await runningLatestDocument()).toBe(false);
   });
   it("offers a reload on background activation without interrupting work or prompting on first install", async () => {
     vi.stubEnv("PROD", true);

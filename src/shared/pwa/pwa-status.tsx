@@ -3,6 +3,7 @@ import { ConnectionNotice, useOnline } from "../ui/offline-screen";
 import { useEffect, useRef, useState } from "react";
 import { registerPwaServiceWorker, type UpdateServiceWorker } from "./register-service-worker";
 import {
+  currentReleaseMatches,
   PWA_UPDATE_CHECK_INTERVAL_MS,
   watchRequestedUpdate,
   runningLatestDocument,
@@ -78,13 +79,40 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
             worker.addEventListener("statechange", checkInstall);
             checkInstall();
           };
+          // Focus, pageshow and visibilitychange often arrive together on phones.
+          let checking = false;
+          let lastCheck = 0;
           const checkForUpdate = async () => {
-            if (!navigator.onLine || document.visibilityState !== "visible") return;
+            if (
+              disposed ||
+              checking ||
+              registration.installing ||
+              registration.waiting ||
+              requestedUpdate.current ||
+              !navigator.onLine ||
+              document.visibilityState !== "visible" ||
+              Date.now() - lastCheck < 4_000
+            )
+              return;
+            checking = true;
+            lastCheck = Date.now();
             try {
+              const matches = await currentReleaseMatches();
+              if (
+                disposed ||
+                matches ||
+                !navigator.onLine ||
+                registration.installing ||
+                registration.waiting ||
+                requestedUpdate.current
+              )
+                return;
               await registration.update();
               showWaitingUpdate();
             } catch {
               // Keep the current app available if a background version check fails.
+            } finally {
+              checking = false;
             }
           };
           showWaitingUpdate();
@@ -111,6 +139,7 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           onUpdateFound();
           navigator.serviceWorker.addEventListener?.("controllerchange", rememberActivation);
           registration.addEventListener("updatefound", onUpdateFound);
+          // registerSW already performs a browser update check on startup.
           const interval = window.setInterval(checkForUpdate, PWA_UPDATE_CHECK_INTERVAL_MS);
           window.addEventListener("online", checkForUpdate);
           window.addEventListener("focus", checkForUpdate);
@@ -126,7 +155,6 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
             document.removeEventListener("visibilitychange", checkForUpdate);
             registration.removeEventListener("updatefound", onUpdateFound);
           };
-          void checkForUpdate();
         },
       });
     }

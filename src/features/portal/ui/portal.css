@@ -167,6 +167,9 @@ body[data-portal-theme] button:is(.bg-emerald-700, .bg-emerald-800, .bg-brand-60
   }
 }
 @media (width < 64rem) {
+  [data-portal-shell] > .portal-content {
+    padding-bottom: calc(var(--portal-dock-height) + var(--portal-bottom-inset) + 0.375rem);
+  }
   [data-portal-shell] main {
     mask-image: linear-gradient(to bottom, #000 calc(100% - 1rem), transparent);
   }
@@ -175,10 +178,11 @@ body[data-portal-theme] button:is(.bg-emerald-700, .bg-emerald-800, .bg-brand-60
     grid-template-columns: 1fr 1.1fr 1.32fr 1fr 1fr;
     width: min(calc(100% - 1.5rem), 35rem);
     min-height: var(--portal-dock-height);
-    flex-shrink: 0;
-    position: relative;
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--portal-bottom-inset);
     z-index: 30;
-    margin: 0.375rem auto var(--portal-bottom-inset);
+    margin-inline: auto;
     padding: 0.375rem;
     border-radius: 1.5rem;
     border: 1px solid var(--portal-line);
@@ -228,7 +232,6 @@ body[data-portal-theme] button:is(.bg-emerald-700, .bg-emerald-800, .bg-brand-60
       --portal-dock-height: 3.5rem;
     }
     .portal-dock {
-      margin-top: 0.25rem;
       padding: 0.25rem;
       border-radius: 1.25rem;
     }

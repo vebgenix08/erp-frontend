@@ -5,6 +5,21 @@ import { TeacherMobileNavigation } from "./teacher-mobile-navigation";
 
 afterEach(cleanup);
 
+it("reserves the dock without showing provisional shortcuts while assignments load", () => {
+  render(
+    <TeacherMobileNavigation
+      loading
+      groups={[]}
+      currentId="dashboard"
+      open={false}
+      onSelect={vi.fn()}
+      onMore={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
 it("gives a section-only teacher useful shortcuts without offering empty subject tools", () => {
   const groups = getVisibleTeacherNavigation({
     hasEmployee: true,

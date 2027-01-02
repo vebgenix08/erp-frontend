@@ -366,7 +366,7 @@ function PortalWorkspace() {
       </aside>
 
       {/* Main Surface */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="portal-content flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header Bar */}
         <header className="sticky top-0 z-30 flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-1 border-b border-slate-200 bg-white/95 px-2 py-1.5 backdrop-blur-md sm:gap-x-3 sm:px-6 md:flex-nowrap">
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">

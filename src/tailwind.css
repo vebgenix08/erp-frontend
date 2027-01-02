@@ -7,6 +7,19 @@ body:has([data-recovery-screen], [data-account-security]) .portal-floating-promp
   display: none;
 }
 @media (width < 64rem) {
+  /* Only the content pane scrolls. Keep browser focus/scroll restoration
+     from moving the entire mobile workspace above its bottom navigation. */
+  html:has([data-teacher-shell], [data-portal-shell]),
+  body:has([data-teacher-shell], [data-portal-shell]) {
+    overflow: clip;
+    overscroll-behavior-y: none;
+  }
+  :is([data-teacher-shell], [data-portal-shell]) {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    overflow: clip;
+  }
   /* Some phone simulators and embedded browsers report a zero safe area. */
   body:has([data-portal-shell]) {
     --portal-bottom-inset: max(0.75rem, env(safe-area-inset-bottom, 0px));
@@ -82,7 +95,7 @@ body:has([data-recovery-screen], [data-account-security]) .portal-floating-promp
     min-height: 44px;
   }
 
-  /* Tabs take up layout space. Only the floating prompt covers the scroll area. */
+  /* The workspace reserves room for its fixed tabs. Leave space for the prompt too. */
 
   body:has([data-notification-setup]):not(:has([data-recovery-screen])) [data-portal-shell] main {
     margin-bottom: calc(var(--portal-alert-height, 9rem) + 1.25rem);

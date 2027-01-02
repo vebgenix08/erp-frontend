@@ -3,12 +3,12 @@ import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { ACADEMIC_WORKSPACE_ROLE_CODES } from "../features/session/model/role-groups";
 import { lazyComponent } from "../shared/lib/lazy-component";
+import { AuthLayout } from "./layouts/auth-layout";
 
 const ProtectedRoutes = lazyComponent(
   () => import("../features/session/ui/protected-routes"),
   "ProtectedRoutes",
 );
-const AuthLayout = lazyComponent(() => import("./layouts/auth-layout"), "AuthLayout");
 const PlatformLayout = lazyComponent(() => import("./layouts/platform-layout"), "PlatformLayout");
 const RoleLayout = lazyComponent(() => import("./layouts/role-layout"), "RoleLayout");
 const RoleProfilePage = lazyComponent(

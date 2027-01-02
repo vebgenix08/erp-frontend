@@ -1,4 +1,5 @@
-import { defineConfig, loadEnv } from "vite";
+import { createHash } from "node:crypto";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -20,6 +21,53 @@ export default defineConfig(({ command, mode }) => {
     if (missing.length)
       throw new Error(`Missing required frontend build variables: ${missing.join(", ")}`);
   }
+  // Walk static imports only. A dynamic import represents a page that a user
+  // may never be authorized to open. Vite knows the final hashed dependencies.
+  const shell = new Set<string>();
+  const offlineShell: Plugin = {
+    name: "erp-offline-shell",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_, bundle) {
+      shell.clear();
+      const include = (file: string) => {
+        if (shell.has(file)) return;
+        const part = bundle[file];
+        if (!part) return;
+        shell.add(file);
+        if (part.type !== "chunk") return;
+        part.imports.forEach(include);
+        part.viteMetadata?.importedCss.forEach(include);
+        part.viteMetadata?.importedAssets.forEach(include);
+      };
+      for (const part of Object.values(bundle)) {
+        if (part.type !== "chunk") continue;
+        if (
+          part.isEntry ||
+          /^(login-page|logout-page|protected-routes|not-found-page|workbox-window\.prod\.es5)$/.test(
+            part.name,
+          )
+        ) {
+          include(part.fileName);
+        }
+      }
+      const page = bundle["index.html"];
+      if (page?.type !== "asset" || typeof page.source !== "string") {
+        this.error("Missing application entry document");
+      }
+      // Include the stylesheet hash so CSS-only releases are also detected.
+      const version = createHash("sha256").update(page.source).digest("hex").slice(0, 20);
+      page.source = page.source.replace(
+        "</head>",
+        `<meta name="app-version" content="${version}"></head>`,
+      );
+      this.emitFile({
+        type: "asset",
+        fileName: "version.json",
+        source: JSON.stringify({ version }),
+      });
+    },
+  };
   return {
     plugins: [
       {
@@ -38,6 +86,7 @@ export default defineConfig(({ command, mode }) => {
       },
       tailwindcss(),
       react(),
+      offlineShell,
       VitePWA({
         registerType: "prompt",
         includeAssets: ["favicon.ico", "favicon.svg", "apple-touch-icon.png"],
@@ -78,19 +127,57 @@ export default defineConfig(({ command, mode }) => {
           directoryIndex: null,
           // Activate without closing every tab. The React prompt controls each page reload.
           skipWaiting: true,
-          globPatterns: ["**/*.{js,css,html,ico,jpg,jpeg,png,svg,webp,woff2}"],
-          globIgnores: [
-            "**/vebgenix-sign-in-*.jpg",
-            "**/exceljs*.js",
-            "**/jspdf*.js",
-            "**/html2canvas*.js",
-            "**/purify*.js",
+          globPatterns: [
+            "index.html",
+            "assets/**/*.{js,css,woff2,svg,png,webp}",
+            "brand/vebgenix-logo.svg",
+            "images/campus.jpg",
+            "portal-recovery/*.{webp,svg,woff}",
+          ],
+          manifestTransforms: [
+            (entries) => {
+              const manifest = entries.filter(
+                ({ url }) => !url.startsWith("assets/") || shell.has(url),
+              );
+              for (const page of ["login-page", "protected-routes", "logout-page"]) {
+                if (!manifest.some(({ url }) => url.startsWith("assets/" + page + "-"))) {
+                  throw new Error("Offline shell is missing " + page);
+                }
+              }
+              return { manifest };
+            },
           ],
           runtimeCaching: [
             {
               urlPattern: ({ request, sameOrigin }) => sameOrigin && request.mode === "navigate",
               handler: "NetworkOnly",
               options: { precacheFallback: { fallbackURL: "/index.html" } },
+            },
+            {
+              // Cache only immutable, same-origin build output on first use.
+              // API calls, signed URLs, uploads and documents never match.
+              urlPattern: ({ url, sameOrigin, request }) =>
+                sameOrigin &&
+                !url.search &&
+                (request.destination === "script" || request.destination === "style") &&
+                /^\/assets\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(url.pathname),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "erp-workspace-assets-v1",
+                expiration: { maxEntries: 360, purgeOnQuotaError: true },
+                plugins: [
+                  {
+                    cacheWillUpdate: async ({ response }) =>
+                      response.status === 200 &&
+                      !response.redirected &&
+                      /^(?:text|application)\/(?:javascript|css)(?:;|$)/i.test(
+                        response.headers.get("content-type") ?? "",
+                      )
+                        ? response
+                        : null,
+                  },
+                ],
+              },
             },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
