@@ -1920,7 +1920,7 @@ export function ExaminationReportCenterPage() {
             <FileBarChart2 size={21} /> Examination Reports
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {selectedCampus.name} · {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
+            {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
           </p>
         </div>
         <Badge variant="secondary">{visibleDefinitions.length} report types</Badge>

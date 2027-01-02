@@ -70,9 +70,7 @@ export function StudentPaymentHistoryPanel({
           Loading payment history and receipts…
         </div>
       ) : error ? (
-        <div role="alert">
-          <ErrorState message={error} retry={onRetry} />
-        </div>
+        <ErrorState message={error} retry={onRetry} />
       ) : payments.length === 0 ? (
         <div className="space-y-1 p-8 text-center">
           <CreditCard size={28} className="mx-auto text-slate-300" aria-hidden="true" />

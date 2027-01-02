@@ -353,7 +353,7 @@ export function TeacherProfilePage() {
           </div>
         ) : (
           <p className="px-4 py-10 text-center text-sm font-semibold text-slate-500">
-            No class assigned. Please contact the administration.
+            No classes have been assigned to you. Please contact the administration.
           </p>
         )}
       </WorkspaceSurface>

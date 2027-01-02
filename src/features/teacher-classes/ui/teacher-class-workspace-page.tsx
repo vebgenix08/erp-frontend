@@ -1,3 +1,5 @@
+import { useRememberedView } from "../../../shared/ui/view-state";
+import { trackSwipe } from "../../../shared/ui/movement";
 import {
   Award,
   BarChart3,
@@ -16,7 +18,7 @@ import {
   UserCheck,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../../shared/ui/button";
 import { EmptyState, ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -66,7 +68,8 @@ type WorkspaceTab =
   | "TIMETABLE";
 
 export function TeacherClassWorkspacePage() {
-  const { workspace, workspaceLoading, workspaceError, operatingContext } = useTeacherWorkspace();
+  const { workspace, workspaceLoading, workspaceError, operatingContext, visibleNavigation } =
+    useTeacherWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
   const routeState = location.state as { offeringId?: string } | null;
@@ -78,7 +81,36 @@ export function TeacherClassWorkspacePage() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [tab, setTab] = useState<WorkspaceTab>("OVERVIEW");
+  const pages = new Set(visibleNavigation.flatMap((group) => group.pages.map((page) => page.id)));
+  const available: WorkspaceTab[] = ["OVERVIEW", "STUDENTS"];
+  if (pages.has("attendance")) available.push("ATTENDANCE");
+  if (pages.has("marks_entry")) available.push("GRADING");
+  if (pages.has("lesson_plans")) available.push("COURSE_PLAN");
+  if (pages.has("teaching_resources")) available.push("RESOURCES");
+  if (pages.has("schedule")) available.push("TIMETABLE");
+  const [tab, setTab] = useRememberedView<WorkspaceTab>(
+    [operatingContext.campusId, workspace?.academicYear?.id, activeOfferingId, "class"].join("/"),
+    "OVERVIEW",
+    available,
+  );
+  const classTabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = classTabs.current,
+      panel = bar?.parentElement;
+    if (!bar || !panel) return;
+    const selected = bar.querySelector("button[aria-pressed=true]");
+    if (selected) {
+      const bounds = bar.getBoundingClientRect(),
+        item = selected.getBoundingClientRect();
+      if (item.right > bounds.right) bar.scrollLeft += item.right - bounds.right + 8;
+      else if (item.left < bounds.left) bar.scrollLeft += item.left - bounds.left - 8;
+    }
+    return trackSwipe(panel, (dir) => {
+      const current = bar.querySelector("button[aria-pressed=true]");
+      const next = dir === 1 ? current?.nextElementSibling : current?.previousElementSibling;
+      if (next instanceof HTMLButtonElement) next.click();
+    });
+  });
   const [search, setSearch] = useState("");
   const [tabLoading, setTabLoading] = useState(false);
   const [tabError, setTabError] = useState<string | null>(null);
@@ -316,20 +348,24 @@ export function TeacherClassWorkspacePage() {
         title="Class Workspace"
         actions={
           <div className="grid w-full min-w-0 grid-cols-2 items-stretch gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:whitespace-normal [&>button]:px-2 [&_svg]:mr-0 sm:flex sm:w-auto sm:flex-wrap sm:[&>button]:px-4">
-            <Button
-              variant="outline"
-              onClick={() => openContextualPage("/workspace/attendance")}
-              className="rounded-xl shadow-2xs text-xs font-bold"
-            >
-              <CalendarCheck className="mr-1.5 h-4 w-4 text-blue-950" /> Mark Attendance
-            </Button>
-            <Button
-              variant="default"
-              onClick={() => openContextualPage("/workspace/marks-register")}
-              className="rounded-xl shadow-2xs text-xs font-bold bg-brand-600 hover:bg-brand-700"
-            >
-              <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Enter Marks
-            </Button>
+            {available.includes("ATTENDANCE") && (
+              <Button
+                variant="outline"
+                onClick={() => openContextualPage("/workspace/attendance")}
+                className="rounded-xl shadow-2xs text-xs font-bold"
+              >
+                <CalendarCheck className="mr-1.5 h-4 w-4 text-blue-950" /> Mark Attendance
+              </Button>
+            )}
+            {available.includes("GRADING") && (
+              <Button
+                variant="default"
+                onClick={() => openContextualPage("/workspace/marks-register")}
+                className="rounded-xl shadow-2xs text-xs font-bold bg-brand-600 hover:bg-brand-700"
+              >
+                <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Enter Marks
+              </Button>
+            )}
           </div>
         }
       />
@@ -380,7 +416,7 @@ export function TeacherClassWorkspacePage() {
               <UsersRound size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">{totalStudents}</strong>
+          <strong className="mt-2 block text-xl font-bold text-slate-900">{totalStudents}</strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
             {activeStudents} active
           </span>
@@ -396,7 +432,7 @@ export function TeacherClassWorkspacePage() {
               <UserCheck size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">
+          <strong className="mt-2 block text-xl font-bold text-slate-900">
             {visibleData?.attendanceSummary.attendanceRate == null
               ? "Not available"
               : `${visibleData.attendanceSummary.attendanceRate.toFixed(1)}%`}
@@ -420,7 +456,7 @@ export function TeacherClassWorkspacePage() {
               <Award size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">—</strong>
+          <strong className="mt-2 block text-xl font-bold text-slate-900">—</strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
             No published summary
           </span>
@@ -436,7 +472,7 @@ export function TeacherClassWorkspacePage() {
               <Clock size={16} />
             </span>
           </div>
-          <strong className="mt-2 block text-2xl font-black text-slate-900">
+          <strong className="mt-2 block text-xl font-bold text-slate-900">
             {currentAssignment.scheduledPeriods} / {currentAssignment.requiredPeriods}
           </strong>
           <span className="mt-1 block text-xs font-medium text-slate-500">
@@ -451,13 +487,14 @@ export function TeacherClassWorkspacePage() {
       <WorkspaceSurface className="@container/class-tabs">
         {/* Navigation Tabs */}
         <div
+          ref={classTabs}
           role="group"
           aria-label="Class workspace views"
-          className="grid grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50/50 p-2 @max-[620px]/class-tabs:[&>button:first-child]:col-span-2 @min-[620px]/class-tabs:grid-cols-12 @min-[620px]/class-tabs:[&>button:nth-child(-n+4)]:col-span-3 @min-[620px]/class-tabs:[&>button:nth-child(n+5)]:col-span-4 @min-[1040px]/class-tabs:flex @min-[1040px]/class-tabs:[&>button]:flex-1"
+          className="class-view-tabs flex gap-1 overflow-x-auto overscroll-x-contain border-b border-slate-200 p-2"
         >
           {(
             [
-              { key: "OVERVIEW", label: "Class Analytics", icon: BarChart3 },
+              { key: "OVERVIEW", label: "Overview", icon: BarChart3 },
               {
                 key: "STUDENTS",
                 label: `Students ${totalStudents > 0 ? `(${totalStudents})` : ""}`,
@@ -469,26 +506,28 @@ export function TeacherClassWorkspacePage() {
               { key: "RESOURCES", label: "Study Resources", icon: FolderOpen },
               { key: "TIMETABLE", label: "Weekly Schedule", icon: CalendarDays },
             ] as const
-          ).map((item) => {
-            const active = tab === item.key;
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setTab(item.key)}
-                className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 ${
-                  active
-                    ? "bg-brand-600 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
-                }`}
-              >
-                <Icon size={15} className="shrink-0 max-[370px]:hidden" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
+          )
+            .filter((item) => available.includes(item.key))
+            .map((item) => {
+              const active = tab === item.key;
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setTab(item.key)}
+                  className={`flex min-h-11 shrink-0 grow items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-500 ${
+                    active
+                      ? "bg-brand-600 text-white shadow-xs"
+                      : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon size={15} className="shrink-0 max-[370px]:hidden" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
         </div>
 
         {/* Tab 1: Class Analytics & Overview */}
@@ -499,7 +538,7 @@ export function TeacherClassWorkspacePage() {
               <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs [overflow-wrap:anywhere] sm:p-5">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <GraduationCap size={18} className="text-brand-600" />
-                  <span>Academic Subject Assignment</span>
+                  <span>Class details</span>
                 </h3>
                 <dl className="mt-4 grid min-w-0 gap-x-3 gap-y-1 text-xs [overflow-wrap:anywhere] max-sm:[&>dt:not(:first-child)]:mt-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-y-3">
                   <dt className="font-semibold text-slate-500">Class & Section</dt>
@@ -545,30 +584,36 @@ export function TeacherClassWorkspacePage() {
                 >
                   <UsersRound className="mr-1.5 h-3.5 w-3.5 text-brand-600" /> Student Roster
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setTab("ATTENDANCE")}
-                  className="rounded-xl text-xs font-bold bg-white"
-                >
-                  <CalendarCheck className="mr-1.5 h-3.5 w-3.5 text-blue-950" /> Roll Call Records
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setTab("GRADING")}
-                  className="rounded-xl text-xs font-bold bg-white"
-                >
-                  <Award className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> Results Register
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setTab("RESOURCES")}
-                  className="rounded-xl text-xs font-bold bg-white"
-                >
-                  <FolderOpen className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Study Materials
-                </Button>
+                {available.includes("ATTENDANCE") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setTab("ATTENDANCE")}
+                    className="rounded-xl text-xs font-bold bg-white"
+                  >
+                    <CalendarCheck className="mr-1.5 h-3.5 w-3.5 text-blue-950" /> Roll Call Records
+                  </Button>
+                )}
+                {available.includes("GRADING") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setTab("GRADING")}
+                    className="rounded-xl text-xs font-bold bg-white"
+                  >
+                    <Award className="mr-1.5 h-3.5 w-3.5 text-blue-600" /> Results Register
+                  </Button>
+                )}
+                {available.includes("RESOURCES") && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setTab("RESOURCES")}
+                    className="rounded-xl text-xs font-bold bg-white"
+                  >
+                    <FolderOpen className="mr-1.5 h-3.5 w-3.5 text-amber-600" /> Study Materials
+                  </Button>
+                )}
               </div>
             </div>
           </div>

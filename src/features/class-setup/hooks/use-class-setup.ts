@@ -124,6 +124,60 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
   const classesRef = useRef<AcademicClass[]>([]);
   const workspaceRef = useRef<ClassSetupWorkspace | null>(null);
   const workspaceRequest = useRef(0);
+  const [hierarchyRevision, reloadHierarchy] = useState(0);
+  const hasWorkspace = !!workspace;
+  const [subjectsRequested, setSubjectsRequested] = useState(false);
+  const [subjectState, setSubjectState] = useState<"idle" | "loading" | "ready" | "failed">("idle");
+  const [subjectAttempt, retrySubjects] = useState(0);
+  const requestSubjects = useCallback(() => {
+    setSubjectsRequested(true);
+    retrySubjects((v) => v + 1);
+  }, []);
+  useEffect(() => {
+    if (
+      !subjectsRequested ||
+      !classId ||
+      !selectedCampus ||
+      !selectedAcademicYear ||
+      loading ||
+      !hasWorkspace
+    )
+      return;
+    let active = true;
+    setSubjectState("loading");
+    void Promise.all([
+      listCurriculumSubjects(),
+      listSubjectCatalogue({ status: "ACTIVE" }),
+      listSubjectComponents(),
+      listSubjectPlans({
+        campusId: selectedCampus.id,
+        academicYearId: selectedAcademicYear.id,
+        academicLevelId: classId,
+      }),
+    ])
+      .then(([curricula, subjects, components, plans]) => {
+        if (!active) return;
+        setCurriculumSubjects(curricula);
+        setCatalogue(subjects);
+        setComponents(components);
+        setPlans(plans);
+        setSubjectState("ready");
+      })
+      .catch(() => {
+        if (active) setSubjectState("failed");
+      });
+    return () => {
+      active = false;
+    };
+  }, [
+    classId,
+    selectedCampus,
+    selectedAcademicYear,
+    loading,
+    subjectsRequested,
+    subjectAttempt,
+    hasWorkspace,
+  ]);
 
   const selectedClass = classes.find((item) => item.id === classId);
   const selectedProgram = programs.find((item) => item.id === selectedClass?.programId);
@@ -164,6 +218,13 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
       if (!selectedCampus || !selectedAcademicYear || !nextClassId) return;
       const requestId = ++workspaceRequest.current;
       setClassIdState(nextClassId);
+      setSubjectState("idle");
+      setCurriculumSubjects([]);
+      setCatalogue([]);
+      setComponents([]);
+      setPlans([]);
+      setWorkspace(null);
+      workspaceRef.current = null;
       setLoading(true);
       setError(null);
       try {
@@ -172,10 +233,6 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
           nextEmployees,
           nextStudents,
           nextResponsibilities,
-          nextCurricula,
-          nextCatalogue,
-          nextComponents,
-          nextPlans,
           nextCampusAssignments,
         ] = await Promise.all([
           withRequestLabel(
@@ -206,17 +263,6 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
               academicYearId: selectedAcademicYear.id,
               academicLevelId: nextClassId,
               status: "ACTIVE",
-            }),
-          ),
-          withRequestLabel("Curriculum subject list", listCurriculumSubjects()),
-          withRequestLabel("Subject catalogue", listSubjectCatalogue({ status: "ACTIVE" })),
-          withRequestLabel("Subject components", listSubjectComponents()),
-          withRequestLabel(
-            "Academic year subject plans",
-            listSubjectPlans({
-              campusId: selectedCampus.id,
-              academicYearId: selectedAcademicYear.id,
-              academicLevelId: nextClassId,
             }),
           ),
           withRequestLabel(
@@ -261,10 +307,6 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
         setEmployees(nextEmployees);
         setStudents(nextStudents);
         setResponsibilities(nextResponsibilities);
-        setCurriculumSubjects(nextCurricula);
-        setCatalogue(nextCatalogue);
-        setComponents(nextComponents);
-        setPlans(nextPlans);
         setCampusAssignments(nextCampusAssignments);
         const validSection =
           findByAcademicRouteKey(nextWorkspace.sections, requestedSectionId)?.id ??
@@ -285,6 +327,12 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
   useEffect(() => {
     if (!selectedCampus || !selectedAcademicYear) return;
     let active = true;
+    setWorkspace(null);
+    workspaceRef.current = null;
+    setClassIdState("");
+    setError(null);
+    setClasses([]);
+    setSubjectState("idle");
     setLoading(true);
     Promise.all([
       listCampusAcademicUnits(selectedCampus.id),
@@ -315,10 +363,11 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
       // A late workspace response must never replace the URL after navigation.
       workspaceRequest.current += 1;
     };
-  }, [loadWorkspace, selectedAcademicYear, selectedCampus]);
+  }, [loadWorkspace, selectedAcademicYear, selectedCampus, hierarchyRevision]);
 
   const refresh = useCallback(async () => {
     if (classId) await loadWorkspace(classId, sectionId);
+    else reloadHierarchy((v) => v + 1);
   }, [classId, loadWorkspace, sectionId]);
 
   const execute = useCallback(async (work: () => Promise<void>, message: string) => {
@@ -714,6 +763,8 @@ export function useClassSetup(canResolveVisitingTeachers = false) {
     components,
     plans,
     availableCurriculumSubjects,
+    subjectState,
+    requestSubjects,
     selectedClass,
     selectedProgram,
     selectedUnit,

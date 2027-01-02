@@ -1,3 +1,4 @@
+import { StudyOwl } from "../../../shared/ui/study-owl";
 import { ChoiceSelect } from "../../../shared/ui/choice-select";
 import { asReportDate } from "../../../shared/ui/report-columns";
 import {
@@ -8,7 +9,6 @@ import {
 } from "../../../shared/lib/tabular-export";
 import {
   CheckCircle2,
-  BookOpen,
   Info,
   AlertCircle,
   ArrowUpDown,
@@ -38,11 +38,11 @@ export function NoClassAssigned({ title }: { title?: string }) {
         role="status"
         className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4"
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700">
-          <BookOpen size={19} aria-hidden />
-        </span>
+        <StudyOwl />
         <div>
-          <h2 className="text-sm font-bold text-slate-900">No class assigned</h2>
+          <h2 className="text-sm font-bold text-slate-900">
+            No classes have been assigned to you.
+          </h2>
           <p className="mt-1 text-[13px] text-slate-600">Please contact the administration.</p>
         </div>
       </section>

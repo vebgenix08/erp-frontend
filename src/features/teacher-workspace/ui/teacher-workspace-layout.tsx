@@ -1,3 +1,5 @@
+import { ViewState } from "../../../shared/ui/view-state";
+import { useWorkspaceScroll } from "../../../shared/ui/movement";
 import { useNavigationDrawer } from "../../../shared/ui/use-navigation-drawer";
 import { useWorkspaceBack } from "../../../shared/navigation/use-workspace-back";
 import "./teacher-mobile.css";
@@ -12,7 +14,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
 import { appDateInput } from "../../../shared/lib/date-format";
@@ -84,13 +86,11 @@ function TeacherWorkspaceShell() {
   } = useSelectedAcademicYear();
   const { pageSlug } = useParams<{ pageSlug: string }>();
   const location = useLocation();
+  const [views] = useState(() => new Map<string, string>());
   const navigate = useNavigate();
   const goBack = useWorkspaceBack("/workspace/dashboard");
   const content = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (content.current && window.matchMedia?.("(width < 64rem)").matches)
-      content.current.scrollTop = 0;
-  }, [location.pathname]);
+  useWorkspaceScroll(content, [selectedCampus?.id, selectedAcademicYearId].join("/"));
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 1024);
   const [collapsed, setCollapsed] = useState(false);
@@ -670,7 +670,9 @@ function TeacherWorkspaceShell() {
                   logoUrl: institutionLogo,
                 }}
               >
-                <Outlet />
+                <ViewState.Provider value={views}>
+                  <Outlet />
+                </ViewState.Provider>
               </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>

@@ -101,6 +101,40 @@ describe("useClassSetup route selection", () => {
 
   afterEach(cleanup);
 
+  it("defers subject data and retries an editor failure without reloading the class", async () => {
+    const { result } = renderHook(() => useClassSetup(true), {
+      wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter>,
+    });
+    await waitFor(() => expect(result.current.workspace).toBeTruthy());
+    for (const query of [
+      listSubjectPlans,
+      listCurriculumSubjects,
+      listSubjectCatalogue,
+      listSubjectComponents,
+    ]) {
+      expect(query).not.toHaveBeenCalled();
+    }
+    vi.mocked(listSubjectPlans).mockRejectedValueOnce(new Error("Unavailable"));
+    act(() => result.current.requestSubjects());
+    await waitFor(() => expect(result.current.subjectState).toBe("failed"));
+    act(() => result.current.requestSubjects());
+    await waitFor(() => expect(result.current.subjectState).toBe("ready"));
+    expect(listSubjectPlans).toHaveBeenCalledTimes(2);
+    expect(getClassSetupWorkspace).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed hierarchy request when there is no selected class", async () => {
+    vi.mocked(listClasses).mockRejectedValueOnce(new Error("Unavailable"));
+    const { result } = renderHook(() => useClassSetup(true), {
+      wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter>,
+    });
+    await waitFor(() => expect(result.current.error).toBe("Unavailable"));
+    await act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.workspace).toBeTruthy());
+    expect(result.current.error).toBeNull();
+    expect(listClasses).toHaveBeenCalledTimes(2);
+  });
+
   it.each([true, false])(
     "resolves only assigned visiting names with tenant read access (%s)",
     async (authorized) => {

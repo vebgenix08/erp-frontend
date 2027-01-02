@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -122,5 +122,7 @@ describe("OperationalAdminDashboard birthdays", () => {
       await screen.findByText("No student birthdays in the next 30 days."),
     ).toBeInTheDocument();
     expect(screen.getByText("No teacher birthdays in the next 30 days.")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(birthdayCount).toHaveFocus());
   });
 });

@@ -476,10 +476,7 @@ export function EnquiryWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Admission Enquiries</h1>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Capture and track prospective students for {selectedCampus?.name ?? "Campus"} (
-            {selectedAcademicYear?.name ?? "Academic Year"})
-          </p>
+          <p className="mt-0.5 text-xs text-slate-500">Track enquiries and follow-ups.</p>
         </div>
         <Button
           size="sm"

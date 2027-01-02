@@ -1,3 +1,5 @@
+import { ViewState } from "../../shared/ui/view-state";
+import { useWorkspaceScroll, useActiveIndicator } from "../../shared/ui/movement";
 import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import { PortalLaunch } from "../../features/portal/ui/portal-launch";
 import { PortalRecovery } from "../../shared/ui/portal-recovery";
@@ -27,7 +29,7 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -94,6 +96,7 @@ function PortalWorkspace() {
   const online = useOnline();
   const { session } = useSession();
   const location = useLocation();
+  const [views] = useState(() => new Map<string, string>());
   const [childDropdownOpen, setChildDropdownOpen] = useState(false);
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
   const {
@@ -143,9 +146,8 @@ function PortalWorkspace() {
   }, [childDropdownOpen]);
   useEffect(() => setChildDropdownOpen(false), [location.pathname]);
 
-  useLayoutEffect(() => {
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-  }, [location.pathname, selectedStudent?.studentId]);
+  useWorkspaceScroll(mainRef, selectedStudent?.studentId);
+  const indicator = useActiveIndicator();
   const initials = portalInitials(
     displayName ||
       session?.user.fullName ||
@@ -535,12 +537,14 @@ function PortalWorkspace() {
                   logoUrl: institutionLogo,
                 }}
               >
-                <Outlet key={selectedStudent.studentId} context={{ theme, chooseTheme }} />
+                <ViewState.Provider value={views}>
+                  <Outlet key={selectedStudent.studentId} context={{ theme, chooseTheme }} />
+                </ViewState.Provider>
               </InstitutionLetterhead.Provider>
             </RouteContentBoundary>
           </div>
         </main>
-        <nav aria-label="Quick navigation" className="portal-dock lg:hidden">
+        <nav ref={indicator} aria-label="Quick navigation" className="portal-dock lg:hidden">
           {mobileLinks.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={`/${isStudent ? "student" : "parent"}/${to}`}>
               <Icon size={20} strokeWidth={1.8} aria-hidden />

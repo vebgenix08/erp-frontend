@@ -2,8 +2,6 @@ import { ArrowRight, GraduationCap, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { hasSessionPermission } from "../../session/api/session.api";
 import { useSession } from "../../session/model/session-provider";
-import { useSelectedCampus } from "../../tenant-settings/model/selected-campus-provider";
-import { useSelectedAcademicYear } from "../../tenant-settings/model/selected-academic-year-provider";
 
 const roleLabels: Record<string, string> = {
   HR_MANAGER: "HR Manager",
@@ -25,8 +23,6 @@ const roleScopeDescriptions: Record<string, string> = {
 
 export function RoleWorkspaceDashboardPage() {
   const { session } = useSession();
-  const { selectedCampus } = useSelectedCampus();
-  const { selectedAcademicYear } = useSelectedAcademicYear();
   const roles = [session?.user.role, ...(session?.user.roles ?? []).map((role) => role.code)]
     .filter((code): code is string => Boolean(code))
     .map((code) => code.trim().toUpperCase())
@@ -75,28 +71,7 @@ export function RoleWorkspaceDashboardPage() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
           Workspace overview
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Use the pages enabled for your assigned role and campus scope.
-        </p>
       </header>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Campus</p>
-          <p className="mt-1 text-base font-semibold text-slate-900">
-            {selectedCampus?.name ?? "No campus selected"}
-          </p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Academic year
-          </p>
-          <p className="mt-1 text-base font-semibold text-slate-900">
-            {selectedAcademicYear?.name ?? "No academic year selected"}
-          </p>
-        </div>
-      </div>
-
       <div className="rounded-xl border border-slate-200 bg-slate-100/70 px-4 py-3 text-sm text-slate-700">
         <p className="font-semibold text-slate-900">Your current role scope</p>
         <ul className="mt-1 space-y-1">
@@ -104,15 +79,11 @@ export function RoleWorkspaceDashboardPage() {
             <li key={role}>{roleScopeDescriptions[role]}</li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-slate-500">
-          Only the work areas listed below are enabled for your assigned role and campus.
-        </p>
       </div>
 
       <div>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">Available work areas</h2>
-          <span className="text-xs text-slate-500">Access follows your role permissions</span>
         </div>
         {workAreas.length ? (
           <div className="grid gap-3 md:grid-cols-2">

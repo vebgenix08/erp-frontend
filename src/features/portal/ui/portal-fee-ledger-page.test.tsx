@@ -166,6 +166,55 @@ describe("portal fee ledger payment visibility", () => {
     expect(await screen.findByRole("button", { name: /Pay/ })).toBeInTheDocument();
   });
 
+  it("rechecks the same gateway payment after a timeout without opening another checkout", async () => {
+    mocks.getPortalPaymentAvailability.mockResolvedValue({
+      enabled: true,
+      minimumAnnualInstallmentMinor: 0,
+    });
+    mocks.createPortalRazorpayOrder.mockResolvedValueOnce({ gatewayOrderId: "gateway-1" });
+    mocks.openRazorpayCheckout.mockResolvedValueOnce({
+      razorpay_payment_id: "payment-1",
+      razorpay_order_id: "gateway-1",
+      razorpay_signature: "proof",
+    });
+    mocks.verifyPortalRazorpayPayment
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce({ receiptNumber: "receipt-1" });
+    render(<PortalFeeLedgerPage audience="parent" />);
+    const pay = await screen.findByRole("button", { name: /Pay ₹/ });
+    fireEvent.click(pay);
+    fireEvent.click(pay);
+    expect(await screen.findByText(/Payment verification is pending/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pay ₹/ })).toBeNull();
+    const retry = screen.getByRole("button", { name: "Check payment status" });
+    await waitFor(() => expect(retry).toBeEnabled());
+    mocks.getPortalFeeLedger.mockResolvedValueOnce({
+      ...ledger,
+      balance: 0,
+      paidAmount: 1500,
+      orders: [{ ...ledger.orders[0], balance: 0, paidAmount: 1500, status: "PAID" }],
+      payments: [
+        {
+          receiptNumber: "receipt-1",
+          paymentId: "payment-1",
+          amount: 1500,
+          method: "UPI",
+          status: "SUCCESS",
+          paidAt: "2027-01-02",
+        },
+      ],
+    });
+    fireEvent.click(retry);
+    expect(await screen.findByText("receipt-1")).toBeVisible();
+    expect(mocks.verifyPortalRazorpayPayment).toHaveBeenCalledTimes(2);
+    expect(mocks.verifyPortalRazorpayPayment.mock.calls[0]).toEqual(
+      mocks.verifyPortalRazorpayPayment.mock.calls[1],
+    );
+    expect(mocks.createPortalRazorpayOrder).toHaveBeenCalledTimes(1);
+    expect(mocks.openRazorpayCheckout).toHaveBeenCalledTimes(1);
+    expect(mocks.recordPortalRazorpayOutcome).not.toHaveBeenCalled();
+  });
+
   it.each(["student", "parent"] as const)(
     "uses a decimal text box for %s installments and sends the exact amount in paise",
     async (audience) => {

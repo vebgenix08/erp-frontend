@@ -1,3 +1,5 @@
+import { PullRefresh } from "../../../shared/ui/pull-refresh";
+import { appDateInput } from "../../../shared/lib/date-format";
 import {
   AlertTriangle,
   BookOpen,
@@ -50,8 +52,14 @@ function responsibilityLabel(value: string) {
 const classWorkspacePath = "/workspace/class-workspace";
 
 export function TeacherDashboardPage() {
-  const { visibleNavigation, operatingContext, workspace, workspaceLoading, workspaceError } =
-    useTeacherWorkspace();
+  const {
+    visibleNavigation,
+    operatingContext,
+    workspace,
+    workspaceLoading,
+    workspaceError,
+    retryWorkspace,
+  } = useTeacherWorkspace();
   const navigate = useNavigate();
   const visiblePages = visibleNavigation.flatMap((group) => group.pages);
   const pagePath = (id: string) => {
@@ -59,7 +67,7 @@ export function TeacherDashboardPage() {
     return page ? `/workspace/${page.slug}` : undefined;
   };
   const campusId = operatingContext.campusId;
-  const todayIndex = new Date().getDay();
+  const todayIndex = new Date(appDateInput() + "T00:00:00Z").getUTCDay();
   const today = dayNames[todayIndex] ?? "MONDAY";
   const assignments = useMemo(
     () => workspace?.assignments.filter((item) => !campusId || item.campusId === campusId) ?? [],
@@ -98,10 +106,13 @@ export function TeacherDashboardPage() {
   }, [timetableEntries, today, todayIndex]);
 
   if (workspaceLoading && !workspace) return <LoadingState label="Loading academic workspace" />;
-  if (workspaceError) return <ErrorState message={workspaceError} />;
+  if (workspaceError)
+    return (
+      <ErrorState message={workspaceError} {...(retryWorkspace ? { retry: retryWorkspace } : {})} />
+    );
   if (!workspace)
     return (
-      <ErrorState message="The authenticated user is not linked to an active teaching employee." />
+      <ErrorState message="We could not load your teaching profile. Please contact the administration." />
     );
 
   const required = assignments.reduce((sum, item) => sum + item.requiredPeriods, 0);
@@ -183,6 +194,7 @@ export function TeacherDashboardPage() {
     (item) => hasTeaching || !sectionPath || item.id !== classSection?.id,
   );
   const dateLabel = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -193,11 +205,12 @@ export function TeacherDashboardPage() {
   }
 
   return (
-    <div className="teacher-overview mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
+    <div className="teacher-overview relative mx-auto w-full max-w-[1600px] space-y-5 p-4 sm:p-5 lg:p-6">
+      {retryWorkspace && <PullRefresh disabled={workspaceLoading} onRefresh={retryWorkspace} />}
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="mb-1 text-xs font-semibold text-slate-500">{dateLabel}</p>
-          <h1 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg lg:text-2xl">
+          <h1 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg lg:text-xl">
             {workspace.teacher.fullName}
           </h1>
         </div>
@@ -244,7 +257,7 @@ export function TeacherDashboardPage() {
       )}
       {hasTeaching && (
         <>
-          <div className="teacher-totals grid gap-3 sm:grid-cols-2 xl:grid-cols-4 max-lg:hidden">
+          <div className="teacher-totals hidden gap-3 lg:grid lg:grid-cols-4">
             <WorkspaceKpi
               label="Teaching groups"
               value={uniqueGroups}
@@ -274,48 +287,32 @@ export function TeacherDashboardPage() {
             />
           </div>
 
-          <WorkspaceSurface className="max-lg:hidden">
-            <div className="teacher-today grid divide-y divide-slate-100 lg:grid-cols-[minmax(260px,1.25fr)_repeat(3,minmax(130px,0.75fr))] lg:divide-x lg:divide-y-0">
-              <div className="p-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500 max-lg:sr-only">
-                  Daily teaching control
-                </p>
-                <p className="mt-2 text-lg font-semibold text-slate-950">
-                  {!timetableAvailable
-                    ? "Timetable access is not enabled for your role"
-                    : todayEntries.length
-                      ? `${todayEntries.length} ${todayEntries.length === 1 ? "period" : "periods"} scheduled today`
-                      : "No teaching periods scheduled today"}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  {!timetableAvailable
-                    ? "Your assigned class and subject details remain available in My Classes."
-                    : todayEntries[0]
-                      ? `First session: ${formatClockTime(todayEntries[0].startTime)} · ${todayEntries[0].subjectName} · ${groupLabel(todayEntries[0])}`
-                      : "Use the next teaching-day schedule below to prepare upcoming work."}
-                </p>
-              </div>
-              {dailyMetrics.map((metric) => {
-                const MetricIcon = metric.icon;
-                return (
-                  <div key={metric.label} className="flex items-center gap-3 p-4">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700">
-                      <MetricIcon className="h-4 w-4" />
-                    </span>
-                    <span>
-                      <strong className="block text-xl tabular-nums text-slate-950">
-                        {metric.value}
-                      </strong>
-                      <span className="block text-xs font-semibold text-slate-700">
-                        {metric.label}
-                      </span>
-                      <small className="text-[10px] text-slate-500">{metric.detail}</small>
-                    </span>
-                  </div>
-                );
-              })}
+          <section aria-label="Daily teaching control" className="teaching-strip">
+            <div>
+              <h2 className="font-bold text-sm">Daily teaching control</h2>
+              <p className="mt-1 text-xs text-slate-600">
+                {!timetableAvailable
+                  ? "Timetable access is unavailable."
+                  : todayEntries[0]
+                    ? "First period · " +
+                      formatClockTime(todayEntries[0].startTime) +
+                      " · " +
+                      todayEntries[0].subjectName +
+                      " · " +
+                      groupLabel(todayEntries[0])
+                    : "No teaching periods scheduled today"}
+              </p>
             </div>
-          </WorkspaceSurface>
+            {dailyMetrics.map(({ label, value, detail, icon: Icon }) => (
+              <div key={label} title={detail}>
+                <span>
+                  <Icon size={15} aria-hidden />
+                  {label}
+                </span>
+                <b>{value}</b>
+              </div>
+            ))}
+          </section>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
             <WorkspaceSurface className="overflow-hidden">
@@ -336,7 +333,7 @@ export function TeacherDashboardPage() {
                   For timetable access, please contact the administration.
                 </p>
               ) : schedule.entries.length ? (
-                <div className="divide-y divide-slate-100">
+                <div className="teaching-agenda">
                   {schedule.entries.map((item) => (
                     <button
                       key={item.id}
@@ -345,13 +342,13 @@ export function TeacherDashboardPage() {
                           state: { offeringId: item.subjectOfferingId },
                         })
                       }
-                      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-1 px-4 py-3 text-left transition-colors hover:bg-blue-50/50 sm:grid-cols-[118px_minmax(0,1fr)_auto] sm:gap-3"
+                      className="teaching-period"
                     >
-                      <span className="max-sm:col-span-full">
+                      <span className="period-time">
                         <strong className="block text-xs font-semibold text-blue-800">
                           {formatClockTime(item.startTime)} - {formatClockTime(item.endTime)}
                         </strong>
-                        <small className="hidden text-[11px] font-semibold text-slate-500 sm:block">
+                        <small className="hidden text-[11px] font-semibold text-slate-500 sm:inline">
                           {readableDay(item.dayOfWeek)}
                         </small>
                       </span>
@@ -378,23 +375,23 @@ export function TeacherDashboardPage() {
               )}
             </WorkspaceSurface>
 
-            <WorkspaceSurface className="max-lg:hidden">
+            <WorkspaceSurface className="teaching-actions">
               <WorkspaceSectionHeading title="Quick access" />
-              <div className="divide-y divide-slate-100">
+              <div className="teaching-actions-grid lg:divide-y lg:divide-slate-100">
                 {quickActions.map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
                       key={item.id}
                       onClick={() => navigate(item.path!)}
-                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-blue-50/50"
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-blue-50/50 max-lg:rounded-xl max-lg:bg-blue-50 max-lg:gap-2 max-lg:px-2 max-lg:py-2"
                     >
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-blue-50 text-blue-950">
                         <Icon size={16} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <strong className="block text-xs text-slate-900">{item.label}</strong>
-                        <small className="mt-0.5 block text-[11px] font-medium text-slate-500">
+                        <small className="mt-0.5 hidden text-xs font-medium text-slate-600 lg:block">
                           {item.description}
                         </small>
                       </span>

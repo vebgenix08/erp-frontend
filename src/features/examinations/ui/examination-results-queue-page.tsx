@@ -117,7 +117,6 @@ export function ExaminationResultsQueuePage() {
             <ClipboardCheck size={23} /> Results and approvals
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            {selectedCampus?.name ?? "Select a campus"} ·{" "}
             {selectedAcademicYear?.name ?? "Select an academic year"}
           </p>
         </div>

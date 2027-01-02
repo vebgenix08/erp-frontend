@@ -640,9 +640,8 @@ export function StudentDirectory({ readOnly = false }: { readOnly?: boolean }) {
           <h2 className="text-xl font-bold text-slate-900">Student Directory</h2>
           <p className="mt-0.5 text-xs text-slate-500">
             {readOnly
-              ? "View student records and active enrollments for"
-              : "Manage student records and active class enrollments for"}{" "}
-            {selectedCampus.name}.
+              ? "View student records and class enrolments."
+              : "Manage student records and class enrolments."}
           </p>
         </div>
         {!readOnly ? (

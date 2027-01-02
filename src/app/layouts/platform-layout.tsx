@@ -1,3 +1,5 @@
+import { useWorkspaceScroll } from "../../shared/ui/movement";
+import { useRef } from "react";
 import { useNavigationDrawer } from "../../shared/ui/use-navigation-drawer";
 import {
   Activity,
@@ -28,6 +30,8 @@ export function PlatformLayout() {
   const { session } = useSession();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const scrollRegion = useRef<HTMLDivElement>(null);
+  useWorkspaceScroll(scrollRegion);
   const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 768);
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -208,6 +212,7 @@ export function PlatformLayout() {
 
           {/* Content */}
           <div
+            ref={scrollRegion}
             aria-label="Page content"
             className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-4 md:p-5"
             tabIndex={0}

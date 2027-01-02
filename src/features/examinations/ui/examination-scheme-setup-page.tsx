@@ -403,9 +403,7 @@ export function ExaminationSchemeSetupPage() {
         <div>
           <h1 className="text-xl font-bold text-slate-900">Examination schemes</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Configure marks, credits, pass rules, grade bands, moderation and result approval roles
-            for {selectedCampus.name} · {selectedAcademicYear.name}. No level-specific formula is
-            assumed.
+            Define marks, credits, grading rules and approval roles for {selectedAcademicYear.name}.
           </p>
         </div>
         {canManage ? (

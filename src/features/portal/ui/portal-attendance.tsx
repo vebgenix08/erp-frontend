@@ -1,3 +1,4 @@
+import { useRememberedView } from "../../../shared/ui/view-state";
 import { CalendarCheck, BookOpen, History } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { PortalAttendanceSummary, PortalStudentSummary } from "../model/portal.types";
@@ -45,7 +46,10 @@ function StudentAttendance({
   student: PortalStudentSummary;
   audience: "parent" | "student";
 }) {
-  const [view, setView] = useState("Summary");
+  const [view, setView] = useRememberedView<string>(student.studentId + "/attendance", "Summary", [
+    "Summary",
+    "Recent classes",
+  ]);
   const terms = student.studySemesters ?? [];
   const current = terms.find((t) => t.semesterNumber === student.degree?.semesterNumber);
   const [period, setPeriod] = useState("");

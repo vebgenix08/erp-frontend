@@ -1,3 +1,4 @@
+import { trackSwipe } from "./movement";
 import { useEffect, useRef } from "react";
 export function useNavigationDrawer(
   open: boolean,
@@ -8,6 +9,7 @@ export function useNavigationDrawer(
   useEffect(() => {
     const panel = ref.current;
     if (!open || !panel) return;
+    const detach = trackSwipe(panel, () => setOpen(false), true);
     const previous = document.activeElement;
     const controls = () =>
       Array.from(
@@ -45,6 +47,7 @@ export function useNavigationDrawer(
     media?.addEventListener?.("change", onResize);
     document.addEventListener("keydown", onKey);
     return () => {
+      detach();
       cancelAnimationFrame(frame);
       media?.removeEventListener?.("change", onResize);
       document.removeEventListener("keydown", onKey);

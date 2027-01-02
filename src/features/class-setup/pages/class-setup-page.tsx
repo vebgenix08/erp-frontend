@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -26,7 +26,8 @@ import { useSession } from "../../session/model/session-provider";
 import { studentDetailPath, studentDirectoryPath } from "../../students/model/student-routes";
 import { ModernSelect } from "../../../shared/ui/select";
 import { Button } from "../../../shared/ui/button";
-import { ErrorState } from "../../../shared/ui/page-state";
+import { friendlyApiMessage } from "../../../shared/api/api-error";
+import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
 import {
   Dialog,
   DialogBody,
@@ -51,7 +52,6 @@ const selectClass =
 interface SubjectRow {
   subjectPlanId: string;
   name: string;
-  code: string;
   type: "Main" | "Optional";
   weeklyPeriods: number;
   offeringId: string | undefined;
@@ -116,6 +116,10 @@ export function ClassSetupPage() {
     if (requestedTab === "incharge" || requestedTab === "leadership") return "Class Leadership";
     return "Overview";
   });
+  const { subjectState, requestSubjects } = setup;
+  useEffect(() => {
+    if (activeTab === "Subjects & Teachers" && subjectState === "idle") requestSubjects();
+  }, [activeTab, subjectState, requestSubjects]);
   const [timetableView, setTimetableView] = useState<"TABLE" | "LIST">("TABLE");
   const [studentSearch, setStudentSearch] = useState("");
   const [confirmRollRegeneration, setConfirmRollRegeneration] = useState(false);
@@ -139,16 +143,7 @@ export function ClassSetupPage() {
     );
   }
 
-  if (setup.loading) {
-    return (
-      <div
-        role="status"
-        className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs font-semibold text-slate-500"
-      >
-        Loading Class Setup data...
-      </div>
-    );
-  }
+  if (setup.loading) return <LoadingState label="Loading Class Setup data..." />;
 
   if (setup.error && !setup.workspace) {
     return <ErrorState message={setup.error} retry={() => void setup.refresh()} />;
@@ -211,18 +206,13 @@ export function ClassSetupPage() {
       .filter((item) => item.assignmentRole === "PRIMARY" && item.status === "ACTIVE")
       .map((item) => [item.subjectOfferingId, item]),
   );
-  const catalogueMap = new Map(setup.catalogue.map((item) => [item.id, item]));
-  const curriculumMap = new Map(setup.curriculumSubjects.map((item) => [item.id, item]));
   const subjectRows: SubjectRow[] = workspace.subjects.map((subject) => {
     const offering = sectionOfferings.find((item) => item.subjectPlanId === subject.subjectPlanId);
     const assignment = offering ? assignmentMap.get(offering.id) : undefined;
     const employee = setup.employees.find((item) => item.id === assignment?.employeeId);
-    const curriculum = curriculumMap.get(subject.curriculumSubjectId);
-    const catalogue = curriculum ? catalogueMap.get(curriculum.subjectCatalogueId) : undefined;
     return {
       subjectPlanId: subject.subjectPlanId,
       name: subject.subjectName,
-      code: catalogue?.code ?? "-",
       type: ["OPTIONAL", "ELECTIVE"].includes(subject.subjectCategory) ? "Optional" : "Main",
       weeklyPeriods: subject.periodsPerWeek,
       offeringId: offering?.id,
@@ -653,7 +643,7 @@ export function ClassSetupPage() {
           role="alert"
           className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700 shadow-xs"
         >
-          {setup.error}
+          {friendlyApiMessage(setup.error)}
         </div>
       )}
       {setup.notice && (
@@ -777,6 +767,8 @@ export function ClassSetupPage() {
                     Bulk Assign Teacher
                   </Button>
                   <AddClassSubjectDialog
+                    state={subjectState}
+                    request={requestSubjects}
                     curriculumSubjects={setup.availableCurriculumSubjects}
                     catalogue={setup.catalogue}
                     components={setup.components}
@@ -1079,6 +1071,8 @@ export function ClassSetupPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
           <div className="flex justify-end">
             <AddClassSubjectDialog
+              state={subjectState}
+              request={requestSubjects}
               curriculumSubjects={setup.availableCurriculumSubjects}
               catalogue={setup.catalogue}
               components={setup.components}
@@ -1086,19 +1080,25 @@ export function ClassSetupPage() {
               onAdd={setup.addClassSubject}
             />
           </div>
-          <SubjectTeacherMatrix
-            workspace={workspace}
-            plans={setup.plans}
-            components={setup.components}
-            sectionId={setup.sectionId}
-            employees={setup.teachingEmployees}
-            employeeNames={setup.employeeNames}
-            busy={setup.busy}
-            onAssign={setup.assignSectionSubjectTeacher}
-            onPrepareMissingSubjects={setup.prepareMissingSectionSubjects}
-            onUpdateSubject={setup.updateClassSubject}
-            onRemoveSubject={setup.removeClassSubject}
-          />
+          {subjectState === "failed" ? (
+            <ErrorState message="Could not load subject details." retry={requestSubjects} />
+          ) : subjectState !== "ready" ? (
+            <LoadingState label="Loading subjects…" />
+          ) : (
+            <SubjectTeacherMatrix
+              workspace={workspace}
+              plans={setup.plans}
+              components={setup.components}
+              sectionId={setup.sectionId}
+              employees={setup.teachingEmployees}
+              employeeNames={setup.employeeNames}
+              busy={setup.busy}
+              onAssign={setup.assignSectionSubjectTeacher}
+              onPrepareMissingSubjects={setup.prepareMissingSectionSubjects}
+              onUpdateSubject={setup.updateClassSubject}
+              onRemoveSubject={setup.removeClassSubject}
+            />
+          )}
         </div>
       )}
 

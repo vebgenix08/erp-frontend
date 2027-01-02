@@ -393,3 +393,149 @@
     }
   }
 }
+
+.teaching-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  border: 1px solid #d7e4f5;
+  border-radius: var(--ui-radius);
+  background: #eef5ff;
+  padding: 1rem;
+  color: #163257;
+}
+.teaching-strip > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.teaching-strip > div + div {
+  border-left: 1px solid #d2def0;
+  padding-inline: 0.875rem;
+}
+.teaching-strip span {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--ui-sm);
+  font-weight: 600;
+}
+.teaching-strip b {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.teacher-overview .teacher-surface {
+  border-radius: var(--ui-radius);
+  overflow: hidden;
+}
+.teaching-agenda {
+  padding: 0.4rem 0.875rem;
+}
+.teaching-period {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  text-align: left;
+  width: 100%;
+  padding: 0.85rem 0.5rem;
+  border-radius: 0.75rem;
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.teaching-period .period-time {
+  border-inline-end: 2px solid #cadbf7;
+  padding-inline-end: 0.4rem;
+}
+.teaching-period + .teaching-period {
+  border-top: 1px solid #e8eef5;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.teaching-period:is(:focus-visible, :hover) {
+  background: #f5f8fd;
+}
+@media (width <64rem) {
+  .teaching-strip {
+    padding: 0.8rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.625rem 0.375rem;
+  }
+  .teaching-strip > div:first-child {
+    display: none;
+  }
+  .teaching-strip > div + div {
+    align-items: start;
+    padding: 0;
+    border: none;
+  }
+  .teaching-strip span {
+    font-size: 0.725rem;
+    line-height: 1.35;
+  }
+  .teaching-strip span svg {
+    display: none;
+  }
+  .teaching-strip b {
+    order: -1;
+    font-size: 1rem;
+  }
+  .teaching-actions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.75rem;
+  }
+  .teaching-actions-grid button > svg {
+    display: none;
+  }
+  .teaching-actions-grid button > span:first-child {
+    height: 1.6rem;
+    width: 1.5rem;
+    flex: none;
+    color: var(--ui-action);
+  }
+  .teaching-actions-grid button {
+    min-height: 2.875rem;
+  }
+}
+@media (width <40rem) {
+  .teaching-period {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem 0.5rem;
+    padding: 0.85rem 0 0.85rem 1.35rem;
+  }
+  .teaching-period .period-time {
+    border: none;
+    grid-column: 1/-1;
+  }
+  .teaching-period::before,
+  .teaching-period::after {
+    content: "";
+    position: absolute;
+    left: 0.3rem;
+    background: #d8e6fd;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+  }
+  .teaching-period:first-child::before {
+    top: 1.4rem;
+  }
+  .teaching-period:last-child::before {
+    bottom: auto;
+    height: 1.4rem;
+  }
+  .teaching-period:only-child::before {
+    display: none;
+  }
+  .teaching-period::after {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 1rem;
+    top: 1.12rem;
+    left: 0.11rem;
+    background: #2865cc;
+    box-shadow: 0 0 0 3px #edf4ff;
+  }
+}

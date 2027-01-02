@@ -1,3 +1,6 @@
+import { StudyOwl } from "../../../shared/ui/study-owl";
+import { trackSwipe, useActiveIndicator } from "../../../shared/ui/movement";
+import { useEffect } from "react";
 import { type ReactNode } from "react";
 import { type LucideIcon, Inbox, Search } from "lucide-react";
 
@@ -18,7 +21,7 @@ export function PortalHeading({
         <Icon size={21} aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <h2 className="text-xl font-bold leading-tight tracking-tight text-slate-950 sm:text-2xl">
+        <h2 className="text-lg font-bold leading-tight tracking-tight text-slate-950 sm:text-xl">
           {title}
         </h2>
         {detail && <p className="mt-1 text-[13px] leading-5 text-slate-600">{detail}</p>}
@@ -39,8 +42,26 @@ export function PortalSwitch({
   onChange: (value: string) => void;
   label: string;
 }) {
+  const indicator = useActiveIndicator<HTMLDivElement>();
+  useEffect(() => {
+    const bar = indicator.current;
+    const panel = bar?.closest<HTMLElement>(".portal-page");
+    if (!panel || !bar) return;
+    return trackSwipe(panel, (direction) => {
+      const next = options[options.indexOf(value) + direction];
+      if (next) {
+        onChange(next);
+        if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "center" });
+      }
+    });
+  }, [indicator, onChange, options, value]);
   return (
-    <div role="group" aria-label={label} className="flex rounded-2xl bg-slate-200/70 p-1 sm:w-fit">
+    <div
+      ref={indicator}
+      role="group"
+      aria-label={label}
+      className="flex rounded-2xl bg-slate-200/70 p-1 sm:w-fit"
+    >
       {options.map((option) => (
         <button
           key={option}
@@ -142,9 +163,7 @@ export function PortalEmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-3 py-7 text-center sm:py-10">
-      <div className="portal-empty-art">
-        <Icon size={26} strokeWidth={1.65} aria-hidden />
-      </div>
+      <StudyOwl badge={Icon} resting />
       <h3 className="mt-5 text-base font-semibold leading-snug tracking-tight text-slate-900">
         {title}
       </h3>

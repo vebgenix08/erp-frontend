@@ -76,6 +76,34 @@ describe("FinanceDashboard error recovery", () => {
     expect(screen.queryByText(/Unreconciled difference/)).toBeNull();
   });
 
+  it("keeps the dashboard available if only one payment list fails", async () => {
+    financeApi.getFinanceDashboard.mockResolvedValueOnce(summary);
+    financeApi.listFinancePaymentPage.mockRejectedValueOnce(new Error("service unavailable"));
+    render(
+      <MemoryRouter>
+        <FinanceDashboard />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Unable to load this payment list.")).toBeVisible();
+    expect(screen.getByText("No receipts have been recorded today.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Finance Dashboard" })).toBeVisible();
+  });
+
+  it("does not request payments or expose shortcuts without read access", async () => {
+    financeApi.getFinanceDashboard.mockResolvedValueOnce(summary);
+    render(
+      <MemoryRouter>
+        <FinanceDashboard
+          showFeeSetup={false}
+          access={{ orders: false, read: false, receipts: false, collect: false, reconcile: false }}
+        />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Outstanding")).toBeVisible();
+    expect(financeApi.listFinancePaymentPage).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("shows residual differences down to the paise without inventing transfer credits", async () => {
     financeApi.getFinanceDashboard.mockResolvedValue({ ...summary, outstandingMinor: 74_955 });
     render(

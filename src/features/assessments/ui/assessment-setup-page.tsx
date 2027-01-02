@@ -564,9 +564,7 @@ export function AssessmentSetupPage() {
             Create the examination or test, confirm its class and marking rules, then release it for
             marks entry. Assignments and coursework remain in the teacher workspace.
           </p>
-          <p className="mt-1 text-xs font-semibold text-slate-600">
-            {selectedCampus.name} · {selectedAcademicYear.name}
-          </p>
+          <p className="mt-1 text-xs font-semibold text-slate-600">{selectedAcademicYear.name}</p>
         </div>
         <Button
           onClick={() => {

@@ -648,8 +648,8 @@ export function ApplicationWorkspace({
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
             {confirmedOnly
-              ? `Review confirmed admissions and view student profile directory records for ${selectedCampus?.name ?? "Campus"}`
-              : `Prepare, review, approve, and confirm student admissions for ${selectedCampus?.name ?? "Campus"}`}
+              ? "Open a confirmed admission to view the student profile."
+              : "Review applications and confirm admissions."}
           </p>
         </div>
 

@@ -343,7 +343,7 @@ export function GeneralChargeManagement() {
       <Modal
         open={open}
         title="Assign additional fee"
-        description={`${selectedCampus.name} · ${selectedAcademicYear.name}`}
+        description={selectedAcademicYear.name}
         onClose={() => !saving && setOpen(false)}
       >
         <form onSubmit={(e) => void submit(e)} className="space-y-4">

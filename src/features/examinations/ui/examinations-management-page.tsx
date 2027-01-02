@@ -868,7 +868,7 @@ export function ExaminationsManagementPage() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Examination management</h1>
             <p className="mt-1 text-sm text-slate-500">
-              {selectedCampus.name} · {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
+              {selectedAcademicYear.name.replace(/^academic year\s*/i, "")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 @max-[35rem]/exams:grid @max-[35rem]/exams:w-full @max-[35rem]/exams:grid-cols-2 @max-[35rem]/exams:[&>button]:col-span-2 @max-[35rem]/exams:[&>button]:row-start-1 @max-[35rem]/exams:[&>a]:px-2">

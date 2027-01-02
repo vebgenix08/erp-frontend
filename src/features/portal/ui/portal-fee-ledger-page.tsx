@@ -2,7 +2,10 @@ import { TransferCredit } from "../../finance/ui/transfer-credit";
 import { parsePaymentAmountMinor } from "../../finance/lib/payment-amount";
 import { PortalRecovery } from "../../../shared/ui/portal-recovery";
 import { portalReadFailure } from "../../../shared/lib/portal-recovery";
-import { useEffect, useState } from "react";
+import { RollingAmount } from "../../../shared/ui/rolling-amount";
+import { PullRefresh } from "../../../shared/ui/pull-refresh";
+import { CheckoutContext, type CheckoutSession } from "../model/checkout-session";
+import { useEffect, useState, useRef, useCallback, useContext } from "react";
 import { Wallet, ReceiptText, Download, ArrowUpRight, RefreshCw } from "lucide-react";
 import {
   createPortalRazorpayOrder,
@@ -31,8 +34,8 @@ import { PortalEmptyState } from "./portal-components";
 import { formatPortalYear, readableStatus } from "../model/portal-format";
 import { openRazorpayCheckout, RazorpayCheckoutError } from "../../finance/lib/razorpay-checkout";
 
-const amount = (value: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(value);
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const amount = (value: number) => currency.format(value);
 
 // An order can close with an unpaid portion that no longer contributes to the balance.
 // Keep the recorded total on the order and explain only amounts that reconcile exactly.
@@ -83,7 +86,16 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     selectedYear && selectedYear.id !== selectedStudent?.currentAcademicYearId
       ? selectedYear
       : undefined;
-  const [ledger, setLedger] = useState<PortalFeeLedger | null>(null);
+  const scope = [
+    selectedStudentId,
+    selectedYear?.id ?? selectedStudent?.currentAcademicYearId,
+  ].join("/");
+  const [snapshot, setSnapshot] = useState<{ scope: string; ledger: PortalFeeLedger } | null>(null);
+  const ledger = snapshot?.scope === scope ? snapshot.ledger : null;
+  const [fallback] = useState<CheckoutSession>(() => new Map());
+  const pending = useContext(CheckoutContext) ?? fallback;
+  const locked = useRef(false);
+  const orderKey = (id: string) => scope + "/" + id;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -99,18 +111,29 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
 
   useEffect(() => {
     if (!selectedStudentId) {
-      setLedger(null);
+      setSnapshot(null);
       return;
     }
     const controller = new AbortController();
-    // Prevent one child's finance history flashing after the parent switches children.
-    setLedger(null);
-    setPaymentAmounts({});
     setLoading(true);
     setError(null);
     void getPortalFeeLedger(selectedStudentId, controller.signal, previousYear?.id)
       .then((data) => {
-        if (!controller.signal.aborted) setLedger(data);
+        if (!controller.signal.aborted) {
+          for (const order of data.orders) {
+            const key = scope + "/" + order.feeOrderId;
+            const check = pending.get(key);
+            if (
+              check?.receipt &&
+              data.payments.some(
+                (payment) =>
+                  payment.receiptNumber === check.receipt && payment.status === "SUCCESS",
+              )
+            )
+              pending.delete(key);
+          }
+          setSnapshot({ scope, ledger: data });
+        }
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted)
@@ -120,7 +143,13 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [reloadVersion, selectedStudentId, previousYear?.id]);
+  }, [scope, pending, reloadVersion, selectedStudentId, previousYear?.id]);
+  const refresh = useCallback(() => setReloadVersion((v) => v + 1), []);
+  useEffect(() => {
+    setPaymentAmounts({});
+    setPaymentError(null);
+    setPaymentNotice(null);
+  }, [scope]);
 
   useEffect(() => {
     let active = true;
@@ -136,20 +165,62 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
     return () => {
       active = false;
     };
-  }, [selectedStudentId, online]);
+  }, [selectedStudentId, online, reloadVersion]);
+
+  async function confirmPayment(id: string) {
+    const checkout = pending.get(orderKey(id));
+    if (!checkout) return;
+    try {
+      if (!checkout.receipt) {
+        const verified = await verifyPortalRazorpayPayment(checkout.proof);
+        checkout.receipt = verified.receiptNumber;
+      }
+      setPaymentAmounts({});
+      setPaymentNotice("Payment verified. Check payment history for your receipt.");
+    } catch {
+      setPaymentNotice(null);
+    } finally {
+      refresh();
+    }
+  }
+  async function retryVerification(id: string) {
+    if (locked.current || loading || !online) return;
+    locked.current = true;
+    setPaymentBusy(id);
+    try {
+      await confirmPayment(id);
+    } finally {
+      locked.current = false;
+      setPaymentBusy(null);
+    }
+  }
 
   async function payFeeOrder(
     order: NonNullable<PortalFeeLedger>["orders"][number],
     amountMinor: number,
   ) {
-    if (!online || !selectedStudent || paymentBusy || !paymentAvailability.enabled) return;
+    if (
+      locked.current ||
+      loading ||
+      previousYear ||
+      pending.has(orderKey(order.feeOrderId)) ||
+      !online ||
+      !selectedStudent ||
+      paymentBusy ||
+      !paymentAvailability.enabled ||
+      !Number.isSafeInteger(amountMinor) ||
+      amountMinor <= 0 ||
+      amountMinor > Math.round(order.balance * 100)
+    )
+      return;
+    locked.current = true;
     setPaymentBusy(order.feeOrderId);
     setPaymentError(null);
     setPaymentNotice(null);
-    const clientAttemptId = crypto.randomUUID();
+    let clientAttemptId = "";
     let checkoutOrder: Awaited<ReturnType<typeof createPortalRazorpayOrder>> | null = null;
-    let checkoutCompleted = false;
     try {
+      clientAttemptId = crypto.randomUUID();
       checkoutOrder = await createPortalRazorpayOrder({
         studentId: selectedStudent.studentId,
         allocations: [{ feeOrderId: order.feeOrderId, amountMinor }],
@@ -159,16 +230,16 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
         checkoutOrder,
         `${order.title} · ${selectedStudent.fullName}`,
       );
-      checkoutCompleted = true;
-      await verifyPortalRazorpayPayment({
-        gatewayOrderId: result.razorpay_order_id,
-        gatewayPaymentId: result.razorpay_payment_id,
-        signature: result.razorpay_signature,
+      pending.set(orderKey(order.feeOrderId), {
+        proof: {
+          gatewayOrderId: result.razorpay_order_id,
+          gatewayPaymentId: result.razorpay_payment_id,
+          signature: result.razorpay_signature,
+        },
       });
-      setPaymentNotice("Payment verified. Your receipt is now available in payment history.");
-      setReloadVersion((version) => version + 1);
+      await confirmPayment(order.feeOrderId);
     } catch (reason) {
-      if (checkoutOrder && !checkoutCompleted) {
+      if (checkoutOrder && !pending.has(orderKey(order.feeOrderId))) {
         try {
           await recordPortalRazorpayOutcome({
             gatewayOrderId: checkoutOrder.gatewayOrderId,
@@ -195,17 +266,13 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
           // The order remains visible in the finance gateway activity for reconciliation.
         }
       }
-      if (checkoutCompleted) {
-        setPaymentNotice(
-          "Payment verification is pending. Check your history before paying again.",
-        );
-        setReloadVersion((version) => version + 1);
-      } else {
+      if (!pending.has(orderKey(order.feeOrderId))) {
         setPaymentError(
           reason instanceof Error ? reason.message : "Online payment could not be completed.",
         );
       }
     } finally {
+      locked.current = false;
       setPaymentBusy(null);
     }
   }
@@ -242,14 +309,18 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
   const summary = feeSummary(ledger);
 
   return (
-    <div className="portal-page">
+    <div className="portal-page relative">
+      <PullRefresh
+        disabled={!online || loading || !!paymentBusy || !!receiptBusy || !ledger}
+        onRefresh={refresh}
+      />
       {selectedStudentId && studyYears.length > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold">Fee history</span>
           <Select
             value={selectedYear?.id ?? ""}
             onValueChange={(year) => {
-              setLedger(null);
+              setSnapshot(null);
               setPaymentError(null);
               setPaymentNotice(null);
               setPeriod({ student: selectedStudentId, year });
@@ -315,8 +386,8 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-sm font-medium text-emerald-100">Outstanding balance</h2>
-                <p className="mt-1 text-[clamp(1.55rem,6vw,2.15rem)] font-bold leading-tight tracking-tight tabular-nums">
-                  {amount(ledger.balance)}
+                <p className="mt-1 text-[clamp(1.125rem,5.9vw,2.05rem)] font-bold leading-tight tracking-tight tabular-nums">
+                  <RollingAmount value={amount(ledger.balance)} />
                 </p>
                 <p className="mt-2 text-[13px] text-emerald-100">
                   {selectedStudent.fullName}
@@ -325,7 +396,18 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                     : ""}
                 </p>
               </div>
-              <Wallet className="shrink-0 text-emerald-100" size={26} aria-hidden />
+              <button
+                type="button"
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+                aria-label="Go to receipts"
+                onClick={() => {
+                  const target = document.getElementById("fee-history");
+                  target?.focus();
+                  target?.scrollIntoView({ block: "start" });
+                }}
+              >
+                <ReceiptText size={21} aria-hidden />
+              </button>
             </div>
             {summary.total > 0 && (
               <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[var(--portal-track)]">
@@ -368,6 +450,7 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
               <div className="portal-paper divide-y divide-slate-100">
                 {ledger.orders.length ? (
                   ledger.orders.map((order) => {
+                    const check = pending.get(orderKey(order.feeOrderId));
                     const balanceMinor = Math.round(order.balance * 100);
                     const minimumMinor = Math.max(
                       100,
@@ -433,7 +516,30 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                           ))}
                         </dl>
                         <TransferCredit minor={order.transferCreditMinor} />
-                        {!previousYear &&
+                        {check && (
+                          <div
+                            role="status"
+                            className="space-y-2 rounded-xl border border-amber-300 px-3 py-3 text-sm"
+                          >
+                            <p>
+                              {check.receipt
+                                ? "Payment verified. Waiting for the receipt to appear."
+                                : "Payment verification is pending. Do not pay again."}
+                            </p>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={loading || !!paymentBusy || !online}
+                              onClick={() => void retryVerification(order.feeOrderId)}
+                            >
+                              {paymentBusy === order.feeOrderId
+                                ? "Checking…"
+                                : "Check payment status"}
+                            </Button>
+                          </div>
+                        )}
+                        {!check &&
+                          !previousYear &&
                           selectedStudent?.currentAcademicYearId !== null &&
                           paymentAvailability.enabled &&
                           order.balance > 0 && (
@@ -473,7 +579,12 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
                               <Button
                                 type="button"
                                 className="min-h-12 w-full rounded-xl bg-emerald-700 text-white hover:bg-emerald-800"
-                                disabled={!online || !!paymentBusy || selectedAmountMinor === null}
+                                disabled={
+                                  loading ||
+                                  !online ||
+                                  !!paymentBusy ||
+                                  selectedAmountMinor === null
+                                }
                                 onClick={() =>
                                   selectedAmountMinor !== null &&
                                   void payFeeOrder(order, selectedAmountMinor)
@@ -515,14 +626,17 @@ export function PortalFeeLedgerPage({ audience }: { audience: "student" | "paren
             </section>
             <section className="min-w-0">
               <div className="mb-2 flex min-h-11 items-center justify-between gap-2">
-                <h3 className="portal-heading">Payment history</h3>
+                <h3 tabIndex={-1} id="fee-history" className="portal-heading">
+                  Payment history
+                </h3>
                 <button
                   type="button"
                   className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-emerald-800"
                   disabled={loading || !online || !!paymentBusy}
                   onClick={() => setReloadVersion((v) => v + 1)}
                 >
-                  <RefreshCw size={15} /> Refresh
+                  <RefreshCw size={15} className={loading ? "animate-spin" : ""} />{" "}
+                  {loading ? "Refreshing…" : "Refresh"}
                 </button>
               </div>
               <div className="portal-paper divide-y divide-slate-100">

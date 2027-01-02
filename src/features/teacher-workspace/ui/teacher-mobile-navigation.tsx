@@ -1,3 +1,4 @@
+import { useActiveIndicator } from "../../../shared/ui/movement";
 import { Ellipsis, House } from "lucide-react";
 import type {
   TeacherNavigationGroup,
@@ -59,10 +60,11 @@ export function TeacherMobileNavigation({
 }) {
   // Use the same scoped, capability-filtered pages as the desktop navigation.
   const pages = groups.flatMap((group) => group.pages);
+  const indicator = useActiveIndicator();
   const active = currentId === "class_workspace" ? "classes" : currentId;
   const items = shortcuts(pages, hasSubjectClasses);
   return (
-    <nav aria-label="Teaching shortcuts" className="teacher-dock lg:hidden">
+    <nav ref={indicator} aria-label="Teaching shortcuts" className="teacher-dock lg:hidden">
       {items.map(({ page, label }) => {
         const Icon = page.kind === "dashboard" ? House : page.icon;
         return (

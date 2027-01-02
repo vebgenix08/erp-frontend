@@ -1,3 +1,4 @@
+import { useActiveIndicator } from "../../../shared/ui/movement";
 import { TransferCredit } from "./transfer-credit";
 import {
   Banknote,
@@ -275,8 +276,8 @@ const feeStatusFilterOptions = [
   { value: "CANCELLED", label: "Cancelled" },
 ] satisfies Array<{ value: FeeOrder["status"]; label: string }>;
 
-const money = (minor: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(minor / 100);
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const money = (minor: number) => currency.format(minor / 100);
 
 const date = formatFinanceDate;
 
@@ -354,6 +355,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
     () => new Set(selectedReportColumnIds),
     [selectedReportColumnIds],
   );
+  const indicator = useActiveIndicator<HTMLDivElement>();
   const [collectionTab, setCollectionTab] = useState<"collect" | "payments" | "references">(
     "collect",
   );
@@ -398,6 +400,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const visibleColumnIds = useMemo(() => new Set(selectedColumnIds), [selectedColumnIds]);
 
   function switchCollectionTab(tab: "collect" | "payments" | "references") {
+    if (tab === collectionTab || (tab !== "collect" && !canReadPayments)) return;
     loadRequestId.current += 1;
     const key = `vebgenix.finance.${tab === "collect" ? "collections" : "receipts"}.columns.v2`;
     setSelectedColumnIds(
@@ -1186,7 +1189,9 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 : "Receipts"}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            {campuses.find((c) => c.id === studentCampusId)?.name ?? selectedCampus.name} ·{" "}
+            {studentCampusId && studentCampusId !== selectedCampus.id && (
+              <>{campuses.find((c) => c.id === studentCampusId)?.name ?? "Other campus"} · </>
+            )}
             {allPending
               ? "All academic years"
               : labelForYear(studentAcademicYearId || selectedAcademicYear.id)}
@@ -1194,12 +1199,34 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           {mode === "collections" && (canCollectPayments || canReadPayments) ? (
             <div
               className="mt-3 inline-flex max-w-full rounded-lg border border-slate-200 bg-slate-50 p-1 max-sm:[&>button]:px-1.5"
+              ref={indicator}
               role="tablist"
               aria-label="Fee collection views"
+              onKeyDown={(event) => {
+                const tabs = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLButtonElement>("button[role=tab]"),
+                );
+                const index = tabs.findIndex((tab) => tab === event.target);
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? tabs.length - 1
+                      : event.key === "ArrowLeft"
+                        ? (index + tabs.length - 1) % tabs.length
+                        : event.key === "ArrowRight"
+                          ? (index + 1) % tabs.length
+                          : -1;
+                if (index < 0 || next === -1) return;
+                event.preventDefault();
+                tabs[next]?.focus();
+                tabs[next]?.click();
+              }}
             >
               <button
                 type="button"
                 role="tab"
+                tabIndex={collectionTab === "collect" ? 0 : -1}
                 aria-selected={collectionTab === "collect"}
                 onClick={() => switchCollectionTab("collect")}
                 className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "collect" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
@@ -1211,6 +1238,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   <button
                     type="button"
                     role="tab"
+                    tabIndex={collectionTab === "payments" ? 0 : -1}
                     aria-selected={collectionTab === "payments"}
                     onClick={() => switchCollectionTab("payments")}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold ${collectionTab === "payments" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
@@ -1220,6 +1248,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   <button
                     type="button"
                     role="tab"
+                    tabIndex={viewingReferences ? 0 : -1}
                     aria-selected={viewingReferences}
                     onClick={() => switchCollectionTab("references")}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold ${viewingReferences ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}

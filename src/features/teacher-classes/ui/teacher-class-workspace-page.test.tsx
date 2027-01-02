@@ -13,7 +13,7 @@ import {
 } from "../../teacher-content/api/teacher-content.api";
 import { TeacherClassWorkspacePage } from "./teacher-class-workspace-page";
 
-const contextState = vi.hoisted(() => ({ campusId: "campus-1" }));
+const contextState = vi.hoisted(() => ({ campusId: "campus-1", pages: [] as string[] }));
 
 vi.mock("../api/teacher-classes.api", () => ({ getTeacherClassWorkspace: vi.fn() }));
 vi.mock("../../teacher-history/api/teacher-history.api", () => ({
@@ -49,6 +49,7 @@ vi.mock("../../teacher-workspace/model/teacher-workspace-context", () => {
   };
   return {
     useTeacherWorkspace: () => ({
+      visibleNavigation: [{ pages: contextState.pages.map((id) => ({ id })) }],
       workspaceLoading: false,
       workspaceError: null,
       operatingContext: { campusId: contextState.campusId },
@@ -63,6 +64,13 @@ describe("TeacherClassWorkspacePage", () => {
   afterEach(cleanup);
 
   beforeEach(() => {
+    contextState.pages = [
+      "attendance",
+      "marks_entry",
+      "lesson_plans",
+      "teaching_resources",
+      "schedule",
+    ];
     vi.clearAllMocks();
     contextState.campusId = "campus-1";
     vi.mocked(getTeacherClassWorkspace).mockResolvedValue({
@@ -157,6 +165,26 @@ describe("TeacherClassWorkspacePage", () => {
         },
       ],
     } as never);
+  });
+
+  it("hides unavailable actions and child tabs in a restricted class workspace", async () => {
+    contextState.pages = ["attendance"];
+    render(
+      <MemoryRouter>
+        <TeacherClassWorkspacePage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: "Mark Attendance" })).toBeVisible();
+    for (const name of [
+      "Enter Marks",
+      "Grading & Results",
+      "Course Plan",
+      "Study Resources",
+      "Results Register",
+      "Weekly Schedule",
+    ])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(listTeacherMarksHistory).not.toHaveBeenCalled();
   });
 
   it("loads assigned class attendance, grading, course plans and resources in their tabs", async () => {

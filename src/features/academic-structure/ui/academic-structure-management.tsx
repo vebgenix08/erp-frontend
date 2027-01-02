@@ -286,9 +286,7 @@ export function AcademicStructureManagement() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Interactive Structure Tree</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            Manage programs, classes and sections together for {selectedCampus.name}.
-          </p>
+          <p className="mt-1 text-xs text-slate-500">Manage programmes, classes and sections.</p>
         </div>
         <div className="grid w-full grid-cols-2 items-center gap-2 md:grid-cols-[minmax(0,1fr)_auto_auto] xl:w-auto">
           <Select value={selectedAcademicUnit?.id ?? ""} onValueChange={setAcademicUnitId}>

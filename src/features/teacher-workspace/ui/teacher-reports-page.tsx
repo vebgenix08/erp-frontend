@@ -880,7 +880,10 @@ function AcademicReportFilters() {
             description="Select the required report type and filters, then generate the report."
           />
         ) : isTest && !workspace?.selectedOffering ? (
-          <EmptyState title="No class assigned" description="Please contact the administration." />
+          <EmptyState
+            title="No classes have been assigned to you."
+            description="Please contact the administration."
+          />
         ) : isTest && !offeringId ? (
           <EmptyState
             title="Select a subject"

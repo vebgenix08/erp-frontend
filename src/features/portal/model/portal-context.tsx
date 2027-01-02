@@ -1,3 +1,4 @@
+import { CheckoutContext, type CheckoutSession } from "./checkout-session";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { graphqlClient } from "../../../shared/api/graphql-client";
 import type { MyPortalContext } from "./portal.types";
@@ -49,6 +50,7 @@ export function PortalContextProvider({
   children: ReactNode;
   role: "STUDENT" | "PARENT";
 }) {
+  const [checkouts] = useState<CheckoutSession>(() => new Map());
   const [context, setContext] = useState<MyPortalContext | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,6 +68,7 @@ export function PortalContextProvider({
       { bypassCache: true, cacheTimeMs: 0 },
     )
       .then(({ myPortalContext }) => {
+        if (controller.signal.aborted) return;
         if (myPortalContext.accountType !== role) {
           throw new Error("This account is not linked to the selected portal role.");
         }
@@ -130,5 +133,9 @@ export function PortalContextProvider({
     ],
   );
 
-  return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>;
+  return (
+    <CheckoutContext.Provider value={checkouts}>
+      <PortalContext.Provider value={value}>{children}</PortalContext.Provider>
+    </CheckoutContext.Provider>
+  );
 }

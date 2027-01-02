@@ -46,7 +46,7 @@ export function PortalOverview({
             <span>{academic.unitLabel}</span>
             {year && <span className="tabular-nums">{year}</span>}
           </div>
-          <h2 className="mt-3 text-[1.45rem] font-bold leading-tight tracking-tight sm:text-3xl">
+          <h2 className="mt-3 text-[1.3rem] font-bold leading-tight tracking-tight sm:text-2xl">
             {student.fullName}
           </h2>
           <p className="mt-1 text-sm leading-5 text-emerald-50">{getPortalAcademicPath(student)}</p>

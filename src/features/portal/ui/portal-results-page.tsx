@@ -2,7 +2,7 @@ import { DegreeStatement } from "../../examinations/ui/degree-statement";
 import { ResultStatement } from "../../examinations/ui/result-statement";
 import { PracticeList } from "./practice-list";
 import { BookOpenCheck, CalendarDays, ChevronDown, GraduationCap } from "lucide-react";
-import { useState } from "react";
+import { useRememberedView } from "../../../shared/ui/view-state";
 import { usePortalContext } from "../model/use-portal-context";
 import {
   getPortalAcademicPresentation,
@@ -31,8 +31,10 @@ function Status({ value }: { value: string }) {
 
 export function PortalResultsPage({ audience }: { audience: "parent" | "student" }) {
   const { selectedStudent: student } = usePortalContext();
-  const [tab, setTab] = useState(
+  const [tab, setTab] = useRememberedView<string>(
+    student?.studentId + "/results",
     student?.results.length || !student?.examinations.length ? "Results" : "Schedule",
+    ["Results", "Schedule"],
   );
   if (!student) return null;
   const { results, examinations } = student;

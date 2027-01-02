@@ -1,0 +1,286 @@
+/* Application workspace */
+/* Shared interaction layer. Workspace themes continue to own their colors. */
+:root {
+  --ui-ink: #12243d;
+  --ui-muted: #52647c;
+  --ui-line: #dfe6ee;
+  --ui-action: #174fc8;
+  --ui-sm: 0.8125rem;
+  --ui-body: 0.875rem;
+  --ui-title: clamp(1.125rem, 1rem + 0.45vw, 1.375rem);
+  --ui-gutter: clamp(0.875rem, 2vw, 1.5rem);
+  --ui-gap: 0.875rem;
+  --ui-radius: 1rem;
+  --ui-control: 0.75rem;
+  --ui-shadow: 0 2px 4px #12243d06, 0 8px 24px #12243d05;
+  --ui-speed: 165ms;
+  --ui-settle: 260ms cubic-bezier(0.22, 0.7, 0.28, 1);
+  --ui-icon: 1.125rem;
+}
+:where(.app-scroll-region, [data-portal-shell] main) {
+  scroll-padding-block: 1.5rem;
+  overflow-wrap: anywhere;
+}
+.app-scroll-region h1:not([data-keep-size]) {
+  font-size: var(--ui-title);
+  line-height: 1.35;
+  letter-spacing: -0.025em;
+}
+:where(main, aside, nav, [role="dialog"])
+  :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--portal-green, var(--ui-action));
+  outline-offset: 3px;
+}
+:where(aside, nav[data-tracking]) button:focus-visible,
+aside a:focus-visible {
+  outline-color: currentColor;
+}
+:where(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+}
+:where(input, textarea, select)[aria-invalid="true"] {
+  border-color: #be123c;
+}
+:where(.app-scroll-region) :is(input, textarea, select) {
+  max-width: 100%;
+}
+:where(.app-scroll-region) table {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+:where(.app-scroll-region) tbody tr:focus-within {
+  background-color: #f2f7ff;
+}
+:where(.app-scroll-region) :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+:where(.app-scroll-region) :is(h1, h2, h3, p) {
+  min-width: 0;
+}
+:where([role="dialog"]) {
+  max-height: calc(100dvh - 1.5rem);
+  overscroll-behavior: contain;
+}
+:where([role="dialog"] button, main button, nav a) {
+  touch-action: manipulation;
+}
+body:has([role="dialog"][aria-modal="true"], [role="alertdialog"]) [data-app-update] {
+  visibility: hidden;
+}
+body:has([data-app-update]):not(:has([data-teacher-shell], [data-portal-shell]))
+  .app-scroll-region {
+  margin-bottom: calc(var(--app-update-height, 4.5rem) + 1.4rem + env(safe-area-inset-bottom, 0px));
+}
+@media (width >=64rem) {
+  body:has([data-app-update])
+    :is([data-portal-shell] main, [data-teacher-shell] .app-scroll-region) {
+    padding-bottom: calc(var(--app-update-height, 4.5rem) + 2rem);
+    scroll-padding-bottom: calc(var(--app-update-height, 4.5rem) + 2rem);
+  }
+}
+@media (pointer: coarse) {
+  :where(.app-scroll-region, [role="dialog"], .portal-page)
+    :is(button, [role="combobox"], input:not([type="checkbox"], [type="radio"]), select) {
+    min-height: 2.75rem;
+  }
+  :where(main, [role="dialog"])
+    :is(textarea, select, input:not([type="checkbox"], [type="radio"])) {
+    font-size: 1rem;
+  }
+}
+.study-owl {
+  position: relative;
+  display: inline-flex;
+  align-self: center;
+  flex: none;
+  width: 5.625rem;
+}
+.study-owl svg:first-child {
+  width: 100%;
+  height: auto;
+}
+.study-owl svg + svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: var(--portal-green, #106444);
+  background: var(--portal-card, #fff);
+  box-shadow: 0 1px 4px #10234028;
+  padding: 0.25rem;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+}
+.loading-lines {
+  width: min(17rem, 80%);
+  height: 3.5rem;
+  border-radius: var(--ui-control);
+  background:
+    linear-gradient(#e3eaf4 0 0) left top/60% 22%,
+    linear-gradient(#edf2f8 0 0) left center/100% 18%,
+    linear-gradient(#edf2f8 0 0) left bottom/83% 18%;
+  background-repeat: no-repeat;
+}
+.rolling-amount {
+  display: inline-block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  letter-spacing: -0.02em;
+}
+.money-slot {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  width: 1ch;
+  line-height: inherit;
+  text-align: center;
+}
+.money-slot > span {
+  display: block;
+  position: relative;
+}
+.money-slot > span::before {
+  position: absolute;
+  inset: 0;
+  transform: translateY(-100%);
+  content: attr(data-previous);
+}
+[role="group"]:has(> .portal-switch) {
+  position: relative;
+  --indicator-color: var(--portal-card);
+  --inset: 0.25rem;
+}
+.portal-dock {
+  --indicator-color: var(--portal-soft);
+  --inset: 0.375rem;
+}
+.teacher-dock {
+  --indicator-color: #e9f1ff;
+  --inset: 0.3125rem;
+}
+[data-tracking] {
+  isolation: isolate;
+}
+[data-tracking]::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 0;
+  inset-block: var(--inset);
+  width: var(--item-width);
+  z-index: -1;
+  transform: translate3d(var(--item-x), 0, 0);
+  border-radius: 1.1rem;
+  background: var(--indicator-color);
+}
+[role="group"][data-tracking]::before {
+  border-radius: var(--ui-control);
+  box-shadow: 0 1px 4px #25334017;
+}
+:is(.portal-dock, .teacher-dock, [role="group"])[data-tracking]
+  > :is([aria-current], [data-active], .portal-switch[aria-pressed="true"]) {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-tracking]::before {
+    transition:
+      transform var(--ui-settle),
+      width var(--ui-settle);
+  }
+  [data-dragging] {
+    translate: var(--drag) 0;
+    transition: none;
+  }
+  .loading-lines {
+    animation: ui-shimmer 1.4s ease-in-out infinite alternate;
+  }
+  :where(button:not(:disabled), a[href]) {
+    transition:
+      background-color var(--ui-speed),
+      color var(--ui-speed),
+      box-shadow var(--ui-speed);
+  }
+  :where(button:not(:disabled):active) {
+    scale: 0.985;
+  }
+  :where([role="dialog"]:not(aside), [role="listbox"], [role="menu"])[data-state="open"] {
+    animation: ui-appear var(--ui-speed) ease-out;
+  }
+}
+@keyframes ui-shimmer {
+  to {
+    opacity: 0.45;
+  }
+}
+@keyframes ui-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+[role="tablist"][data-tracking] {
+  position: relative;
+  --indicator-color: white;
+  --inset: 0.25rem;
+}
+[role="tablist"][data-tracking]::before {
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 4px #25334017;
+}
+[role="tablist"][data-tracking] > [aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.class-view-tabs {
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scroll-padding-inline: 0.5rem;
+}
+.class-view-tabs button {
+  scroll-snap-align: start;
+}
+@media (width < 40rem) {
+  .class-view-tabs {
+    scrollbar-width: none;
+  }
+  .app-scroll-region :is(.text-3xl, .text-4xl):not(svg) {
+    font-size: 1.25rem;
+    line-height: 1.35;
+  }
+}
+.app-scroll-region :is(button, [role="button"], input, textarea, select) {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  .app-scroll-region :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+    font-size: max(1rem, var(--ui-sm));
+  }
+}
+@media screen and (width <64rem) {
+  [data-teacher-shell] aside[role="dialog"] {
+    max-height: none;
+  }
+}
+aside[role="dialog"] {
+  max-height: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-page:not([data-dragging]) {
+    transition: translate var(--ui-speed) ease-out;
+  }
+}

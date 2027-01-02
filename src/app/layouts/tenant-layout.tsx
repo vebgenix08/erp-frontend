@@ -1,3 +1,5 @@
+import { useWorkspaceScroll } from "../../shared/ui/movement";
+import { useRef } from "react";
 import { useNavigationDrawer } from "../../shared/ui/use-navigation-drawer";
 import { InstitutionLetterhead } from "../../features/tenant-settings/model/institution-letterhead";
 import {
@@ -64,6 +66,8 @@ function TenantWorkspace() {
 
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const scrollRegion = useRef<HTMLDivElement>(null);
+  useWorkspaceScroll(scrollRegion);
   const navigationDrawer = useNavigationDrawer(mobileOpen, setMobileOpen, 768);
 
   const tenantId = session?.selectedTenant?.tenantId ?? session?.tenant?.tenantId;
@@ -370,6 +374,7 @@ function TenantWorkspace() {
           />
           {/* Content Area */}
           <div
+            ref={scrollRegion}
             aria-label="Page content"
             className="app-scroll-region min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-5 md:p-6"
             tabIndex={0}

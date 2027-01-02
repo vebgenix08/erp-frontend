@@ -110,7 +110,7 @@ export function AcademicPromotions() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900">Academic promotion</h1>
-          <p className="mt-1 text-sm text-slate-600">{selectedCampus?.name} · School and PU</p>
+          <p className="mt-1 text-sm text-slate-600">School and PU</p>
         </div>
         {source && target && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold">

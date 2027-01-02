@@ -501,9 +501,8 @@ export function StaffDirectory() {
           <h2 className="text-xl font-bold text-slate-900">Staff Directory</h2>
           <p className="mt-0.5 text-xs text-slate-500">
             {canCreateEmployee
-              ? "Manage employee records, campus assignments and login readiness for"
-              : "View employee records and campus assignments for"}{" "}
-            {selectedCampus.name}.
+              ? "Manage staff records, assignments and account access."
+              : "View staff records and assignments."}
           </p>
         </div>
         {canCreateEmployee ? (

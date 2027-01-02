@@ -130,8 +130,7 @@ export function FinanceReconciliation() {
         <div>
           <h2 className="text-xl font-bold text-slate-900">Internal reconciliation</h2>
           <p className="mt-1 text-sm text-slate-500">
-            {selectedCampus.name} · {selectedAcademicYear.name}. Gross receipts less recorded voids
-            and refunds.
+            Gross receipts less recorded voids and refunds.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>

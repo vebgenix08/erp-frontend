@@ -507,9 +507,7 @@ export function FeeConfigurationManagement({ tab }: FeeConfigurationManagementPr
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-base font-bold text-slate-900">Fee setup</h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {selectedCampus.name} · {yearLabel(selectedAcademicYear)}
-          </p>
+          <p className="mt-0.5 text-xs text-slate-500">{yearLabel(selectedAcademicYear)}</p>
         </div>
         <div className="flex items-center gap-2">
           {tab === "structures" && sourceAcademicYears.length > 0 && (

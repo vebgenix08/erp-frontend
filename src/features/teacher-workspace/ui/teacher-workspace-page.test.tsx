@@ -790,7 +790,7 @@ describe("teacher workspace pages", () => {
       workspaceError: "RequestId: abc-123 Error: Task timed out after 25.00 seconds",
     });
     expect(screen.getByText(/service took too long/i)).toBeInTheDocument();
-    expect(screen.queryByText(/RequestId|No class assigned/i)).toBeNull();
+    expect(screen.queryByText(/RequestId|No classes have been assigned to you./i)).toBeNull();
   });
 
   it.each([
@@ -800,7 +800,7 @@ describe("teacher workspace pages", () => {
     "/workspace/workload",
   ])("keeps the unassigned teacher view concise on %s", async (path) => {
     renderPage(path, emptyTeacherWorkspace);
-    expect(await screen.findByText("No class assigned")).toBeInTheDocument();
+    expect(await screen.findByText("No classes have been assigned to you.")).toBeInTheDocument();
     expect(screen.getByText("Please contact the administration.")).toBeInTheDocument();
     expect(
       screen.queryByText(/Class Setup|Teaching groups|Weekly periods|Open timetable/i),
