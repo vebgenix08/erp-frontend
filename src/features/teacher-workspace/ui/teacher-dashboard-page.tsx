@@ -1,6 +1,7 @@
 import { PullRefresh } from "../../../shared/ui/pull-refresh";
 import { appDateInput } from "../../../shared/lib/date-format";
 import {
+  ArrowUpRight,
   AlertTriangle,
   BookOpen,
   CalendarCheck,
@@ -13,6 +14,7 @@ import {
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
+import { Card } from "../../../shared/ui/card";
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ErrorState, LoadingState } from "../../../shared/ui/page-state";
@@ -20,7 +22,6 @@ import { formatClockTime } from "../../../shared/lib/time-format";
 import { useTeacherWorkspace } from "../model/teacher-workspace-context";
 import {
   WorkspaceButton,
-  WorkspaceKpi,
   NoClassAssigned,
   WorkspaceSectionHeading,
   WorkspaceStatus,
@@ -136,26 +137,88 @@ export function TeacherDashboardPage() {
     if (type === "MENTOR") return pagePath("mentoring");
     return undefined;
   };
-  const dailyMetrics = [
+  const schedulePath = timetableAvailable ? pagePath("schedule") : undefined;
+  const first = todayEntries[0];
+  const summary = [
     {
       label: "Periods today",
-      value: timetableAvailable ? todayEntries.length : "—",
+      requiresTimetable: true,
+      value: todayEntries.length,
+      detail: "Published timetable",
       icon: CalendarClock,
-      detail: timetableAvailable ? "Published timetable" : "Timetable access not enabled",
+      badge: "Today",
+      tone: "bg-blue-50 text-blue-700 border-blue-200",
+      path: schedulePath,
+    },
+    {
+      label: "First period",
+      requiresTimetable: true,
+      value: first ? formatClockTime(first.startTime) : "—",
+      detail: first ? first.subjectName + " · " + groupLabel(first) : "No periods today",
+      icon: BookOpen,
+      badge: "Today",
+      tone: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      path: schedulePath,
     },
     {
       label: "Substitutions",
-      value: timetableAvailable ? substitutionsToday : "—",
+      requiresTimetable: true,
+      value: substitutionsToday,
+      detail: "Temporary coverage",
       icon: CalendarCheck,
-      detail: timetableAvailable ? "Temporary coverage today" : "Timetable access not enabled",
+      badge: "Today",
+      tone: "bg-violet-50 text-violet-700 border-violet-200",
+      path: schedulePath,
     },
     {
       label: "Needs attention",
-      value: timetableAvailable ? openAttention : "—",
+      value: openAttention,
+      detail: "Allocation or setup issues",
       icon: AlertTriangle,
-      detail: timetableAvailable ? "Allocation or setup issues" : "Timetable access not enabled",
+      badge: openAttention ? "Review" : "Clear",
+      tone: openAttention
+        ? "bg-rose-50 text-rose-700 border-rose-200"
+        : "bg-emerald-50 text-emerald-700 border-emerald-200",
+      path: openAttention ? "#teaching-issues" : undefined,
     },
-  ];
+    {
+      label: "Teaching groups",
+      value: uniqueGroups,
+      detail: "Classes and sections",
+      icon: GraduationCap,
+      badge: "Assigned",
+      tone: "bg-blue-50 text-blue-700 border-blue-200",
+      path: pagePath("classes"),
+    },
+    {
+      label: "Subjects handled",
+      value: uniqueSubjects,
+      detail: assignments.length + " active assignment" + (assignments.length === 1 ? "" : "s"),
+      icon: BookOpen,
+      badge: "Active",
+      tone: "bg-teal-50 text-teal-700 border-teal-200",
+      path: "#teaching-assignments",
+    },
+    {
+      label: "Weekly periods",
+      requiresTimetable: true,
+      value: scheduled + " / " + required,
+      detail: "Scheduled / required",
+      icon: CalendarClock,
+      badge: "Weekly",
+      tone: "bg-amber-50 text-amber-800 border-amber-200",
+      path: pagePath("workload") ?? schedulePath,
+    },
+    {
+      label: "Responsibilities",
+      value: responsibilities.length,
+      detail: responsibilities.length ? "Assigned duties" : "Teaching only",
+      icon: ShieldCheck,
+      badge: "Roles",
+      tone: "bg-indigo-50 text-indigo-700 border-indigo-200",
+      path: responsibilities.length ? "#teaching-duties" : undefined,
+    },
+  ].filter((item) => !item.requiresTimetable || timetableAvailable);
   const quickActions = [
     {
       id: "attendance",
@@ -257,61 +320,76 @@ export function TeacherDashboardPage() {
       )}
       {hasTeaching && (
         <>
-          <div className="teacher-totals hidden gap-3 lg:grid lg:grid-cols-4">
-            <WorkspaceKpi
-              label="Teaching groups"
-              value={uniqueGroups}
-              detail="Assigned classes and sections"
-              icon={GraduationCap}
-            />
-            <WorkspaceKpi
-              label="Subjects handled"
-              value={uniqueSubjects}
-              detail={`${assignments.length} active assignment${assignments.length === 1 ? "" : "s"}`}
-              icon={BookOpen}
-            />
-            <WorkspaceKpi
-              label="Weekly periods"
-              value={timetableAvailable ? `${scheduled} / ${required}` : "—"}
-              detail={timetableAvailable ? "Scheduled / required" : "Timetable access not enabled"}
-              icon={CalendarClock}
-              tone={timetableAvailable && scheduled < required ? "amber" : "navy"}
-            />
-            <WorkspaceKpi
-              label="Responsibilities"
-              value={responsibilities.length}
-              detail={
-                responsibilities.length ? "Current academic year" : "Teaching assignment only"
-              }
-              icon={ShieldCheck}
-            />
-          </div>
-
-          <section aria-label="Daily teaching control" className="teaching-strip">
-            <div>
-              <h2 className="font-bold text-sm">Daily teaching control</h2>
-              <p className="mt-1 text-xs text-slate-600">
-                {!timetableAvailable
-                  ? "Timetable access is unavailable."
-                  : todayEntries[0]
-                    ? "First period · " +
-                      formatClockTime(todayEntries[0].startTime) +
-                      " · " +
-                      todayEntries[0].subjectName +
-                      " · " +
-                      groupLabel(todayEntries[0])
-                    : "No teaching periods scheduled today"}
-              </p>
+          <section aria-label="Teaching overview" className="@container">
+            <h2 className="sr-only">Daily teaching control</h2>
+            <div className="grid grid-cols-2 gap-2 @min-[44rem]:gap-3 @min-[44rem]:grid-cols-4">
+              {summary.map(({ label, value, detail, icon: Icon, badge, tone, path }) => {
+                const card = (
+                  <Card
+                    className={
+                      "flex h-full flex-col p-2.5 @min-[44rem]:p-3.5 " +
+                      (path ? "transition-colors hover:border-blue-400" : "")
+                    }
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={
+                          "grid size-7 place-items-center rounded-lg border @min-[44rem]:size-9 " +
+                          tone
+                        }
+                      >
+                        <Icon size={17} aria-hidden />
+                      </span>
+                      <span
+                        className={
+                          "hidden rounded-full border px-2 py-0.5 text-[10px] font-bold @min-[44rem]:inline " +
+                          tone
+                        }
+                      >
+                        {badge}
+                      </span>
+                      {path && (
+                        <ArrowUpRight
+                          size={14}
+                          aria-hidden
+                          className="text-slate-500 @min-[44rem]:hidden"
+                        />
+                      )}
+                    </div>
+                    <p className="mt-2 flex-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                      {label}
+                    </p>
+                    <p className="mt-0.5 text-lg font-extrabold tabular-nums tracking-tight text-slate-900 @min-[44rem]:text-xl">
+                      {value}
+                    </p>
+                    <div className="mt-2 flex min-h-9 items-start justify-between gap-1 border-t border-slate-100 pt-1.5 text-[11px] text-slate-500 max-[640px]:sr-only">
+                      <span className="[overflow-wrap:anywhere]">{detail}</span>
+                      {path && <ArrowUpRight size={14} aria-hidden className="shrink-0" />}
+                    </div>
+                  </Card>
+                );
+                return path ? (
+                  <button
+                    type="button"
+                    key={label}
+                    className="min-w-0 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-blue-600"
+                    onClick={() => {
+                      if (path.startsWith("#")) {
+                        const target = document.getElementById(path.slice(1));
+                        target?.focus({ preventScroll: true });
+                        target?.scrollIntoView({ block: "start" });
+                      } else navigate(path);
+                    }}
+                  >
+                    {card}
+                  </button>
+                ) : (
+                  <div className="min-w-0" key={label}>
+                    {card}
+                  </div>
+                );
+              })}
             </div>
-            {dailyMetrics.map(({ label, value, detail, icon: Icon }) => (
-              <div key={label} title={detail}>
-                <span>
-                  <Icon size={15} aria-hidden />
-                  {label}
-                </span>
-                <b>{value}</b>
-              </div>
-            ))}
           </section>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.75fr)]">
@@ -406,7 +484,7 @@ export function TeacherDashboardPage() {
       )}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(340px,0.85fr)]">
         {assignments.length > 0 && (
-          <WorkspaceSurface className="max-lg:order-last">
+          <WorkspaceSurface id="teaching-assignments" tabIndex={-1} className="max-lg:order-last">
             <WorkspaceSectionHeading
               title="My teaching assignments"
               action={
@@ -527,7 +605,7 @@ export function TeacherDashboardPage() {
 
         <div className="space-y-5 empty:hidden">
           {hasTeaching && (incompleteAssignments.length || visibleIssues.length) ? (
-            <WorkspaceSurface>
+            <WorkspaceSurface id="teaching-issues" tabIndex={-1}>
               <WorkspaceSectionHeading
                 title="Action required"
                 description="Allocation issues that need correction."
@@ -574,7 +652,7 @@ export function TeacherDashboardPage() {
           ) : null}
 
           {otherResponsibilities.length > 0 && (
-            <WorkspaceSurface>
+            <WorkspaceSurface id="teaching-duties" tabIndex={-1}>
               <WorkspaceSectionHeading title="My responsibilities" />
               <div className="divide-y divide-slate-100">
                 {otherResponsibilities.map((item) => {

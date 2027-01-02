@@ -113,12 +113,18 @@ export function WorkspaceButton({
 export function WorkspaceSurface({
   children,
   className,
+  id,
+  tabIndex,
 }: {
+  id?: string;
+  tabIndex?: number;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <section
+      id={id}
+      tabIndex={tabIndex}
       className={cn(
         "teacher-surface min-w-0 rounded-lg border border-slate-200 bg-white",
         className,

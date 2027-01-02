@@ -152,7 +152,7 @@ export function FullAdminDashboard() {
     {
       title: "Active Students",
       value: data.activeStudents.toLocaleString("en-IN"),
-      subtext: `${selectedCampus.name} enrolled`,
+      subtext: "Currently enrolled",
       badge: "Enrolled",
       badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
       icon: GraduationCap,
@@ -284,7 +284,7 @@ export function FullAdminDashboard() {
     });
 
   return (
-    <section className="space-y-5 pb-10">
+    <section className="@container space-y-5 pb-10">
       <PullRefresh disabled={refreshing} onRefresh={loadData} />
       {/* 1. CLEAN HEADER TOOLBAR ACTION BAR */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
@@ -293,7 +293,7 @@ export function FullAdminDashboard() {
             Daily Operational Control Center
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            {selectedCampus.name} · {selectedAcademicYear.name} ({selectedAcademicYear.code})
+            {selectedCampus.name} · {selectedAcademicYear.code}
           </p>
         </div>
 
@@ -322,13 +322,12 @@ export function FullAdminDashboard() {
         </div>
       </header>
 
-      {/* 2. 10 SLEEK RO-STYLE KPI CARDS GRID */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+      <div className="grid grid-cols-1 auto-rows-fr gap-3 @min-[20rem]:grid-cols-2 @min-[52rem]:grid-cols-5">
         {kpiCards.map((card) => {
           const Icon = card.icon;
           const CardInner = (
-            <Card className="h-full border border-slate-200/90 bg-white p-3.5 hover:border-brand-400 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150">
-              <div className="flex items-start justify-between">
+            <Card className="flex h-full min-w-0 flex-col border border-slate-200/90 bg-white p-3 @min-[68rem]:p-3.5 hover:border-brand-400 hover:shadow-sm hover:-translate-y-0.5 transition-all duration-150">
+              <div className="flex flex-wrap items-start justify-between gap-1">
                 <span
                   className={cn(
                     "flex h-9 w-9 items-center justify-center rounded-xl border",
@@ -347,16 +346,16 @@ export function FullAdminDashboard() {
                 </span>
               </div>
 
-              <div className="mt-2.5">
+              <div className="mt-2.5 flex flex-1 flex-col justify-between">
                 <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider break-words">
                   {card.title}
                 </p>
-                <p className="text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+                <p className="text-lg @min-[68rem]:text-xl font-extrabold tabular-nums text-slate-900 tracking-tight mt-0.5 [overflow-wrap:anywhere]">
                   {card.value}
                 </p>
               </div>
 
-              <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 text-[10px] text-slate-400 font-medium">
+              <div className="mt-2 flex min-h-10 items-start justify-between gap-1 border-t border-slate-100 pt-1.5 text-[10px] text-slate-500 font-medium">
                 <span className="break-words">{card.subtext}</span>
                 <ArrowUpRight size={12} className="text-slate-400 shrink-0" />
               </div>

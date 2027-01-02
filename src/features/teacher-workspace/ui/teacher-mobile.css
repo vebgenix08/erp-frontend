@@ -395,36 +395,6 @@
   }
 }
 
-.teaching-strip {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  border: 1px solid #d7e4f5;
-  border-radius: var(--ui-radius);
-  background: #eef5ff;
-  padding: 1rem;
-  color: #163257;
-}
-.teaching-strip > div {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-.teaching-strip > div + div {
-  border-left: 1px solid #d2def0;
-  padding-inline: 0.875rem;
-}
-.teaching-strip span {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: var(--ui-sm);
-  font-weight: 600;
-}
-.teaching-strip b {
-  font-size: 1.1rem;
-  font-variant-numeric: tabular-nums;
-}
 .teacher-overview .teacher-surface {
   border-radius: var(--ui-radius);
   overflow: hidden;
@@ -457,30 +427,6 @@
   background: #f5f8fd;
 }
 @media (width <64rem) {
-  .teaching-strip {
-    padding: 0.8rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.625rem 0.375rem;
-  }
-  .teaching-strip > div:first-child {
-    display: none;
-  }
-  .teaching-strip > div + div {
-    align-items: start;
-    padding: 0;
-    border: none;
-  }
-  .teaching-strip span {
-    font-size: 0.725rem;
-    line-height: 1.35;
-  }
-  .teaching-strip span svg {
-    display: none;
-  }
-  .teaching-strip b {
-    order: -1;
-    font-size: 1rem;
-  }
   .teaching-actions-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
