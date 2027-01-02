@@ -1,0 +1,46 @@
+/* The prompt is mounted outside the workspace. Inherit the active portal
+   palette from body and use the staff sidebar palette elsewhere. */
+[data-app-update] {
+  --update-accent: var(--portal-green, var(--color-white));
+  --update-muted: var(--portal-muted, var(--color-slate-300));
+  color: var(--portal-text, var(--color-white));
+  background: var(--portal-card, var(--color-slate-900));
+  border-color: var(--portal-line, var(--color-slate-700));
+  box-shadow: 0 6px 24px rgb(15 23 42 / 16%);
+}
+
+[data-app-update] .update-icon {
+  background: var(--portal-soft, var(--color-slate-800));
+  color: var(--portal-green, var(--color-blue-200));
+}
+
+[data-app-update] :is(p, .update-dismiss) {
+  color: var(--update-muted);
+}
+
+[data-app-update] .update-action {
+  background: var(--update-accent);
+  color: var(--portal-on-action, var(--color-slate-900));
+}
+
+[data-app-update] .update-action:enabled:is(:hover, :active) {
+  background: var(--portal-action-hover, var(--color-slate-100));
+}
+
+[data-app-update] .update-dismiss:is(:hover, :active) {
+  background: var(--portal-soft, var(--color-slate-800));
+  color: var(--update-accent);
+}
+
+[data-app-update] button:focus-visible {
+  outline: 2px solid var(--update-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-app-update] button {
+    transition:
+      background-color var(--ui-speed, 165ms),
+      color var(--ui-speed, 165ms);
+  }
+}

@@ -47,18 +47,12 @@ describe("PwaStatus", () => {
     act(() => onNeedRefresh?.());
 
     expect(screen.getByText("Application update available")).toBeTruthy();
-    const banner = screen.getByText("Application update available").closest("aside");
-    expect(banner).toHaveClass(
-      "fixed",
-      "md:right-4",
-      "bg-slate-900",
-      "text-white",
-      "border-slate-800",
-    );
-    expect(screen.getByRole("button", { name: "Update now" })).toHaveClass(
-      "bg-white",
-      "text-slate-900",
-    );
+    const banner = screen.getByRole("complementary", { name: "Application update" });
+    expect(banner).toHaveAttribute("data-app-update");
+    expect(banner).toHaveAttribute("aria-live", "polite");
+    expect(banner).toHaveAttribute("aria-atomic", "true");
+    expect(banner).toHaveClass("fixed", "md:right-4");
+    expect(screen.getByRole("button", { name: "Update now" })).toBeEnabled();
     expect(banner?.className).toContain("bottom-[max(0.75rem,env(safe-area-inset-bottom))]");
     expect(banner).not.toHaveClass("top-3");
     expect(banner).not.toHaveClass("md:hidden");

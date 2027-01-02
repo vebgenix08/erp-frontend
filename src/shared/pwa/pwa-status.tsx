@@ -7,6 +7,7 @@ import {
   watchRequestedUpdate,
   runningLatestDocument,
 } from "./pwa-update";
+import "./pwa-status.css";
 
 interface PwaStatusProps {
   onUpdateAvailabilityChange?: (available: boolean) => void;
@@ -200,11 +201,18 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
   };
 
   const updateBannerClass =
-    "portal-floating-prompt fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[26rem] rounded-xl border border-slate-800 bg-slate-900 py-2.5 pr-1 pl-3.5 text-sm text-white shadow-lg min-[375px]:inset-x-4 md:inset-x-auto md:right-4 md:z-[100] md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4 md:shadow-2xl";
+    "portal-floating-prompt fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[35] mx-auto max-w-[26rem] rounded-2xl border py-2.5 pr-1 pl-3.5 text-sm min-[375px]:inset-x-4 md:inset-x-auto md:right-4 md:z-[100] md:mx-0 md:w-[min(24rem,calc(100vw-2rem))] md:p-4";
   return (
-    <aside ref={banner} data-app-update aria-live="polite" className={updateBannerClass}>
+    <aside
+      ref={banner}
+      data-app-update
+      aria-label="Application update"
+      aria-live="polite"
+      aria-atomic="true"
+      className={updateBannerClass}
+    >
       <div className="flex items-center gap-1 md:items-start md:gap-3">
-        <div className="hidden rounded-lg bg-white/10 p-2 md:block">
+        <div className="update-icon hidden rounded-xl p-2 md:block">
           <RefreshCw size={18} aria-hidden />
         </div>
         <div className="min-w-0 flex-1 max-md:flex max-md:items-center max-md:gap-2">
@@ -213,14 +221,14 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
             <strong className="block text-[13px] leading-[18px] font-semibold md:hidden">
               {isUpdating ? "Updating app" : updateFailed ? "Update failed" : "Update available"}
             </strong>
-            <p className="mt-1 hidden text-xs leading-5 text-blue-100 md:block">
+            <p className="mt-1 hidden text-xs leading-5 md:block">
               {isUpdating
                 ? "Updating the app. This page will reload automatically."
                 : updateFailed
                   ? "The update could not start. Check your connection and try again."
                   : "Save your work before updating."}
             </p>
-            <p className="mt-0.5 text-xs leading-4 text-blue-100 md:hidden">
+            <p className="mt-0.5 text-xs leading-4 md:hidden">
               {isUpdating
                 ? "This page will reload."
                 : updateFailed
@@ -230,19 +238,21 @@ export function PwaStatus({ onUpdateAvailabilityChange }: PwaStatusProps) {
           </div>
           <button
             type="button"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-slate-900 hover:bg-slate-100 disabled:opacity-75 md:mt-2 md:gap-2 md:px-4"
+            className="update-action inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold disabled:opacity-75 md:mt-3 md:gap-2 md:px-4"
             onClick={updateApplication}
             disabled={isUpdating}
             aria-busy={isUpdating}
           >
-            {isUpdating && <LoaderCircle aria-hidden className="animate-spin" size={14} />}
+            {isUpdating && (
+              <LoaderCircle aria-hidden className="motion-safe:animate-spin" size={14} />
+            )}
             {isUpdating ? "Updating…" : updateFailed ? "Try again" : "Update now"}
           </button>
         </div>
         <button
           type="button"
           aria-label="Dismiss application status"
-          className="grid size-11 shrink-0 place-items-center rounded-md text-white/80 hover:bg-white/10 hover:text-white"
+          className="update-dismiss grid size-11 shrink-0 place-items-center rounded-xl"
           onClick={dismiss}
         >
           <X aria-hidden size={16} />

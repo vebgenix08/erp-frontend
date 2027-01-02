@@ -10,7 +10,7 @@ const financeApi = vi.hoisted(() => ({
   createRazorpayOrder: vi.fn(),
   createFinancePaymentAdjustment: vi.fn(),
   getFinanceReceipt: vi.fn(),
-  getRazorpayGatewayConfig: vi.fn(),
+  getFeeOrderPaymentAvailability: vi.fn(),
   listFeeOrderPage: vi.fn(),
   listFinancePaymentPage: vi.fn(),
   verifyRazorpayPayment: vi.fn(),
@@ -23,7 +23,7 @@ const selectedContext = vi.hoisted(() => ({
 const academicApi = vi.hoisted(() => {
   const listClasses = vi.fn((campusId: string) => {
     void campusId;
-    return Promise.resolve([]);
+    return Promise.resolve<Array<{ id: string; name: string; status: string }>>([]);
   });
   return {
     listClasses,
@@ -133,7 +133,10 @@ describe("fee collection fee-order visibility", () => {
         ],
       },
     };
-    financeApi.getRazorpayGatewayConfig.mockResolvedValue(null);
+    financeApi.getFeeOrderPaymentAvailability.mockResolvedValue({
+      enabled: false,
+      minimumAnnualInstallmentMinor: 0,
+    });
     financeApi.listFinancePaymentPage.mockResolvedValue({ items: [], total: 0 });
     exportApi.exportRowsToExcel.mockResolvedValue(undefined);
     exportApi.exportRowsToPdf.mockResolvedValue(undefined);
@@ -359,15 +362,51 @@ describe("fee collection fee-order visibility", () => {
     expect(allocation).toHaveValue("100.25");
   });
 
+  it("defers checkout checks until selection and retries without interrupting cash collection", async () => {
+    const user = userEvent.setup();
+    financeApi.getFeeOrderPaymentAvailability
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ enabled: true, minimumAnnualInstallmentMinor: 0 });
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+    const order = await screen.findByText("Open Student");
+    expect(financeApi.getFeeOrderPaymentAvailability).not.toHaveBeenCalled();
+    await user.click(within(order.closest("tr")!).getByRole("button", { name: "Collect" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const retry = await dialog.findByRole("button", { name: "Try again" });
+    expect(financeApi.getFeeOrderPaymentAvailability).toHaveBeenCalledWith("open");
+    expect(dialog.queryByRole("option", { name: /Razorpay/ })).toBeNull();
+    await user.selectOptions(dialog.getByLabelText("Payment method"), "CASH");
+    await user.click(retry);
+    expect(await dialog.findByRole("option", { name: "Online · Razorpay" })).toBeEnabled();
+    expect(dialog.getByLabelText("Payment method")).toHaveValue("CASH");
+    expect(financeApi.createRazorpayOrder).not.toHaveBeenCalled();
+  });
+
+  it("recovers class names without throwing away loaded fee records", async () => {
+    academicApi.listClassesWithProgramContext
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce([{ id: "class-1", name: "Grade 1", status: "ACTIVE" }]);
+    render(
+      <MemoryRouter>
+        <FinanceOperations mode="collections" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Open Student")).toBeVisible();
+    await userEvent.click(await screen.findByRole("button", { name: "Retry classes" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Retry classes" })).toBeNull());
+    expect(await screen.findAllByText("Grade 1")).toHaveLength(3);
+    expect(financeApi.listFeeOrderPage).toHaveBeenCalledTimes(1);
+  });
+
   it("accepts editable Razorpay installments without a configured minimum", async () => {
     configureOnlineFeeOrder();
-    financeApi.getRazorpayGatewayConfig.mockResolvedValue({
+    financeApi.getFeeOrderPaymentAvailability.mockResolvedValue({
       enabled: true,
-      mode: "TEST",
       minimumAnnualInstallmentMinor: 0,
-      credentialsConfigured: true,
-      connectionVerified: true,
-      webhookPath: "/payments/razorpay/webhook/test",
     });
     const user = userEvent.setup();
     render(
@@ -396,13 +435,9 @@ describe("fee collection fee-order visibility", () => {
 
   it("enforces the administrator-set minimum for partial online installments", async () => {
     configureOnlineFeeOrder();
-    financeApi.getRazorpayGatewayConfig.mockResolvedValue({
+    financeApi.getFeeOrderPaymentAvailability.mockResolvedValue({
       enabled: true,
-      mode: "TEST",
       minimumAnnualInstallmentMinor: 5_000,
-      credentialsConfigured: true,
-      connectionVerified: true,
-      webhookPath: "/payments/razorpay/webhook/test",
     });
     const user = userEvent.setup();
     render(
@@ -437,13 +472,9 @@ describe("fee collection fee-order visibility", () => {
 
   it("keeps gateway order errors inside the collection dialog", async () => {
     configureOnlineFeeOrder();
-    financeApi.getRazorpayGatewayConfig.mockResolvedValue({
+    financeApi.getFeeOrderPaymentAvailability.mockResolvedValue({
       enabled: true,
-      mode: "TEST",
       minimumAnnualInstallmentMinor: 0,
-      credentialsConfigured: true,
-      connectionVerified: true,
-      webhookPath: "/payments/razorpay/webhook/test",
     });
     financeApi.createRazorpayOrder.mockRejectedValueOnce(
       new Error("Razorpay checkout could not be started. Try again or contact your administrator."),
@@ -481,7 +512,7 @@ describe("fee collection fee-order visibility", () => {
 
     expect(await screen.findByText("No receipts found")).toBeTruthy();
     expect(academicApi.listClasses).not.toHaveBeenCalled();
-    expect(financeApi.getRazorpayGatewayConfig).not.toHaveBeenCalled();
+    expect(financeApi.getFeeOrderPaymentAvailability).not.toHaveBeenCalled();
   });
 
   it("shows fee orders as read-only when collection permission is missing", async () => {
@@ -501,6 +532,7 @@ describe("fee collection fee-order visibility", () => {
       "Collecting a payment is not permitted for your account.",
     );
     expect(screen.queryByRole("button", { name: "Collect" })).toBeNull();
+    expect(financeApi.getFeeOrderPaymentAvailability).not.toHaveBeenCalled();
     expect(screen.queryByRole("tab", { name: "Payment history" })).toBeNull();
   });
 

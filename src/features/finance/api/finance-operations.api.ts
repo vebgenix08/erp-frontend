@@ -127,6 +127,21 @@ export async function collectFinancePayment(input: {
     )
   ).collectFinancePayment;
 }
+export async function getFeeOrderPaymentAvailability(feeOrderId: string) {
+  const result = await graphqlClient<
+    { feeOrderPaymentAvailability: { enabled: boolean; minimumAnnualInstallmentMinor: number } },
+    { feeOrderId: string }
+  >(
+    `query FeeOrderPaymentAvailability($feeOrderId: ID!) {
+      feeOrderPaymentAvailability(feeOrderId: $feeOrderId) { enabled minimumAnnualInstallmentMinor }
+    }`,
+    { feeOrderId },
+    undefined,
+    { bypassCache: true, cacheTimeMs: 0 },
+  );
+  return result.feeOrderPaymentAvailability;
+}
+
 export async function getRazorpayGatewayConfig() {
   return (
     await graphqlClient<{ razorpayGatewayConfig: RazorpayGatewayConfig }>(

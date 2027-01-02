@@ -31,7 +31,7 @@ import {
   createRazorpayOrder,
   createFinancePaymentAdjustment,
   getFinanceReceipt,
-  getRazorpayGatewayConfig,
+  getFeeOrderPaymentAvailability,
   listFeeOrderPage,
   listFinancePaymentPage,
   verifyRazorpayPayment,
@@ -43,7 +43,6 @@ import type {
   FinancePaymentAdjustment,
   FinanceReceipt,
   PaymentMethod,
-  RazorpayGatewayConfig,
 } from "../model/finance-operations.types";
 import {
   downloadReceiptPdf,
@@ -296,10 +295,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const { selectedCampus, campuses = [] } = useSelectedCampus();
   const { selectedAcademicYear, academicYears = [] } = useSelectedAcademicYear();
   const selectedCampusId = selectedCampus?.id;
+  const [filterCampusId, setFilterCampusId] = useState(selectedCampusId);
   const selectedAcademicYearId = selectedAcademicYear?.id;
   const [orders, setOrders] = useState<FeeOrder[]>([]);
   const [payments, setPayments] = useState<FinancePayment[]>([]);
   const [classes, setClasses] = useState<AcademicClassOption[]>([]);
+  const [classListState, setClassListState] = useState<"loading" | "ready" | "failed">("loading");
+  const [classRetry, retryClasses] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [total, setTotal] = useState(0);
@@ -460,7 +462,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const [adjustAllocation, setAdjustAllocation] = useState(false);
   const [manualAllocation, setManualAllocation] = useState<Record<string, string>>({});
   const [collectionRequestId, setCollectionRequestId] = useState("");
-  const [razorpayConfig, setRazorpayConfig] = useState<RazorpayGatewayConfig | null>(null);
+  const [checkoutRetry, retryCheckoutCheck] = useState(0);
+  const [checkout, setCheckout] = useState<
+    Awaited<ReturnType<typeof getFeeOrderPaymentAvailability>> | "failed" | null
+  >(null);
+  const onlineEnabled = !!checkout && checkout !== "failed" && checkout.enabled;
   const [razorpayCheckoutOpen, setRazorpayCheckoutOpen] = useState(false);
 
   const [receipt, setReceipt] = useState<FinanceReceipt | null>(null);
@@ -568,6 +574,8 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         return;
       }
       setSelected(order);
+      setCheckout(null);
+      setMethod((current) => (current === "ONLINE" ? "UPI" : current));
       setReference("");
       setPaymentDate(todayForPaymentInput());
       setPaymentTime(currentPaymentTimeInput());
@@ -584,11 +592,13 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   );
 
   useEffect(() => {
+    // Never query a new campus with filters left over from the previous campus.
+    if (filterCampusId !== selectedCampusId) return;
     void load();
     return () => {
       loadRequestId.current += 1;
     };
-  }, [load]);
+  }, [load, filterCampusId, selectedCampusId]);
 
   useEffect(() => {
     if (!paymentOrderId || loading) return;
@@ -603,42 +613,56 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   }, [beginCollection, loading, orders, paymentOrderId]);
 
   useEffect(() => {
-    if (mode !== "collections" || collectionTab !== "collect") {
-      setRazorpayConfig(null);
+    setCheckout(null);
+    if (!selected || !canCollectPayments || mode !== "collections" || collectionTab !== "collect")
       return;
-    }
-    void getRazorpayGatewayConfig()
-      .then(setRazorpayConfig)
-      .catch(() => setRazorpayConfig(null));
-  }, [collectionTab, mode]);
+    let current = true;
+    void getFeeOrderPaymentAvailability(selected.id)
+      .then((result) => {
+        if (current) setCheckout(result);
+      })
+      .catch(() => {
+        if (current) setCheckout("failed");
+      });
+    return () => {
+      current = false;
+    };
+  }, [selected, canCollectPayments, collectionTab, mode, checkoutRetry]);
 
   useEffect(() => {
     const id = studentCampusId || selectedCampusId;
     let current = true;
     if (!id || mode === "receipts") {
       setClasses([]);
+      setClassListState("ready");
       return;
     }
+    setClasses([]);
+    setClassListState("loading");
     void listClassesWithProgramContext(id)
       .then((rows) => {
-        if (current) setClasses(rows.filter((item) => item.status === "ACTIVE"));
+        if (!current) return;
+        setClasses(rows.filter((item) => item.status === "ACTIVE"));
+        setClassListState("ready");
       })
       .catch(() => {
-        if (current) setClasses([]);
+        if (current) setClassListState("failed");
       });
     return () => {
       current = false;
     };
-  }, [mode, selectedCampusId, studentCampusId]);
+  }, [mode, selectedCampusId, studentCampusId, classRetry]);
 
   useEffect(() => {
+    if (filterCampusId === selectedCampusId) return;
+    setFilterCampusId(selectedCampusId);
     setClassId("");
     setPaymentClassIds([]);
     setPaymentStatuses([]);
     setFeeStatuses([]);
     setPaymentMethods([]);
     setPage(1);
-  }, [selectedCampusId]);
+  }, [filterCampusId, selectedCampusId]);
 
   useEffect(() => {
     setSelectedOrders(new Map());
@@ -924,6 +948,10 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
       );
       return;
     }
+    if (method === "ONLINE" && !onlineEnabled) {
+      setCollectionError("Online checkout is unavailable. Choose another payment method.");
+      return;
+    }
     if (method === "ONLINE" && !onlineAmountAllowed) {
       setAmountNotice(onlineAmountMessage);
       return;
@@ -1106,7 +1134,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
   const parsedCollectionMinor = Math.round(Number(amount || "0") * 100);
   const onlineInstallmentMinimumMinor = Math.max(
     100,
-    razorpayConfig?.minimumAnnualInstallmentMinor ?? 0,
+    checkout && checkout !== "failed" ? checkout.minimumAnnualInstallmentMinor : 0,
   );
   const onlineInstallmentsAllowed = Boolean(
     selected?.sourceType === "ANNUAL" && selected.collectionPolicy === "PARTIAL_ALLOWED",
@@ -1129,6 +1157,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         selected.balanceMinor,
         selected.collectionPolicy === "FULL_ONLY",
       ) &&
+      (method !== "ONLINE" || onlineEnabled) &&
       onlineAmountAllowed,
   );
   const automaticAllocationPreview = useMemo(() => {
@@ -1636,7 +1665,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   className="size-10 shrink-0 rounded-lg"
                   title="Download Excel"
                   aria-label="Download Excel"
-                  disabled={exporting || (exportScope === "SELECTED" && !selectedOrders.size)}
+                  disabled={
+                    exporting ||
+                    (visibleColumnIds.has("class") && classListState !== "ready") ||
+                    (exportScope === "SELECTED" && !selectedOrders.size)
+                  }
                   onClick={() => void exportFeeOrders("XLSX")}
                 >
                   <FileSpreadsheet size={16} />
@@ -1647,7 +1680,11 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                   className="size-10 shrink-0 rounded-lg"
                   title="Download PDF"
                   aria-label="Download PDF"
-                  disabled={exporting || (exportScope === "SELECTED" && !selectedOrders.size)}
+                  disabled={
+                    exporting ||
+                    (visibleColumnIds.has("class") && classListState !== "ready") ||
+                    (exportScope === "SELECTED" && !selectedOrders.size)
+                  }
                   onClick={() => void exportFeeOrders("PDF")}
                 >
                   <FileText size={16} />
@@ -1760,6 +1797,22 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
         </div>
       ) : null}
 
+      {classListState === "failed" && mode !== "receipts" && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-950"
+        >
+          Class names and filters could not be loaded.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => retryClasses((value) => value + 1)}
+          >
+            Retry classes
+          </Button>
+        </div>
+      )}
       {error ? (
         <ErrorState message={error} retry={() => void load()} />
       ) : loading ? (
@@ -1779,6 +1832,7 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
           allPending={allPending}
           orders={mode === "collections" ? orders : outstandingOrders}
           classes={classNameById}
+          classesLoading={classListState === "loading"}
           selected={selectedOrders}
           toggleOrder={toggleOrder}
           setSelected={setSelectedOrders}
@@ -1906,10 +1960,25 @@ function FinanceOperationsContent({ mode }: { mode: Mode }) {
                 <option value="CARD">Card</option>
                 <option value="BANK_TRANSFER">Bank transfer</option>
                 <option value="CHEQUE">Cheque</option>
-                <option value="ONLINE" disabled={!razorpayConfig?.enabled}>
-                  {razorpayConfig?.enabled ? "Online · Razorpay" : "Online · setup required"}
-                </option>
+                {onlineEnabled && <option value="ONLINE">Online · Razorpay</option>}
               </select>
+              {checkout === null && (
+                <p role="status" className="text-xs text-slate-600">
+                  Checking online payment availability…
+                </p>
+              )}
+              {checkout === "failed" && (
+                <p role="status" className="text-xs text-slate-700">
+                  Could not check online payments.{" "}
+                  <button
+                    type="button"
+                    className="font-semibold underline"
+                    onClick={() => retryCheckoutCheck((value) => value + 1)}
+                  >
+                    Try again
+                  </button>
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="col-payment-date">Payment date</Label>
@@ -2382,6 +2451,7 @@ function OrderTable({
   allPending,
   orders,
   classes,
+  classesLoading,
   selected,
   toggleOrder,
   setSelected,
@@ -2394,6 +2464,7 @@ function OrderTable({
   allPending: boolean;
   orders: FeeOrder[];
   classes: Map<string, string>;
+  classesLoading: boolean;
   selected: Map<string, FeeOrder>;
   toggleOrder: (order: FeeOrder) => void;
   setSelected: (orders: Map<string, FeeOrder>) => void;
@@ -2494,7 +2565,16 @@ function OrderTable({
                 )}
                 {visibleColumns.has("class") && (
                   <TableCell className="text-slate-650 text-sm">
-                    {classes.get(order.classId) ?? "—"}
+                    {classesLoading ? (
+                      <span
+                        className="inline-block h-3 w-16 rounded bg-slate-200 motion-safe:animate-pulse"
+                        aria-busy="true"
+                      >
+                        <span className="sr-only">Loading class</span>
+                      </span>
+                    ) : (
+                      (classes.get(order.classId) ?? "—")
+                    )}
                   </TableCell>
                 )}
                 {visibleColumns.has("feeItem") && (
