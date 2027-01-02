@@ -1,3 +1,5 @@
+import { startTeacherDashboard } from "../../features/teacher-workspace/model/initial-workspace";
+import { loadPortalContext } from "../../features/portal/model/load-portal-context";
 import { env } from "../../shared/config/env";
 import { isInstalledMobileApp } from "../../shared/pwa/is-installed-mobile-app";
 import { PortalLaunch } from "../../features/portal/ui/portal-launch";
@@ -108,9 +110,7 @@ export function LoginPage() {
       const target = portalReturnPath(resumePortal, getSessionDashboardPath(session));
       if (session && navigator.onLine) {
         if (target === "/student/dashboard" || target === "/parent/dashboard") {
-          void import("../../features/portal/model/load-portal-context")
-            .then((m) => m.loadPortalContext())
-            .catch(() => undefined);
+          void loadPortalContext().catch(() => undefined);
           const page =
             target === "/student/dashboard"
               ? import("../student/dashboard-page")
@@ -121,15 +121,13 @@ export function LoginPage() {
           ["TEACHER", "CLASS_TEACHER"].includes(session.user.role ?? "") &&
           isTenantCapabilityEnabled(session, "ACADEMICS")
         ) {
+          startTeacherDashboard(session);
           void import("../../features/teacher-workspace/ui/teacher-dashboard-page").catch(
             () => undefined,
           );
           void import("../../features/teacher-workspace/ui/teacher-workspace-page").catch(
             () => undefined,
           );
-          void import("../../features/teacher-workspace/model/initial-workspace")
-            .then((m) => m.startTeacherDashboard(session))
-            .catch(() => undefined);
           void import("../../features/tenant-settings/api/settings.api")
             .then((api) => api.listAcademicYears())
             .catch(() => undefined);

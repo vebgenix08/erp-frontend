@@ -10,7 +10,12 @@ const requests = new WeakMap<
 export function startTeacherDashboard(session: SessionPayload) {
   const tenant = session.selectedTenant?.tenantId ?? session.tenant?.tenantId;
   if (!tenant || requests.has(session)) return;
-  const saved = window.localStorage.getItem("erp:selected-academic-year:" + tenant);
+  let saved: string | null = null;
+  try {
+    saved = window.localStorage.getItem("erp:selected-academic-year:" + tenant);
+  } catch {
+    // Use the server-selected year when browser storage is unavailable.
+  }
   const request = getTeacherWorkloadWorkspace({
     ...(saved ? { academicYearId: saved } : {}),
     viewMode: "PUBLISHED",

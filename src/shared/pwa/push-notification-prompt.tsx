@@ -91,44 +91,53 @@ export function PushNotificationPrompt({ suppressed = false }: { suppressed?: bo
     setMessage(statusRetry === 0 ? null : "Checking notification availability…");
     setCheckingStatus(statusRetry > 0);
     setPublicKey(null);
-    void Promise.all([getPushNotificationStatus(), currentPushSubscription()])
-      .then(async ([server, browser]) => {
-        if (!active) return;
-        if (!server.configured || !server.publicKey) {
-          setPublicKey(null);
-          setVisible(false);
-          return;
-        }
-        setPublicKey(server.publicKey);
-        if (Notification.permission === "denied") {
-          setVisible(false);
-          return;
-        }
-        if (browser && Notification.permission === "granted") {
-          if (!server.subscribed) await reconcilePushSubscription();
-          if (active) {
-            setMessage(null);
+    const check = () => {
+      void Promise.all([getPushNotificationStatus(), currentPushSubscription()])
+        .then(async ([server, browser]) => {
+          if (!active) return;
+          if (!server.configured || !server.publicKey) {
+            setPublicKey(null);
             setVisible(false);
+            return;
           }
-          return;
-        }
-        setMessage(null);
-        const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
-        if (Date.now() - dismissedAt > DISMISS_MS) setVisible(true);
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setPublicKey(null);
-        setMessage(notificationErrorMessage(error, "check"));
-        setVisible(true);
-      })
-      .finally(() => {
-        if (active) setCheckingStatus(false);
-      });
+          setPublicKey(server.publicKey);
+          if (Notification.permission === "denied") {
+            setVisible(false);
+            return;
+          }
+          if (browser && Notification.permission === "granted") {
+            if (!server.subscribed) await reconcilePushSubscription();
+            if (active) {
+              setMessage(null);
+              setVisible(false);
+            }
+            return;
+          }
+          setMessage(null);
+          const dismissedAt = dismissKey ? Number(localStorage.getItem(dismissKey) ?? 0) : 0;
+          if (Date.now() - dismissedAt > DISMISS_MS) setVisible(true);
+        })
+        .catch((error: unknown) => {
+          if (!active) return;
+          setPublicKey(null);
+          setMessage(notificationErrorMessage(error, "check"));
+          setVisible(true);
+        })
+        .finally(() => {
+          if (active) setCheckingStatus(false);
+        });
+    };
+    // Let the landing queries use the limited request slots before background sync.
+    const defer =
+      !statusRetry &&
+      ["STUDENT", "PARENT", "TEACHER", "CLASS_TEACHER"].includes(session?.user.role ?? "");
+    const timer = defer ? window.setTimeout(check, 2500) : undefined;
+    if (!defer) check();
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [dismissKey, hasSession, isPlatformAdmin, status, statusRetry]);
+  }, [dismissKey, hasSession, isPlatformAdmin, status, statusRetry, session?.user.role]);
 
   function dismiss() {
     setup.current?.abort();
