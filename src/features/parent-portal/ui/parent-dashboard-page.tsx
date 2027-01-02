@@ -1,11 +1,11 @@
 import { DailyLearning } from "../../portal/ui/daily-learning";
 import { useClassClock, classPosition } from "../../../shared/lib/class-clock";
-import { portalInitials, portalTime } from "../../portal/model/portal-format";
+import { attendanceStamp, portalInitials, portalTime } from "../../portal/model/portal-format";
 import { ArrowUpRight, CalendarDays, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getPortalAcademicPath } from "../../../features/portal/model/portal-academic-context";
 import { usePortalContext } from "../../../features/portal/model/use-portal-context";
-import { formatAppDate } from "../../../shared/lib/date-format";
+
 import { PortalOverview } from "../../portal/ui/portal-overview";
 import { PortalEmptyState } from "../../portal/ui/portal-components";
 
@@ -131,7 +131,7 @@ export function ParentDashboardPage() {
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-slate-950">{item.subjectName}</p>
-                        <p className="mt-0.5 text-xs text-slate-500">{formatAppDate(item.date)}</p>
+                        <p className="mt-0.5 text-xs text-slate-500">{attendanceStamp(item)}</p>
                       </div>
                     </div>
                     <span

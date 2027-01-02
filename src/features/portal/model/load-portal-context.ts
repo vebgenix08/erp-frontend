@@ -15,7 +15,7 @@ const MY_PORTAL_CONTEXT_QUERY = `
         attendance {
           held attended absent percentage
           bySubject { subjectName held attended percentage }
-          recentSessions { date subjectName status }
+          recentSessions { date subjectName status startTime endTime corrected }
         }
         timetable { dayOfWeek startTime endTime subjectName roomName }
         examinations {

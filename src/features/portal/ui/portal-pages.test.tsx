@@ -17,7 +17,16 @@ const student: PortalStudentSummary = {
     absent: 1,
     percentage: 66.67,
     bySubject: [{ subjectName: "English", held: 3, attended: 2, percentage: 66.67 }],
-    recentSessions: [{ date: "2026-12-11", subjectName: "English", status: "PRESENT" }],
+    recentSessions: [
+      {
+        date: "2026-12-11",
+        subjectName: "English",
+        status: "PRESENT",
+        startTime: "13:15",
+        endTime: "14:00",
+        corrected: true,
+      },
+    ],
   },
   timetable: [
     { dayOfWeek: "MONDAY", startTime: "13:15", endTime: "14:15", subjectName: "Mathematics" },
@@ -144,7 +153,7 @@ describe("Student and Parent screens", () => {
     expect(screen.getByText("66.67%")).toBeVisible();
     choose("Recent classes");
     expect(screen.getByText("English")).toBeVisible();
-    expect(screen.getByText(/11 Dec 2026/)).toBeVisible();
+    expect(screen.getByText(/11 Dec 2026.*1:15.*2:00.*Corrected/i)).toBeVisible();
   });
   it("filters by subject, resets empty searches and does not open non-web URLs", () => {
     render(<StudentLearningPage />);

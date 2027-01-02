@@ -6,7 +6,24 @@ import { Input } from "../../../shared/ui/input";
 import { useSelectedCampus } from "../model/selected-campus-provider";
 import { useSelectedAcademicYear } from "../model/selected-academic-year-provider";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../../shared/ui/select";
+type AlertPolicy = {
+  campusId: string;
+  mode: string;
+  afternoonStart: string;
+  graceMinutes: number;
+  maxDelayMinutes: number;
+  historical: boolean;
+};
 type Connection = {
+  attendancePolicies?: AlertPolicy[];
+  policyVersion?: number;
   permitted: boolean;
   enabled: boolean;
   state: string;
@@ -58,7 +75,7 @@ const statusLabels: Record<string, string> = {
 const getLink = async () =>
   (
     await graphqlClient<{ whatsAppLink: Connection }, Record<string, never>>(
-      "query WhatsAppLink { whatsAppLink { permitted enabled autoReceipts autoAbsences available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
+      "query WhatsAppLink { whatsAppLink { permitted enabled autoReceipts autoAbsences policyVersion attendancePolicies { campusId mode afternoonStart graceMinutes maxDelayMinutes historical } available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
       {},
       undefined,
       { bypassCache: true },
@@ -393,6 +410,12 @@ function Messaging({
               )
             )}
           </section>
+          <AttendancePolicyEditor
+            key={campusId + "-" + link.policyVersion}
+            campusId={campusId}
+            link={link}
+            onSaved={refresh}
+          />
           <ParentNotifications
             key={String(!!link.autoReceipts) + String(!!link.autoAbsences)}
             link={link}
@@ -631,7 +654,7 @@ const parentOptions = [
     id: "absences",
     title: "Absence alerts",
     detail:
-      "Send one alert per student per campus each day, after the first absence is submitted. Drafts are skipped.",
+      "Follow each campus’s attendance alert policy for submitted attendance. Drafts are skipped.",
   },
 ] as const;
 
@@ -754,5 +777,196 @@ function ParentNotifications({
         </Button>
       </div>
     </section>
+  );
+}
+
+const optionsByMode = [
+  ["OFF", "No automatic absence alerts"],
+  ["FIRST", "First absence each day"],
+  ["SESSION", "First absence each morning and afternoon"],
+  ["PERIOD", "Every missed period"],
+] as const;
+
+function AttendancePolicyEditor({
+  campusId,
+  link,
+  onSaved,
+}: {
+  campusId: string;
+  link: Connection;
+  onSaved: () => void;
+}) {
+  const policies = link.attendancePolicies ?? [];
+  const base = policies.find((p) => !p.campusId) ?? {
+    campusId: "",
+    mode: "FIRST",
+    afternoonStart: "",
+    graceMinutes: 0,
+    maxDelayMinutes: 60,
+    historical: false,
+  };
+  const override = policies.find((p) => p.campusId === campusId);
+  const [target, setTarget] = useState(override ? "campus" : "default");
+  const [draft, setDraft] = useState(override ?? base);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const save = async (inherit: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const args = {
+        attendancePolicy: { ...draft, campusId: target === "campus" ? campusId : "" },
+        policyVersion: link.policyVersion ?? 0,
+        inherit,
+        receipts: link.autoReceipts,
+        absences: link.autoAbsences,
+      };
+      const result = await graphqlClient<{ setWhatsAppAutomation: boolean }, typeof args>(
+        "mutation UpdateAttendancePolicy($attendancePolicy:AttendanceAlertPolicyInput!,$policyVersion:Int!,$inherit:Boolean!,$receipts:Boolean!,$absences:Boolean!){setWhatsAppAutomation(receipts:$receipts,absences:$absences,attendancePolicy:$attendancePolicy,policyVersion:$policyVersion,inherit:$inherit)}",
+        args,
+      );
+      if (!result.setWhatsAppAutomation) throw new Error("Could not save this policy.");
+      onSaved();
+    } catch (e) {
+      setError(readable(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="space-y-4 rounded-xl border bg-white p-4 sm:p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(false);
+      }}
+    >
+      <div>
+        <h3 className="font-bold">Attendance notification settings</h3>
+        <p className="mt-1 text-slate-600">
+          {override
+            ? "This campus has its own policy."
+            : "This campus follows the institution default."}{" "}
+          {link.autoAbsences ? "" : "Automatic absence alerts are off."}
+        </p>
+      </div>
+      <fieldset disabled={busy} className="grid gap-4 md:grid-cols-2">
+        <div>
+          <span className="mb-1 block font-medium">Applies to</span>
+          <Select
+            disabled={busy}
+            value={target}
+            onValueChange={(v) => {
+              setTarget(v);
+              setDraft(v === "default" ? base : (override ?? base));
+              setError("");
+            }}
+          >
+            <SelectTrigger aria-label="Applies to">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">Institution default</SelectItem>
+              <SelectItem value="campus">Selected campus only</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <span className="mb-1 block font-medium">Absence alerts</span>
+          <Select
+            disabled={busy}
+            value={draft.mode}
+            onValueChange={(mode) => setDraft({ ...draft, mode })}
+          >
+            <SelectTrigger aria-label="Absence alert frequency">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {optionsByMode.map(([key, name]) => (
+                <SelectItem key={key} value={key}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {draft.mode === "SESSION" && (
+          <label>
+            First afternoon period starts at (IST)
+            <Input
+              type="time"
+              required
+              value={draft.afternoonStart}
+              onChange={(e) => setDraft({ ...draft, afternoonStart: e.target.value })}
+            />
+          </label>
+        )}
+        {draft.mode !== "OFF" && (
+          <>
+            <label>
+              Correction window (0–20 minutes)
+              <Input
+                required
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                value={Number.isNaN(draft.graceMinutes) ? "" : draft.graceMinutes}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    graceMinutes: e.target.value === "" ? NaN : Number(e.target.value),
+                  })
+                }
+              />
+            </label>
+            <label>
+              Allow entry after class ends (0–1440 minutes)
+              <Input
+                required
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]+"
+                value={Number.isNaN(draft.maxDelayMinutes) ? "" : draft.maxDelayMinutes}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    maxDelayMinutes: e.target.value === "" ? NaN : Number(e.target.value),
+                  })
+                }
+              />
+            </label>
+            <label className="flex items-center gap-2 md:col-span-2">
+              <input
+                className="size-4 accent-blue-700"
+                type="checkbox"
+                checked={draft.historical}
+                onChange={(e) => setDraft({ ...draft, historical: e.target.checked })}
+              />
+              Send later entries as delayed updates, including previous days
+            </label>
+          </>
+        )}
+      </fieldset>
+      <p className="text-xs text-slate-600">
+        A missed class does not imply a campus exit. A zero-minute window releases eligible alerts
+        immediately. Saving a policy does not enable automatic messaging.
+      </p>
+      {error && (
+        <p role="alert" className="text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} type="submit">
+          {busy ? "Saving…" : "Save attendance policy"}
+        </Button>
+        {target === "campus" && override && (
+          <Button disabled={busy} type="button" variant="outline" onClick={() => void save(true)}>
+            Use institution default
+          </Button>
+        )}
+      </div>
+    </form>
   );
 }

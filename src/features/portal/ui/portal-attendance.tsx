@@ -1,3 +1,4 @@
+import { attendanceStamp } from "../model/portal-format";
 import { useRememberedView } from "../../../shared/ui/view-state";
 import { CalendarCheck, BookOpen, History } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -35,7 +36,7 @@ const attendanceQuery = `query MyPortalSemesterAttendance($studentId:ID!, $semes
   myPortalSemesterAttendance(studentId:$studentId,semesterId:$semesterId) {
     held attended absent percentage
     bySubject { subjectName held attended percentage }
-    recentSessions { date subjectName status }
+    recentSessions { date subjectName status startTime endTime corrected }
   }
 }`;
 
@@ -222,7 +223,7 @@ function StudentAttendance({
                       <CalendarCheck size={18} aria-hidden className="shrink-0 text-slate-500" />
                       <div className="min-w-0 flex-1">
                         <h4 className="text-sm font-semibold">{item.subjectName}</h4>
-                        <p className="mt-1 text-xs text-slate-600">{formatAppDate(item.date)}</p>
+                        <p className="mt-1 text-xs text-slate-600">{attendanceStamp(item)}</p>
                       </div>
                       <span
                         className={

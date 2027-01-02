@@ -8,6 +8,9 @@ export interface PortalSubjectAttendance {
 }
 
 export interface PortalAttendanceDay {
+  startTime?: string | null;
+  endTime?: string | null;
+  corrected?: boolean | null;
   date: string;
   subjectName: string;
   status: "PRESENT" | "ABSENT";

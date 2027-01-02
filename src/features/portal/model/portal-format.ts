@@ -1,3 +1,15 @@
+import { formatAppDate } from "../../../shared/lib/date-format";
+import type { PortalAttendanceDay } from "./portal.types";
+
+export function attendanceStamp(item: PortalAttendanceDay) {
+  const time = item.startTime
+    ? portalTime(item.startTime) + (item.endTime ? " – " + portalTime(item.endTime) : "")
+    : "";
+  return [formatAppDate(item.date), time, item.corrected ? "Corrected" : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function formatPortalYear(year?: string | null) {
   return year?.replace(/^academic year\s*/i, "").replace(/(\d{4})\s*[-–]\s*\d{2}(\d{2})/, "$1–$2");
 }
