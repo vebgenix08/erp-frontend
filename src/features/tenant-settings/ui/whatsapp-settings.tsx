@@ -20,6 +20,7 @@ type AlertPolicy = {
   graceMinutes: number;
   maxDelayMinutes: number;
   historical: boolean;
+  corrections?: boolean | null;
 };
 type Connection = {
   attendancePolicies?: AlertPolicy[];
@@ -75,7 +76,7 @@ const statusLabels: Record<string, string> = {
 const getLink = async () =>
   (
     await graphqlClient<{ whatsAppLink: Connection }, Record<string, never>>(
-      "query WhatsAppLink { whatsAppLink { permitted enabled autoReceipts autoAbsences policyVersion attendancePolicies { campusId mode afternoonStart graceMinutes maxDelayMinutes historical } available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
+      "query WhatsAppLink { whatsAppLink { permitted enabled autoReceipts autoAbsences policyVersion attendancePolicies { campusId mode afternoonStart graceMinutes maxDelayMinutes historical corrections } available state sender code expiresAt deliveries { kind recipient state createdAt } } }",
       {},
       undefined,
       { bypassCache: true },
@@ -804,6 +805,7 @@ function AttendancePolicyEditor({
     graceMinutes: 0,
     maxDelayMinutes: 60,
     historical: false,
+    corrections: false,
   };
   const override = policies.find((p) => p.campusId === campusId);
   const [target, setTarget] = useState(override ? "campus" : "default");
@@ -944,6 +946,15 @@ function AttendancePolicyEditor({
                 onChange={(e) => setDraft({ ...draft, historical: e.target.checked })}
               />
               Send later entries as delayed updates, including previous days
+            </label>
+            <label className="flex items-center gap-2 md:col-span-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-blue-700"
+                checked={!!draft.corrections}
+                onChange={(e) => setDraft({ ...draft, corrections: e.target.checked })}
+              />
+              Notify the same guardian when an absence already sent is corrected to present
             </label>
           </>
         )}
