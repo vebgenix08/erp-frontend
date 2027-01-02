@@ -1,3 +1,4 @@
+import { FullAdminDashboard } from "./full-admin-dashboard";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -51,6 +52,26 @@ export function OperationalAdminDashboard({
   capabilities,
 }: {
   capabilities?: Partial<Record<TenantCapabilityCode, boolean>> | undefined;
+}) {
+  // Keep disabled modules out of the cross-module overview.
+  return capabilities &&
+    [
+      "/admin/admissions",
+      "/admin/finance",
+      "/admin/students",
+      "/admin/staff",
+      "/admin/setup/academic-structure",
+    ].some((path) => !isTenantPathEnabled(path, capabilities)) ? (
+    <ScopedAdminDashboard capabilities={capabilities} />
+  ) : (
+    <FullAdminDashboard />
+  );
+}
+
+function ScopedAdminDashboard({
+  capabilities,
+}: {
+  capabilities: Partial<Record<TenantCapabilityCode, boolean>>;
 }) {
   const { selectedCampus } = useSelectedCampus();
   const { selectedAcademicYear } = useSelectedAcademicYear();

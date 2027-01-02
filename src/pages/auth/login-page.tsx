@@ -13,7 +13,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Building2, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
-import { getSessionDashboardPath } from "../../features/session/api/session.api";
+import {
+  getSessionDashboardPath,
+  isTenantCapabilityEnabled,
+} from "../../features/session/api/session.api";
 import { OFFLINE_SESSION_MESSAGE } from "../../features/session/model/session.types";
 import { useSession } from "../../features/session/model/session-provider";
 import {
@@ -82,7 +85,53 @@ export function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      navigate(portalReturnPath(resumePortal, getSessionDashboardPath(session)), { replace: true });
+      const target = portalReturnPath(resumePortal, getSessionDashboardPath(session));
+      if (session && navigator.onLine) {
+        if (target === "/student/dashboard" || target === "/parent/dashboard") {
+          void import("../../features/portal/model/load-portal-context")
+            .then((m) => m.loadPortalContext())
+            .catch(() => undefined);
+          const page =
+            target === "/student/dashboard"
+              ? import("../student/dashboard-page")
+              : import("../parent/dashboard-page");
+          void page.catch(() => undefined);
+        } else if (
+          target === "/workspace/dashboard" &&
+          ["TEACHER", "CLASS_TEACHER"].includes(session.user.role ?? "") &&
+          isTenantCapabilityEnabled(session, "ACADEMICS")
+        ) {
+          void import("../../features/teacher-workspace/ui/teacher-dashboard-page").catch(
+            () => undefined,
+          );
+          void import("../../features/teacher-workspace/ui/teacher-workspace-page").catch(
+            () => undefined,
+          );
+          const tenant = session.selectedTenant?.tenantId ?? session.tenant?.tenantId;
+          const settings = import("../../features/tenant-settings/api/settings.api");
+          void settings.then((api) => api.listCampuses()).catch(() => undefined);
+          void Promise.all([
+            settings.then((api) => api.listAcademicYears()),
+            import("../../features/teacher-workload/api/teacher-workload.api"),
+            import("../../shared/lib/date-format"),
+          ])
+            .then(([years, api, dates]) => {
+              const saved = window.localStorage.getItem("erp:selected-academic-year:" + tenant);
+              const year =
+                years.find((y) => y.id === saved) ??
+                years.find((y) => y.status === "ACTIVE") ??
+                years[0];
+              if (!year) return;
+              return api.getTeacherWorkloadWorkspace({
+                academicYearId: year.id,
+                viewMode: "PUBLISHED",
+                weekStartDate: dates.appDateInput() + "T00:00:00.000Z",
+              });
+            })
+            .catch(() => undefined);
+        }
+      }
+      navigate(target, { replace: true });
     }
   }, [navigate, session, status, resumePortal]);
 
