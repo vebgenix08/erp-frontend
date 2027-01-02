@@ -1,3 +1,4 @@
+import { env } from "../../shared/config/env";
 import { isInstalledMobileApp } from "../../shared/pwa/is-installed-mobile-app";
 import { PortalLaunch } from "../../features/portal/ui/portal-launch";
 import { PortalRecovery } from "../../shared/ui/portal-recovery";
@@ -84,6 +85,25 @@ export function LoginPage() {
   const passwordRules = validateNewPassword(newPassword);
 
   useEffect(() => {
+    if (!online) return;
+    const hints = [
+      env.apiBaseUrl,
+      env.graphqlUrl,
+      "https://cognito-idp." + env.awsRegion + ".amazonaws.com",
+    ]
+      .filter((url) => url.startsWith("https://"))
+      .map((url) => {
+        const link = document.createElement("link");
+        link.rel = "preconnect";
+        link.crossOrigin = "anonymous";
+        link.href = new URL(url).origin;
+        document.head.append(link);
+        return link;
+      });
+    return () => hints.forEach((link) => link.remove());
+  }, [online]);
+
+  useEffect(() => {
     if (status === "authenticated") {
       const target = portalReturnPath(resumePortal, getSessionDashboardPath(session));
       if (session && navigator.onLine) {
@@ -107,27 +127,11 @@ export function LoginPage() {
           void import("../../features/teacher-workspace/ui/teacher-workspace-page").catch(
             () => undefined,
           );
-          const tenant = session.selectedTenant?.tenantId ?? session.tenant?.tenantId;
-          const settings = import("../../features/tenant-settings/api/settings.api");
-          void settings.then((api) => api.listCampuses()).catch(() => undefined);
-          void Promise.all([
-            settings.then((api) => api.listAcademicYears()),
-            import("../../features/teacher-workload/api/teacher-workload.api"),
-            import("../../shared/lib/date-format"),
-          ])
-            .then(([years, api, dates]) => {
-              const saved = window.localStorage.getItem("erp:selected-academic-year:" + tenant);
-              const year =
-                years.find((y) => y.id === saved) ??
-                years.find((y) => y.status === "ACTIVE") ??
-                years[0];
-              if (!year) return;
-              return api.getTeacherWorkloadWorkspace({
-                academicYearId: year.id,
-                viewMode: "PUBLISHED",
-                weekStartDate: dates.appDateInput() + "T00:00:00.000Z",
-              });
-            })
+          void import("../../features/teacher-workspace/model/initial-workspace")
+            .then((m) => m.startTeacherDashboard(session))
+            .catch(() => undefined);
+          void import("../../features/tenant-settings/api/settings.api")
+            .then((api) => api.listAcademicYears())
             .catch(() => undefined);
         }
       }

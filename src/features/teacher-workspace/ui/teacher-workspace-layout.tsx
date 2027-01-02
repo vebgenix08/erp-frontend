@@ -17,7 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RouteContentBoundary } from "../../../shared/ui/route-content-boundary";
-import { appDateInput } from "../../../shared/lib/date-format";
+
 import { useSession } from "../../session/model/session-provider";
 import {
   SelectedAcademicYearProvider,
@@ -39,7 +39,7 @@ import {
 } from "../model/teacher-workspace.config";
 import { TeacherWorkspaceContextProvider } from "../model/teacher-workspace-context";
 import type { TeacherInstitutionMode } from "../model/teacher-workspace.types";
-import { getTeacherWorkloadWorkspace } from "../../teacher-workload/api/teacher-workload.api";
+import { loadTeacherDashboard } from "../model/initial-workspace";
 import type { TeacherWorkloadWorkspace } from "../../teacher-workload/model/teacher-workload.types";
 import {
   getSessionDashboardPath,
@@ -189,14 +189,7 @@ function TeacherWorkspaceShell() {
     let active = true;
     setWorkspaceLoading(true);
     setWorkspaceError(null);
-    void getTeacherWorkloadWorkspace(
-      {
-        ...(selectedAcademicYear?.id ? { academicYearId: selectedAcademicYear.id } : {}),
-        viewMode: "PUBLISHED",
-        weekStartDate: `${appDateInput()}T00:00:00.000Z`,
-      },
-      { refresh: workspaceRevision > 0 },
-    )
+    void loadTeacherDashboard(session, selectedAcademicYear?.id, workspaceRevision > 0)
       .then((value) => {
         if (active) setWorkspace(value);
       })
@@ -213,7 +206,7 @@ function TeacherWorkspaceShell() {
     return () => {
       active = false;
     };
-  }, [academicsEnabled, selectedAcademicYear?.id, workspaceRevision, yearLoading]);
+  }, [academicsEnabled, selectedAcademicYear?.id, workspaceRevision, yearLoading, session]);
 
   useEffect(() => {
     const refreshWhenVisible = () => {
